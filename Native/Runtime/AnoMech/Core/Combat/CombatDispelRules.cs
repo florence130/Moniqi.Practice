@@ -18,7 +18,7 @@ public sealed class CombatDispelRules
         var d=JsonSerializer.Deserialize<Document>(rulesJson)??throw new InvalidDataException("Missing dispel profile.");
         var st=JsonSerializer.Deserialize<StatusDocument>(statusesJson)??throw new InvalidDataException("Missing dispel Status metadata.");
         if(d.Profile!=Profile||d.GameVersion!=CombatPeriodicDefinitions.GameVersion||d.SourceCommit!="a880ff8721bc1f159bbadb1b8276b428f72a6fd7"||string.IsNullOrWhiteSpace(d.Source)||d.Rules is not{Length:>0}||
-            d.Rules.Any(r=>r.Jobs.Length==0||r.Jobs.Any(j=>!CombatJobCatalog.Jobs.Any(x=>x.Key==j))||string.IsNullOrWhiteSpace(r.ActionKey)||r.ActionId==0||r.MinimumLevel is <1 or >100||r.MaximumRemovals!=1||r.MultipleCandidates!="unsupported")||
+            d.Rules.Any(r=>r.Jobs.Length==0||r.Jobs.Any(j=>!CombatJobCatalog.Jobs.Any(x=>x.Key==j))||string.IsNullOrWhiteSpace(r.ActionKey)||r.ActionId==0||r.MinimumLevel is <1 or >100||r.MaximumRemovals!=1||r.MultipleCandidates!="lowest-visible-slot-estimate")||
             st.Profile!="cn-2026.10.06-source-dispel-statuses-v1"||st.GameVersion!=d.GameVersion||string.IsNullOrWhiteSpace(st.Source)||st.Statuses is not{Length:>0}||st.Statuses.Select(s=>s.Id).Distinct().Count()!=st.Statuses.Length)
             throw new InvalidDataException("Unreviewed dispel profile or status eligibility.");
         Rules=Array.AsReadOnly(d.Rules);statuses=st.Statuses.ToDictionary(s=>s.Id);

@@ -33,6 +33,7 @@ public readonly record struct Mitigation(
         [1193] = new(Damage: 0.10f),   // Reprisal (on the enemy)
         [1203] = new(Magic: 0.10f, Physical: 0.05f),   // Addle (on the enemy)
         [1195] = new(Physical: 0.10f, Magic: 0.05f),   // Feint (on the enemy)
+        [860]  = new(Damage: 0.10f),   // Dismantle (on the enemy)
 
         // Level 90's 30% cooldowns (DSR is synced to 90; the 40% upgrades are level 92)
         [74]   = new(Damage: 0.30f),   // Sentinel
@@ -87,6 +88,7 @@ public readonly record struct Mitigation(
         [1826] = new(Damage: 0.10f),   // Shield Samba
         [2707] = new(Magic: 0.10f),    // Magick Barrier
         [1175] = new(Damage: 0.15f),   // Passage of Arms
+        [1176] = new(Damage: 0.15f),   // Passage of Arms, party recipient
 
         // Healers (level 90). Shields are their potency's: Divine Benison 500, Celestial
         // Intersection 400, Haima's first stack 300.

@@ -52,7 +52,9 @@ internal sealed class PeerNatives
     // Only while this client's own combat seat model is alive. Local settlement then reaches
     // this client's mirrors and presentation; every other peer write remains host-owned.
     public bool LocalOwnsCombat { get; set; }
+    internal bool LocalCombatReserved { get; set; }
     internal OwnedWorldCombatTransport? Combat { get; set; }
+    internal EventScheduler? StatusClock { get; set; }
 
     private (IBattleCharaProxy Chara, uint EntityId)? adoptingCharacter;
     private IEventObjectProxy? adoptingObject;
@@ -135,6 +137,9 @@ internal sealed class PeerNatives
             ?? new(ownerEntityId, null, false, null, null, null, null, "Pet observation unavailable.");
 
         public IBattleCharaProxy LocalPlayer => natives.LocalPlayer;
+        public PartyAppearance? ReadPartyAppearance() => natives.RealCharas.ReadPartyAppearance();
+        public void UpdateDoppelVoice(int slot, uint entityId, bool mute, ref ushort? original)
+            => natives.RealCharas.UpdateDoppelVoice(slot, entityId, mute, ref original);
 
         // The host spawns encounter actors. A local job can also place its
         // own reviewed ground prop or summon through the normal lifecycle.
@@ -150,7 +155,7 @@ internal sealed class PeerNatives
                 entityId = adopted.EntityId;
                 return new PeerProxy(adopted.Chara, PeerSeat.Silent, natives);
             }
-            if (natives.LocalOwnsCombat && LocalPlayer is { Exists: true, Level: 90 or 100 } player &&
+            if (natives.LocalOwnsCombat && LocalPlayer is { Exists: true, Level: 80 or 90 or 100 } player &&
                 config.Level == player.Level && config.HasValidHealth &&
                 (GroundPresentation.OwnedProp(config, player.ClassJob) ||
                  config.PetOwnership is { } pet && pet.OwnerEntityId == player.EntityId &&
@@ -334,7 +339,7 @@ internal sealed class LocalPeerProxy(IBattleCharaProxy inner, PeerNatives owner)
 
 // An actor's native as this client's own sim reaches it on a peer (see PeerSeat). Reads always go
 // through: the sim reads what its client shows.
-internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? owner = null) : IBattleCharaProxy, IActorModelScale, IRoomCombatReadback
+internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? owner = null) : IBattleCharaProxy, IActorModelScale, IRoomCombatReadback, IRoomSeatMirror
 {
     private bool LocalOwnsCombat => owner?.LocalOwnsCombat == true;
     protected bool IsCurrentLocalCombatant => owner is { LocalOwnsCombat: true } && ReferenceEquals(owner.LocalPlayer, this) &&
@@ -444,6 +449,23 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
 
     private StatusSlot[] hostStatuses = new StatusSlot[StatusSlots];
     private StatusSlot[] ownStatuses = new StatusSlot[StatusSlots];
+    private double hostStatusesAt, ownStatusesAt;
+    private double StatusNow => owner?.StatusClock?.CombatElapsed ?? 0;
+    private byte? timerHoldSlot;
+    private double heldBeforeHostSample;
+    private double HeldSinceSample(double now) => timerHoldSlot is { } index
+        ? Math.Clamp(now - hostStatusesAt, 0, hostStatuses[index].RemainingTime) : 0;
+    private double LocalStatusTime(double now) => now - heldBeforeHostSample - HeldSinceSample(now);
+
+    private void StoreHostStatuses(StatusSlot[] statuses, byte? holdSlot)
+    {
+        var now = StatusNow;
+        heldBeforeHostSample += HeldSinceSample(now);
+        hostStatusesAt = now;
+        hostStatuses = statuses;
+        timerHoldSlot = holdSlot;
+    }
+
     private readonly HashSet<ushort> localGrants = [];
     private byte hostShield;
     private byte exactShieldDisplay;
@@ -455,6 +477,8 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
     {
         Array.Clear(hostStatuses);
         Array.Clear(ownStatuses);
+        hostStatusesAt = ownStatusesAt = heldBeforeHostSample = 0;
+        timerHoldSlot = null;
         localGrants.Clear();
         hostShield = exactShieldDisplay = 0;
     }
@@ -483,6 +507,7 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
         if (Seat == PeerSeat.LocalPlayer || UsesShieldLedger)
         {
             ownStatuses = Fill(statuses);
+            ownStatusesAt = LocalStatusTime(StatusNow);
             if (UsesShieldLedger)
                 foreach (var slot in ownStatuses)
                     if (slot.StatusId != 0 && slot.SourceEntityId == owner!.LocalPlayer.EntityId)
@@ -496,18 +521,19 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
     }
 
     // The host's statuses for our seat, with its health already on our scale.
-    public void ApplyHostStatuses(IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield)
+    public void ApplyHostStatuses(IReadOnlyList<StatusSlot> statuses, uint health, uint mana, byte shield, byte? holdSlot = null)
     {
-        hostStatuses = Fill(statuses);
+        StoreHostStatuses(Fill(statuses), holdSlot);
         hostShield = shield;
         // The host owns shared HP and status changes. A locally settling seat
         // spends MP on its own clock, even when a delayed snapshot arrives.
         if (health == 0)
         {
-            exactShieldDisplay = 0;
-            if (UsesShieldLedger) Array.Clear(ownStatuses);
+            ResetPullStatuses();
+            shield = 0;
         }
-        WriteStatuses(health, Seat == PeerSeat.LocalPlayer && LocalOwnsCombat && health > 0 && inner.Health > 0 ? inner.Mana : mana,
+        WriteStatuses(health, Seat == PeerSeat.LocalPlayer && (LocalOwnsCombat || owner?.LocalCombatReserved == true) &&
+            health > 0 && inner.Health > 0 ? inner.Mana : mana,
             UsesShieldLedger ? exactShieldDisplay : shield);
     }
 
@@ -516,12 +542,19 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
     private void WriteStatuses(uint health, uint mana, byte shield) =>
         inner.ReceiveStatusList(CombinedStatuses(), health, mana, shield);
 
-    internal void ApplyHostVital(CombatVitalWrite write, StatusSlot[]? statuses, byte shield)
+    void IRoomSeatMirror.RestorePresentation(bool dead)
+    {
+        if (Seat == PeerSeat.LocalPlayer || !inner.Exists) return;
+        WriteStatuses(inner.Health, inner.Mana, hostShield);
+        if (!dead) inner.ActorControl(0x04, 1);
+    }
+
+    internal void ApplyHostVital(CombatVitalWrite write, StatusSlot[]? statuses, byte shield, byte? holdSlot = null)
     {
         if (inner is not ICombatVitalState native || inner.EntityId != write.Identity.EntityId ||
             inner.GameObjectId.Id != write.Identity.GameObjectId)
             throw new InvalidOperationException("Room maximum HP lost its original native recipient.");
-        if (statuses != null) hostStatuses = statuses;
+        if (statuses != null) StoreHostStatuses(statuses, holdSlot);
         else
             for (var slot = 0; slot < hostStatuses.Length; slot++)
                 if (MultiplayerManager.IsVitalStatus(hostStatuses[slot].StatusId)) hostStatuses[slot] = default;
@@ -532,7 +565,16 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
 
     private StatusSlot[] CombinedStatuses()
     {
+        // Refreshing either half of a seat must not restart the other half's
+        // timers. Zero in a received slot is permanent, never an expired buff.
+        var now = StatusNow;
+        var hostAge = (float)Math.Max(0, now - hostStatusesAt);
+        var runningAge = (float)Math.Max(0, now - hostStatusesAt - HeldSinceSample(now));
+        var ownAge = (float)Math.Max(0, LocalStatusTime(now) - ownStatusesAt);
         var combined = hostStatuses.ToArray();
+        if (hostAge > 0)
+            for (var i = 0; i < combined.Length; i++)
+                combined[i] = AgedStatus(combined[i], i == timerHoldSlot ? hostAge : runningAge);
         if (UsesShieldLedger || localGrants.Count != 0)
             for (var i = 0; i < combined.Length; i++)
             {
@@ -545,7 +587,7 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
             }
         for (var i = 0; i < ownStatuses.Length; i++)
         {
-            var own = ownStatuses[i];
+            var own = AgedStatus(ownStatuses[i], ownAge);
             if (own.StatusId == 0) continue;
             var exact = UsesShieldLedger && owner!.Combat!.RoomShieldStatus(own.StatusId);
             var local = localGrants.Contains(own.StatusId) && own.SourceEntityId == owner!.LocalPlayer.EntityId;
@@ -561,6 +603,14 @@ internal class PeerProxy(IBattleCharaProxy inner, PeerSeat seat, PeerNatives? ow
             if (slot >= 0) combined[slot] = own;
         }
         return combined;
+    }
+
+    private StatusSlot AgedStatus(StatusSlot slot, float age)
+    {
+        if (slot.StatusId == 0 || slot.RemainingTime <= 0 || age <= 0 ||
+            MultiplayerManager.IsVitalStatus(slot.StatusId) || owner?.Combat?.RoomShieldStatus(slot.StatusId) == true)
+            return slot;
+        return slot.RemainingTime <= age ? default : slot with { RemainingTime = slot.RemainingTime - age };
     }
 
     private static StatusSlot[] Fill(IReadOnlyList<StatusSlot> statuses)

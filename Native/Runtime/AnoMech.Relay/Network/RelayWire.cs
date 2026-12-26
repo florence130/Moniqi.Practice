@@ -181,7 +181,7 @@ public static class RelayWire
     // The plugin's IPeerMessage types; anything else must come from the host.
     public static readonly IReadOnlySet<string> PeerMessageTypes = new HashSet<string>
     {
-        "hello", "claim", "release", "pose", "pong", "startCheckResponse", "startAbort", "entered", "sessionEnded",
+        "hello", "claim", "release", "pose", "peerEmotes", "pong", "startCheckResponse", "startAbort", "entered", "sessionEnded",
         "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost", "acted", "peerCombatResult", "peerCombatOwnership", "peerStatusResult", "seatChoices",
         "signRequest", "waymarkRequest",
     };

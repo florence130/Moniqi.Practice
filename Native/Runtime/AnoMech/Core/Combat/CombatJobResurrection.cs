@@ -25,8 +25,26 @@ public sealed partial class CombatJobModelBridge
  private JsonElement initialLifeResources;
  private string? retainedSourceLifeBlock;
  private long? pendingSourceDeath;
+ private readonly HashSet<string> previousLifeInputs = [];
+ private readonly Dictionary<string, (CombatActorToken Target, long? Life)[]> friendlyLives = [];
+
+ private bool PreviousLifeGrant(JsonElement row) =>
+  previousLifeInputs.Count != 0 && row.GetProperty("remaining").ValueKind == JsonValueKind.Number &&
+  row.TryGetProperty("grant", out var grant) && grant.ValueKind == JsonValueKind.Object &&
+  grant.TryGetProperty("sequence", out var sequence) && sequence.ValueKind == JsonValueKind.String &&
+  previousLifeInputs.Contains(sequence.GetString()!);
+
+ private bool SameRecipientLife(string? origin, CombatActorToken target)
+ {
+  if (origin == null || !friendlyLives.TryGetValue(origin, out var lives) ||
+      transport is not OwnedWorldCombatTransport world) return true;
+  foreach (var entry in lives)
+      if (entry.Target == target) return entry.Life != null && entry.Life == world.BoundLife(target);
+  // Dynamic fields select their own entrants at each pulse.
+  return true;
+ }
  private bool ManagedSourceLife => transport is OwnedWorldCombatTransport &&
-  (profile.Level,NumericProfileId) is (90,CombatHitSettlement.Level90) or (100,CombatHitSettlement.Level100);
+  (UsesLevel80JobRules || (profile.Level,NumericProfileId) is (90,CombatHitSettlement.Level90) or (100,CombatHitSettlement.Level100));
  public string? SourceDeathStateReason
  {
   get
@@ -46,6 +64,12 @@ public sealed partial class CombatJobModelBridge
  {
   if(pendingSourceDeath==death)return;
   pendingSourceDeath=death;
+  foreach (var (key, input) in sequences)
+      if (input.Accepted) previousLifeInputs.Add(key);
+  releasedAdloquium = null;
+  pendingDeployment = null;
+  retiredBrotherhoodProjections.Clear();
+  RetireBunshinApplications();
   snapshot=dispatch(new{op="sourceDeath",id,target=source.InstanceId.ToString("N"),revision=death}).GetProperty("state").Clone();
  }
  private void ResumeSourceLife(long death,uint mana,CombatConfirmedResurrection? confirmed)
@@ -88,7 +112,24 @@ public sealed partial class CombatJobModelBridge
  private void InitializeResurrectionMana(){if(transport is ICombatResurrectionTransport native&&native.TryReadResurrectionMana(source,out var mana,out var revision))snapshot=dispatch(new{op="initializeResurrectionMana",id,target=source.InstanceId.ToString("N"),revision,mana}).GetProperty("state").Clone();}
  private void RetireUnreleasedSourceInputs()
  {
-  if(disposed)return;RetireAutoApplications();RetireThreeHitApplications();ObserveSourceDeathState();var origins=sequences.Where(s=>s.Value.Accepted&&!releasedSequences.Contains(s.Key)).Select(s=>s.Key).ToArray();
+  if (disposed || retirementFailed) return;
+  try { RetireSourceLife(); }
+  catch (Control.EmbeddedJobEngine.RequestFailure error)
+  {
+   // MarkDead has already advanced the life. Finish the actor's other cleanup
+   // and native death even if this model can no longer be safely advanced.
+   retirementFailed = Faulted = true;
+   Failure = error.Message;
+   DiagnosticLog.Warn($"[Combat] Job {job} stopped during source retirement. {error}");
+  }
+ }
+ private bool retirementFailed;
+ private void RetireSourceLife()
+ {
+  RetireThreeHitApplications();
+  RetireAutoApplications();
+  ObserveSourceDeathState();
+  var origins=sequences.Where(s=>s.Value.Accepted&&!releasedSequences.Contains(s.Key)&&!cancelledInputs.Contains(s.Key)).Select(s=>s.Key).ToArray();
   if(origins.Length==0)return;
   foreach(var origin in origins.Where(o=>localPlayer&&resurrectionInputs.ContainsKey(o)&&!pendingInputs.Contains(o)))
   {resurrectionInputUncertain=true;ResurrectionReason="Accepted resurrection caster died after native completion but before application; original acknowledgement is unverified, no revival or replay.";if(transport is ICombatDeathProtectionTransport pending&&nativeSequences.TryGetValue(origin,out var accepted))pending.RetainUnacknowledgedDeathInput(source,accepted,ResurrectionReason);}
@@ -122,6 +163,7 @@ public sealed partial class CombatJobModelBridge
  public int AppliedResurrections{get;private set;}public string? ResurrectionReason{get;private set;}
  public void ObserveResurrection(CombatConfirmedResurrection receipt)
  {
+  if (retirementFailed) return;
   Guard();if(observedResurrections.TryGetValue(receipt.ExecutionId,out var prior)){if(prior!=receipt)throw new InvalidOperationException("Resurrection resource feedback changed its frozen receipt");return;}
   if(receipt.Target!=source||receipt.Profile!=CombatResurrectionRules.Profile||receipt.GlobalSequence==0||receipt.DeathRevision<=0||receipt.LifeRevision!=receipt.DeathRevision+1||transport is not ICombatResurrectionTransport native||!native.ResurrectionCurrent(receipt))throw new InvalidOperationException("Resurrection source resource feedback lost its exact confirmed target/revision");
   // A life notification is not an advance. Leave summon and gauge projection to the

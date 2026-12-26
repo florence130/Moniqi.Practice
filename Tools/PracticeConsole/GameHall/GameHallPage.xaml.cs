@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Starlit.Hall;
+using Moniqi.Control.Protocol;
 
 namespace Moniqi.Desktop
 {
@@ -17,8 +18,9 @@ namespace Moniqi.Desktop
     {
         private GameConnection.Instance target;
         private HallState state;
-        private bool stopped,changing,polling,relaySet;
+        private bool stopped,changing,polling;
         private string localError="";
+        private string lastTableAlias;
         private DateTime localUntil,copiedUntil;
         private readonly SemaphoreSlim gate=new SemaphoreSlim(1,1);
         private readonly CancellationTokenSource stop=new CancellationTokenSource();
@@ -78,9 +80,9 @@ namespace Moniqi.Desktop
         {
             if(Same(target,next))return;
             Lab.Detach();
-            target=next;localError="";copiedUntil=DateTime.MinValue;Invite.Clear();Paint(null);
+            target=next;localError="";lastTableAlias=null;copiedUntil=DateTime.MinValue;Invite.Clear();VirtualIp.Clear();Paint(null);
         }
-        internal void Stop(){ stopped=true;stop.Cancel();Lab.Detach();state=null;RoomCode.Text="";Invite.Clear(); }
+        internal void Stop(){ stopped=true;stop.Cancel();Lab.Detach();state=null;Invite.Clear();VirtualIp.Clear(); }
         internal void Poll()
         {
             if(stopped || changing || polling || !IsVisible)return;
@@ -118,7 +120,7 @@ namespace Moniqi.Desktop
                     var result=await Task.Run(()=>Send(game,request,stop.Token));
                     if(!Same(target,game) || stopped)return;
                     if(!poll && !string.IsNullOrEmpty(result.Error))LocalError(result.Error);
-                    if(result.Busy)Invite.Clear();
+                    if(result.Busy && state?.Busy!=true)Invite.Clear();
                     Paint(result);
                 }
                 finally{gate.Release();}
@@ -134,7 +136,11 @@ namespace Moniqi.Desktop
                 if(poll)polling=false;else {changing=false;ContentRoot.IsEnabled=true;}
             }
         }
-        private void LocalError(string error){localError=error;localUntil=DateTime.UtcNow.AddSeconds(6);}
+        private void LocalError(string error)
+        {
+            localError=error;localUntil=DateTime.UtcNow.AddSeconds(6);
+            Alert.Text=error;AlertBox.Visibility=Visibility.Visible;
+        }
         private void Paint(HallState current)
         {
             bool changedTable=state?.Session!=current?.Session;
@@ -147,18 +153,21 @@ namespace Moniqi.Desktop
             }
 
             bool open=current?.Busy==true,canEnter=current?.CanEnter==true;
-            if(!relaySet && current!=null){if(Address.Text.Length==0)Address.Text=current.DefaultRelay;relaySet=true;}
+            if(current!=null && lastTableAlias!=current.SavedNickname && !Nickname.IsKeyboardFocusWithin)
+                Nickname.Text=lastTableAlias=current.SavedNickname??"";
             if(changedTable || !open)Stay(null,null);
             Phase.Text=current?.Phase??"等待连接";
             Status.Text=current?.Status??(target==null?"请用橙月登录并进入旅馆。多开时请在右上角选择客户端。":"请确认游戏已加载带有游戏大厅的橙月版塔塔露帮手。");
             Alert.Text=localError.Length>0 && DateTime.UtcNow<localUntil?localError:current?.Error??"";
             AlertBox.Visibility=Show(!string.IsNullOrEmpty(Alert.Text));
             Solo.Visibility=NetworkPane.Visibility=Show(!open);Controls.Visibility=Show(open);
-            Solo.IsEnabled=Host.IsEnabled=canEnter;InviteChanged(null,null);
+            Solo.IsEnabled=canEnter;
+            Host.IsEnabled=Join.IsEnabled=canEnter && current.Network==HallProtocol.KeyPrefix;
+            if(canEnter && current.Network!=HallProtocol.KeyPrefix)Status.Text="请更新游戏插件并重启游戏，再使用牌桌密钥联机。";
             Seat.Visibility=Show(current?.CanSeat==true);Start.Visibility=Show(current?.CanStart==true);Next.Visibility=Show(current?.CanNext==true);
             View.IsEnabled=Wide.IsEnabled=current?.CanView==true;Leave.IsEnabled=current?.CanLeave==true;
-            RoomCode.Text=current?.Invite??"";InvitePanel.Visibility=Show(RoomCode.Text.Length>0);
-            CopyInvite.Content=DateTime.UtcNow<copiedUntil?"已复制":"复制";
+            CopyInvite.Visibility=Show(ValidInvite(current?.Invite));
+            CopyInvite.Content=DateTime.UtcNow<copiedUntil?"已复制":"复制牌桌密钥";
             Leave.Content=current?.Phase=="连接中"?"取消连接":current?.Mode=="联机 · 房主"?"解散牌桌":"离开牌室";
             RoundNo.Text=Metric(current?.Number??0);Bid.Text=Metric(current?.Bid??0);Factor.Text=current?.Factor>0?"×"+current.Factor:"—";
             Bonus.Text=current?.Bonus??"";
@@ -180,14 +189,11 @@ namespace Moniqi.Desktop
             }
             ScoreNote.Text=open?"当前行动席已高亮。炸弹、王炸、春天或反春会翻倍，累计分保留到离场。":"开桌后显示三位牌手的身份、余牌和得分。计分只在本次牌局中有效。";
         }
-        private void InviteChanged(object sender,TextChangedEventArgs e)
-        {
-            if(Join!=null && Invite!=null)Join.IsEnabled=state?.CanEnter==true && Invite.Text.Trim().Length==6;
-        }
-        private void DefaultRelay(object sender,RoutedEventArgs e)=>Address.Text=state?.DefaultRelay??"";
+        private static bool ValidInvite(string text)=>RoomLanKey.TryDecode(text,HallProtocol.KeyPrefix,out _,out _,out _) ||
+            text?.Length==HallProtocol.InviteLength && text.StartsWith(HallProtocol.InvitePrefix,StringComparison.OrdinalIgnoreCase);
         private void CopyCode(object sender,RoutedEventArgs e)
         {
-            if(state?.Invite?.Length!=6)return;
+            if(!ValidInvite(state?.Invite))return;
             try{Clipboard.SetText(state.Invite);copiedUntil=DateTime.UtcNow.AddSeconds(2);CopyInvite.Content="已复制";}
             catch(System.Runtime.InteropServices.ExternalException){LocalError("剪贴板正忙，请稍后再试。");}
         }
@@ -204,8 +210,25 @@ namespace Moniqi.Desktop
             var request=new HallCommand {Operation=op,Session=state.Session};
             if(op=="host" || op=="join")
             {
-                request.Address=Address.Text.Trim();request.Nickname=Nickname.Text.Trim();
-                if(op=="join")request.Invite=Invite.Text.Trim();else request.FillSeat=FillSeat.IsChecked==true;
+                if(!state.CanEnter || state.Network!=HallProtocol.KeyPrefix)return;
+                request.Nickname=Nickname.Text.Trim();
+                if(op=="join")
+                {
+                    request.Invite=Invite.Password.Trim();
+                    if(!ValidInvite(request.Invite))
+                    {
+                        LocalError("请粘贴房主在游戏大厅复制的完整牌桌密钥。小队密钥和 UU 房间 ID 不能用于加入牌桌。");
+                        Invite.Focus();Invite.SelectAll();return;
+                    }
+                }
+                else
+                {
+                    if(!RoomLan.TryHost(VirtualIp.Text,out var ip))
+                    {
+                        LocalError(RoomGuide.InvalidAddress);VirtualIp.Focus();return;
+                    }
+                    request.Address=ip.ToString();request.FillSeat=FillSeat.IsChecked==true;
+                }
             }
             if(op=="leave")Stay(null,null);
             await Exchange(request,false);

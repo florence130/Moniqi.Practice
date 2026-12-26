@@ -42,7 +42,7 @@ public sealed partial class CombatJobModelBridge
             p.GetProperty("friendlyLink").GetProperty("instance").GetString()!=input.Selection.Instance||p.GetProperty("actionId").GetUInt32()!=input.Rule.ActionId)
             throw new InvalidOperationException("Friendly-link application lost its frozen selected actor or source version.");
         if(releasedSequences.Contains(origin))return false;
-        if(!LinkEligible(source)||!LinkEligible(input.Selection.Target))
+        if(!SameRecipientLife(origin,input.Selection.Target)||!LinkEligible(source)||!LinkEligible(input.Selection.Target))
         {
             dispatch(new{op="retireFriendlyLink",id,resource=input.Rule.Resource,instance=input.Selection.Instance});
             CancelledTargets++;FriendlyLinkReason="The selected friendly link became unavailable before application.";return false;

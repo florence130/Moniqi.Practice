@@ -184,7 +184,30 @@ internal static class ManualJobSequence
                 }
                 break;
             case "DRG": Chain(75, level == 90 ? 87u : 36955u, 25772); break;
-            case "MCH": Chain(7411, 7412, 7413); break;
+            case "MCH":
+                Chain(7411, 7412, 7413);
+                Use(2887);
+                Assert.That(boss.FindStatus(860, player.GameObjectId), Is.Not.Null);
+                Assert.That(player.FindStatus(860, player.GameObjectId), Is.Null);
+                Use(16498, continuation: false);
+                Use(16500, continuation: false);
+                Use(25788, continuation: false);
+                Assert.That(boss.FindStatus(860, player.GameObjectId), Is.Null);
+                Assert.That(model.LocalCommandPet, Is.Null);
+                Assert.That(model.SelectManualAction(16502), Is.Null);
+                Use(16501, self: true);
+                advance(4);
+                var queen = model.LocalCommandPet;
+                Assert.That(queen, Is.EqualTo(model.Summons.Single()), model.SummonReason);
+                Assert.That(queen!.PetRow, Is.EqualTo(18));
+                Assert.That(model.SelectManualAction(7415)?.ActionId, Is.EqualTo(16502));
+                Use(16502, self: true);
+                Assert.That(model.LocalCommandPet, Is.Null);
+                Assert.That(model.SelectManualAction(16502), Is.Null);
+                Assert.That(model.Summons.Single().Pawn, Is.EqualTo(queen.Pawn));
+                Assert.That(hits.Where(h => h.NativeEmitterEntityId == queen.Pawn!.EntityId && h.State == "applied")
+                    .Select(h => h.ActionId), Is.EqualTo(new uint[] { 17206, 16503, 25787 }));
+                break;
             case "DNC":
                 Chain(15989, 15990);
                 Chain(15993, 15994);
@@ -311,14 +334,14 @@ internal static class ManualJobSequence
                 Use(17215, self: true);
                 Assert.That(model.Summons.Single().State, Is.EqualTo("ready"), model.SummonReason);
                 Assert.That(model.Summons.Single().PetRow, Is.EqualTo(6));
-                Assert.That(model.LocalScholarPet, Is.EqualTo(model.Summons.Single()));
+                Assert.That(model.LocalCommandPet, Is.EqualTo(model.Summons.Single()));
                 var eos = model.Summons.Single().Pawn!.EntityId;
                 Use(16537, self: true);
                 Assert.That(fake.BattleCharas.ActionEffects.Any(e => e.Source == eos && e.Effect.ActionId == 803), Is.True, model.PetCommandReason);
                 Use(16545, self: true);
                 Assert.That(model.Summons.Single().State, Is.EqualTo("ready"), model.SummonReason);
                 Assert.That(model.Summons.Single().PetRow, Is.EqualTo(15));
-                Assert.That(model.LocalScholarPet, Is.EqualTo(model.Summons.Single()));
+                Assert.That(model.LocalCommandPet, Is.EqualTo(model.Summons.Single()));
                 var seraph = model.Summons.Single().Pawn!.EntityId;
                 Use(16546, self: true);
                 Assert.That(hits.Any(h => h.ActionId == 16547 && h.NativeEmitterEntityId == seraph && h.State == "applied"), Is.True, model.PetCommandReason);

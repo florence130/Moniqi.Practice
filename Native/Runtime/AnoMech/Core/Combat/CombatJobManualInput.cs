@@ -19,14 +19,30 @@ public sealed partial class CombatJobModelBridge
 {
     private sealed class PendingManual(ManualActionOrigin origin)
     {
-        internal readonly ManualActionOrigin Origin = origin;
+        internal ManualActionOrigin Origin = origin;
         internal Action? Move;
     }
     private readonly Dictionary<string, PendingManual> pendingManual = [];
     private readonly Dictionary<string, DamageEventContext> releasedManualWindows = [];
 
+    internal void EnterPreparedEncounter(SimWorld world, ManualActionSeat seat)
+    {
+        AlignEncounterClock(world.Events.Elapsed);
+        seat.EnterEncounter();
+        foreach (var (key, held) in pendingManual)
+            if (friendlyInputs.Contains(key)) held.Origin = held.Origin.EnterEncounter();
+        foreach (var key in friendlyInputs)
+            if (releasedManualWindows.ContainsKey(key)) releasedManualWindows[key] = world.DamageContext;
+    }
+
     private void RetireUnreleasedInput(string key)
     {
+        protectionInputs.Remove(key);
+        if (releasedAdloquium?.Origin == key)
+        {
+            releasedAdloquium = null;
+            pendingDeployment = null;
+        }
         pendingManual.Remove(key);
         manualResponses.Remove(key);
         pendingInputs.Remove(key);
@@ -85,6 +101,10 @@ public sealed partial class CombatJobModelBridge
         pendingManual.Remove(key);
         releasedManualWindows.Add(key, held.Origin.Context);
         if (!CompletePendingInput(key) || Faulted) return false;
+        // Keep the issued centre even if the player changes selection while the cast is queued.
+        if (job == "SCH" && inputActions.GetValueOrDefault(key) == "DEPLOYMENT_TACTICS" &&
+            transport is OwnedWorldCombatTransport owner && owner.TryBind(held.Origin.Target.Actor, out var donor))
+            DeployReleasedGalvanize(key, donor!);
         if (ManualTargeting && inputActions.GetValueOrDefault(key) == "SHIRK" && TryGetConfirmedStatusSequence(key, out _))
             held.Origin.World.SimEvents.Threat.Shirk(held.Origin.World, actor, held.Origin.Target.Actor);
         // The client can inspect the next replacement or cast time before the next

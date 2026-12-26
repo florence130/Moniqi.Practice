@@ -102,7 +102,7 @@ internal static class PullCountdown
         var game = Plugin.Game;
         var live = game?.World == world &&
             game.ActiveScenario is DragonsongRun or Multiplayer.RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario
-                or Scenarios.Top.TopRun { IncludesPullCountdown: true } &&
+                or Scenarios.Top.TopRun { IncludesPullCountdown: true } or Scenarios.Umad.UmadRun &&
             game.LastRun != null;
         if (live) game!.LastRun!.OpeningCountdownDue = due;
         void Announce(int remaining)

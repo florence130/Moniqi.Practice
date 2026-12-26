@@ -9,7 +9,11 @@ namespace AnoMech.Core.Combat;
 public sealed partial class CombatJobModelBridge
 {
     public string? EncounterTargetProfile { get; }
-    private readonly double encounterWorldOrigin;
+    private double encounterWorldOrigin;
+    private void AlignEncounterClock(double now)
+    {
+        if (EncounterTargetProfile != null) encounterWorldOrigin = now - Snapshot.GetProperty("time").GetDouble();
+    }
     private readonly Dictionary<long, ProjectedEncounterWindow[]> encounterProjections = new() { [0] = [] };
     private long encounterProjectionRevision;
     private sealed record ProjectedEncounterWindow(int Target, ushort StatusId, double Start, double End);

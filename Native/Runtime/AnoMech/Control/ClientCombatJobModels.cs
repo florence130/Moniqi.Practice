@@ -29,7 +29,7 @@ public sealed partial class ClientCombatRuntime
         get
         {
             var data = liveJobData ??= CombatJobNativeData.LoadEmbedded();
-            return transport?.JobSync == CombatJobSync.Level100Item735V1
+            return transport?.UsesLevel100Rules == true
                 ? level100JobData ??= transport.JobSync.Rules(data) : data;
         }
     }
@@ -40,7 +40,8 @@ public sealed partial class ClientCombatRuntime
     private double previousModelTime;
     private object JobModelSnapshot=>new {Revision=CombatJobModelBridge.Revision,Actors=liveJobModels.Select(pair=>new{pair.Key.EntityId,pair.Key.ClassJob,WeaponContext=CaptureNpcWeaponContext(pair.Key),pair.Value.AppliedEvents,pair.Value.DeferredAutoAttacks,pair.Value.CancelledTargets,pair.Value.LateCancellationConfirmations,pair.Value.AppliedBarriers,pair.Value.RejectedBarriers,pair.Value.BarrierReason,pair.Value.LayeredBarrierReason,pair.Value.ConfirmedShieldBreaks,pair.Value.ShieldResourceCallbacks,pair.Value.ShieldFeedbackReason,pair.Value.Faulted,pair.Value.Failure,pair.Value.DeniedDamageTargets,pair.Value.UnresolvedDamageTargets,pair.Value.DamageAdmissionReason,pair.Value.FriendlyLinks,pair.Value.FriendlyLinkReason,pair.Value.HealingPayloadReason,pair.Value.DispelReason,pair.Value.AppliedDispels,pair.Value.VitalReason,pair.Value.AppliedVitalTransitions,pair.Value.DeathProtectionReason,pair.Value.AppliedDeathRecoveries,pair.Value.ResurrectionReason,pair.Value.AppliedResurrections,pair.Value.SourceDeathStateReason,pair.Value.CompositeHealingReason,pair.Value.AppliedHitRecoveries,pair.Value.HitRecoveryReason,pair.Value.AppliedDependentRecoveries,pair.Value.DependentRecoveryReason,pair.Value.LinkedRecoveryReason,pair.Value.AppliedLinkedRecoveries,pair.Value.AuraHealingReason,pair.Value.ActiveAuras,pair.Value.WeaponHitRecoveryReason,pair.Value.AppliedWeaponHitRecoveries,pair.Value.Summons,pair.Value.SummonReason,pair.Value.PetCommandReason,pair.Value.PendingSummonEvents,pair.Value.TankStatusProfile,pair.Value.DsrHealerSupportProfile,pair.Value.DsrHealerSupportReason,pair.Value.DsrTemperanceSnapshot,State=pair.Value.Snapshot}).ToArray(),Player=playerModel==null?null:new{playerModelJob,InputClock=playerModelClock,Inputs=playerSourceInputs.TakeLast(32).Select(pair=>new{SourceSequence=pair.Key,pair.Value.Action,pair.Value.Target,pair.Value.Sequence,RecipientEntityId=pair.Value.Recipient.EntityId}).ToArray(),playerModel.Faulted,playerModel.Failure,playerModel.DeniedDamageTargets,playerModel.UnresolvedDamageTargets,playerModel.DamageAdmissionReason,playerModel.FriendlyLinks,playerModel.FriendlyLinkReason,playerModel.HealingPayloadReason,playerModel.DispelReason,playerModel.AppliedDispels,playerModel.VitalReason,playerModel.AppliedVitalTransitions,playerModel.DeathProtectionReason,playerModel.AppliedDeathRecoveries,playerModel.ResurrectionReason,playerModel.AppliedResurrections,playerModel.SourceDeathStateReason,playerModel.CompositeHealingReason,playerModel.AppliedHitRecoveries,playerModel.HitRecoveryReason,playerModel.AppliedDependentRecoveries,playerModel.DependentRecoveryReason,playerModel.LinkedRecoveryReason,playerModel.AppliedLinkedRecoveries,playerModel.AuraHealingReason,playerModel.ActiveAuras,playerModel.WeaponHitRecoveryReason,playerModel.AppliedWeaponHitRecoveries,playerModel.Summons,playerModel.SummonReason,playerModel.PetCommandReason,playerModel.PendingSummonEvents,playerModel.TankStatusProfile,playerModel.DsrHealerSupportProfile,playerModel.DsrHealerSupportReason,playerModel.DsrTemperanceSnapshot,playerModel.AppliedBarriers,playerModel.RejectedBarriers,playerModel.BarrierReason,playerModel.LayeredBarrierReason,playerModel.ConfirmedShieldBreaks,playerModel.ShieldResourceCallbacks,playerModel.ShieldFeedbackReason,InputFailure=playerModelFailure,InputFailureContext=playerInputFailureContext,GaugeFailure=playerGaugeFailure,RecastFailure=playerRecastFailure,RecastStatus=playerRecastStatus,State=playerModel.Snapshot,Confirmations=playerSourceConfirmations.ToArray()},P1Preparation=P1PreparationSnapshot,FixedDragoon=FixedDragoonPlanSnapshot,P1Support=AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.P1SupportSnapshot,PlayerP1Support=PlayerP1SupportSnapshot,P6Support=AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.P6SupportSnapshot,P6Clock=AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.LogClockSnapshot,PlayerPlannedSupport=PlayerPlannedSupportSnapshot,PartyEffects=new{Failure=partyBuffFailure,Reason=transport?.PartyEffectReason,RetainedWindows=partyBuffs?.RetainedWindows,Revision=partyBuffs?.Revision},PartyResources=new{Failure=partyResourceFailure,Observed=partyResourceObserved,RetainedWindows=partyResources.RetainedWindows,Pending=partyResources.Pending},PendingSummonRetirements=transport?.PendingSummonRetirements,ShieldFeedback=ShieldFeedbackSnapshot,Scope="21 source job sessions and shared native execution; complete mechanism coverage is recorded separately."};
     internal bool UsesNumericalDsrSupport90(int level,bool numerical)
-        => numerical && level == 90 && (LocalEncounter90 != null || SelectedTrainingRun || RoomCombatPeer || AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) != null);
+        => numerical && level == 90 && (LocalEncounter90 != null || SelectedTrainingRun || RoomCombatPeer ||
+            DragonsongFight && game.Opening != null || AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) != null);
     internal bool UsesSynchronizedEncounter(int level, bool numerical)
         => numerical && level is 80 or 90 && LocalEncounter90 != null;
     internal string? DsrTankStatusProfileFor(string job,int level,bool numerical)
@@ -66,7 +67,8 @@ public sealed partial class ClientCombatRuntime
     private CombatJobActionMetadata? ModelActionMetadata(uint actionId)
     {
         var observed = PlayerActionData.Action(actionId);
-        if ((SelectedTrainingRun || LocalEncounter90 != null) && observed != null && game.Player?.Proxy is { } actor)
+        if ((SelectedTrainingRun || LocalEncounter90 != null || PlayerDragonsong && game.Opening != null) &&
+            observed != null && game.Player?.Proxy is { } actor)
             return PlayerTargeting.WithWeaponRange(observed, actor.ClassJob, transport?.JobSync ?? CombatJobSync.Standalone);
         if (observed == null) return null;
         if (Plugin.DataManager?.GetExcelSheet<Lumina.Excel.Sheets.Action>() is not { } actionSheet || !actionSheet.TryGetRow(actionId, out var row))
@@ -94,13 +96,13 @@ public sealed partial class ClientCombatRuntime
     {
         var members=new List<CombatActorToken>();foreach(var member in game.World.Party.AllMembers())if(!member.Dead&&transport!.TryBind(member,out var token))members.Add(token!);return members;
     }
-    private CombatJobModelBridge? Model(SimPartyNpc source,NpcCombatPreset preset)
+    private CombatJobModelBridge? Model(SimPartyNpc source,NpcCombatPreset preset, bool prepareNpc = false)
     {
         if (RoomCombatHost && Plugin.Multiplayer?.RemoteCombatSeat(source) == true) return null;
         var identity=CombatJobCatalog.Find(source.ClassJob);if(identity==null||source.Proxy==null||!transport!.TryBind(source,out var token))return null;
-        if(liveJobModels.TryGetValue(source,out var retained))return retained;
+        if(liveJobModels.TryGetValue(source,out var retained))return prepareNpc ? null : retained;
         if (LocalEncounter90 != null && (EquipmentFor(source.ClassJob) is not { } selectedGear ||
-            source.MaxHealth != selectedGear.Practice.MaxHealth)) return null;
+            !prepareNpc && source.MaxHealth != selectedGear.Practice.MaxHealth)) return null;
         if(CurrentNpcPartyPreset(preset) is not { } composed)return null;
         preset=composed;
         liveJobEngine ??= Plugin.PracticeEngines?.Take() ?? new();
@@ -113,20 +115,27 @@ public sealed partial class ClientCombatRuntime
         if (UsesNumericalDsrSupport90(preset.Profile.Level, directHitsEnabled) ||
             UsesSynchronizedEncounter(preset.Profile.Level, directHitsEnabled))
         {
-            var synced = EquipmentFor(source.ClassJob) is { } gear
-                ? gear.Sync.IsLevel80()
-                    ? CombatSyncedJob.Equipped80(gear, preset.Action.Formula, player: false)
-                    : CombatSyncedJob.Equipped90(gear, preset.Action.Formula, player: false)
-                : LocalEncounter90?.Sync.IsLevel80() == true
-                    ? CombatSyncedJob.Preset80(identity, CurrentPartyJobs(), player: Plugin.Multiplayer?.IsPlayerRoomSeat(source) == true)
-                    : CombatSyncedJob.Preset90(preset, CurrentPartyJobs(), player: Plugin.Multiplayer?.IsPlayerRoomSeat(source) == true);
             var targetProfile = EncounterTargetProfileFor(preset.Profile.Level, directHitsEnabled);
-            model = synced.Create(dispatch, transport, action => NpcModelActionMetadata(source, action), Retain, id, token,
-                liveJobData, false, channel => CombatStream(actor, channel), () => modelEngine.SessionRevision(id),
-                targetProfile, targetProfile == null ? null : game.World.Events.Elapsed);
+            if (!prepareNpc && transport.TakePreparedNpc(source, token, targetProfile) is { } prepared)
+                model = prepared;
+            else
+            {
+                var synced = EquipmentFor(source.ClassJob) is { } gear
+                    ? gear.Sync.IsLevel80()
+                        ? CombatSyncedJob.Equipped80(gear, preset.Action.Formula, player: false)
+                        : CombatSyncedJob.Equipped90(gear, preset.Action.Formula, player: false)
+                    : LocalEncounter90?.Sync.IsLevel80() == true
+                        ? CombatSyncedJob.Preset80(identity, CurrentPartyJobs(), player: Plugin.Multiplayer?.IsPlayerRoomSeat(source) == true)
+                        : CombatSyncedJob.Preset90(preset, CurrentPartyJobs(), player: Plugin.Multiplayer?.IsPlayerRoomSeat(source) == true);
+                model = synced.Create(dispatch, transport, action => NpcModelActionMetadata(source, action), Retain, id, token,
+                    liveJobData, false, channel => CombatStream(actor, channel), () => modelEngine.SessionRevision(id),
+                    targetProfile, targetProfile == null ? null : game.World.Events.Elapsed, prepareNpc: prepareNpc);
+                if (prepareNpc) return model;
+            }
         }
         else
         {
+            if (prepareNpc) return null;
             var defense = DefenseProfilesFor(identity.Key, preset.Profile.Level, false);
             var hits = StandaloneHits(preset.Profile, new(preset.CriticalHit, preset.DirectHit, preset.Profile.Determination,
                 preset.SkillSpeed, preset.SpellSpeed), actor);
@@ -351,7 +360,8 @@ public sealed partial class ClientCombatRuntime
                 model.Advance(elapsed, available != null, delegatedAutoInput: true);
                 return;
             }
-            model.Advance(elapsed, !actor.ResurrectionActionLocked && !AnoMech.Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World));
+            model.Advance(elapsed, !actor.ResurrectionActionLocked && !game.World.Party.AutoStop.Holding(game.World) &&
+                !AnoMech.Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World));
             return;
         }
         uint id = room.ManualRoomAutoTarget(actor);
@@ -609,7 +619,8 @@ public sealed partial class ClientCombatRuntime
     private bool ReserveSecondGigaflareFlow(SimPartyNpc source, CombatJobModelBridge model, bool damage = false)
     {
         if (source.ClassJob != 28 || model.Snapshot.GetProperty("level").GetInt32() != 90 ||
-            Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.UntilSecondGigaflare(game.World) is not (> 0f and <= 20f and var lead)) return false;
+            Scenarios.Dragonsong.DragonsongFight.Of(game.World) is not { } fight ||
+            fight.UntilSecondGigaflare(game.World) is not (> 0f and <= 20f and var lead)) return false;
         var flow = model.Resource("AETHERFLOW");
         // Budget Soil, Indomitability between the final two meteors and, if the
         // next Aetherflow is late, the last tower's Soil. A free Recitation
@@ -617,7 +628,7 @@ public sealed partial class ClientCombatRuntime
         var refill = Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_AETHERFLOW");
         if (flow == 0 || refill <= Math.Max(0f, lead - 4.5f)) return false;
         var soil = Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_SACRED_SOIL") < lead;
-        var lastTower = refill > lead + 47f;
+        var lastTower = fight.ReserveLastTowerFlow(game.World, refill);
         var group = damage || model.Resource("RECITATION") == 0;
         return flow <= (soil ? 1 : 0) + (lastTower ? 1 : 0) + (group ? 1 : 0);
     }
@@ -640,25 +651,20 @@ public sealed partial class ClientCombatRuntime
                 return afCd > Math.Max(0f, 106.5f - t) ? 2 : (afCd > Math.Max(0f, 55.5f - t) ? 1 : 0);
             return afCd > Math.Max(0f, 106.5f - t) ? 1 : 0;
         }
+        var lastTower = fight.ReserveLastTowerFlow(world, afCd);
         if (t < 110.5f)
         {
             if (t < 104f || soilCd < 5f)
                 return afCd > Math.Max(0f, 133.5f - t) ? 2 : (afCd > Math.Max(0f, 106.5f - t) ? 1 : 0);
-            return afCd > Math.Max(0f, 186.0f - t) ? 2 : (afCd > Math.Max(0f, 133.5f - t) ? 1 : 0);
+            return lastTower ? 2 : (afCd > Math.Max(0f, 133.5f - t) ? 1 : 0);
         }
         if (t < 140.0f)
         {
             if (t < 133.5f || soilCd < 5f)
-                return afCd > Math.Max(0f, 186.0f - t) ? 2 : (afCd > Math.Max(0f, 133.5f - t) ? 1 : 0);
-            return afCd > Math.Max(0f, 186.0f - t) ? 1 : 0;
+                return lastTower ? 2 : (afCd > Math.Max(0f, 133.5f - t) ? 1 : 0);
+            return lastTower ? 1 : 0;
         }
-        if (t < 190.5f)
-        {
-            if (t < 184f || soilCd < 5f)
-                return afCd > Math.Max(0f, 186.0f - t) ? 1 : 0;
-            return 0;
-        }
-        return 0;
+        return lastTower && (t < 184f || soilCd < 5f) ? 1 : 0;
     }
 
     private bool HoldsFinalSoilStack(SimPartyNpc source,CombatJobModelBridge model)
@@ -974,9 +980,8 @@ public sealed partial class ClientCombatRuntime
             if (raidFight is { Phase: "P7", HasFinalRaidPlan90: true, TrinityTankImpactAt: { } impact } &&
                 impact - game.World.Events.Elapsed is > 0 and <= 6.0f and var untilTrinity &&
                 TryPrepareTrinityTankRecovery(source, model, untilTrinity, out support)) return true;
-            if (raidFight is { Phase: "P7", HasFinalRaidPlan90: true, AkhMornTankWindow: { } akhWindow } &&
-                game.World.Events.Elapsed >= akhWindow.Start && game.World.Events.Elapsed <= akhWindow.End &&
-                TryPrepareAkhMornTankRecovery(source, model, akhWindow.End - game.World.Events.Elapsed, out support)) return true;
+            if (raidFight.AkhMornRecoveryRemaining(game.World) is { } remaining &&
+                TryPrepareAkhMornTankRecovery(source, model, remaining, out support)) return true;
             var rage = Scenarios.Dragonsong.DragonsongConstants.ActionId.SteepInRage;
             var eyesCasting = raidFight is { Phase: "P4", SourceOwnsP1Support: true } && raidFight.ObservesRaidwide(game.World, 8f, actionId: rage)
                 ? game.World.Children.OfType<SimEnemy>().Count(eye => eye.IsAlive() && eye.Proxy is { Exists: true, IsCasting: true } proxy &&
@@ -1397,9 +1402,7 @@ public sealed partial class ClientCombatRuntime
         var rescueForecast = rescueScenario?.ForecastRescue();
         var friends=game.ActiveScenario is DsrScenario scenario?scenario.FriendlyCombatActors:
             rescueForecast is { } rescueTarget ? new[] { rescueTarget.Ally } : Array.Empty<SimEnemy>();
-        var activeAkhWindow = currentFight is { Phase: "P7", HasFinalRaidPlan90: true, AkhMornTankWindow: { } activeAkh } &&
-            game.World.Events.Elapsed >= activeAkh.Start && game.World.Events.Elapsed <= activeAkh.End
-            ? (float?)(activeAkh.End - game.World.Events.Elapsed) : null;
+        var activeAkhWindow = currentFight?.AkhMornRecoveryRemaining(game.World);
         var imminentRaidwide = currentFight?.ObservesRaidwide(game.World, 8f) == true || activeAkhWindow is > 1.0f;
         var lastDamageWindow = preset.Profile.Level == 90 && (currentFight?.MeteorStrategy != null ||
             currentFight is { Phase: "P2" } && currentFight.ThordanBurnRemaining(game.World) is <= 12f ||
@@ -1408,7 +1411,8 @@ public sealed partial class ClientCombatRuntime
                 Scenarios.Dragonsong.DragonsongAutoAttack.Times.P3Nidhogg[^1] + 1.5f);
         var deadlineDamage=currentFight?.TwinBurnHealingCanWait(game.World) == true ||
             !imminentRaidwide && (rescueScenario?.ObservesFinalPierce==true || lastDamageWindow);
-        var recoveryThreshold=p1Healing&&AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.P1NextSupportHit(game.World) is >=0 and <=6 ? .95m : p6Healing ? .7m : imminentRaidwide ? .95m : .7m;
+        var recoveryThreshold = PartyRecovery.Threshold(PartyRecovery.Priority,
+            p1Healing && currentFight?.P1NextSupportHit(game.World) is >= 0 and <= 6 ? .95m : !p6Healing && imminentRaidwide ? .95m : .7m);
         var rescuePulses = !deadlineDamage && rescueForecast is { UnderFire: true };
         var endangeredRescue = rescueForecast is { Emergency: true } danger ? danger.Ally : null;
         var finalLead = preset.Profile.Level == 90 && source.ClassJob is 24 or 28 ? currentFight?.FinalRecoveryLead(game.World) : null;
@@ -2133,6 +2137,14 @@ public sealed partial class ClientCombatRuntime
         var seconds=now-previousModelTime;
         if (!double.IsFinite(seconds) || seconds < 0 || seconds > 30)
         {
+            if (RoomCombatPeer && Plugin.Multiplayer?.IsLan == true)
+            {
+                // Keep the original clock through a short correction. Never replace a running
+                // job with a fresh, fully charged model after a long interruption.
+                if (!double.IsFinite(seconds) || seconds is < -1 or > 30)
+                    playerModelFailure ??= "联机战斗时钟中断，请返回准备区重开。";
+                return;
+            }
             previousModelTime = now;
             if (DragonsongFight && ConfirmedPracticeProfile is { Level: 90 })
                 game.World.Fail("Dragonsong combat clock discontinuity; the pull cannot be scored.", freeze: true);
@@ -2214,6 +2226,7 @@ public sealed partial class ClientCombatRuntime
         ConfigureResurrectionFeedback(null);
         ClearPartyResources();
         ClearPartyBuffs();
+        transport?.ClearPreparedNpcs();
         ClearPlayerModel();
         encounterGear.Clear();
         encounterRoster = null;

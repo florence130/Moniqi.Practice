@@ -13,7 +13,8 @@ public sealed partial class CombatJobModelBridge
         if(input.ApplicationConfirmed)return false;
         if(!PetCommandCurrent(p)||transport is not ICombatHealingPayloadTransport statuses)return false;
         var emitter=SummonEmitter(p);if(!transport.TryRead(emitter,out var pet,out _)||pet is not{Alive:true}||metadata(input.Rule.EffectActionId) is not{} action)throw new InvalidOperationException("Pet application requires its actual helper emitter and metadata.");
-        var targets=input.Recipients.Select(t=>transport.TryRead(t,out var actor,out _)?actor:null).Where(a=>a is{Alive:true,Hostile:false,PartyMember:true}&&
+        var targets=input.Recipients.Where(t => SameRecipientLife(OriginOf(p), t))
+            .Select(t=>transport.TryRead(t,out var actor,out _)?actor:null).Where(a=>a is{Alive:true,Hostile:false,PartyMember:true}&&
             Vector3.Distance(pet.Position,a.Position)<=action.EffectiveRange+pet.HitboxRadius+a.HitboxRadius).Select(a=>a!).ToArray();
         if(targets.Length==0){PetCommandReason="The original pet effect has no living in-range frozen recipients.";return false;}
         var entries=targets.Select(a=>new ActionEffectTarget(new GameObjectId{Id=a.Token.GameObjectId},[ActionEffectEntry.ActionMarker(input.Rule.EffectActionId)])).ToArray();
@@ -68,11 +69,11 @@ public sealed partial class CombatJobModelBridge
     }
     private void ValidatePetChannels()
     {
-        foreach (var input in petCommandInputs.Values)
+        foreach (var (origin, input) in petCommandInputs)
         {
             if (input.ChannelRetired || !input.ApplicationConfirmed || input.Rule.EffectKind != "channel") continue;
             if (transport.TryRead(source, out var owner, out _) && owner is { Alive: true } &&
-                input.Recipients.All(t => transport.TryRead(t, out var target, out _) && target is { Alive: true }) &&
+                input.Recipients.All(t => SameRecipientLife(origin, t) && transport.TryRead(t, out var target, out _) && target is { Alive: true }) &&
                 Summons.Any(s => s.Sequence == input.PetSequence && s.Revision == input.PetRevision && s.State == "ready")) continue;
             var reply = dispatch(new { op = "retirePetChannel", id, instance = input.Instance });
             // The engine's retirement is terminal for this particular command instance.

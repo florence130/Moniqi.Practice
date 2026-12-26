@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Security.Cryptography;
+using Moniqi.Control.Protocol;
 using Starlit.Hall;
 using Starlit.Online;
 using Starlit.World;
@@ -93,13 +94,28 @@ internal sealed partial class CardRoomController
                 if(Prepare())Begin();
                 break;
             case "host" or "join" when state.CanEnter:
-                string address=request.Address.Trim();if(address.Length==0)address=TataruLink.Default;
                 string name=request.Nickname.Trim();if(name.Length==0)name="牌友"+RandomNumberGenerator.GetInt32(1000,10000);
-                string code=request.Operation=="host"?"":request.Invite.Trim().ToUpperInvariant();
+                string code=request.Operation=="host"?"":request.Invite.Trim();
                 if(!Names.Valid(name)){state.Error="昵称限 1 至 8 个汉字、字母、数字或短横线。";return state;}
-                if(!TataruLink.Endpoint(address,out _)){state.Error="请使用 wss:// 中继地址，留空可用默认中继。";return state;}
-                if(request.Operation=="join" && !TataruLink.ValidCode(code)){state.Error="请检查 6 位邀请码。";return state;}
-                if(Prepare())network=new(address,code,name,request.FillSeat);
+                if(request.Operation=="host" && !RoomLan.TryHost(request.Address,out _)){state.Error=RoomGuide.InvalidAddress;return state;}
+                if(request.Operation=="join" && !HallLanLink.ValidCode(code)){state.Error="请粘贴房主在游戏大厅复制的牌桌密钥。";return state;}
+                if(Prepare())
+                {
+                    network=new(request.Address.Trim(),code,name,request.FillSeat);
+                    network.Gesture += (index, avatar) => (index == Round.Left ? left : right).Accept(avatar, Environment.TickCount64);
+                    if(AnoMech.Plugin.Config.SavedTableAlias!=name)
+                    {
+                        var previous=AnoMech.Plugin.Config.SavedTableAlias;
+                        AnoMech.Plugin.Config.SavedTableAlias=name;
+                        try{AnoMech.Plugin.Config.Save();}
+                        catch(Exception ex)
+                        {
+                            AnoMech.Plugin.Config.SavedTableAlias=previous;
+                            Trace($"Table alias save failed ({ex.GetType().Name})");
+                            Say("本次牌桌昵称已生效，保存失败，下次进桌时请重新填写。");
+                        }
+                    }
+                }
                 break;
             case "seat" when state.CanSeat: Seat();break;
             case "start" when state.CanStart:
@@ -123,7 +139,8 @@ internal sealed partial class CardRoomController
         var r=table.Round;
         var state=new HallState
         {
-            Session=session,Version=typeof(CardRoomController).Assembly.GetName().Version!.ToString(),DefaultRelay=TataruLink.Default,
+            Session=session,Version=typeof(CardRoomController).Assembly.GetName().Version!.ToString(),Network=HallProtocol.KeyPrefix,
+            SavedNickname=AnoMech.Plugin.Config.SavedTableAlias,
             CanEnter=!busy && blocked.Length==0,
             Busy=busy,CanSeat=arrived && player==null && (table.Place==Place.Ready || resuming),CanView=arrived,
             CanStart=seated && network?.CanStart==true,CanNext=seated && table.Live && r?.Step==Step.Finished && table.CanNext,
@@ -139,6 +156,7 @@ internal sealed partial class CardRoomController
             r==null?network?.Status??"正在发牌…":r.Step==Step.Finished?(r.Won(0)?"本局胜利":"本局落败")+(table.CanNext?"，可以再来一局。":"，等待房主继续。"):
             (r.Turn==0?"轮到你":table.SeatName(r.Turn)+"正在")+(r.Step==Step.Bidding?"叫分。":"出牌。");
         if(!busy && hallInfo.Length!=0 && Environment.TickCount64<feedbackUntil)state.Status=hallInfo;
+        if(!leaving && network?.NetworkHint is { } hint)state.Status+=" "+hint;
         if(busy && !leaving)Scoreboard.Fill(state,table,network?.View,network!=null);
         return state;
     }

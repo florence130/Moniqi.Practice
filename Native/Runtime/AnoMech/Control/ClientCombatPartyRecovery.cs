@@ -85,7 +85,7 @@ public sealed partial class ClientCombatRuntime
                     id == 16531 && HoldLastGroupLily(source, model, patient.In) ||
                     metadata(id) is not { } row || !PartyRecovery.Reaches(source, patient.Target, row) ||
                     Ready(id, patient.In) is not { } action ||
-                    reason == RecoveryReason.Injury && DeferScholarSpell(source, patient.Target, id)) continue;
+                    reason == RecoveryReason.Injury && PartyRecovery.Priority == 0 && DeferScholarSpell(source, patient.Target, id)) continue;
                 yield return (action, patient.Target);
             }
             // A small heal in flight is not proof of survival. Only wait while a later
@@ -123,7 +123,7 @@ public sealed partial class ClientCombatRuntime
                 patients = world.Party.ActiveMembers().Where(m => m.Health > 0 && m.Health < m.MaxHealth && !HasPendingHeal(source, m))
                     .OrderBy(m => (double)m.Health / m.MaxHealth).Select(m => new PartyRecovery.Risk(m, float.PositiveInfinity, 0)).ToArray();
             }
-            else if (LocalEncounter90 is { } local)
+            else if (LocalEncounter90 is { } local && PartyRecovery.Priority == 0)
             {
                 reason = RecoveryReason.Injury;
                 patients = world.Party.ActiveMembers().Where(m => PartyRecovery.Critical(m) && !local.RecoveryCanWait(m) &&
@@ -131,6 +131,17 @@ public sealed partial class ClientCombatRuntime
                     .OrderBy(m => HasDirectHealPlanned(source, m))
                     .ThenBy(m => (m.Health + (decimal)m.ConfirmedShieldHp) / m.MaxHealth)
                     .Select(m => new PartyRecovery.Risk(m, float.PositiveInfinity, 0)).ToArray();
+            }
+            else if (fight?.SourceOwnsActions == true || LocalEncounter90 != null)
+            {
+                // These plans already apply the injury threshold after checking upcoming hits,
+                // invulnerability and reserved Aetherflow. Keep lethal forecasts above them.
+                if (source.ClassJob is 24 or 28 &&
+                    fight is { HasFinalRaidPlan90: true } or { Phase: "P6", SourceOwnsP6Healing: true }) return false;
+                reason = RecoveryReason.Injury;
+                patients = PartyRecovery.Injuries(world, PartyRecovery.Priority, patient =>
+                    LocalEncounter90?.RecoveryCanWait(patient) == true || HasReleasedHeal(patient, 140) ||
+                    !PartyRecovery.Critical(patient) && HasPendingHeal(source, patient));
             }
             else return false;
         }

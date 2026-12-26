@@ -941,13 +941,17 @@ public unsafe class MainWindow : Window, IDisposable
     private static void DrawRunOptions(AnoMech.Core.Game.Game game, PracticeLoop practice, bool mpActive)
     {
         ImGui.Spacing();
-        if (mpActive) game.GodMode = false;
-        ImGui.BeginDisabled(mpActive);
-        var god = game.GodMode;
-        if (ImGui.Checkbox("God mode", ref god)) game.GodMode = god;
+        var room = Plugin.Multiplayer;
+        ImGui.BeginDisabled(mpActive && !room.CanProtectMySeat);
+        var god = mpActive ? room.MySeatProtected : game.GodMode;
+        if (ImGui.Checkbox(mpActive ? room.IsHost ? "自己和 AI 无敌" : "个人无敌" : "God mode", ref god))
+        {
+            if (mpActive) room.SetMyProtection(god);
+            else game.GodMode = god;
+        }
         ImGui.EndDisabled();
         if (mpActive && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(MpDisabledReason);
+            ImGui.SetTooltip(room.CanProtectMySeat ? room.IsHost ? "保护自己和 AI 队友，仍记录失误。" : "只保护本人，仍记录失误。" : "请先连接房间并选择站位。");
         ImGui.SameLine();
         // A host rerunning on its own would desync the session, so this is solo-only.
         if (mpActive) practice.AutoRestart = false;

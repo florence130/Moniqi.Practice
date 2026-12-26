@@ -23,7 +23,6 @@ internal sealed unsafe partial class BattleCharas : IBattleCharas, ICombatPetReg
     private const byte SexFemale = 1;
     private const byte BodyTypeAdult = 1;
 
-    private const uint DoppelMaxHealth = 100_000;
     private const uint EnemyMaxHealth = 1_000_000;
 
     // Outside the engine's player/server-actor ranges and CreateCharacter's 0xE00000xx ids.
@@ -208,7 +207,9 @@ internal sealed unsafe partial class BattleCharas : IBattleCharas, ICombatPetReg
     {
         entityId = 0;
         if (CharacterManager.Instance() == null) return null;
-        var idx = CharacterManagerHelper.FindFreeIndex();
+        var restore = preset.Restore;
+        var idx = restore is { } prior && CharacterManagerHelper.Available(prior.Slot)
+            ? prior.Slot : restore is { RequireSlot: true } ? -1 : CharacterManagerHelper.FindFreeIndex();
         if (idx < 0)
         {
             DiagnosticLog.Warn("[BattleCharas.SpawnDoppel] no free BattleChara slot.");
@@ -226,13 +227,13 @@ internal sealed unsafe partial class BattleCharas : IBattleCharas, ICombatPetReg
         common.TargetId = 0xE0000000;
         common.OwnerId = 0xE0000000;
         common.TetherTargetId = 0xE0000000;
-        common.MaxHealthPoints = preset.EncounterMaximumHealth ?? DoppelMaxHealth;
-        common.HealthPoints = common.MaxHealthPoints;
+        common.MaxHealthPoints = restore?.Maximum ?? preset.EncounterMaximumHealth ?? PartyMemberPreset.DefaultMaximumHealth;
+        common.HealthPoints = restore?.Health ?? common.MaxHealthPoints;
         common.DisplayFlags = SpawnPlayerDisplayFlags;
         common.MaxResourcePoints = SpawnResourcePoints;
-        common.ResourcePoints = SpawnResourcePoints;
+        common.ResourcePoints = (ushort)Math.Min(restore?.Mana ?? SpawnResourcePoints, SpawnResourcePoints);
         common.SpawnIndex = (byte)idx;
-        common.CharacterMode = CharacterModes.Normal;
+        common.CharacterMode = restore is { Dead: true } ? CharacterModes.Dead : CharacterModes.Normal;
         common.ObjectKind = ObjectKind.Pc;
         common.SubKind = SpawnPlayerSubKind;
         common.Level = level;
@@ -241,9 +242,18 @@ internal sealed unsafe partial class BattleCharas : IBattleCharas, ICombatPetReg
         common.Rotation = MathUtil.QuantizeRotation(MathUtil.NormalizeRotation(placement.Rotation));
         if (preset.UseTataruAppearance)
             TataruCustomize.CopyTo(new Span<byte>(&packet.Common.CustomizeData, sizeof(CustomizeData)));
+        else if (PracticeNpcLook.TryRead(preset.BotModel, out var appearance))
+            PracticeNpcLook.Copy(appearance, common.CustomizeData.Data);
         else
             WriteCustomize(ref common.CustomizeData);
-        WriteEquipment(&packet, preset, Plugin.DataManager.GetExcelSheet<Item>());
+        if (preset.BotModel is 1 or 2)
+        {
+            common.CustomizeData.Race = 1;
+            common.CustomizeData.Tribe = 1;
+        }
+        var itemSheet = Plugin.DataManager.GetExcelSheet<Item>();
+        WriteEquipment(&packet, preset, itemSheet);
+        DressDoppel(ref common, preset, itemSheet);
         // SpawnPlayerPacket.Common (+0x20) . _name (+0x232, 32 bytes)
         GameObjectHelper.WriteName((byte*)&packet + 0x20 + 0x232, 32, preset.Name);
 

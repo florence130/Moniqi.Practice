@@ -10,6 +10,48 @@ namespace AnoMech.Tests;
 public sealed unsafe class SourceJobGaugeMirrorTests
 {
     [Test]
+    public void QueenCommandRequiresTheExactLiveMachinistPawnAndRestoresThePreviousBuddy()
+    {
+        const uint owner = 101;
+        var member = new FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy.BuddyMember
+            { EntityId = 0xE0000000, CurrentHealth = 3, MaxHealth = 7, Synced = 1 };
+        byte order = 0, stance = 0;
+        var queen = new CombatPetIdentity(200, owner, 2618, 2);
+        var summon = new CombatSummonView(Guid.NewGuid(), "queen", 1, "QUEEN", 18, 2618,
+            new(Guid.NewGuid(), 1, Guid.NewGuid(), queen.EntityId, queen.EntityId), "ready", "");
+        var view = summon.ReadyCommandPet;
+        try
+        {
+            foreach (var invalid in new[] { summon with { State = "pending" }, summon with { PetRow = 6 },
+                summon with { Resource = "SERAPH_SUMMON_TIMER" }, summon with { Pawn = null }, null })
+                SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, queen, 70, 100, invalid?.ReadyCommandPet);
+            foreach (var other in new[] { queen with { OwnerEntityId = 102 }, queen with { EntityId = 201 },
+                queen with { ModelCharaId = 407 }, queen with { SubKind = 1 }, null })
+                SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, other, 70, 100, view);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, queen, 70, 100, view);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, queen, 0, 100, view);
+            Assert.That((member.EntityId, member.DataId), Is.EqualTo((0xE0000000u, (byte)0)));
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, queen, 70, 100, view);
+            Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth), Is.EqualTo((200u, (byte)18, 70u, 100u)));
+            Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.True);
+            member.DataId = 0;
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, queen, 65, 100, view);
+            Assert.That((member.DataId, member.CurrentHealth), Is.EqualTo(((byte)18, 65u)));
+            // The two finishing hits still own the pawn when the command closes.
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, queen, 65, 100, null);
+            Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth, member.Synced, order, stance),
+                Is.EqualTo((0xE0000000u, (byte)0, 3u, 7u, (byte)1, (byte)0, (byte)0)));
+            Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.False);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 31, queen, 65, 100, view);
+            member.EntityId = 333;
+            member.DataId = 23;
+            SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null);
+            Assert.That((member.EntityId, member.DataId), Is.EqualTo((333u, (byte)23)));
+        }
+        finally { SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null); }
+    }
+
+    [Test]
     public void ScholarBuddyRequiresTheReadyOwnedPawnAndRestoresAfterReplacement()
     {
         const uint owner = 101;
@@ -19,43 +61,45 @@ public sealed unsafe class SourceJobGaugeMirrorTests
         var seraph = new CombatPetIdentity(201, owner, 2619, 2);
         CombatSummonView View(CombatPetIdentity pet, uint row, string key) => new(Guid.NewGuid(), "cast", 1, key, row,
             pet.ModelCharaId, new(Guid.NewGuid(), 1, Guid.NewGuid(), pet.EntityId, pet.EntityId), "ready", "");
-        var fairy = View(eos, 6, "MONIQI_PERSISTENT_EOS");
-        var angel = View(seraph, 15, "SERAPH_SUMMON_TIMER");
+        var eosView = View(eos, 6, "MONIQI_PERSISTENT_EOS");
+        var seraphView = View(seraph, 15, "SERAPH_SUMMON_TIMER");
+        var fairy = eosView.ReadyCommandPet;
+        var angel = seraphView.ReadyCommandPet;
         try
         {
-            foreach (var invalid in new[] { fairy with { State = "pending" }, fairy with { PetRow = 15 }, angel, null })
-                SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, invalid);
+            foreach (var invalid in new[] { eosView with { State = "pending" }, eosView with { PetRow = 15 }, seraphView, null })
+                SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 70, 100, invalid?.ReadyCommandPet);
             foreach (var other in new[] { eos with { OwnerEntityId = 99 }, eos with { EntityId = 199 }, eos with { ModelCharaId = 411 } })
-                SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, other, 70, 100, fairy);
+                SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, other, 70, 100, fairy);
             Assert.That(member.EntityId, Is.EqualTo(0xE0000000));
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 70, 100, fairy);
             Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth), Is.EqualTo((200u, (byte)6, 70u, 100u)));
             Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.True);
             member.DataId = 0;
             order = stance = 0;
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 65, 100, fairy);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 65, 100, fairy);
             Assert.That((member.EntityId, member.DataId, member.CurrentHealth, order, stance), Is.EqualTo((200u, (byte)6, 65u, (byte)2, (byte)5)));
             member.EntityId = 0xE0000000;
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 60, 100, fairy);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 60, 100, fairy);
             Assert.That(member.EntityId, Is.EqualTo(200u));
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, seraph, 90, 100, angel);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, seraph, 90, 100, angel);
             Assert.That((member.EntityId, member.DataId), Is.EqualTo((201u, (byte)15)));
             Assert.That(SourceJobGaugeMirror.IsMirroredArenaBuddyPet(owner, 200), Is.False);
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, null, 0, 0, null);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, null, 0, 0, null);
             Assert.That((member.EntityId, member.DataId, member.CurrentHealth, member.MaxHealth, member.Synced, order, stance),
                 Is.EqualTo((0xE0000000u, (byte)0, 0u, 0u, (byte)1, (byte)0, (byte)0)));
             member.EntityId = eos.EntityId;
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 70, 100, fairy);
             Assert.That(member.DataId, Is.EqualTo(6));
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, seraph, 90, 100, angel);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, seraph, 90, 100, angel);
             Assert.That((member.EntityId, member.DataId), Is.EqualTo((201u, (byte)15)));
             SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null);
             Assert.That((member.EntityId, member.DataId), Is.EqualTo((0xE0000000u, (byte)0)));
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 70, 100, fairy);
             member.EntityId = 333;
             member.DataId = 23;
             SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null);
-            SourceJobGaugeMirror.SyncScholarBuddyPetBuffer(&member, ref order, ref stance, owner, eos, 70, 100, fairy);
+            SourceJobGaugeMirror.SyncCommandBuddyPetBuffer(&member, ref order, ref stance, owner, 28, eos, 70, 100, fairy);
             Assert.That((member.EntityId, member.DataId), Is.EqualTo((333u, (byte)23)));
         }
         finally { SourceJobGaugeMirror.RestoreSummonerBuddyPetBuffer(&member, ref order, ref stance, null); }
@@ -230,6 +274,37 @@ public sealed unsafe class SourceJobGaugeMirrorTests
         var state=engine.Dispatch(new{op="advance",id,seconds=7});
         var native=new JobGaugeManager();Project(ref native,job,state);
         Assert.That(job==24?native.WhiteMage.LilyTimer:native.Sage.AddersgallTimer,Is.EqualTo(expected));
+    }
+
+    [TestCase(80)]
+    [TestCase(90)]
+    [TestCase(100)]
+    public void EmptyAddersgallKeepsTheOriginalFillClockThroughRecovery(int level)
+    {
+        using var engine = new EmbeddedJobEngine();
+        const string id = "sage-empty";
+        engine.Dispatch(new { op = "create", id, job = "SGE", level, ownedParty = true,
+            numericProfile = $"cn-2026.10.06-numeric{level}-v1", healingProfile = $"cn-2026.10.06-healing{level}-v1" });
+        void Advance(double seconds, int expectedCount, int expectedElapsed)
+        {
+            var state = engine.Dispatch(new { op = "advance", id, seconds });
+            var native = new JobGaugeManager();
+            SourceJobGaugeMirror.Project(&native, 40, state, synced80: level == 80,
+                localGaugeProfile: level == 100 ? CombatJobActionPolicy.Level100GaugeProfile("SGE") : null);
+            Assert.That(native.Sage.Addersgall, Is.EqualTo(expectedCount));
+            Assert.That(native.Sage.AddersgallTimer, Is.EqualTo(expectedElapsed).Within(1));
+        }
+        for (var i = 0; i < 3; i++)
+        {
+            var result = engine.Dispatch(new { op = "press", id, action = "DRUOCHOLE", sequence = $"use{i}", healTargetCount = 1 });
+            Assert.That(result.GetProperty("accepted").GetBoolean(), Is.True);
+            Advance(1.25, 2 - i, 1250 * (i + 1));
+        }
+        Advance(3.25, 0, 7000);
+        Advance(12.99, 0, 19990);
+        Advance(.02, 1, 10);
+        Advance(20, 2, 10);
+        Advance(25, 3, 0);
     }
 
     [Test]

@@ -18,7 +18,7 @@ namespace AnoMech.Scenarios.Tea.P3AlexanderPrime;
 
 // The duty starts with Temporal Stasis. Prime's clock starts 2s before he turns targetable.
 // The standalone drills can start later and retain the replay's scripted kill times.
-public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90, IPartyEnmitySource
+public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90, IPartyEnmitySource
 {
     // The fight's own clock counts from Temporal Stasis' cast start.
     private const float StasisToStart = 17.25f;
@@ -432,6 +432,8 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEnco
     public void Tick(float delta, float elapsed)
     {
         if (state is null) return;
+        if (numerical) world.Party.AutoStop.Update(world, AddsDefeated && PrimeOpen && Elapsed >= 197.92f
+            ? alexanderPrime : null, DivineJudgmentEnds - Elapsed);
         PopOrbsOnContact();
         puddles.Tick();
         SlowInOrbZones();

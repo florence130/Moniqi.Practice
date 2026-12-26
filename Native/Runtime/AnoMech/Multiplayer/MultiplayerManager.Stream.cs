@@ -37,6 +37,14 @@ public sealed partial class MultiplayerManager
         foreach (var message in messages) Transmit(message);
     }
 
+    private void ResendToPeer(Guid peer, long from)
+    {
+        if (stream == null || from <= 0) return;
+        foreach (var message in stream.Resend(peer, from))
+            if (relay is LanRoomConnection lan) _ = lan.SendFrameAsync(new(message), peer);
+            else Transmit(message);
+    }
+
     // A numbered message is dispatched only as the next one from its sender.
     private bool TakeFromStream(MpMessage message, Guid sender)
     {
@@ -55,7 +63,7 @@ public sealed partial class MultiplayerManager
     {
         var (epoch, sent, received) = stream?.HelloFields(Session.HostId) ?? (0, 0, -1);
         return new HelloMessage(MyPeerId, DisplayName, PluginBuildInfo.Version, PluginBuildInfo.Checksum, classJob, epoch, sent, received, debugBotControlled)
-            { LocalCombat = PeerCombatRuntime != null };
+            { LocalCombat = PeerCombatRuntime != null, Appearance = IsLan ? localAppearance : null };
     }
 
     // Behind the host's stream for good: what this client shows of the run can't be trusted any
@@ -64,6 +72,9 @@ public sealed partial class MultiplayerManager
     {
         stream?.Lost(host, next);
         DiagnosticLog.Warn($"[Multiplayer] The host no longer has the messages this client missed -- going on from #{next}.");
-        if (running) OnEndReceived(new EndMessage(ReturnedToInn: true, "Lost the host's messages after a connection drop."));
+        if (!running) return;
+        const string reason = "断线期间遗漏的战斗记录已无法补齐，请房主重新准备。";
+        if (IsLan) AbortStart(reason);
+        OnEndReceived(new EndMessage(ReturnedToInn: true, IsLan ? reason : "Lost the host's messages after a connection drop.", Session.PullId));
     }
 }

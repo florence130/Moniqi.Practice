@@ -47,8 +47,6 @@ internal sealed partial class FruPartyCombat : CombatParty100
     private bool queuedJunctionBarrier;
     private bool queuedCyclonicBlessing;
     private bool queuedSinboundBlessing;
-    internal Func<uint, SimPlayer, SimCharacter, float, bool>? RequestPlayerInput { get; set; }
-    internal Func<uint, SimPlayer, Vector3, float, bool>? RequestPlayerField { get; set; }
     internal Action<FruPartyProfile.Input, CombatJobModelBridge?, bool>? ObserveRecordedInput { get; set; }
     internal int AcceptedPlayerRequests { get; private set; }
     // Keep the recorded second two-minute burst for Pandora.
@@ -212,9 +210,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         new(14200, PartyRole.OffTank, 0, 0, 0, 49234)];
     private float entered, nextOpeningSpell;
     private float skipInputsThrough = float.NegativeInfinity;
-    private (IBattleCharaProxy Actor, uint Entity, uint Original, uint Encounter)? playerHealth;
 
-    internal Func<bool> PlayerDelegated { set => transport.PlayerDelegated = value; }
 
     internal FruPartyCombat(SimWorld world, IFruPartyCombatEncounter encounter, Func<bool> current)
         : base(world, encounter, current, FruPartyProfile.Version)
@@ -224,14 +220,21 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (Plugin.Game is { } game && ReferenceEquals(game.World, world))
             transport.PlayerDelegated = static () => false;
         EnterCombatPhase(world.Events.Elapsed);
-        if (world.Party.Player?.Proxy is { Exists: true, Level: 100 } actor) TrySyncPlayerEncounterHealth(actor);
+        if (phase != EdenPhase.Training && world.Party.Player?.Proxy is { Exists: true, Level: 100 } actor) TrySyncPlayerEncounterHealth(actor);
     }
 
     protected override bool AllowsNpc(SimCharacter actor) => actor.Proxy is { } proxy &&
         (FruRecordedParty.HasRecording(proxy.ClassJob) || UsesAlternateRotation(actor));
     protected override bool IsCastingNpc(SimPartyNpc actor) => casting.ContainsKey(actor);
     protected override bool HoldSwing(SimCharacter actor, CombatJobModelBridge model) =>
+        AutomaticPartyInput(actor) && world.Party.AutoStop.Holding(world) ||
         DragoonAiActive && actor is SimPlayer dragoon && HoldDragoonSwing(dragoon, model.AutoTarget);
+
+    private bool HoldAttack(CombatJobModelAction action, SimCharacter target) =>
+        world.Party.AutoStop.Holding(world) && !action.Resurrection &&
+        (target is SimEnemy && (action.DamagePotency > 0 || action.Kind is "spell" or "weaponskill") ||
+         action.DamagePotency > 0 && action.HealingPotency == 0 && !action.AoeHeal &&
+         !action.LayeredBarrier && !action.AbsoluteHealing);
     protected override string ContextName => phase.ToString() ?? "Fru";
     protected override void OnLethalDamagePrevented()
     {
@@ -240,12 +243,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
     protected override void OnSettlement(SimCharacter npc, bool healer, CombatResolutionResult result)
     {
         if (encounter.LocalSeatOnly) return;
-        if (result.State == "applied" && result.FormulaRevision == CombatHealingSettlement.Revision &&
-            healer && result.NativeEmitterEntityId == npc.EntityId && result.SourceEntityId == npc.EntityId &&
-            result.HealthBefore > 0 && result.HealthAfter > result.HealthBefore &&
-            world.Party.ActiveMembers().FirstOrDefault(target => target.EntityId == result.TargetEntityId) is { PracticeProtected: false } healed &&
-            result.HealthBefore * 10UL <= healed.MaxHealth && Natives.Data.Action(result.ActionId) is { } healAction)
-            world.Party.LimitBreak.CreditEdenActiveGain(singleTargetHeal: healAction.CastType == CastType.SingleTarget);
+        CreditEmergencyHealing(npc, healer, result);
         if (phase == EdenPhase.Ice && result.State == "applied" && result.HealthAfter > result.HealthBefore &&
             world.Party.Player is { } playerTarget && result.TargetEntityId == playerTarget.EntityId)
             DiagnosticLog.Info($"[FruParty] Ice {playerTarget.Role} action={result.ActionId} source={result.SourceEntityId:X8} HP={result.HealthBefore}->{result.HealthAfter}");
@@ -254,14 +252,6 @@ internal sealed partial class FruPartyCombat : CombatParty100
     protected override void OnModelCreated(SimCharacter npc, CombatJobModelBridge model)
     {
         if (sampledPandoraEntry && phase == EdenPhase.Pandora) RecordPandoraEntry(npc, model);
-    }
-
-    private void TrySyncPlayerEncounterHealth(IBattleCharaProxy actor)
-    {
-        if (phase == EdenPhase.Training || playerHealth != null || actor.Health == 0 || PlayerGear?.Hp is not { } hp || hp == actor.MaxHealth) return;
-        var original = actor.MaxHealth;
-        if (actor.TrySetEdenPlayerMaxHealth(actor.EntityId, original, hp))
-            playerHealth = (actor, actor.EntityId, original, hp);
     }
 
     private void RecordPandoraEntry(SimCharacter actor, CombatJobModelBridge model)
@@ -275,6 +265,12 @@ internal sealed partial class FruPartyCombat : CombatParty100
         var sample = new { seat = ((ISimPartyMember)actor).Role.ToString(), job = state.GetProperty("job"),
             worldTime = world.Events.Elapsed, phaseTime = world.Events.Elapsed - entered, modelTime = state.GetProperty("time"), resources, cooldowns };
         DiagnosticLog.Info($"[FruPandoraEntry] {System.Text.Json.JsonSerializer.Serialize(sample)}");
+    }
+
+    internal override void StartPreparedEncounter()
+    {
+        base.StartPreparedEncounter();
+        EnterCombatPhase(world.Events.Elapsed);
     }
 
     private void EnterCombatPhase(float now)
@@ -337,7 +333,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         }
         if (phase is EdenPhase.Clear or EdenPhase.Wipe or EdenPhase.StagePracticeComplete) return false;
         if (phase == EdenPhase.Ice && !preparing) RetargetIceSwings();
-        if (preparing && playerHealth == null && world.Party.Player?.Proxy is { Exists: true, Level: 100 } pendingActor)
+        if (phase != EdenPhase.Training && preparing && playerHealth == null && world.Party.Player?.Proxy is { Exists: true, Level: 100 } pendingActor)
             TrySyncPlayerEncounterHealth(pendingActor);
         if (phase == EdenPhase.Pandora && !preparing && !sampledPandoraEntry && encounter.DamageTargets.Any(CombatAttackTarget.Available))
         {
@@ -378,6 +374,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         base.AfterFrame(now);
         if (manualPeer)
         {
+            delegatedRescue.Clear();
             // Consume the schedule, never the player's resources, while manual.
             // A later takeover must not replay old openers or queued suggestions.
             due.Clear();
@@ -511,12 +508,17 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (HoldUsurperBurst) due.RemoveAll(input => !KeepUsurperAssignment(input));
         var used = usedSeats;
         used.Clear();
-        // Alternate caster rotations otherwise spend every available GCD before rescue is queried.
+        // A free GCD can arrive between decision ticks. Give an eligible corpse first
+        // refusal on that frame, before a recorded attack can spend the instant cast.
+        if (!preparing && world.Party.AllMembers().Any(m => m.Dead) && !RaiseBusy() &&
+            PartyHealerRaise.Candidates(world).Any()) raiseClock.Wake(now);
         if (!preparing && raiseClock.Due(now))
         {
             RecoverBeforeImpact(now);
             TryRaisePlayer(now);
         }
+        if (world.Party.Player is { } rescuer && delegatedRescue.Reserved(world, rescuer))
+            used.Add(rescuer.Role);
         foreach (var (seat, clock) in alternateInputs)
         {
             if (HoldUsurperBurst) break;
@@ -1944,6 +1946,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         // input window so Deployment consumes its cooldown only with a real donor shield.
         if (input.Action == 3585 && !transport.HasConfirmedShield(model.SourceActor, token!, 297, 0)) return false;
         if (HoldUsurperBurst && !KeepUsurperAssignment(input with { Action = action.ActionId })) return false;
+        if (HoldAttack(action, target)) return false;
         if (npc is SimPlayer player)
         {
             if (input.Action == 2262) return false;
@@ -2017,6 +2020,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         CombatJobModelAction action, FruPartyProfile.Input input, Vector3? ground, float now)
     {
         var context = world.DamageContext;
+        if (HoldAttack(action, target)) return false;
         if (target is SimEnemy hostile && !encounter.CanApplyPartyDamage(world, actor, hostile, input.Action, context) &&
             !encounter.CanPrecast(actor, hostile, input.Action, action.CastSeconds)) return false;
         if (actor.ManualActionUntil > now || peerCasts.ContainsKey(actor)) return false;
@@ -2026,7 +2030,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
         if (action.Resurrection)
         {
             if (RaiseBusy() || action.CastSeconds > 0 && !PartyHealerRaise.Stationary(actor, now, action.CastSeconds)) return false;
-            if (actor.ClassJob is 24 or 28 && action.CastSeconds > 0 && model.Actions(PartyHealerRaise.Swiftcast).Any(a => a.Ready)) return false;
+            if (CombatHealerJobs.Find(actor.ClassJob) != null && action.CastSeconds > 0 && model.Actions(PartyHealerRaise.Swiftcast).Any(a => a.Ready)) return false;
             raise = PartyHealerRaise.Prepare(world, transport, actor, target, model, action);
             if (raise == null) return false;
         }
@@ -2054,21 +2058,11 @@ internal sealed partial class FruPartyCombat : CombatParty100
             }
             var provokeSource = input.Action == 7533 ? ActionActorSnapshot.Capture(actor) : null;
             var provokeTarget = input.Action == 7533 ? ActionActorSnapshot.Capture(target) : null;
-            var sheet = Natives.Data.Action(action.ActionId);
-            world.Party.Act(actor, new EnemyAction(action.ActionId)
-            {
-                Cast = new() { CastSecondsOverride = action.CastSeconds == 0 && sheet?.CastSeconds == 0 ? null : action.CastSeconds, FaceTarget = false },
-                AllowCasterWalk = true,
-                CompleteSourceCastAtBarEnd = action.CastSeconds > 0 && sheet is { IsPlayerAction: true, ActionCategory: 2 or 3, CastSeconds: > 0 },
-                OnCastMoved = () =>
-                {
-                    InterruptMovingNpc(actor, model, key);
-                },
-                CanRelease = () => casting.TryGetValue(actor, out var active) && active.Key == key && current() && actor.IsAlive() &&
-                    actor.AiEnabled && !actor.ActionsLocked && target.IsAlive() != action.Resurrection && world.DamageContext == context &&
-                    (!action.Resurrection || CurrentRaise(actor, target, key)) &&
-                    (target is not SimEnemy enemy || encounter.CanApplyPartyDamage(world, actor, enemy, action.ActionId, context)),
-                PrepareExternalResponse = ctx => ctx.RegisterExternalResponse(() =>
+            IssueNpcCast(actor, target, action, ground,
+                () => InterruptMovingNpc(actor, model, key),
+                () => casting.TryGetValue(actor, out var active) && active.Key == key &&
+                    (!action.Resurrection || CurrentRaise(actor, target, key)),
+                ctx =>
                 {
                     casting.Remove(actor);
                     if (!Release(actor, target, model, key, input.Action))
@@ -2084,21 +2078,7 @@ internal sealed partial class FruPartyCombat : CombatParty100
                         world.SimEvents.Raise(new ActionReleased(ctx.Action, actor, execution, global, world.Events.Elapsed));
                     }
                     return EnemyActionResponseDisposition.Owned;
-                })
-            }, ground.HasValue ? (CastTarget)ground.Value : target);
-            if (action.CastSeconds > 0 && actor.Casting.ActionExecutionId is { } castId)
-            {
-                // A rejected or interrupted source release can leave the CN client showing
-                // the finished bar. Retire only this NPC's original execution and bar.
-                uint barAction = action.ActionId;
-                world.Events.AddUnowned(action.CastSeconds + 1.6f, () =>
-                {
-                    if (disposed || !current() || actor.Casting.ActionExecutionId != castId ||
-                        actor.Proxy is not { Exists: true, IsCasting: true } native || native.CastActionId != barAction) return;
-                    if (casting.TryGetValue(actor, out var pending) && pending.Key == key) Cancel(actor);
-                    actor.Casting.Cancel(CastCancelReason.Silent);
-                });
-            }
+                }, () => { if (casting.TryGetValue(actor, out var pending) && pending.Key == key) Cancel(actor); });
             return true;
         }
         catch (InvalidOperationException error) { Cancel(actor); Report(actor, input.Action, error.Message); return false; }
@@ -2173,11 +2153,4 @@ internal sealed partial class FruPartyCombat : CombatParty100
         foreach (var npc in casting.Keys.ToArray()) Cancel(npc);
     }
 
-    protected override void RestoreEncounterHealth()
-    {
-        // Ground fields and shield readbacks still use the encounter maximum during teardown.
-        if (playerHealth is { } saved && saved.Actor.Exists && saved.Actor.EntityId == saved.Entity &&
-            saved.Actor.MaxHealth == saved.Encounter)
-            saved.Actor.TrySetEdenPlayerMaxHealth(saved.Entity, saved.Encounter, saved.Original);
-    }
 }

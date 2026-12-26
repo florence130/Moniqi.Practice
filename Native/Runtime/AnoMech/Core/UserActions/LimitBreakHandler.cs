@@ -167,6 +167,13 @@ internal sealed class LimitBreakHandler : IUserActionHandler
         pending = null;
         var originalInput = accepted;
         accepted = null;
+        // The last meteor can die before the bar finishes. An accepted encounter
+        // cast must never be retargeted by the generic fallback in the next window.
+        if (originalInput != null && party.LimitBreakEncounter == null) return;
+        // A room guest has already forwarded this point through Acted. Only
+        // the host can confirm which original meteors the circle caught.
+        if (IsCasterDamage(actionId) && Scenarios.Dragonsong.DragonsongFight.Of(Plugin.Game.World) is
+            { RoomProjection: true, Phase: "P5" }) return;
         if (!CanUse(party, player, actionId) || cast is { } previous &&
             (!ReferenceEquals(previous.Party, party) || !ReferenceEquals(previous.Player, player)
              || previous.Action != actionId || previous.Level != party.LimitBreak.FilledBars || previous.Revision != party.LimitBreak.CastRevision)) return;

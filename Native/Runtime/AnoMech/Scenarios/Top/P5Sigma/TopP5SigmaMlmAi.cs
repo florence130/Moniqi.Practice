@@ -53,10 +53,11 @@ internal sealed class TopP5SigmaMlmAi
         return selected.direction;
     }
 
-    internal void Schedule(AiManager ai)
+    internal void Schedule(AiManager ai, bool moveParty = true)
     {
-        ai.Move(14.1f, Lineup, jitter: .1f);
         ai.Automarker(22, () => spread.Zip(Signs).ToDictionary(p => p.First, p => p.Second), owner: state);
+        if (!moveParty) return;
+        ai.Move(14.1f, Lineup, jitter: .1f);
         ai.Move(22.05f, () => Radial(rays, state.GlitchType == GlitchType.Far ? 18.2f : 11.9f, .75f),
             _ => 29.4f, jitter: .06f, arrivalTime: 29.4f, precise: true);
         ai.Move(32, () => Radial(rays, 4), jitter: .1f);

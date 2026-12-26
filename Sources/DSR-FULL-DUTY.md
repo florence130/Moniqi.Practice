@@ -29,6 +29,19 @@ Clocks used below:
 - **P2**: FFLogs' P2 phase start, which is 0.27–0.49 s after Thordan becomes targetable. The P2
   Strength scenario's "P2 log time" uses this clock (Mercy begins at 8.6).
 
+### Solo opening countdown (2026-12-25 JST)
+
+[REMOVED] The extra shield-readiness wait for an AI-controlled local seat on an interactive
+P1 start or direct Thordan checkpoint. It left damage settlement open before the timed precast
+started. Both manual and AI-controlled seats now enter the same fixed countdown immediately.
+A caster can begin a spell that finishes at or after zero. The player can still pull early by
+attacking. Keep the P2 Sacred Soil reservation and Black Mage movement for the assisted party.
+The P1.5 handoff, scripted starts and room preparation keep their existing timing.
+
+Regression coverage uses seed `105892` in `DragonsongOpeningOwnershipTests` and
+`DragonsongSoloOpeningTests.cs`. The latter runs seven NPC job models with a Samurai in D1
+and checks Thordan's HP before and after the pull against the installed CN action sheet.
+
 ## P1: Ser Adelphel and Ser Grinnaux
 
 **Entry.** The pull. Adelphel and Grinnaux are targetable from the start. Charibert is present but

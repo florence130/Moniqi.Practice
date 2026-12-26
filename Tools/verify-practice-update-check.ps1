@@ -197,22 +197,45 @@ Assert ((Inspect $false) -eq $alias) 'A mismatched feed preserves a usable cross
 [IO.File]::AppendAllText($game, 'No local match')
 Assert ((Inspect $false).Contains('文件与版本')) 'A conflicting exact-date feed is reported when no installed image matches'
 
-# Drive selection is pure. This test never accesses the simulated drive letters.
+# Folder selection is pure. This test never accesses the simulated drive letters.
 function Invoke-StorageCheck([string]$methodName, [object[]]$values) {
     for ($i=0; $i -lt $values.Length; $i++) {
         if ($null -ne $values[$i]) { $values[$i]=$values[$i].psobject.BaseObject }
     }
     $installerType.GetMethod($methodName,$static).Invoke($null,$values)
 }
-$localSample = 'C:\Users\测试 用户\AppData\Local\Moniqi\Console'
-$singleRoot = Invoke-StorageCheck 'ResolveManagedRoot' @('C:\游戏\塔塔露 1.0.5\',$localSample)
-Assert ($singleRoot -eq $localSample -and (Invoke-StorageCheck 'ResolveCachePath' @('', $singleRoot)) -eq "$localSample\Cache") 'C-only installations keep the existing per-user profile and cache'
+$privateSuffix = 'MoniqiData\' + [Environment]::UserName + '\Console'
+$singleRoot = Invoke-StorageCheck 'ResolveManagedRoot' @('C:\游戏\塔塔露 1.0.5\')
+Assert ($singleRoot -eq "C:\游戏\塔塔露 1.0.5\$privateSuffix" -and (Invoke-StorageCheck 'ResolveCachePath' @('', $singleRoot)) -eq "$singleRoot\Cache") 'A chosen folder on the system drive holds the environment and cache'
 foreach ($drive in 'D:', 'G:', 'Z:') {
-    $first = Invoke-StorageCheck 'ResolveManagedRoot' @("$drive\Apps\1.0.4\",$localSample)
-    $second = Invoke-StorageCheck 'ResolveManagedRoot' @("$drive\新版本 1.0.5\控制台",$localSample)
-    Assert ($first -eq $second -and $first.StartsWith("$drive\MoniqiData\") -and (Invoke-StorageCheck 'ResolveCachePath' @('', $first)) -eq "$first\Cache") "Desktop volume $drive wins across extraction folders"
+    $first = Invoke-StorageCheck 'ResolveManagedRoot' @("$drive\Apps\1.0.4\")
+    $second = Invoke-StorageCheck 'ResolveManagedRoot' @("$drive\新版本 1.0.5\控制台")
+    Assert ($first -eq "$drive\Apps\1.0.4\$privateSuffix" -and $second -eq "$drive\新版本 1.0.5\控制台\$privateSuffix" -and (Invoke-StorageCheck 'ResolveCachePath' @('', $second)) -eq "$second\Cache") "The selected folder determines the full private tree on $drive"
 }
-Assert ((Invoke-StorageCheck 'ResolveManagedRoot' @('C:\App','R:\Profiles\Console')) -like 'C:\MoniqiData\*\Console') 'Redirected user profile does not redirect the client cache to another volume'
+Assert ((Invoke-StorageCheck 'ResolveManagedRoot' @('C:\App\.\nested\..\')) -eq "C:\App\$privateSuffix") 'A selected parent path is canonicalized'
+$choiceData = Join-Path $work 'picker-preferences'
+$choiceParent = [IO.Directory]::CreateDirectory((Join-Path $work '个人下载目录')).FullName
+$newDesktop = Join-Path $work 'another-desktop'
+Assert ($null -eq (Invoke-StorageCheck 'ReadStorageChoice' @($choiceData)) -and
+    (Invoke-StorageCheck 'SuggestStorageFolder' @($choiceData,$newDesktop)) -eq $newDesktop -and
+    !(Test-Path $newDesktop) -and !(Test-Path $choiceData)) 'Read-only inspection and picker suggestions do not create storage'
+$choiceRoot = Invoke-StorageCheck 'ChooseStorage' @($choiceParent,$choiceData)
+Assert ($choiceRoot -eq "$choiceParent\$privateSuffix" -and (Test-Path "$choiceRoot\Cache\downloads") -and
+    (Test-Path "$choiceRoot\Cache\temp") -and !(Test-Path "$choiceRoot\PracticeClient")) 'Choosing a parent creates only private cache directories, with no profile import'
+Assert ((Invoke-StorageCheck 'ChooseStorage' @("$choiceParent\MoniqiData",$choiceData)) -eq $choiceRoot -and
+    !(Test-Path "$choiceParent\MoniqiData\MoniqiData")) 'Selecting MoniqiData directly never nests another copy'
+foreach ($badChoice in "$choiceRoot\Cache", "$work\missing-parent", 'Q:relative') {
+    $refused = $false
+    try { Invoke-StorageCheck 'ChooseStorage' @($badChoice,$choiceData) | Out-Null } catch { $refused=$true }
+    Assert ($refused -and (Invoke-StorageCheck 'ReadStorageChoice' @($choiceData)) -eq $choiceRoot) 'A rejected folder leaves the previous choice intact'
+}
+[IO.File]::WriteAllText("$choiceData\PracticeClient.location",$choiceRoot)
+Assert ((Invoke-StorageCheck 'SuggestStorageFolder' @($choiceData,$newDesktop)) -eq $choiceParent -and
+    (Invoke-StorageCheck 'ReadStorageChoice' @($choiceData)) -eq $choiceRoot -and !(Test-Path $newDesktop)) 'A moved console can suggest the previous profile and reopens the saved location without writes'
+$secondParent = [IO.Directory]::CreateDirectory((Join-Path $work '另选下载目录')).FullName
+$changedChoice = Invoke-StorageCheck 'ChooseStorage' @($secondParent,$choiceData)
+Assert ((Invoke-StorageCheck 'ReadStorageChoice' @($choiceData)) -eq $changedChoice -and (Test-Path $choiceRoot) -and
+    (Invoke-StorageCheck 'RecordedRoot' @($choiceData,'PracticeClient')) -eq $choiceRoot) 'Changing the download location preserves the old profile for later migration'
 Assert ((Invoke-StorageCheck 'ResolveCachePath' @('Y:\用户缓存', $singleRoot)) -eq 'Y:\用户缓存') 'An explicit absolute cache location wins'
 foreach ($invalidCache in 'tmp','D:relative','\relative') {
     $rejected=$false
@@ -244,24 +267,25 @@ Assert ((Test-PreviousDownload $digest) -and (Get-FileHash -LiteralPath $oldPack
 Assert (!(Test-PreviousDownload ('..\' + $digest))) 'Only an exact SHA-256 package name is accepted for resume'
 Move-Item -LiteralPath $oldPackage -Destination (Join-Path $backupCache 'downloads')
 Assert (Test-PreviousDownload $digest) 'The 1.0.4 per-user cache fallback also authorizes a verified resume'
-$privateSuffix = 'MoniqiData\' + [Environment]::UserName + '\Console'
 $firstVolume = Invoke-StorageCheck 'OpenPrivateRoot' @((Join-Path $work "盘 A\$privateSuffix"))
-$secondVolume = Invoke-StorageCheck 'OpenPrivateRoot' @((Join-Path $work "盘 B\$privateSuffix"))
+$newApp = [IO.Directory]::CreateDirectory((Join-Path $work '盘 A\新 控制台')).FullName
 Assert ((Get-Acl -LiteralPath (Split-Path -Parent $firstVolume)).AreAccessRulesProtected) 'New practice data is private to the current Windows user, administrators and system'
 $sharedRoot = [IO.Directory]::CreateDirectory((Join-Path $work "shared\$privateSuffix")).FullName
 $denied=$false
 try { Invoke-StorageCheck 'OpenPrivateRoot' @($sharedRoot) | Out-Null } catch { $denied=$true }
 Assert $denied 'A pre-existing shared tree is never adopted as a private account directory'
 $appFixture = [IO.Directory]::CreateDirectory((Join-Path $work 'restricted-volume\塔塔露')).FullName
-$fallbackRoot = Invoke-StorageCheck 'OpenPrivateRootOrFallback' @($sharedRoot, $appFixture)
-Assert ($fallbackRoot.StartsWith($appFixture + '\MoniqiData\') -and (Get-Acl -LiteralPath (Split-Path -Parent $fallbackRoot)).AreAccessRulesProtected) 'A collision at the preferred root selects a private directory beside the executable on the same drive'
+[void][IO.Directory]::CreateDirectory((Join-Path $appFixture $privateSuffix))
+$fallbackRoot = Invoke-StorageCheck 'OpenManagedRoot' @($appFixture,$localDataFixture)
+Assert ($fallbackRoot -eq (Join-Path $appFixture ('MoniqiData\' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value + '\Console')) -and (Get-Acl -LiteralPath (Split-Path -Parent $fallbackRoot)).AreAccessRulesProtected) 'A collision at the preferred root selects a private SID directory beside the executable'
 $emptyLocal = [IO.Directory]::CreateDirectory((Join-Path $work '首次使用')).FullName
-Invoke-StorageCheck 'PrepareManagedProfile' @($emptyLocal,$emptyLocal,'PracticeClient',$null)
-Assert ((Test-Path "$emptyLocal\PracticeClient") -and !(Test-Path "$emptyLocal\PracticeClient-Soil")) 'A clean single-volume user starts with only the selected channel'
+$freshApp = [IO.Directory]::CreateDirectory((Join-Path $work '首次解压')).FullName
+$freshRoot = Invoke-StorageCheck 'OpenManagedRoot' @($freshApp,$emptyLocal)
+Invoke-StorageCheck 'PrepareManagedProfile' @($emptyLocal,$freshRoot,'PracticeClient',$null)
+Assert ((Test-Path "$freshRoot\PracticeClient") -and !(Test-Path "$freshRoot\PracticeClient-Soil") -and !(Test-Path "$emptyLocal\PracticeClient")) 'A first login creates only the selected channel inside the console directory'
 $profileName='PracticeClient'
 $oldTree=Join-Path $localDataFixture $profileName
 $firstTree=Join-Path $firstVolume $profileName
-$secondTree=Join-Path $secondVolume $profileName
 $proofName='framework-' + ('A' * 64) + '.dat'
 foreach ($dir in 'pluginConfigs','moniqi-install','patches','moniqi-launcher') { [void][IO.Directory]::CreateDirectory((Join-Path $oldTree $dir)) }
 foreach ($item in 'pluginConfigs\progress.json','launcherConfigV3.json',"moniqi-install\$proofName",'moniqi-install\temporary.bak','patches\discard.bin','old.log','crash.dmp','moniqi-launcher\fixture.dll') { [IO.File]::WriteAllText((Join-Path $oldTree $item),'original') }
@@ -279,8 +303,29 @@ try {
 }
 [IO.File]::WriteAllText("$firstTree\pluginConfigs\progress.json",'latest')
 Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$firstVolume,$profileName,$null)
+$secondVolume = Invoke-StorageCheck 'OpenManagedRoot' @($newApp,$localDataFixture)
+$secondTree=Join-Path $secondVolume $profileName
+Assert ($secondVolume -eq (Join-Path $newApp $privateSuffix) -and !(Test-Path $secondTree) -and [IO.File]::ReadAllText("$localDataFixture\PracticeClient.location") -eq $firstVolume) 'A recorded drive-root profile remains a read-only source on startup, even on the same drive'
+$priorDownloads = [IO.Directory]::CreateDirectory("$firstVolume\Cache\downloads").FullName
+Assert ((Invoke-StorageCheck 'PreviousDownloads' @($localDataFixture,$secondVolume,$profileName)) -eq $priorDownloads) 'Inspection can locate the previous launcher cache before migration'
 Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,$profileName,$null)
-Assert ([IO.File]::ReadAllText("$secondTree\pluginConfigs\progress.json") -eq 'latest' -and [IO.File]::ReadAllText("$oldTree\pluginConfigs\progress.json") -eq 'original') 'Second move uses the last active profile and repeat startup never overwrites local edits'
+Assert ([IO.File]::ReadAllText("$secondTree\pluginConfigs\progress.json") -eq 'latest' -and [IO.File]::ReadAllText("$oldTree\pluginConfigs\progress.json") -eq 'original' -and [IO.File]::ReadAllText("$localDataFixture\PracticeClient.location") -eq $secondVolume) 'A same-drive folder change imports the last active profile and commits the new location'
+Assert ((Invoke-StorageCheck 'PreviousDownloads' @($localDataFixture,$secondVolume,$profileName)) -eq $priorDownloads -and !(Test-Path "$secondVolume\Cache\downloads")) 'After migration the old cache remains available for verification without being copied'
+$newDownloads = [IO.Directory]::CreateDirectory("$secondVolume\Cache\downloads").FullName
+$oldLauncherPackage = Join-Path $priorDownloads ($digest + '.package')
+$newLauncherPackage = Join-Path $newDownloads ($digest + '.package')
+[IO.File]::WriteAllText($oldLauncherPackage,'damaged')
+Invoke-StorageCheck 'KeepLauncherPackage' @($oldLauncherPackage,$newDownloads,$digest)
+Assert (!(Test-Path $newLauncherPackage) -and !(Get-ChildItem -LiteralPath $newDownloads -File)) 'A damaged launcher package leaves no committed file or partial copy in the new cache'
+Copy-Item -LiteralPath $oldZip -Destination $oldLauncherPackage -Force
+Invoke-StorageCheck 'KeepLauncherPackage' @($oldLauncherPackage,$newDownloads,$digest)
+Assert ((Get-FileHash -LiteralPath $newLauncherPackage).Hash -eq $digest -and (Get-FileHash -LiteralPath $oldLauncherPackage).Hash -eq $digest) 'The verified launcher archive survives independently in the new cache and the original is preserved'
+[IO.File]::WriteAllText($newLauncherPackage,'existing')
+Invoke-StorageCheck 'KeepLauncherPackage' @($oldLauncherPackage,$newDownloads,$digest)
+Assert ([IO.File]::ReadAllText($newLauncherPackage) -eq 'existing') 'Migration never overwrites an existing download'
+[IO.File]::WriteAllText("$secondTree\pluginConfigs\progress.json",'new edit')
+Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,$profileName,$null)
+Assert ([IO.File]::ReadAllText("$secondTree\pluginConfigs\progress.json") -eq 'new edit' -and [IO.File]::ReadAllText("$firstTree\pluginConfigs\progress.json") -eq 'latest') 'Repeat login never overwrites local changes or edits the migration source'
 $blueChannel = [Enum]::Parse($assembly.GetType('Moniqi.Desktop.PracticeChannel'),'Blue')
 foreach ($tree in $firstTree,$secondTree) {
     Invoke-StorageCheck 'SaveInstalledRelease' @($tree,$embedded)
@@ -310,9 +355,21 @@ $lockedSource=Join-Path $soilSource 'locked.json'
 $lockedStream=[IO.File]::Open($lockedSource,'Open','ReadWrite','None')
 $denied=$false
 try { Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,'PracticeClient-Soil',$null) } catch { $denied=$true } finally { $lockedStream.Dispose() }
-Assert ($denied -and !(Test-Path "$secondVolume\PracticeClient-Soil") -and !(Test-Path "$localDataFixture\PracticeClient-Soil.location") -and !(Get-ChildItem -LiteralPath $secondVolume -Filter '.profile-*') -and [IO.File]::ReadAllText($lockedSource) -eq 'keep') 'An interrupted copy leaves neither a partial profile nor a committed location'
+Assert ($denied -and !(Test-Path "$secondVolume\PracticeClient-Soil") -and !(Test-Path "$localDataFixture\PracticeClient-Soil.location") -and !(Get-ChildItem -LiteralPath $secondVolume -Filter '.ps-*') -and [IO.File]::ReadAllText($lockedSource) -eq 'keep') 'An interrupted copy leaves neither a partial profile nor a committed location'
+$deepFolder = [IO.Directory]::CreateDirectory("$soilSource\pluginConfigs\settings").FullName
+$deepFile = ('x' * (251 - "$secondVolume\PracticeClient-Soil\pluginConfigs\settings\".Length - 5)) + '.json'
+[IO.File]::WriteAllText((Join-Path $deepFolder $deepFile),'deep')
 Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,'PracticeClient-Soil',$null)
 Assert ((Test-Path "$secondVolume\PracticeClient-Soil\locked.json") -and !(Test-Path "$secondTree\locked.json")) 'Orange retries independently after a locked file is released'
+Assert ([IO.File]::ReadAllText("$secondVolume\PracticeClient-Soil\pluginConfigs\settings\$deepFile") -eq 'deep') 'Long plugin configuration paths survive migration staging'
+[void][IO.Directory]::CreateDirectory("$firstVolume\LocalWorld")
+[IO.File]::WriteAllText("$firstVolume\LocalWorld\fixture.txt",'world')
+[IO.File]::WriteAllText("$localDataFixture\LocalWorld.location",$firstVolume)
+Invoke-StorageCheck 'PrepareManagedProfile' @($localDataFixture,$secondVolume,'LocalWorld',$null)
+Assert ([IO.File]::ReadAllText("$secondVolume\LocalWorld\fixture.txt") -eq 'world' -and (Test-Path "$firstVolume\LocalWorld\fixture.txt")) 'Login-free practice migrates independently into the same console folder'
+$nestedDenied=$false
+try { Invoke-StorageCheck 'ImportManagedProfile' @($firstTree,"$firstTree\console\$privateSuffix\PracticeClient") } catch { $nestedDenied=$_.Exception.GetBaseException() -is [IO.IOException] }
+Assert ($nestedDenied -and !(Test-Path "$firstTree\console")) 'An extraction inside its old profile cannot copy that profile into itself'
 $rollbacks=[IO.Directory]::CreateDirectory((Join-Path $work 'retention')).FullName
 foreach ($prefix in 'blue-plugin','soil-plugin','blue-runtime') {
     foreach ($i in 1..4) {
@@ -382,6 +439,8 @@ $consoleUpdateAvailable = $installerType.GetMethod('ConsoleUpdateAvailable', $st
 $applyConsoleUpdate = $installerType.GetMethod('ApplyConsoleUpdateToDirectory', $instance)
 Assert (-not $consoleUpdateAvailable.Invoke($null, @($desktop.psobject.BaseObject, $parsedLiveOffer.psobject.BaseObject))) 'Current console executable matches published consoleHash'
 $targetRoot = (New-Item -ItemType Directory -Path (Join-Path $work 'self-update 控制台')).FullName
+$preservedProfile = [IO.Directory]::CreateDirectory("$targetRoot\$privateSuffix\PracticeClient\pluginConfigs").FullName
+[IO.File]::WriteAllText("$preservedProfile\settings.json",'keep')
 $child = $installerType.GetMethod('Child', $static)
 $localFeedPath = [string](Join-Path $BuildRoot 'practice-updates')
 # Exercise the path shape from EnvironmentInstaller.ForChannel, including .NET Framework's trailing separator.
@@ -398,6 +457,7 @@ foreach ($suffix in '', '\', '\\', '/') {
         (Get-FileHash -LiteralPath $_.FullName).Hash -ne (Get-FileHash -LiteralPath (Join-Path $targetRoot $_.Name)).Hash
     })
     Assert ($differences.Count -eq 0 -and (-not $consoleUpdateAvailable.Invoke($null, @($oldConsoleExe, $parsedLiveOffer.psobject.BaseObject))) -and @(Get-ChildItem -LiteralPath $targetRoot -Filter '*.old.bak').Count -eq 0) "Self-update copies the verified bundle and cleans backups with root suffix '$suffix'"
+    Assert ([IO.File]::ReadAllText("$preservedProfile\settings.json") -eq 'keep') "In-place update preserves adjacent MoniqiData with root suffix '$suffix'"
 }
 foreach ($invalidName in '..\outside.exe', '..\self-update 控制台-other\file.txt', 'sub\..\..\outside.exe', 'C:\Windows\win.ini', 'a:stream', '/etc/passwd', '\\server\share\file', '') {
     $rejected = $false

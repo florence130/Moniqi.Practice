@@ -7,6 +7,8 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using Starlit.World;
+using Starlit.Online;
+using AnoMech.Core.Combat;
 
 namespace Starlit.Practice;
 
@@ -66,15 +68,44 @@ internal sealed class Visit : IDisposable
         if (cancelled || disposed) { Leave(); return; }
         Phase = VisitPhase.Loading;
     }
+    private PartySlot? leftSlot, rightSlot;
+    private bool arrived;
+    internal SimNpc? Guest(int index) => game.World.Party.Get(index == Round.Left ?
+        PartyRole.RegenHealer : PartyRole.PhysRangedDps) as SimNpc;
+    internal static PartySlot? Slot(TableView? view, int index)
+    {
+        var member = view?.Players[index];
+        if (member is { Human: true, Avatar: null }) return null;
+        var preset = PartyPresets.Standard[index == Round.Left ? 2 : 6] with
+            { Name = member?.Name ?? Round.Names[index], Head = 0, MainHand = 0 };
+        if (member is not { Human: true })
+            return view is { Game: null } ? null : new BotSlot(preset, true);
+        var look = member.Avatar?.Look;
+        var job = look is { Valid: true } && CombatJobCatalog.Find(look.Job) != null ? look.Job : preset.ClassJob;
+        var outfit = new NetworkSeat(member.Name, job) { Appearance = look }.Dress(preset);
+        return new PuppetSlot(outfit with { MainHand = 0, OffHand = 0 });
+    }
+    internal void SyncGuests(TableView? view, Action beforeChange)
+    {
+        if (Phase is not (VisitPhase.Idle or VisitPhase.Entering or VisitPhase.Loading or VisitPhase.Present)) return;
+        var left = Slot(view, Round.Left);
+        var right = Slot(view, Round.Right);
+        if (left == leftSlot && right == rightSlot) return;
+        leftSlot = left;
+        rightSlot = right;
+        if (Phase != VisitPhase.Present || !Owns) return;
+        beforeChange();
+        SpawnGuests();
+    }
     private void SpawnGuests()
     {
         try
         {
             var world = game.World;
-            world.Reseed(seed);
+            if (!arrived) world.Reseed(seed);
             var slots = new PartySlot?[8];
-            slots[(int)PartyRole.RegenHealer] = new BotSlot(PartyPresets.Standard[2] with { Name = spec.Left.Name, Head = 0, MainHand = 0 }, true);
-            slots[(int)PartyRole.PhysRangedDps] = new BotSlot(PartyPresets.Standard[6] with { Name = spec.Right.Name, Head = 0, MainHand = 0 }, true);
+            slots[(int)PartyRole.RegenHealer] = leftSlot;
+            slots[(int)PartyRole.PhysRangedDps] = rightSlot;
             world.SeatParty(slots);
             Phase = VisitPhase.Spawning;
         }
@@ -111,18 +142,28 @@ internal sealed class Visit : IDisposable
             Natives.Zone.InitializeArenaView(spec.Origin);
             Phase=VisitPhase.Present;
         }
-        var party = game.World.Party;
-        if (party.Get(PartyRole.RegenHealer) is not SimPartyNpc { PacketSpawnFailed: false, IsActive: true } left ||
-            party.Get(PartyRole.PhysRangedDps) is not SimPartyNpc { PacketSpawnFailed: false, IsActive: true } right)
+        var left = Guest(Round.Left);
+        var right = Guest(Round.Right);
+        static bool Missing(PartySlot? slot, SimNpc? actor) => slot != null &&
+            (actor is not { PacketSpawnFailed: false, IsActive: true } || !actor.PacketSpawnPending && actor.LostRoomActor);
+        if (Missing(leftSlot, left) || Missing(rightSlot, right))
         { Message = "牌友未能入场。"; Leave(); return; }
-        if (Phase != VisitPhase.Spawning || left.PacketSpawnPending || right.PacketSpawnPending) return;
-        left.AiEnabled = right.AiEnabled = false;
-        left.SetPosition(new Placement(spec.Left.Position, spec.Left.Yaw));
-        right.SetPosition(new Placement(spec.Right.Position, spec.Right.Yaw));
-        left.SetTargetable(false);
-        right.SetTargetable(false);
-        LeftId = left.EntityId; RightId = right.EntityId;
+        if (Phase != VisitPhase.Spawning || left?.PacketSpawnPending == true || right?.PacketSpawnPending == true) return;
+        static uint Place(SimNpc? actor, Seat seat)
+        {
+            if (actor == null) return 0;
+            if (actor is SimPartyNpc bot) bot.AiEnabled = false;
+            actor.GuardRoomSlot = true;
+            actor.SetPosition(new Placement(seat.Position, seat.Yaw));
+            actor.SetTargetable(false);
+            return actor.EntityId;
+        }
+        LeftId = Place(left, spec.Left);
+        RightId = Place(right, spec.Right);
+        if (arrived) { Phase = VisitPhase.Present; return; }
+        arrived = true;
         Natives.BattleCharas.LocalPlayer.SetPos(spec.Origin + spec.Arrival, spec.Player.Yaw);
+        Natives.Zone.SetWeather(2, 0);
         stable = 0;
         Phase = VisitPhase.Settling;
     }

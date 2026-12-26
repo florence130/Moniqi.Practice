@@ -23,6 +23,7 @@ namespace AnoMech.Core.SimObjects;
 // SimParty.Empty sentinel doesn't accidentally register one at static init.
 public sealed partial class SimParty : ISimObject
 {
+    internal Combat.CombatAutoStop AutoStop { get; } = new();
     public static readonly SimParty Empty = new();
 
     private readonly SimCharacter?[] slots = new SimCharacter?[8];
@@ -219,6 +220,13 @@ public sealed partial class SimParty : ISimObject
 
     public SimCharacter? Get(PartyRole role) => Get((int)role);
 
+    internal bool ContainsActor(SimCharacter actor)
+    {
+        foreach (var slot in slots)
+            if (ReferenceEquals(slot, actor)) return true;
+        return false;
+    }
+
     // The role of the slot currently holding the SimPlayer — set by SetSlot
     // when it receives one. Falls back to MainTank if no SimPlayer has been
     // placed (no scenario hits this today).
@@ -245,10 +253,17 @@ public sealed partial class SimParty : ISimObject
 
     // What each seat was last spawned from, so Apply respawns only the seats that changed.
     private readonly PartySlot?[] seated = new PartySlot?[8];
+    private readonly int[] seatedModels = new int[8];
+    private readonly byte?[] seatedLevelCaps = new byte?[8];
+    private readonly ushort?[] savedVoices = new ushort?[8];
+    private readonly Placement[] entryPlacements = new Placement[8];
+    internal bool MutedBot(SimCharacter? speaker)
+        => Plugin.Config?.MuteAiVoices == true && speaker is ISimPartyMember member &&
+            Get(member.Role) == speaker && PartyCreator.IsBot(seated[(int)member.Role]);
     private SimPlayer? player;
 
     // A kept bot goes back to its spawn-ring spot; puppets stay where their owners stand.
-    internal void Apply(IReadOnlyList<PartySlot?> roster, SimWorld world)
+    internal void Apply(IReadOnlyList<PartySlot?> roster, SimWorld world, bool adopting = false, Vector3? roomEntrance = null)
     {
         this.world = world;
         var ring = world.Stream("party-spawn");
@@ -257,9 +272,21 @@ public sealed partial class SimParty : ISimObject
             var role = (PartyRole)i;
             var slot = roster[i];
             var placement = PartyCreator.RingPlacement(role, slot, ring);
-            if (Equals(slot, seated[i]) && slots[i] is { IsActive: true } kept)
+            // Draw the same ring samples for the AI, but show a remote player at
+            // the actual entrance even before their first pose reaches this client.
+            var enteringPlayer = roomEntrance.HasValue && slot is (BotSlot or PuppetSlot) && !PartyCreator.IsBot(slot);
+            if (enteringPlayer && roomEntrance is { } spawn)
+                placement = new(spawn, MathF.Atan2(-spawn.X, -spawn.Z));
+            entryPlacements[i] = placement;
+            var model = adopting && Equals(slot, seated[i]) && slots[i] is { IsActive: true }
+                ? seatedModels[i] : PartyCreator.IsBot(slot) ? Plugin.Config?.AiModel ?? 0 : 0;
+            if (Equals(slot, seated[i]) && model == seatedModels[i] &&
+                (slot is PlayerSlot || seatedLevelCaps[i] == ActionLevelCap) && slots[i] is { IsActive: true } kept)
             {
-                if (slot is BotSlot) kept.SetPosition(placement);
+                // A LAN player can opt into AI without changing actors. Adopting
+                // that actor must preserve the position reported during staging.
+                if (enteringPlayer || slot is BotSlot bot && !(adopting && bot.PreserveAppearance && kept is SimNpc { GuardRoomSlot: true }))
+                    kept.SetPosition(placement);
                 continue;
             }
             // The player only changes seats.
@@ -268,6 +295,9 @@ public sealed partial class SimParty : ISimObject
             else slots[i]?.Despawn();
             slots[i] = null;
             seated[i] = slot;
+            seatedModels[i] = model;
+            seatedLevelCaps[i] = ActionLevelCap;
+            savedVoices[i] = null;
             if (slot is PlayerSlot)
             {
                 player ??= new SimPlayer(world.Coordinates, world.Obstacles);
@@ -417,12 +447,17 @@ public sealed partial class SimParty : ISimObject
         for (int i = 0; i < slots.Length; i++)
         {
             if (slots[i] is null) continue;
+            if (RecoverableSeat(i) && slots[i] is SimNpc { LostRoomActor: true }) continue;
             slots[i]!.Tick(deltaSeconds);
+            var mute = Plugin.Config?.MuteAiVoices == true;
+            if ((mute || savedVoices[i].HasValue) && PartyCreator.IsBot(seated[i]) &&
+                slots[i]!.Proxy is { Exists: true, Slot: >= 0 } proxy)
+                Natives.BattleCharas.UpdateDoppelVoice(proxy.Slot, proxy.EntityId, mute, ref savedVoices[i]);
             if (actionHandlers.TryGetValue(slots[i]!, out var active)) active.CheckCastMovement();
             // Reap a slot only if its member is fully gone (handle released).
             // A KO'd doppel keeps IsActive == true, so this is a safety net,
             // not the normal-path death behaviour.
-            if (!slots[i]!.IsActive)
+            if (!slots[i]!.IsActive && !RecoverableSeat(i))
             {
                 slots[i]!.Despawn();
                 slots[i] = null;
@@ -517,6 +552,9 @@ public sealed partial class SimParty : ISimObject
         // the old clock.
         foreach (var handler in actionHandlers.Values) handler.CancelCast(CastCancelReason.Silent);
         actionHandlers.Clear();
+        AutoStop.Clear();
+        seatPull = Guid.Empty;
+        Array.Clear(seatRecovery);
         foreach (var member in AllMembers()) member.ClearRunState();
         confusedChases.Clear();
     }
@@ -532,6 +570,7 @@ public sealed partial class SimParty : ISimObject
             slots[i]?.Despawn();
             slots[i] = null;
             seated[i] = null;
+            savedVoices[i] = null;
         }
         player = null;
         confusedChases.Clear();

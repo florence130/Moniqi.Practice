@@ -13,7 +13,7 @@ public static class UmadConstants
 {
     public static class BNpcBaseId
     {
-        public const uint KefkaHelper = 9020;  // generic invisible helper (also used as a Chaos helper in P3)
+        public const uint KefkaHelper = 9020;
         public const uint Kefka       = 18475; // "Kefka Says" boss (P4); distinct row from GodKefka (19506) and KefkaP3 (19504)
         public const uint KefkaCloneP3 = 19451; // the eight Limit Cut clones; cf. KefkaClone 19513
         public const uint KefkaP3     = 19504; // visible boss
@@ -53,6 +53,7 @@ public static class UmadConstants
     {
         public const uint Exdeath     = 6052;
         public const uint NeoExdeath  = 6055;
+        public const uint KefkaHelper = 9020;
         public const uint Kefka       = 7131;
         public const uint GravenImage = 7132;
         public const uint Chaos       = 7691;
@@ -61,6 +62,9 @@ public static class UmadConstants
 
     public static class EObjId
     {
+        public const uint GravityPuddle = 2015266;
+        public const uint TrineRight    = 2015154; // 0x1EBFB2
+        public const uint TrineLeft     = 2015155; // 0x1EBFB3
         public const uint GravenStatue       = 2015156;
         // The earlier P1 statues, still standing through Tele-trouncing.
         public const uint EarlierStatueA     = 2015163;
@@ -70,6 +74,8 @@ public static class UmadConstants
         public const uint GazeStatueNormal   = 2015166; // NE, IndolentWill
         public const uint GazeStatueInverted = 2015167; // NW, AveMaria
         public const uint TelePortent        = 2015267;
+        public const uint FireCrystal        = 2015290;
+        public const uint WaterCrystal       = 2015291;
         public const uint WindCrystal        = 2015292;
         public const uint EarthCore          = 2015293;
         public const uint CelestriadFireTower      = 2015294;
@@ -130,6 +136,22 @@ public static class UmadConstants
 
     public static class ActionId
     {
+        public const uint BlizzardIIIBlowoutCast = 0xBA95U;
+        public const uint GravityBullet = 0xBAACU;
+        public const uint HeavyGravity = 0xBAAFU;
+        public const uint RockBullet = 0xBAB0U;
+        public const uint GravityWave = 0xBAB1U;
+        public const uint CrushingAura = 0xBAB2U;
+
+        public const uint DoubleTroubleTrapCast = 0xBAA6U;
+        public const uint WaveCannonLaser = 0xBAA8U;
+        public const uint WaveBullet = 0xBAA9U;
+        public const uint TowerExplosion = 0xBAAAU;
+        public const uint TowerBigBang = 0xBAABU;
+        public const uint Overdrive = 0xC24BU;
+        public const uint ViciousDestruction1 = 0xC403U;
+        public const uint ViciousDestruction2 = 0xC4E1U;
+
         public const uint RingOfFire                   = 0x8E34U;
         public const uint MysteryMagic                 = 0xBA94U; // single-target, cast 5.0s
         public const uint BlizzardIIIBlowout_Cast      = 0xBA95U; // single-target, cast 5.0s
@@ -152,7 +174,8 @@ public static class UmadConstants
         public const uint TeleTrouncingArrowSpawn      = 0xBABAU; // circle r=2, instant; 0-damage tell
         public const uint LightOfJudgment_Enrage       = 0xBABBU; // circle r=100, cast 5.0s; BossMod LightOfJudgmentP1Enrage (BossP1->self): the lethal fail raidwide (P1 Tele-trouncing arrow soaks), also cast by P4 Kefka
         public const uint Forsaken                     = 0xBABCU; // circle r=100, cast 7.0s
-        public const uint LightOfJudgment              = 0xBABDU; // circle r=100, cast 5.0s
+        public const uint LightOfJudgment              = 0xBABDU; // circle r=100, cast 5.0s (P2 GodKefka)
+        public const uint LightOfJudgmentP1            = 0xC622U; // circle r=100, cast 4.7s (P1 Kefka)
         public const uint ThePathOfLight               = 0xBABEU; // circle r=4, instant
         public const uint TheRiverOfLight              = 0xBABFU; // circle r=100, instant
         public const uint Spelldriver                  = 0xBAC0U; // circle r=5, instant
@@ -180,7 +203,14 @@ public static class UmadConstants
         public const uint StompAMole_Cast              = 0xBAEFU; // single-target, cast 5.0s (cf. StompAMole 0xBAF0)
         public const uint StompAMole                   = 0xBAF0U; // circle r=5, cast 1.5s
         public const uint UnmitigatedImpact            = 0xBAF1U; // circle r=100, instant; StompAMole (0xBAF0) failure resolution
+        public const uint BowelsOfAgony                = 0xBAF2U; // raidwide, cast 5.0s
+        public const uint ChaoticBlaze                 = 0xBAF3U; // point-blank circle on Entropy holder, instant
+        public const uint BlazeCrystal                 = 0xBAF4U; // fire crystal donut on 2 closest, instant
+        public const uint TsunamiCrystal               = 0xBAF5U; // water crystal circle on 2 closest, instant
+        public const uint ChaoticTsunami               = 0xBAF6U; // donut on DynamicFluid holder, instant
+        public const uint StrayGusts                   = 0xBAF7U; // single-target, instant
         public const uint Cyclone                      = 0xBAF8U; // circle r=6, instant
+        public const uint StrayEarth                   = 0xBAF9U; // single-target, instant
         public const uint Earthquake_Cleanse           = 0xBAFAU; // circle r=100, instant (cf. Earthquake 0xC571)
         public const uint BlackHole                    = 0xBAFBU; // single-target, cast 3.0s
         public const uint Nothingness                  = 0xBAFCU; // rect 125x6 (len x width), instant
@@ -198,6 +228,7 @@ public static class UmadConstants
         public const uint BlizzardIII                  = 0xBB0DU; // circle r=6, cast 3.0s
         public const uint BlizzardIII_Cast             = 0xBB0FU; // single-target, cast 3.0s (cf. BlizzardIII 0xBB0D)
         public const uint BlizzardIII_Raidwide         = 0xBB11U; // circle r=100, cast 4.0s
+        public const uint ThunderIII_Large             = 0xBB12U; // Exdeath large point-blank AoE, cast 7.0s
         public const uint VacuumWave                   = 0xBB13U;
         public const uint GrandCross                   = 0xBB14U; // circle r=100, cast 9.0s
         public const uint DeathBomb                    = 0xBB15U; // single-target, instant
@@ -216,11 +247,19 @@ public static class UmadConstants
         public const uint StrayFlames_Donut            = 0xBB23U; // donut inner r=6, cast 5.0s
         public const uint StraySpray_Donut             = 0xBB24U; // donut inner r=6, cast 5.0s
         public const uint StraySpray_Chariot           = 0xBB25U; // circle r=6, cast 5.0s
+        public const uint ForsakenP5Cast               = 0xBB35U; // P5 Forsaken intro cast 9.7s
+        public const uint ForsakenP5Pulse              = 0xBB36U; // P5 Forsaken wave 2-4 raidwide
+        public const uint ForsakenGround               = 0xBB37U; // P5 Forsaken ground trap AoE (leaves permanent hazard)
+        public const uint ForsakenQuadrant             = 0xBB38U; // P5 Forsaken large quadrant AoE
+        public const uint ForsakenBonds                = 0xBB39U; // P5 Forsaken 8-man stack
+        public const uint ForsakenNullEnrage           = 0xBB3AU; // P5 Forsaken Null 25.7s hard enrage
         public const uint ChaosEnd1                    = 0xBB3BU; // P5 body cast (Chaos End), launches the first exaflare set
         public const uint ExaflareOmen                 = 0xBB3CU; // P5 exaflare line telegraph (omen only, no damage)
         public const uint ExaflareHit                  = 0xBB3DU; // P5 exaflare explosion, circle r~6; snapshot resolves on this
         public const uint ChaosEnd2                    = 0xBB3EU; // P5 second body cast
         public const uint ExaflareSpread               = 0xBB3FU; // P5 final spread, circle r~5
+        public const uint ChainUltimaCast              = 0xBB40U; // P5 Chain Ultima windup, self-target, cast 3.7s
+        public const uint ChainUltimaHit               = 0xBB41U; // P5 Chain Ultima 4x rapid raidwide, circle r=100
         public const uint Celestriad                   = 0xBB42U; // targets only Kefka, no damage
         public const uint CelestriadFireIII            = 0xBB43U;
         public const uint CelestriadBlizzardIII        = 0xBB44U;
@@ -234,18 +273,35 @@ public static class UmadConstants
         public const uint FloodTelegraph               = 0xC183U; // P5 Flood line telegraph, rect 40x10, 1.5s cast, Omen=464
         public const uint FloodAOE                     = 0xC269U; // P5 Flood line resolve, rect 40x10, instant
         public const uint ChaoticFlood                 = 0xBB4FU; // P5 Flood stack call, circle r=6, centered on caster, instant
+        public const uint MaddeningOrchestraCast       = 0xBB50U; // P5 Maddening Orchestra windup, cast 4.7s
+        public const uint MaddeningOrchestraWave2      = 0xBB51U; // P5 Maddening Orchestra wave 2 windup, instant
+        public const uint OrchestraFlare               = 0xBB52U; // P5 Maddening Orchestra wave 1 tankbusters
+        public const uint ChaoticFlare                 = 0xBB53U; // P5 Maddening Orchestra wave 2 tank 2-man stack
+        public const uint OrchestraHoly                = 0xBB54U; // P5 Maddening Orchestra non-tank spread AoE (3 per wave)
+        public const uint FlareSpread                  = 0xBB55U; // P5 Maddening Orchestra wave 3 wall-tank proximity flare
+        public const uint ChaoticHoly                  = 0xBB56U; // P5 Maddening Orchestra wave 3 solo tankbuster
         public const uint BlackSpark                   = 0xBCCDU; // single-target, instant
         public const uint GravenImage                  = 0xBCF2U;
         public const uint WhiteHole                    = 0xBD66U; // circle r=80, cast 5.0s
         public const uint UltimaUpsurge                = 0xC24AU; // circle r=100, cast 5.0s
         public const uint UltimateEmbrace              = 0xC24CU; // circle r=5, cast 5.0s
+        public const uint WingsOfDestructionWest       = 0xBACDU; // half-room cleave, cast 4.0s
+        public const uint WingsOfDestructionEast       = 0xBACEU; // half-room cleave, cast 4.0s
+        public const uint WingsOfDestructionDoubleHit  = 0xBACFU; // closest + farthest hit, instant
+        public const uint TrineCast                    = 0xBADFU; // cast 3.0s
+        public const uint TrineResolve                 = 0xBAE0U; // vertex circle, instant
+        public const uint WingsOfDestructionDoubleCast = 0xC487U; // cast 4.0s
+        public const uint HeartlessArchangelStorm      = 0xC3F7U; // transition raidwide, cast 3.0s
         public const uint CatastrophicChoiceEarth      = 0xC24EU;
         public const uint CatastrophicChoiceAero       = 0xC24FU;
         public const uint AutoAttack2                  = 0xC250U; // single-target, instant
         public const uint AutoAttack1                    = 0xC252U; // single-target, instant
+        public const uint KefkaP3Enter                 = 0xBAE2U; // P3 intro cast 3.7s
+        public const uint KefkaTransform               = 0xC2D6U; // P3 Kefka transform cast 3.6s
         public const uint KefkaSays                    = 0xC2DCU; // single-target, cast 5.0s
         public const uint DecisiveBattle_Chaos         = 0xC2E2U;
         public const uint DecisiveBattle_Exdeath       = 0xC2E3U;
+        public const uint ExdeathEnrageMeteor          = 0xC61EU; // P3 Exdeath enrage Meteor, cast 10.0s
         public const uint Aetherlink_Chaos                   = 0xC2E4U; // single-target, instant
         public const uint Aetherlink_Exdeath              = 0xC2E5U; // single-target, instant
         public const uint FloodOfNaught_WhiteTrue      = 0xC392U; // single-target, cast 5.0s
@@ -263,6 +319,10 @@ public static class UmadConstants
         public const uint Earthquake                   = 0xC571U; // single-target, cast 5.0s
         public const uint Earthquake_Visual              = 0xC572U; // circle r=100, cast 5.0s
         public const uint ThrummingThunderIII_Cast     = 0xC5DEU; // single-target, cast 5.0s; P3 cast variant, base = 0xBA9F
+        public const uint MagicStrikeCast              = 0xC652U; // P5 role-stack wave windup, self-target
+        public const uint MagicStrikeTank              = 0xC653U; // P5 Tank 2-man role stack
+        public const uint MagicStrikeHealer            = 0xC654U; // P5 Healer 2-man role stack
+        public const uint MagicStrikeDps               = 0xC655U; // P5 DPS 4-man role stack
     }
 
     public static class StatusId
@@ -273,14 +333,20 @@ public static class UmadConstants
         public const ushort Confused                  = (ushort)0x503;
         public const ushort BeyondDeath               = (ushort)0x566;
         public const ushort ManaCharge                = (ushort)0x5CA;
+        public const ushort ChaoticBlaze              = (ushort)0x640;
+        public const ushort ChaoticTsunami            = (ushort)0x641;
         public const ushort Headwind                  = (ushort)0x642;
         public const ushort Tailwind                  = (ushort)0x643;
         public const ushort BlizzardCharged           = (ushort)0x5CC;
         public const ushort ThunderCharged            = (ushort)0x5CD;
+        public const ushort Petrification = 610; // CN hard-control row. The exact White Hole variant is unconfirmed.
         public const ushort Accretion                 = (ushort)0x644;
         public const ushort KefkaLiesVfx              = (ushort)0x808;
+        public const ushort OrchestraFlareStatus      = 0x14E6;
+        public const ushort OrchestraHolyStatus       = 0x14E7;
         // Kefka's P3 aura: param 0x1FF after Trance, 0x22B after Ring of Fire.
         public const ushort KefkaTrance               = (ushort)0x8E1;
+        public const ushort DownForTheCount           = (ushort)0x306;
         public const ushort Bind                      = (ushort)0x9D6;
         public const ushort Max                       = (ushort)0x9E8;
         public const ushort FireResistanceDownII      = (ushort)0xB56;
@@ -293,6 +359,8 @@ public static class UmadConstants
         public const ushort ThirdInLine               = (ushort)0xBBE;
         public const ushort EarthResistanceDownII     = (ushort)0xD2C;
         public const ushort DeepFreeze                = (ushort)0xD98;
+        public const ushort DirectionalDisregard      = (ushort)0xEE0;
+        public const ushort ForsakenTrapStatus        = (ushort)0x1418;
         public const ushort EpicHero                  = (ushort)0x1060; // Chaos side
         public const ushort EpicVillain               = (ushort)0x1061; // Chaos
         public const ushort FatedHero                 = (ushort)0x1062; // Exdeath side
@@ -349,6 +417,8 @@ public static class UmadConstants
 
     public static class LockonId
     {
+        public const uint TankBuster = 218;
+        public const uint SharedTankBuster = 259; // 0x0103 终末双腕分摊死刑点名
         public const uint FireSpread      = 127;
         public const uint FireStack       = 128;
         public const uint Stack           = 161;

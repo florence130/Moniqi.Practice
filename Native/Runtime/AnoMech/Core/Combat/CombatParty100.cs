@@ -19,9 +19,10 @@ internal partial class CombatParty100 : IDisposable
     private readonly CombatLevel100Effects effects;
     protected float lastUpdate;
     protected readonly SimWorld world;
+    protected IDutyNumbers? CombatNumbers => arena.ObservedNumbers ?? world.Numbers;
     protected readonly Func<bool> current;
     private readonly EmbeddedJobEngine engine = Plugin.PracticeEngines?.Take() ?? new();
-    private readonly CombatJobNativeData data = CombatJobSync.Level100Item735V1.Rules(CombatJobNativeData.LoadEmbedded());
+    private readonly CombatJobNativeData data;
     protected readonly OwnedWorldCombatTransport transport;
     protected readonly Dictionary<SimCharacter, CombatJobModelBridge> models = [];
     private readonly Func<SimCharacter, uint, EnemyDamageAbsorption?>? previousAbsorption;
@@ -40,23 +41,41 @@ internal partial class CombatParty100 : IDisposable
     protected bool disposed;
     private SimPlayer? steeredPlayer;
 
+    internal Func<uint, SimPlayer, SimCharacter, float, bool>? RequestPlayerInput { get; set; }
+    internal Func<uint, SimPlayer, Vector3, float, bool>? RequestPlayerField { get; set; }
+    internal Func<bool> PlayerDelegated { set => transport.PlayerDelegated = value; }
+    protected (IBattleCharaProxy Actor, uint Entity, uint Original, uint Encounter)? playerHealth;
+    internal Func<uint, double?>? ReadPlayerGcdRemaining { get; set; }
+
+    protected void TrySyncPlayerEncounterHealth(IBattleCharaProxy actor)
+    {
+        if (playerHealth != null || actor.Health == 0 || PlayerGear?.Hp is not { } hp || hp == actor.MaxHealth) return;
+        var original = actor.MaxHealth;
+        if (actor.TrySetEdenPlayerMaxHealth(actor.EntityId, original, hp))
+            playerHealth = (actor, actor.EntityId, original, hp);
+    }
+
     internal CombatGear100.Stats? PlayerGear { get; }
     internal CombatNumericProfile? PlayerNumeric { get; }
 
     internal CombatParty100(SimWorld world, ICombatEncounter100 arena, Func<bool> current,
-        string receiptVersion = CombatGear100.Version)
+        string? receiptVersion = null)
     {
         this.arena = arena;
         this.world = world;
         this.current = current;
-        transport = new(world, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread, () => !disposed && current()) { JobSync = CombatJobSync.Level100Item735V1, ObserveRegisteredSummonerPet = true };
+        var gear = arena.GearContract;
+        if (!gear.IsLevel100()) throw new InvalidOperationException("Missing level 100 party equipment.");
+        data = gear.Rules(CombatJobNativeData.LoadEmbedded());
+        receiptVersion ??= gear == CombatJobSync.Level100Raid790V1 ? CombatGear100.RaidVersion : CombatGear100.Version;
+        transport = new(world, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread, () => !disposed && current()) { JobSync = gear, ObserveRegisteredSummonerPet = true };
         effects = new(world, transport, _ => arena.DamageTargets, Report, result => ObserveSettlement?.Invoke(result));
         transport.DamageAdmissionPolicy = (source, target, action, _) =>
             new(target is SimEnemy enemy && arena.CanApplyPartyDamage(world, source, enemy, action, world.DamageContext)
                 ? CombatDamageAdmissionState.Allowed : CombatDamageAdmissionState.Denied,
                 "Source, target and damage context", receiptVersion, world.DamageContext)
             {
-                DamageDivisor = target is SimEnemy hostile ? world.Numbers?.PartyDamageDivisor(source, hostile, action) ?? 1u : 1u
+                DamageDivisor = target is SimEnemy hostile ? CombatNumbers?.PartyDamageDivisor(source, hostile, action) ?? 1u : 1u
             };
         world.EnemyDamageConfirmed += ReceiveEnemyDamage;
         transport.ShieldBroken += ReceiveShieldBreak;
@@ -66,7 +85,7 @@ internal partial class CombatParty100 : IDisposable
         lastUpdate = world.Events.Elapsed;
         if (world.Party.Player is { Proxy: { Exists: true, Level: 100 } actor } player)
         {
-            PlayerGear = CombatGear100.Find(actor.ClassJob, actor.Level);
+            PlayerGear = CombatGear100.Find(actor.ClassJob, actor.Level, gear);
             if (PlayerGear != null)
             {
                 steeredPlayer = player;
@@ -84,7 +103,18 @@ internal partial class CombatParty100 : IDisposable
     protected virtual void OnModelCreated(SimCharacter actor, CombatJobModelBridge model) { }
     protected virtual void OnSettlement(SimCharacter actor, bool healer, CombatResolutionResult result) { }
     protected virtual void OnLethalDamagePrevented() { }
-    protected virtual string ContextName => "Lv100/i735";
+
+    protected void CreditEmergencyHealing(SimCharacter actor, bool healer, CombatResolutionResult result)
+    {
+        if (arena.LocalSeatOnly || !healer || result.State != "applied" ||
+            result.FormulaRevision != CombatHealingSettlement.Revision ||
+            result.NativeEmitterEntityId != actor.EntityId || result.SourceEntityId != actor.EntityId ||
+            result.HealthBefore == 0 || result.HealthAfter <= result.HealthBefore) return;
+        if (world.Party.ActiveMembers().FirstOrDefault(target => target.EntityId == result.TargetEntityId) is { PracticeProtected: false } healed &&
+            result.HealthBefore * 10UL <= healed.MaxHealth && Natives.Data.Action(result.ActionId) is { } healAction)
+            world.Party.LimitBreak.CreditEdenActiveGain(singleTargetHeal: healAction.CastType == CastType.SingleTarget);
+    }
+    protected virtual string ContextName => transport.JobSync == CombatJobSync.Level100Raid790V1 ? "Lv100/i790+795" : "Lv100/i735";
 
     internal CombatJobActionMetadata? Metadata(SimCharacter npc, uint action)
     {
@@ -92,33 +122,55 @@ internal partial class CombatParty100 : IDisposable
         return PlayerTargeting.WithWeaponRange(row, npc.Proxy?.ClassJob ?? 0, transport.JobSync);
     }
 
-    internal CombatJobModelBridge? Model(SimCharacter npc)
+    // Called every framework tick. Inspect the existing local seat without creating
+    // a job or constructing its diagnostic JSON snapshot.
+    internal bool RoomSeatReady(SimPlayer player) => !disposed && current() && arena.LocalSeatOnly &&
+        transport.Ready && ReferenceEquals(world.Party.Player, player) &&
+        models.TryGetValue(player, out var model) && !model.Faulted;
+
+    internal void RestorePeerAbsorption()
+    {
+        if (!disposed && current() && arena.LocalSeatOnly && transport.Ready && world.PrepareEnemyDamageAbsorption == null)
+            world.PrepareEnemyDamageAbsorption = transport.PrepareEncounterShieldAbsorption;
+    }
+
+    internal void PrepareNextNpc()
+    {
+        if (!arena.LocalSeatOnly && !disposed && current()) transport.PrepareNextNpc(PrepareNpcModel);
+    }
+
+    private CombatJobModelBridge? PrepareNpcModel(SimPartyNpc bot) => Model(bot, prepareNpc: true);
+    internal CombatJobModelBridge? Model(SimCharacter npc) => Model(npc, prepareNpc: false);
+
+    private CombatJobModelBridge? Model(SimCharacter npc, bool prepareNpc)
     {
         if (arena.LocalSeatOnly && !ReferenceEquals(npc, world.Party.Player) ||
             Plugin.Multiplayer?.RemoteCombatSeat(npc) == true) return null;
-        if (models.TryGetValue(npc, out var previous)) return previous;
+        if (models.TryGetValue(npc, out var previous)) return prepareNpc ? null : previous;
         if (npc is not ISimPartyMember member || npc.Proxy is not { Exists: true } proxy || !transport.TryBind(npc, out var source)) return null;
         var playerSeat = npc is SimPlayer or SimNetworkPuppet ||
             npc is SimPartyNpc roomSeat && Plugin.Multiplayer?.IsPlayerRoomSeat(roomSeat) == true;
         if (playerSeat ? proxy.Level != 100 : !AllowsNpc(npc)) return null;
         if (CombatJobCatalog.Find(proxy.ClassJob) is not { } definition) return null;
-        var synced = CombatSyncedJob.Preset100(definition, playerSeat);
-        var job = synced.Job;
+        if (prepareNpc && playerSeat) return null;
         var sessionId = $"combat100-{source!.InstanceId:N}";
         var dispatch = Plugin.Multiplayer?.SeatDispatch(engine, npc, sessionId) ?? engine.Dispatch;
-        var model = synced.Create(dispatch, transport, id => Metadata(npc, id), result =>
+        var model = !prepareNpc && npc is SimPartyNpc seat
+            ? transport.TakePreparedNpc(seat, source, null) : null;
+        model ??= CombatSyncedJob.Preset100(definition, playerSeat, transport.JobSync).Create(dispatch, transport, id => Metadata(npc, id), result =>
         {
-            OnSettlement(npc, job.Role == "healer", result);
+            OnSettlement(npc, definition.Role == "healer", result);
             ObserveSettlement?.Invoke(result);
             if (result.State is "partial" or "rejected") Report(npc, result.ActionId, result.Reason);
         }, sessionId, source, data, npc is SimPlayer, channel => world.Stream($"{CombatLevel100Effects.LegacyLevel100Seed}.{member.Role}.{channel}"),
-            () => engine.SessionRevision(sessionId));
+            () => engine.SessionRevision(sessionId), prepareNpc: prepareNpc);
+        if (prepareNpc) return model;
         Plugin.Multiplayer?.BindSeatChoices(npc, model);
         models.Add(npc, model);
         if (npc is SimNetworkPuppet) lastModelUpdate[model] = world.Events.Elapsed;
         try
         {
-            if (job.Key == "DRK") model.FieldEnemies = () => arena.DamageTargets
+            if (definition.Key == "DRK") model.FieldEnemies = () => arena.DamageTargets
                 .Select(enemy => transport.TryBind(enemy, out var token) ? token : null).OfType<CombatActorToken>();
             model.InputContextCurrent = key => inputWindows.TryGetValue(key, out var context) && context == world.DamageContext;
             model.SetFriendlyParty(world.Party.AllMembers().Select(member => transport.TryBind(member, out var token) ? token : null)
@@ -267,16 +319,63 @@ internal partial class CombatParty100 : IDisposable
             int ticks = due - nextRecovery[index];
             if (ticks <= 0) continue;
             nextRecovery[index] = due;
-            if (member.Proxy is not { Exists: true } proxy || !CombatGear100.TryStats(proxy.ClassJob, out _) ||
+            if (member.Proxy is not { Exists: true } proxy || !CombatGear100.TryStats(proxy.ClassJob, out _, transport.JobSync) ||
                 !member.IsAlive() || member.Health >= member.MaxHealth) continue;
             var amount = (uint)Math.Min((ulong)ticks * (member.MaxHealth / 100), member.MaxHealth - member.Health);
             if (amount > 0) member.ApplyHealing(amount);
         }
     }
 
+    protected void IssueNpcCast(SimPartyNpc actor, SimCharacter target, CombatJobModelAction action, Vector3? ground,
+        Action moved, Func<bool> admitted, Func<EnemyActionContext, EnemyActionResponseDisposition> release, Action expire)
+    {
+        var context = world.DamageContext;
+        var sheet = Natives.Data.Action(action.ActionId);
+        world.Party.Act(actor, new EnemyAction(action.ActionId)
+        {
+            Cast = new() { CastSecondsOverride = action.CastSeconds == 0 && sheet?.CastSeconds == 0 ? null : action.CastSeconds, FaceTarget = false },
+            AllowCasterWalk = true,
+            CompleteSourceCastAtBarEnd = action.CastSeconds > 0 && sheet is { IsPlayerAction: true, ActionCategory: 2 or 3, CastSeconds: > 0 },
+            OnCastMoved = moved,
+            CanRelease = () => admitted() && current() && actor.IsAlive() && actor.AiEnabled && !actor.ActionsLocked &&
+                target.IsAlive() != action.Resurrection && world.DamageContext == context &&
+                (target is not SimEnemy enemy || arena.CanApplyPartyDamage(world, actor, enemy, action.ActionId, context)),
+            PrepareExternalResponse = ctx => ctx.RegisterExternalResponse(() => release(ctx))
+        }, ground.HasValue ? (CastTarget)ground.Value : target);
+        if (action.CastSeconds <= 0 || actor.Casting.ActionExecutionId is not { } castId) return;
+        // Only retire the original cast bar. A later input may already own the seat.
+        world.Events.AddUnowned(action.CastSeconds + 1.6f, () =>
+        {
+            if (disposed || !current() || actor.Casting.ActionExecutionId != castId ||
+                actor.Proxy is not { Exists: true, IsCasting: true } native || native.CastActionId != action.ActionId) return;
+            expire();
+            actor.Casting.Cancel(CastCancelReason.Silent);
+        });
+    }
+
     protected virtual bool PrepareFrame(float now) => true;
     protected virtual void UpdateNpcCast(SimPartyNpc bot, CombatJobModelBridge model, float now) { }
     protected virtual void AfterFrame(float now) => TickScholarFairy(now);
+
+    internal void AdvancePreparation(SimPlayer player, CombatJobModelBridge model, double delta)
+    {
+        if (!model.AdvancePreparedPlayer(delta)) return;
+        SynchronizeMana(player, model);
+        if (player.Proxy?.ClassJob == 28)
+            effects.TickScholarFairy(world.Events.Elapsed, player, model);
+    }
+
+    internal virtual void StartPreparedEncounter()
+    {
+        if (world.Party.Player is { } player)
+            ExistingPlayerModel(player)?.EnterPreparedEncounter(world, manualQueue);
+        // A scenario installs its first damage window during Run. Only a friendly
+        // cast on the same seated actor can cross from the waiting area.
+        foreach (var (sequence, cast) in pendingPlayer.ToArray())
+            if (cast.Target is ISimPartyMember seat && ReferenceEquals(world.Party.Get(seat.Role), cast.Target))
+                pendingPlayer[sequence] = cast with { Context = world.DamageContext };
+            else InterruptPlayer(cast.Action);
+    }
 
     internal void Tick()
     {
@@ -329,7 +428,6 @@ internal partial class CombatParty100 : IDisposable
                 AdvanceModel(npc, model, now);
                 if (model.Faulted) Report(npc, 0, model.Failure ?? "Job model stopped.");
             }
-            effects.UpdatePassage(now);
             SynchronizePartyEffects(now);
             livingModels.Clear();
             foreach (var (actor, model) in models)
@@ -341,7 +439,13 @@ internal partial class CombatParty100 : IDisposable
     }
 
     protected virtual void CancelNpcCasts() { }
-    protected virtual void RestoreEncounterHealth() { }
+    protected virtual void RestoreEncounterHealth()
+    {
+        // Ground fields and shield readbacks still use the encounter maximum during teardown.
+        if (playerHealth is { } saved && saved.Actor.Exists && saved.Actor.EntityId == saved.Entity &&
+            saved.Actor.MaxHealth == saved.Encounter)
+            saved.Actor.TrySetEdenPlayerMaxHealth(saved.Entity, saved.Encounter, saved.Original);
+    }
 
     internal CombatJobModelBridge? RoomVitalCalculator => models.Values.FirstOrDefault();
 
@@ -357,6 +461,7 @@ internal partial class CombatParty100 : IDisposable
         if (steeredPlayer != null) steeredPlayer.PlanSteeredArrival = false;
         transport.ShieldBroken -= ReceiveShieldBreak;
         transport.ResurrectionConfirmed -= ReceiveResurrection;
+        transport.ClearPreparedNpcs();
         foreach (var model in models.Values)
         {
             model.ActionConfirmed -= EnqueuePartyAction;

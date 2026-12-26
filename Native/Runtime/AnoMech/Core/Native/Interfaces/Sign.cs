@@ -1,5 +1,12 @@
 namespace AnoMech.Core.Native.Interfaces;
 
+// The client can change a target sign without executing a hotbar slot or
+// a drag/drop event. Read the local controller only during a room stay.
+internal interface IRoomTargetSigns
+{
+    bool TryReadTargetSigns(System.Span<ulong> targets);
+}
+
 // Party head-marker "signs" (the 17-slot icon set selectable from the party
 // list — Attack 1-8, Bind 1-3, Ignore 1-2, Square/Circle/Cross/Triangle).
 // Index value is the slot in MarkingController._markers; do not renumber.

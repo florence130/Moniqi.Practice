@@ -29,6 +29,13 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPeriodicTransport
     }
     public void PresentDirectDamage(CombatActorToken source, CombatActorToken target, uint action, uint amount, byte flags)
         => Get(source).Proxy.ShowDirectDamage(Get(target).Proxy, action, amount, flags);
+    internal void PresentWildfireImpact(CombatActorToken target)
+    {
+        // CN 11588 is the target-only Wildfire timeline from 29410. Reuse its
+        // visual without issuing the PvP action or replaying the caster's 2878.
+        if (TryRead(target, out var actor, out _) && actor is { Hostile: true })
+            Get(target).Actor.PlayActionTimeline(11588);
+    }
     public void PresentPeriodicTick(CombatActorToken target, uint amount, bool healing)
         => Get(target).Actor.ActorControl.PeriodicHealthTick(amount, healing);
 }

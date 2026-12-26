@@ -246,7 +246,8 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
         }
         TickForcedFollow(deltaSeconds);
         if (!DebugBotControl.Enabled || gates.MovementLocked) navigator.DropUnforced();
-        navigator.Tick(deltaSeconds, held: IsHeld || gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed);
+        navigator.Tick(deltaSeconds, held: IsHeld || gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed,
+            expedience: gates.Expedience);
     }
 
     // The client owns its player's position, so the walk goes in as movement input and the game

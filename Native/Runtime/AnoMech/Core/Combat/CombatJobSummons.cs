@@ -36,13 +36,24 @@ public sealed partial class CombatJobModelBridge
 
     private readonly bool selectedSummoner;
     private (string Sequence, CombatTimedSummonRule Rule)? currentPrimal;
+    private string? firstFailedPersistentCast;
 
     internal CombatJobModelAction? MissingPersistentPetSpell()
     {
         var pet = PersistentSummonRules.FirstOrDefault(rule => rule.Job == job);
-        if (pet == null || Summons.Count != 0 ||
+        if (pet == null || AwaitingInputResponse ||
             pet.SuppressedResources.Concat(pet.InputBlockedResources).Any(key => Resource(key) > 0)) return null;
-        if (Resource(pet.Resource) > 0 && !snapshot.GetProperty("resources").EnumerateArray().Any(row =>
+        var current = Summons;
+        if (current.Count == 0 && HasUnsuppressedEntryCarbuncle()) return null;
+        // A failed native spawn can leave a positive source resource. Allow one
+        // fresh AI cast after the slot clears, never a replay of the failed input.
+        if (current.Count != 0)
+        {
+            if (current is not [{ State: "unsupported" } failed] || failed.ModelLifetime != summonLifetime ||
+                failed.Resource != pet.Resource || failed.Sequence != firstFailedPersistentCast ||
+                transport is not OwnedWorldCombatTransport world || !world.CanRetryPersistentPet(source, pet)) return null;
+        }
+        else if (Resource(pet.Resource) > 0 && !snapshot.GetProperty("resources").EnumerateArray().Any(row =>
             row.GetProperty("key").GetString() == pet.Resource && row.TryGetProperty("grant", out var grant) &&
             grant.ValueKind == JsonValueKind.Object && grant.GetProperty("sequence").GetString() is { } origin &&
             retiredPersistentOrigins.Contains(origin))) return null;
@@ -52,12 +63,20 @@ public sealed partial class CombatJobModelBridge
 
     internal bool HasReadyCarbuncle()
     {
-        if (job != "SMN" || Resource("MONIQI_PERSISTENT_CARBUNCLE") == 0 ||
+        if (job != "SMN") return false;
+        if (Summons.Count == 0) return HasUnsuppressedEntryCarbuncle();
+        if (Resource("MONIQI_PERSISTENT_CARBUNCLE") == 0 ||
             Summons is not [{ Resource: "MONIQI_PERSISTENT_CARBUNCLE", PetRow: 23 } pet] ||
             pet.ModelLifetime != summonLifetime) return false;
         if (pet.State == "registered") return true;
         return pet.State == "ready" && pet.Pawn is { } pawn && transport.TryRead(pawn, out var actor, out _) && actor is { Alive: true };
     }
+
+    private bool HasUnsuppressedEntryCarbuncle() =>
+        selectedSummoner && localPlayer && !AwaitingInputResponse && !ResurrectionActionLocked &&
+        Resource("ACTIVE_DEMI") == 0 && Resource("MONIQI_PERSISTENT_CARBUNCLE") == 0 &&
+        (!snapshot.TryGetProperty("primalLockRemaining", out var timer) || timer.GetDouble() <= 0) &&
+        transport is OwnedWorldCombatTransport world && world.HasEntryCarbuncle(source);
 
     private readonly Dictionary<string, (string Sequence, long Revision)> enkindleOwners = [];
 
@@ -115,7 +134,10 @@ public sealed partial class CombatJobModelBridge
     public string? SummonReason{get;private set;}
     public int PendingSummonEvents=>pendingSummonEvents.Count;
     public IReadOnlyList<CombatSummonView> Summons=>transport is ICombatSummonTransport pets?pets.CaptureSummons(source):[];
-    internal CombatSummonView? LocalScholarPet => localPlayer && ManualTargeting && job == "SCH" &&
+    // CN secondary cost 40 requires a pet in the local Buddy list. A Queen can
+    // still be finishing on screen after the source has closed Overdrive.
+    internal CombatSummonView? LocalCommandPet => localPlayer && ManualTargeting && !disposed && !Faulted &&
+        (job == "SCH" || job == "MCH" && snapshot.TryGetProperty("queenCanOverdrive", out var command) && command.GetBoolean()) &&
         Summons is [{ State: "ready", Pawn: not null } pet] && pet.ModelLifetime == summonLifetime ? pet : null;
     public IReadOnlyList<CombatJobSummonInstance> ConfirmedSummons()
     {
@@ -150,8 +172,19 @@ public sealed partial class CombatJobModelBridge
             if(remaining is<=0)continue;
             if (ManualTargeting && job == "MCH" && key == "QUEEN" && summonInputPrimary.GetValueOrDefault(sequence) == null)
                 BindQueenEnemy(sequence);
-            result.Add(new(summonLifetime,sequence,revision,rule,profile.Level,snapshot.GetProperty("time").GetDouble(),remaining,summonInputPrimary.GetValueOrDefault(sequence))
-                { ShadowstrideStarted = shadow && value <= 4 });
+            var clock = snapshot.GetProperty("time").GetDouble();
+            // m7104 mon_sp005 runs for 140 frames. Start the approach when the
+            // deployment ends, without advancing the source's first damage event.
+            var deploying = key == "QUEEN" && Resource("QUEEN_PUNCHES") == 4 &&
+                clock - nativeInputConfirmedAt[sequence] < 140d / 30;
+            result.Add(new(summonLifetime,sequence,revision,rule,profile.Level,clock,remaining,summonInputPrimary.GetValueOrDefault(sequence))
+                {
+                    ShadowstrideStarted = shadow && value <= 4,
+                    QueenDeploying = deploying,
+                    QueenAttacking = key == "QUEEN" && !deploying &&
+                        (Resource("QUEEN_FINISHERS") > 0 || pendingSummonEvents.Count > 0),
+                    QueenDeparting = key == "QUEEN" && snapshot.TryGetProperty("queenDeparting", out var leaving) && leaving.GetBoolean()
+                });
         }
         if (currentPrimal is { } primal)
         {
@@ -216,7 +249,17 @@ public sealed partial class CombatJobModelBridge
         if (states.Count == 1 && ReturningPetHasFinalEvent(pets, states[0])) return;
         pets.SynchronizeSummons(source,summonLifetime,states);
         var current = pets.CaptureSummons(source).SingleOrDefault(s => s.ModelLifetime == summonLifetime);
-        if (current?.State == "unsupported") SummonReason=current.Reason;
+        if (current?.State == "unsupported")
+        {
+            SummonReason = current.Reason;
+            if (PersistentSummonRules.Any(r => r.Job == job && r.Resource == current.Resource))
+                firstFailedPersistentCast ??= current.Sequence;
+        }
+        else if (current is { State: "ready" or "registered" })
+        {
+            firstFailedPersistentCast = null;
+            SummonReason = null;
+        }
         if (pendingSummonEvents.Count != 0)
             CancelledTargets += pendingSummonEvents.RemoveAll(e => current is not { State: "pending" or "ready" } ||
                 current.Sequence != e.Owner.Sequence || current.Revision != e.Owner.Revision || current.Resource != e.Owner.Resource);
@@ -279,6 +322,15 @@ public sealed partial class CombatJobModelBridge
         foreach(var pending in pendingSummonEvents.ToArray())
         {if (pendingSummonEvents.Remove(pending)) Deliver(pending.Event);if(Faulted)break;}
     }
+    private void CancelPendingQueenAttacks()
+    {
+        // A dash or punch can have reached the bridge while the pawn was still spawning
+        // or out of range. Do not replay it when the two finishers become deliverable.
+        if (pendingSummonEvents.Count == 0 || Summons.SingleOrDefault() is not { Resource: "QUEEN" } queen) return;
+        CancelledTargets += pendingSummonEvents.RemoveAll(p => p.Owner.ModelLifetime == summonLifetime &&
+            p.Owner.Sequence == queen.Sequence && p.Owner.Revision == queen.Revision &&
+            SummonHelperKey(p.Event.GetProperty("args")[0]) is "ROLLER_DASH" or "ARM_PUNCH");
+    }
     private CombatActorToken SummonEmitter(JsonElement potency)
     {
         if(AttachedPetPeriodic(potency))return source;
@@ -305,6 +357,7 @@ public sealed partial class CombatJobModelBridge
     }
     private void ClearSummons()
     {
+        firstFailedPersistentCast = null;
         if (observingSummonLife && transport is ICombatSourceLifeObserver life)
             life.UnregisterSourceLifeObserver(source, summonLifeObserver);
         observingSummonLife = false;

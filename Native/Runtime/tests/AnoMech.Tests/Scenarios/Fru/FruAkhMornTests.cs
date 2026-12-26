@@ -117,6 +117,12 @@ public sealed class FruAkhMornTests
         helper.RemoveStatus(1193);
         owner.RemoveStatus(1193);
         Assert.That(Amounts(), Is.EqualTo(baseline));
+        other.AddStatus(860, 10f);
+        Assert.That(Amounts(), Is.EqualTo(baseline));
+        owner.AddStatus(860, 10f);
+        Assert.That(Amounts(), Is.EqualTo(reduced));
+        helper.AddStatus(860, 10f);
+        Assert.That(Amounts(), Is.EqualTo(reduced));
     }
 
     [Test]

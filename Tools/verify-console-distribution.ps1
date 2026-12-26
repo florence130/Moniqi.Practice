@@ -6,6 +6,8 @@
     [string]$PreviousBlueFramework,
     [Parameter(Mandatory)][string]$SoilFramework,
     [Parameter(Mandatory)][string]$BlueLauncher,
+    [string]$BlueSelfUpdatePackage,
+    [string]$BlueSelfUpdatePortable,
     [Parameter(Mandatory)][string]$SoilLauncher
 )
 # Windows PowerShell 5.1. Read only the two application trees. Construct start info, never launch it.
@@ -189,6 +191,358 @@ $transport.BlueLauncher = '{"tag_name":"'+$blueVersion+'","draft":false,"prerele
 function Set-OfflineFixture($fixture) {
     $installer.GetProperty('MetadataHandler',$instance).SetValue($fixture,$transport.Factory)
     $installer.GetProperty('PackageHandler',$instance).SetValue($fixture,$transport.PackageFactory)
+}
+& {
+    # Each update changes current/ in the same directory. Leave the old packages
+    # there too, as the portable updater does. These fixtures are never executed.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $stable = $transport.BlueLauncher
+    $transport = [PracticeMetadataFixture]::new()
+    $transport.BlueLauncher = $stable
+    $transport.Blue = $meta
+    $transport.PackageFailure = 'timeout'
+    $isolated = Join-Path $work 'portable-updates'
+    Copy-Item -LiteralPath $profile -Destination $isolated -Recurse
+    $profile = $isolated
+    $cache = Join-Path $work 'portable-cache'
+    $bundle = [IO.Directory]::CreateDirectory((Join-Path $work 'portable-bundle')).FullName
+    $pinned = Join-Path $profile 'moniqi-launcher/pinned'
+    $managed = Join-Path $pinned $blueVersion
+    $packages = [IO.Directory]::CreateDirectory((Join-Path $managed 'packages')).FullName
+    $exe = Join-Path $managed 'current/XIVLauncherCN.exe'
+    $receipt = Join-Path $pinned 'portable-update.dat'
+    function New-BlueProbe {
+        $probe = New-Environment 'Blue'
+        Set-OfflineFixture $probe
+        return $probe
+    }
+    function Set-PortableUpdate([string]$tag) {
+        $source = Join-Path $work "source-$tag"
+        $app = Join-Path $source 'lib/app'
+        foreach ($file in 'XIVLauncherCN.exe','XIVLauncherCN.dll','Squirrel.exe','extra.dat') {
+            Write-Fixture (Join-Path $app $file) "$tag $file"
+        }
+        Write-Fixture (Join-Path $app 'sq.version') ('<package xmlns="urn:test"><metadata><id>XIVLauncherCN</id><version>' +
+            $tag + '</version><mainExe>XIVLauncherCN.exe</mainExe></metadata></package>')
+        $name = "XIVLauncherCN-$tag-full.nupkg"
+        $archive = Join-Path $packages $name
+        [IO.Compression.ZipFile]::CreateFromDirectory($source,$archive)
+        $stage = Join-Path $work "stage-$tag"
+        Invoke-Component 'ExtractLauncherFullPackage' @($archive,$stage)
+        Copy-Item -Path "$stage/*" -Destination $managed -Recurse -Force
+        $digest = Get-FixtureDigest $archive
+        $transport.BluePortableFeed = @{Assets=@(@{Type='Full';PackageId='XIVLauncherCN';Version=$tag;FileName=$name;SHA256=$digest})} | ConvertTo-Json -Depth 5
+        $transport.BlueLauncherTag = @{tag_name=$tag;draft=$false;prerelease=$true;assets=@(@{name=$name;digest="sha256:$digest"})} | ConvertTo-Json -Depth 5
+    }
+    function Test-PortablePreserved {
+        $before = Get-FixtureDigest $exe
+        $probe = New-BlueProbe
+        try { Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe | Out-Null }
+        catch {
+            if (!$_.Exception.GetBaseException().Message.Contains('已保留原目录')) { throw }
+            return (Get-FixtureDigest $exe) -eq $before -and $transport.PackageCalls -eq 0
+        }
+        return $false
+    }
+    $probe = New-BlueProbe
+    Invoke-Component 'CheckBlueDistribution' @($release,$progress,[Threading.CancellationToken]::None) $probe | Out-Null
+    Confirm-Result ($transport.PortableCalls -eq 1 -and $transport.TagCalls -eq 0) 'A fresh Blue install checks the Windows stable feed without querying an arbitrary tag'
+    Set-PortableUpdate '6.8.2-1'
+    & {
+        # The first download and the next restart use independent installer objects.
+        $bundle = [IO.Directory]::CreateDirectory((Join-Path $work 'fresh-bundle')).FullName
+        $local = Join-Path $work 'fresh-prefs'
+        $parent = [IO.Directory]::CreateDirectory((Join-Path $work 'chosen-path')).FullName
+        $root = Invoke-Component 'ChooseStorage' @($parent,$local)
+        $profile = Join-Path $root 'PracticeClient'
+        $cache = Join-Path $root 'Cache/downloads'
+        $publisherFeed = $transport.BluePortableFeed
+        $transport = [PracticeMetadataFixture]::new()
+        $transport.BlueLauncher = $stable
+        $transport.Blue = $meta
+        $transport.BluePortableFeed = $publisherFeed
+        $transport.PackageBytes = [IO.File]::ReadAllBytes((Join-Path $packages 'XIVLauncherCN-6.8.2-1-full.nupkg'))
+        $targetExe = Join-Path $profile 'moniqi-launcher/pinned/6.8.2-1/current/XIVLauncherCN.exe'
+        $probe = New-BlueProbe
+        Invoke-Component 'CheckBlueDistribution' @($release,$progress,[Threading.CancellationToken]::None) $probe | Out-Null
+        Confirm-Result ($transport.PackageCalls -eq 0 -and !(Test-Path $profile)) 'Fresh inspection only reads metadata'
+        $install = Invoke-Component 'ForSelection' @($release) $probe
+        Invoke-Component 'EnsureLauncher' @($progress) $install | Out-Null
+        Confirm-Result ($transport.PackageCalls -eq 1 -and $transport.PackageUrl -ceq 'https://s3.ffxiv.wang/xivlauncher-cn/XIVLauncherCN-6.8.2-1-full.nupkg' -and
+            (Test-Path $targetExe) -and !(Test-Path "$bundle\MoniqiData") -and
+            @(Get-ChildItem -LiteralPath $cache -Filter '*.package').Count -eq 1) 'A missing Blue installation downloads the latest stable Windows package once into the selected root'
+        $probe = New-BlueProbe
+        Invoke-Component 'CheckBlueDistribution' @($release,$progress,[Threading.CancellationToken]::None) $probe | Out-Null
+        Invoke-Component 'EnsureLauncher' @($progress) $probe | Out-Null
+        Confirm-Result ($transport.PackageCalls -eq 1 -and (Invoke-Component 'FindLauncher' @() $probe) -eq $targetExe) 'A later desktop can reuse the newer managed build when GitHub still advertises the old version'
+    }
+    $transport.HostTimeout = $true
+    Confirm-Result ((Test-PortablePreserved) -and !(Test-Path $receipt)) 'A first-seen offline upgrade is preserved without a downgrade or receipt'
+    $transport.HostTimeout = $false
+    $validFeed = $transport.BluePortableFeed
+    $transport.BluePortableFeed = $validFeed.Replace((Get-FixtureDigest (Join-Path $packages 'XIVLauncherCN-6.8.2-1-full.nupkg')),('A' * 64))
+    Confirm-Result ((Test-PortablePreserved) -and !(Test-Path $receipt)) 'An incorrect publisher digest does not authorize or overwrite the local upgrade'
+    $transport.BluePortableFeed = $validFeed
+    $probe = New-BlueProbe
+    $calls = $transport.PortableCalls
+    $held = [IO.File]::Open($exe,'Open','Read','Read')
+    try {
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+        Confirm-Result ($login.FileName -eq $exe -and $transport.PortableCalls -eq ($calls + 1) -and $transport.TagCalls -eq 0 -and
+            (Test-Path $receipt) -and !(Test-Path (Join-Path $pinned 'publisher.dat'))) 'The official Windows feed verifies an unknown locked Blue build without changing the stable target'
+    } finally { $held.Dispose() }
+    $firstReceipt = Get-FixtureDigest $receipt
+    $selectedProbe = Invoke-Component 'ForSelection' @($release) $probe
+    [IO.File]::Move($receipt,"$receipt.held")
+    try { Confirm-Result ((Invoke-Component 'FindLauncher' @() $selectedProbe) -eq $exe) 'Component repair retains the verified in-place launcher selection' }
+    finally { [IO.File]::Move("$receipt.held",$receipt) }
+    $transport.HostTimeout = $true
+    $probe = New-BlueProbe
+    $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+    Confirm-Result ($login.FileName -eq $exe -and $null -eq (Invoke-Component 'OfflineLauncher' @() $probe)) 'Offline reuse survives a desktop restart without promoting the portable build to a download'
+    $archive = Join-Path $packages 'XIVLauncherCN-6.8.2-1-full.nupkg'
+    [IO.File]::Move($archive,"$archive.held")
+    try {
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) (New-BlueProbe)
+        Confirm-Result ($login.FileName -eq $exe -and (Get-FixtureDigest $receipt) -eq $firstReceipt -and $transport.PackageCalls -eq 0) 'After package cleanup the verified payload still prepares offline login without rewriting its receipt'
+        $extra = Join-Path $managed 'current/extra.dat'
+        Write-Fixture $extra 'changed'
+        Confirm-Result (Test-PortablePreserved) 'A changed dependency cannot pass offline payload verification after package cleanup'
+        Copy-Item -LiteralPath (Join-Path $work 'stage-6.8.2-1/current/extra.dat') -Destination $extra -Force
+        [IO.File]::Move($receipt,"$receipt.held")
+        try {
+            Confirm-Result (Test-PortablePreserved) 'A missing package and missing receipt cannot authorize an unknown self-update'
+            $transport.HostTimeout = $false
+            $cached = Join-Path $cache ((Get-FixtureDigest "$archive.held") + '.package')
+            [void][IO.Directory]::CreateDirectory($cache)
+            Copy-Item -LiteralPath "$archive.held" -Destination $cached
+            $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) (New-BlueProbe)
+            Confirm-Result ($login.FileName -eq $exe -and $transport.PackageCalls -eq 0 -and (Test-Path $receipt)) 'An authenticated cached full package can rebuild the portable receipt without a download'
+            [IO.File]::Move($cached,"$cached.used")
+        } finally { Copy-Item -LiteralPath "$receipt.held" -Destination $receipt -Force }
+    }
+    finally { [IO.File]::Move("$archive.held",$archive) }
+    $manifest = Join-Path $managed 'current/sq.version'
+    [IO.File]::Move($manifest,"$manifest.held")
+    try {
+        Write-Fixture $manifest '<package><metadata>'
+        Confirm-Result (Test-PortablePreserved) 'A partially written portable manifest leaves the update in place'
+        [IO.File]::Move($archive,"$archive.held")
+        try { Confirm-Result (Test-PortablePreserved) 'A broken manifest after package cleanup still cannot trigger a downgrade' }
+        finally { [IO.File]::Move("$archive.held",$archive) }
+    } finally { Copy-Item -LiteralPath "$manifest.held" -Destination $manifest -Force }
+    $transport.BlueLauncher = $stable.Replace($blueVersion,'6.8.2-1').Replace($bluePin,(Get-FixtureDigest $archive))
+    $calls = $transport.PortableCalls
+    $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) (New-BlueProbe)
+    Confirm-Result ($login.FileName -eq $exe -and $transport.PortableCalls -eq ($calls + 1) -and $transport.TagCalls -eq 0) 'Both stable feeds can agree without relocating the launcher or querying tags'
+    $transport.BlueLauncher = $stable
+    Set-PortableUpdate '6.9.0-0-preview.13'
+    $transport.BluePortableFeed = $validFeed
+    $validTag = $transport.BlueLauncherTag
+    $draft = $validTag | ConvertFrom-Json
+    $draft.draft = $true
+    $transport.BlueLauncherTag = $draft | ConvertTo-Json -Depth 5
+    Confirm-Result (Test-PortablePreserved) 'An unpublished draft never authorizes the installed preview'
+    $transport.BlueLauncherTag = $validTag.Replace('6.9.0-0-preview.13','6.9.0-0-preview.12')
+    Confirm-Result ((Test-PortablePreserved) -and (Get-FixtureDigest $receipt) -eq $firstReceipt) 'A different tag and stale receipt cannot approve a second update'
+    $transport.BlueLauncherTag = $validTag
+    $probe = New-BlueProbe
+    $status = Invoke-Component 'CheckAvailable' @($game,'',$false) $probe
+    Confirm-Result (!$status.Contains('蓝月启动器') -and $transport.BlueTagPath -ceq '/repos/ottercorp/FFXIVQuickLauncher/releases/tags/6.9.0-0-preview.13' -and
+        (Get-FixtureDigest $receipt) -eq $firstReceipt) 'Inspection resolves the exact published tag without writing a receipt'
+    $ready = Invoke-Component 'CheckAndUpdate' @($game,'','',$false,$progress,$null) $probe
+    Confirm-Result ($ready -and (Invoke-Component 'FindLauncher' @() $probe) -eq $exe -and
+        (Get-FixtureDigest $receipt) -ne $firstReceipt -and $transport.PackageCalls -eq 0) 'Two successive Blue updates reuse the same old directory without a package download'
+    $transport.HostTimeout = $true
+    $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) (New-BlueProbe)
+    Confirm-Result ($login.FileName -eq $exe) 'The second verified update can prepare login offline'
+    Write-Fixture (Join-Path $managed 'current/extra.dat') 'corrupt'
+    Confirm-Result (Test-PortablePreserved) 'Offline verification covers the entire payload even with a valid receipt'
+    Copy-Item -LiteralPath (Join-Path $work 'stage-6.9.0-0-preview.13/current/extra.dat') -Destination (Join-Path $managed 'current') -Force
+    Write-Fixture $receipt 'broken'
+    Confirm-Result (Test-PortablePreserved) 'A damaged portable receipt cannot authorize offline execution'
+    $transport.HostTimeout = $false
+    $transport.BlueLauncher = $stable.Replace($blueVersion,'6.8.2-1').Replace($bluePin,(Get-FixtureDigest (Join-Path $packages 'XIVLauncherCN-6.8.2-1-full.nupkg')))
+    $newRoot = Join-Path $pinned '6.8.2-1'
+    [IO.Directory]::Move($managed,$newRoot)
+    $probe = New-BlueProbe
+    $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+    Confirm-Result ($login.FileName -eq (Join-Path $newRoot 'current/XIVLauncherCN.exe') -and $transport.PackageCalls -eq 0) 'Self-updates are recognized under later managed stable directories too'
+    $transport.BlueLauncher = $stable
+    $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) (New-BlueProbe)
+    Confirm-Result ($login.FileName -eq (Join-Path $newRoot 'current/XIVLauncherCN.exe')) 'A stale stable listing cannot block a verified update in a later directory'
+}
+if ($BlueSelfUpdatePackage) {
+    # Exercise a portable self-update with an older directory label, without starting any process.
+    $digest = 'AE1B8E4E7D46874758170C42E9BAA37F30FD6E6C7756D3033ABD53A6C376409B'
+    Confirm-Result ((Get-FixtureDigest $BlueSelfUpdatePackage) -eq $digest) 'The Blue self-update fixture is the official 6.8.1-4 full package'
+    $updatedProfile = Join-Path $work 'self-updated-blue'
+    Copy-Item -LiteralPath $profile -Destination $updatedProfile -Recurse
+    $isolated = [IO.Directory]::CreateDirectory((Join-Path $work 'self-update-bundle')).FullName
+    $managed = Join-Path $updatedProfile "moniqi-launcher/pinned/$blueVersion"
+    $packages = [IO.Directory]::CreateDirectory((Join-Path $managed 'packages')).FullName
+    $archive = Join-Path $packages 'XIVLauncherCN-6.8.1-4-full.nupkg'
+    Copy-Item -LiteralPath $BlueSelfUpdatePackage -Destination $archive
+    Invoke-Component 'ExtractLauncherFullPackage' @($archive,$managed)
+    $exe = Join-Path $managed 'current/XIVLauncherCN.exe'
+    $updated = $ctor.Invoke(@([string]$updatedProfile,[string](Join-Path $work 'self-update-cache'),[string]$isolated,$release,[Enum]::Parse($kind,'Blue')))
+    Set-OfflineFixture $updated
+    $transport.Blue = $meta
+    $beforeCalls = $transport.PackageCalls
+    & {
+        $preferred = $installer.GetProperty('PreferredLauncher',$instance)
+        $manual = Join-Path $work 'my-blue'
+        Copy-Item -LiteralPath $launcherCopy -Destination $manual -Recurse
+        $manualExe = Join-Path $manual 'current/XIVLauncherCN.exe'
+        $stub = Join-Path $manual 'XIVLauncherCN.exe'
+        Write-Fixture $stub 'Never start the execution stub'
+        Confirm-Result ((Invoke-Component 'ResolvePreferredFile' @($stub)) -eq $manualExe -and
+            (Invoke-Component 'ResolvePreferredFile' @($manualExe)) -eq $manualExe -and
+            $null -eq (Invoke-Component 'ResolvePreferredFile' @($game))) 'Both user-facing launcher paths normalize to the verified current executable'
+        $probe = Invoke-Component 'ForSelection' @($release) $updated
+        $transport = [PracticeMetadataFixture]::new()
+        $transport.BlueLauncher = '{"tag_name":"6.8.1-4","draft":false,"prerelease":false,"assets":[{"name":"XIVLauncherCN-6.8.1-4-full.nupkg","digest":"sha256:'+$digest+'"}]}'
+        $transport.Blue = $meta
+        Set-OfflineFixture $probe
+        $automatic = $ctor.Invoke(@([string]$profile,[string]$cache,[string]$bundle,$release,[Enum]::Parse($kind,'Blue')))
+        Set-OfflineFixture $automatic
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $automatic
+        Confirm-Result ($login.FileName -eq $blueExe -and $transport.PackageCalls -eq 0 -and
+            !(Test-Path "$profile\moniqi-launcher\pinned\publisher.dat")) 'Automatic detection keeps a verified older Blue when both publishers advance'
+        $preferred.SetValue($probe,[string]$manualExe)
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+        Confirm-Result ($login.FileName -eq $manualExe -and $transport.PackageCalls -eq 0 -and
+            !$login.EnvironmentVariables.ContainsKey('XL_NOAUTOUPDATE') -and
+            !(Test-Path "$updatedProfile\moniqi-launcher\pinned\publisher.dat")) 'A manually chosen older Blue wins over a newer adjacent installation and keeps its own updater'
+        $preferred.SetValue($probe,[string]$exe)
+        [IO.File]::Move("$managed\.portable","$managed\.portable.held")
+        try { Confirm-Result ((Invoke-Component 'FindLauncher' @() $probe) -eq $exe) 'Installed Blue can verify its complete payload without a portable marker' }
+        finally { [IO.File]::Move("$managed\.portable.held","$managed\.portable") }
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+        Confirm-Result ($login.FileName -eq $exe -and $transport.PackageCalls -eq 0) 'The chosen self-updated Blue path remains usable without another download'
+        foreach ($wrong in $orangeExe, (Join-Path $work 'missing/current/XIVLauncherCN.exe')) {
+            $preferred.SetValue($probe,[string]$wrong)
+            $refused = $false
+            try { Invoke-Component 'EnsureLauncher' @($progress) $probe | Out-Null }
+            catch { $refused = $_.Exception.GetBaseException().Message.Contains('恢复自动') }
+            Confirm-Result ($refused -and $transport.PackageCalls -eq 0) 'A missing or wrong-channel manual selection never silently switches or downloads'
+        }
+        $preferred.SetValue($probe,'')
+        Confirm-Result ((Invoke-Component 'FindLauncher' @() $probe) -eq $exe) 'Restoring automatic detection selects the verified managed copy'
+    }
+    $stamp = [IO.File]::GetLastWriteTimeUtc($exe)
+    $held = [IO.File]::Open($exe,'Open','Read','Read')
+    try {
+        Confirm-Result ((Invoke-Component 'FindLauncher' @() $updated) -eq $exe) 'The verified in-place Blue upgrade is usable under the original pin'
+        $ready = Invoke-Component 'CheckAndUpdate' @($game,'','',$false,$progress,$null) $updated
+        Confirm-Result ($ready -and $installer.GetProperty('AlreadyCurrent',$instance).GetValue($updated)) 'The stable feed does not replace a running verified Blue self-update'
+        $transport.HostTimeout = $true
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $updated
+        Confirm-Result ($login.FileName -eq $exe -and $login.Arguments.Contains($updatedProfile) -and
+            $transport.PackageCalls -eq $beforeCalls -and [IO.File]::GetLastWriteTimeUtc($exe) -eq $stamp) 'Offline Blue login reuses the same locked executable and profile without a download'
+    } finally { $held.Dispose(); $transport.HostTimeout = $false }
+    [IO.File]::Move($archive, "$archive.saved")
+    try {
+        foreach ($failure in '404','tls') {
+            $transport.BlueFailure = $failure
+            $probe = $ctor.Invoke(@([string]$updatedProfile,[string](Join-Path $work 'self-update-cache'),[string]$isolated,$release,[Enum]::Parse($kind,'Blue')))
+            Set-OfflineFixture $probe
+            $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+            Confirm-Result ($login.FileName -eq $exe -and [IO.File]::GetLastWriteTimeUtc($exe) -eq $stamp -and
+                $transport.PackageCalls -eq $beforeCalls) "The complete 6.8.1-4 tree survives package cleanup and a publisher $failure failure without downgrade"
+        }
+        $transport.BlueFailure = $null
+        $dependency = Join-Path $managed 'current/AdysTech.CredentialManager.dll'
+        [IO.File]::Move($dependency,"$dependency.held")
+        try { Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() $updated)) 'A renamed dependency fails the embedded full payload check even with the same bytes' }
+        finally { [IO.File]::Move("$dependency.held",$dependency) }
+        Write-Fixture $archive 'changed archive'
+        Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() $updated)) 'The Blue updater cannot substitute a different full package'
+    } finally { Copy-Item -LiteralPath "$archive.saved" -Destination $archive -Force }
+    Write-Fixture (Join-Path $managed 'current/XIVLauncherCN.dll') 'changed library'
+    Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() $updated)) 'The official package cannot authorize a modified installed library'
+    & {
+        # A previous desktop has already replaced 6.8.1-4 with its cached baseline.
+        # Only its rollback archive contains the original full package.
+        $cache = Join-Path $work 'recovery-cache'
+        $bundle = [IO.Directory]::CreateDirectory((Join-Path $work 'recovery-bundle')).FullName
+        $recoveryProfile = Join-Path $work 'recovery-profile'
+        Copy-Item -LiteralPath $profile -Destination $recoveryProfile -Recurse
+        $profile = $recoveryProfile
+        $pinned = Join-Path $profile 'moniqi-launcher/pinned'
+        $old = Join-Path $pinned $blueVersion
+        [void][IO.Directory]::CreateDirectory($pinned)
+        Copy-Item -LiteralPath $launcherCopy -Destination $old -Recurse
+        $oldExe = Join-Path $old 'current/XIVLauncherCN.exe'
+        $oldStamp = [IO.File]::GetLastWriteTimeUtc($oldExe)
+        $rollback = [IO.Directory]::CreateDirectory((Join-Path $cache 'rollback')).FullName
+        $transport = [PracticeMetadataFixture]::new()
+        $transport.HostTimeout = $true
+        $transport.PackageFailure = 'timeout'
+        $backup = Join-Path $rollback ('blue-launcher-' + [guid]::NewGuid().ToString('N') + '.zip')
+        $copy = Join-Path $work 'rollback-copy'
+        $name = Join-Path $copy 'packages/XIVLauncherCN-6.8.1-4-full.nupkg'
+        Write-Fixture (Join-Path $copy 'current/untrusted.dll') 'Never unpack a local backup verbatim'
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($name))
+        Copy-Item -LiteralPath $BlueSelfUpdatePackage -Destination $name
+        $stream = [IO.File]::OpenWrite($name)
+        try { $stream.WriteByte(0) } finally { $stream.Dispose() }
+        [IO.Compression.ZipFile]::CreateFromDirectory($copy,$backup)
+        $probe = New-Environment 'Blue'
+        Set-OfflineFixture $probe
+        $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+        Confirm-Result ($login.FileName -eq $oldExe -and $transport.PackageCalls -eq 0) 'A changed rollback package cannot displace a functioning Blue baseline'
+        Copy-Item -LiteralPath $BlueSelfUpdatePackage -Destination $name -Force
+        $valid = Join-Path $rollback ('blue-launcher-' + [guid]::NewGuid().ToString('N') + '.zip')
+        [IO.Compression.ZipFile]::CreateFromDirectory($copy,$valid)
+        $recovered = Join-Path $pinned 'recovered-6.8.1-4/current/XIVLauncherCN.exe'
+        $status = Invoke-Component 'CheckAvailable' @($game,'',$false) $probe
+        Confirm-Result ($status.Contains('从本机备份恢复蓝月') -and !(Test-Path $recovered)) 'Inspection detects a recoverable Blue downgrade without changing files'
+        $held = [IO.File]::Open($oldExe,'Open','Read','Read')
+        try {
+            foreach ($run in 1,2) {
+                $probe = New-Environment 'Blue'
+                Set-OfflineFixture $probe
+                $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+                Confirm-Result ($login.FileName -eq $recovered -and $transport.PackageCalls -eq 0 -and
+                    [IO.File]::GetLastWriteTimeUtc($oldExe) -eq $oldStamp -and (Test-Path $valid) -and
+                    !(Test-Path (Join-Path (Split-Path $recovered) 'untrusted.dll'))) "Offline login $run recovers only the authenticated Blue package and preserves the locked baseline and backup"
+                if ($run -eq 1) { $stamp = [IO.File]::GetLastWriteTimeUtc($recovered) }
+            }
+            Confirm-Result ([IO.File]::GetLastWriteTimeUtc($recovered) -eq $stamp) 'The next login does not repeat rollback recovery'
+        } finally { $held.Dispose() }
+    }
+}
+if ($BlueSelfUpdatePortable) {
+    $portableHash = '766F8DE7059CBE9EB58FB299D4489332A01E8E6D3874ACCFDDDB37CD81CD7FA0'
+    Confirm-Result ((Get-FixtureDigest $BlueSelfUpdatePortable) -eq $portableHash) 'The Blue portable fixture is the official 6.8.1-4 7z'
+    $adjacent = [IO.Directory]::CreateDirectory((Join-Path $work 'portable-7z-bundle')).FullName
+    $folder = Join-Path $adjacent 'XIVLauncherCN-win-Portable'
+    Invoke-Component 'ExtractVerifiedArchive' @([string](Resolve-Path -LiteralPath $BlueSelfUpdatePortable).Path,$folder)
+    $application = Join-Path $folder 'current/XIVLauncherCN.exe'
+    $transport.HostTimeout = $true
+    $beforeCalls = $transport.PackageCalls
+    $older = Join-Path $profile "moniqi-launcher/pinned/$blueVersion"
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($older))
+    Copy-Item -LiteralPath $launcherCopy -Destination $older -Recurse
+    try {
+        foreach ($run in 1,2) {
+            $probe = $ctor.Invoke(@([string]$profile,[string]$cache,[string]$adjacent,$release,[Enum]::Parse($kind,'Blue')))
+            Set-OfflineFixture $probe
+            $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+            Confirm-Result ($login.FileName -eq $application -and $login.Arguments.Contains($profile) -and $transport.PackageCalls -eq $beforeCalls -and
+                !(Test-Path (Join-Path $folder 'packages'))) "Offline login $run prefers the unpacked official Blue 7z over an older managed launcher"
+        }
+        $remembered = Join-Path $work 'previous-blue-portable'
+        [IO.Directory]::Move($folder,$remembered)
+        $rememberedExe = Join-Path $remembered 'current/XIVLauncherCN.exe'
+        $installer.GetProperty('PreviousLauncher',$instance).SetValue($probe,[string]$rememberedExe)
+        Confirm-Result ((Invoke-Component 'FindLauncher' @() $probe) -eq $rememberedExe) 'The previous portable location uses the same verification even after relocation'
+        Confirm-Result ((Invoke-Component 'FindLauncher' @() $s) -eq $orangeExe) 'Blue portable discovery leaves the Orange choice unchanged'
+    } finally {
+        $transport.HostTimeout = $false
+        [IO.Directory]::Move($older,(Join-Path $work 'saved-old-blue'))
+    }
 }
 function Test-DownloadRejected($fixture,[string]$image,[string]$reason,[bool]$updating=$false) {
     try {
@@ -415,10 +769,15 @@ $nupkg = Join-Path $bundle 'XIVLauncherCN-3.2.0-full.nupkg'
 [IO.Compression.ZipFile]::CreateFromDirectory($source,$nupkg)
 $next = Invoke-Component 'ValidateSoilDistribution' @($contract.Soil.Release,$list,$newFeed.Replace(('7' * 64),(Get-FixtureDigest $nupkg)))
 $installer.GetField('officialLauncher',$instance).SetValue($s,$next.GetType().GetField('Launcher',$instance).GetValue($next))
-Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() $s)) 'An older launcher is not mistaken for the offered version'
+Confirm-Result ((Invoke-Component 'FindLauncher' @() $s) -eq $orangeExe) 'An older verified Orange installation takes precedence over a new download'
+Invoke-Component 'EnsureLauncher' @($progress) $s | Out-Null
+Invoke-Component 'RememberVerifiedLauncher' @() $s
+Confirm-Result (!(Test-Path (Join-Path $profile 'moniqi-launcher/soil/3.2.0')) -and
+    !(Test-Path ($installer.GetProperty('LauncherReceipt',$instance).GetValue($s)))) 'Reusing Orange neither stages nor records the newer offer'
+[IO.Directory]::Move((Split-Path $orangeExe),(Join-Path $work 'old-orange-current'))
 Invoke-Component 'EnsureLauncher' @($progress) $s | Out-Null
 $staged = Invoke-Component 'FindLauncher' @() $s
-Confirm-Result ($staged -like '*\soil\3.2.0\current\XIVLauncherCN.exe' -and (Test-Path $orangeExe)) 'New launcher is staged alongside the existing tree'
+Confirm-Result ($staged -like '*\soil\3.2.0\current\XIVLauncherCN.exe') 'Missing Orange installs the verified new release'
 $lastWrite = [IO.File]::GetLastWriteTimeUtc($staged)
 Invoke-Component 'EnsureLauncher' @($progress) $s | Out-Null
 Confirm-Result ([IO.File]::GetLastWriteTimeUtc($staged) -eq $lastWrite) 'The verified new launcher is reused on the next login'

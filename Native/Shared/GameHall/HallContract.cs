@@ -43,7 +43,8 @@ namespace Starlit.Hall
         public string Status { get; set; } = "";
         public string Error { get; set; } = "";
         public string Invite { get; set; } = "";
-        public string DefaultRelay { get; set; } = "";
+        public string Network { get; set; } = "";
+        public string SavedNickname { get; set; } = "";
         public bool Busy { get; set; }
         public bool CanEnter { get; set; }
         public bool CanSeat { get; set; }
@@ -61,6 +62,9 @@ namespace Starlit.Hall
     public static class HallProtocol
     {
         public const int Limit = 8192;
+        public const string InvitePrefix = "MQH1-";
+        public const string KeyPrefix = "MQH2-";
+        public const int InviteLength = 116;
         public static string Pipe(int pid) => "Moniqi.Tataru.GameHall.v2." + pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
         private static readonly Encoding Utf8 = new UTF8Encoding(false,true);
         public static async Task Write(Stream pipe,string json,CancellationToken token)

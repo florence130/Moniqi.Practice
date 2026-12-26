@@ -28,17 +28,19 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
             : new(guerriqueSide * 8f, 0, MathF.CopySign(19.4f, spread.Z));
 
     private DragonsongP5DeathOfTheHeavensState state = null!;
-    private Vector3[] salvation = [];
+    private readonly Vector3?[] salvation = new Vector3?[4];
+    private static readonly float[] PoolBearings = [-90f, -141.3f, 141.3f, 90f];
     private PartyRole? leftCircle;
     private float meteorDecision;
 
     public void Run(DragonsongP5DeathOfTheHeavensState stateParam, SimWorld world)
     {
         state = stateParam;
-        salvation = [];
+        Array.Clear(salvation);
         leftCircle = null;
         meteorDecision = 0;
         shot = null;
+        casterSnapshot = null;
         released = false;
         var ai = new AiManager(world);
         Vector3 Relative(float right, float forward) => state.Orient(new(state.GuerriqueSide * forward, 0, state.GuerriqueSide * right));
@@ -59,14 +61,20 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         world.Teaching.Explain(GuerriqueRevealAt, DoomAt - GuerriqueRevealAt, "二运 · 横排",
             "面对锤骑士，从左到右排成一行。", _ => "按 MT、ST、H1、H2、D1、D2、D3、D4 排队。", role => Line(role, 0));
         world.Teaching.Explain(DoomAt, SpreadAt - DoomAt, "二运 · 分两排", "死宣向前，无死宣向后。",
-            role => $"你是{Rank(role)}。{(Doom(role) ? "向前" : "后退")}一步，记住本排次序。");
+            role => $"你是{Rank(role)}。{(Doom(role) ? "向前" : "后退")}一步，记住本排次序。",
+            role => Line(role, Doom(role) ? 3.5f : -3.5f));
         world.Teaching.Explain(SpreadAt, LightningStormAt - SpreadAt, "二运 · 横排散开",
             "面向锤骑士，两排分别从左向右数。", role => $"{Rank(role)}，去{(Side(role) < 0 ? "左" : "右")}" +
                 (End(role) ? Doom(role) ? "侧内点。" : "侧外点放白圈。" : Doom(role) ? "前方场边。" : "后方场边放白圈。"), role => Spread(role));
-        world.Teaching.Explain(LightningStormAt, IconsAt - LightningStormAt, "二运 · 月环与旋风",
+        var regroupAt = HeavyImpactRingAt[3] + .05f;
+        world.Teaching.Explain(LightningStormAt, regroupAt - LightningStormAt, "二运 · 月环与旋风",
             "避开脚下旋风，跟在月环后面回场。", role => Doom(role) ? "穿进锤骑士脚下的安全区，再回场等图形。" : "先横移躲旋风，等月环过去，从后方空隙回场。");
+        world.Teaching.Explain(regroupAt, IconsAt - regroupAt, "二运 · 回场诱导", "仍以锤骑士为正前。",
+            role => Doom(role) && End(role) ? $"{Rank(role)}，在{(Side(role) < 0 ? "左" : "右")}侧拉远诱导圆圈。"
+                : Doom(role) ? "靠中间偏后，给两侧留出距离。" : "回到前排，等圣锁图形。", role => Regroup(role));
         world.Teaching.Explain(IconsAt, GazeAt - IconsAt, "二运 · 圣锁与双凝视",
-            "按图形拉断锁链，背对眼睛和托尔丹。", role => Doom(role) ? "对准白圈，背对双凝视，等击退净化死宣。" : "让出白圈，背对双凝视，等击退拉断锁链。",
+            "面向锤骑士定方向，站好后背对双凝视。", role => $"{ChainHint(role)}，" +
+                (Doom(role) ? "对准白圈，等击退净化死宣。" : "让出白圈，等击退拉断锁链。"),
             role => KnockbackSpot(role));
         ai.Move(0f, () => ByRole(role => Bearing((int)role * 45f, 3f) + new Vector3(0, 0, 3)));
         ai.Move(GuerriqueRevealAt, () => ByRole(role => Line(role, 0)), jitter: 0, precise: true);
@@ -83,7 +91,7 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
             !Doom(role) && End(role) ? Relative(Side(role) * 14.5f, 4f) : null), sprint: true);
         ai.Move(HeavyImpactRingAt[2] + .05f, () => ByRole(role =>
             !Doom(role) ? Relative(Side(role) * 8f, End(role) ? 4f : -8f) : null), jitter: 0, sprint: true, precise: true);
-        ai.Move(HeavyImpactRingAt[3] + .05f, () => ByRole(role => Regroup(role)), jitter: 0, sprint: true, precise: true);
+        ai.Move(regroupAt, () => ByRole(role => Regroup(role)), jitter: 0, sprint: true, precise: true);
         ai.Move(IconsAt + 0.2f, () => ByRole(role => KnockbackSpot(role)), jitter: 0, precise: true);
         world.Events.Add(GazeAt - 0.4f, () => FaceAwayFromGazes(world));
         ai.Move(HeavensflameAt + 1.7f, () => ByRole(role =>
@@ -107,72 +115,73 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
                 ai.Move(FinaleHeelCastAt - ReturnAt + offset, () => DragonsongP5Finale.Spots(DragonsongFight.Of(world)?.HeelMightHolder != PartyRole.MainTank), sprint: true);
     }
 
-    private sealed record Shot(Vector3 Origin, SimEnemy Aim, SimEnemy[] Targets, uint ActionId);
+    private sealed record Shot(Vector3 Ground, SimEnemy[] Targets, uint ActionId)
+    {
+        internal uint Damage => DragonsongLimitBreak.Damage(ActionId);
+    }
     private Shot? shot;
-    private uint shotDamage;
-    private float lastStart, impactAt, unlockAt, detonation;
+    private ActionResolved? casterSnapshot;
+    private float impactAt, detonation, acquireUntil;
+    private bool released;
 
     internal void BeginMeteorWindow(SimWorld world, float duration)
     {
         if (DragonsongFight.Of(world) is not { SourceOwnsActions: true, SourceOwnsP1Support: true } fight) return;
         detonation = world.Events.Elapsed + duration;
-        acquireLaneUntil = world.Events.Elapsed + Math.Min(.75f, duration / 10);
+        acquireUntil = world.Events.Elapsed + Math.Min(.75f, duration / 10);
         fight.MeteorStrategy = this;
         meteorDecision = 0;
         Meteors(world, 0);
     }
 
     internal float TimeToDetonation(SimWorld world) => MathF.Max(0, detonation - world.Events.Elapsed);
-    private bool released;
-    private float acquireLaneUntil;
 
     internal SimEnemy? Target(SimWorld world, SimCharacter source, IEnumerable<SimEnemy> candidates, bool melee)
     {
-        if (AcquiringLane(world)) return null;
+        if (Acquiring(world)) return null;
         return SelectMeteor(world, source, candidates, melee, e => shot?.Targets.Contains(e) == true,
-            shotDamage, LinePending(world), TimeToDetonation(world));
+            shot?.Damage ?? 0, Pending(world), TimeToDetonation(world));
     }
 
-    private bool AcquiringLane(SimWorld world) =>
-        shot == null && !released && world.Events.Elapsed < acquireLaneUntil &&
-        DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } rangedSeat } &&
-        CanLandLimitBreak(world, LimitBreakHandler.ActionId(rangedSeat.ClassJob, world.Party.LimitBreak.FilledBars));
+    private static SimCharacter? Caster(SimWorld world) => world.Party.LimitBreak.BotUsageDisabled ? null :
+        DragonsongFight.AutomaticPartyMember(world, PartyRole.CasterDps);
 
-    // A newly selected line must land before the meteors detonate. A cast already
-    // in progress or a released projectile has its own completion time.
-    private bool CanLandLimitBreak(SimWorld world, uint action)
+    private static uint CurrentAction(SimWorld world, SimCharacter caster) =>
+        LimitBreakHandler.ActionId(caster.Proxy?.ClassJob ?? 0, world.Party.LimitBreak.FilledBars);
+
+    private bool Acquiring(SimWorld world) => shot == null && !released && world.Events.Elapsed < acquireUntil &&
+        Caster(world) is { } caster && CanLandLimitBreak(world, CurrentAction(world, caster));
+
+    private bool CanLandLimitBreak(SimWorld world, uint action) =>
+        LimitBreakHandler.IsCasterDamage(action) && Core.Native.Interfaces.Natives.Data.Action(action) is { TargetArea: true } row &&
+        row.CastSeconds + DragonsongLimitBreak.CasterDelay(action) < TimeToDetonation(world);
+
+    private static bool Casting(SimWorld world, SimCharacter caster) => world.Party.IsUsingLimitBreak(caster) ||
+        caster.Proxy is { IsCasting: true } proxy && LimitBreakHandler.IsCasterDamage(proxy.CastActionId);
+
+    private bool Pending(SimWorld world) => released ? world.Events.Elapsed < impactAt :
+        shot != null && Caster(world) is { } caster && (Casting(world, caster) || AssignedLimitBreak(world, caster) != null);
+
+    internal DragonsongMeteorPlan RoomPlan(SimWorld world)
     {
-        var spec = LimitBreakHandler.RangedDamage(action);
-        return spec.Damage > 0 && Core.Native.Interfaces.Natives.Data.Action(action) is { } row &&
-            row.CastSeconds + spec.Delay < TimeToDetonation(world);
-    }
-
-    private bool LinePending(SimWorld world) => released ? world.Events.Elapsed < impactAt :
-        DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } ranged } bard &&
-        (world.Party.IsUsingLimitBreak(bard) || world.Events.Elapsed < lastStart &&
-            LimitBreakHandler.ActionId(ranged.ClassJob, world.Party.LimitBreak.FilledBars) == shot?.ActionId);
-
-    internal DragonsongMeteorLane RoomLane(SimWorld world)
-    {
-        var bard = DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps);
-        SimEnemy? aim = null;
-        var reserved = bard != null && WantsLimitBreak(world, bard, out aim);
-        return new(detonation, AcquiringLane(world), LinePending(world), shotDamage,
-            shot?.Targets.Select(t => t.EntityId).ToArray() ?? [], reserved, aim?.EntityId ?? 0);
+        var aim = Caster(world) is { } caster ? AssignedLimitBreak(world, caster) : null;
+        return new(detonation, Acquiring(world), Pending(world), shot?.Damage ?? 0,
+            shot?.Targets.Select(t => t.EntityId).ToArray() ?? [],
+            aim?.Ground is { } ground ? new DragonsongRoomPoint(ground) : null, aim?.Level ?? 0);
     }
 
     internal static SimEnemy? SelectMeteor(SimWorld world, SimCharacter source, IEnumerable<SimEnemy> candidates,
-        bool melee, Func<SimEnemy, bool> inLine, uint shotDamage, bool linePending, float remaining)
+        bool melee, Func<SimEnemy, bool> covered, uint shotDamage, bool pending, float remaining)
     {
         var live = candidates.ToArray();
         if (live.Length == 0) return null;
         float Distance(SimEnemy e) => Vector3.Distance(source.Position, e.Position);
-        bool InLine(SimEnemy e) => linePending && inLine(e);
-        bool NeedsDamage(SimEnemy e) => !InLine(e) || e.Health > shotDamage;
+        bool Covered(SimEnemy e) => pending && covered(e);
+        bool NeedsDamage(SimEnemy e) => !Covered(e) || e.Health > shotDamage;
         var available = live.Where(NeedsDamage).ToArray();
-        if (available.Length == 0) return linePending ? null : live.MinBy(Distance);
+        if (available.Length == 0) return null;
         if (melee) return available.OrderBy(e => Distance(e) > 3 + e.HitboxRadius + source.HitboxRadius)
-            .ThenBy(e => !InLine(e) || Distance(e) > 9).ThenBy(Distance).First();
+            .ThenBy(e => !Covered(e) || Distance(e) > 9).ThenBy(Distance).First();
         // Account for tanks and melee already in striking distance. Otherwise the ranged
         // group splits damage with them while a distant meteor survives the last cast.
         var closeAttackers = world.Party.ActiveMembers().Where(member => member.IsAlive() &&
@@ -183,70 +192,62 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         var finalGcd = remaining is > 0f and <= 3f;
         var flankAttacker = remaining is > 0 and <= 5 ? DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) : null;
         var flank = flankAttacker == null || world.Party.IsUsingLimitBreak(flankAttacker) ? null : available
-            .Where(e => !InLine(e) && Vector3.Distance(flankAttacker.Position, e.Position) <= 15)
+            .Where(e => !Covered(e) && Vector3.Distance(flankAttacker.Position, e.Position) <= 15)
             .OrderByDescending(UncoveredHealth).FirstOrDefault();
         var coverOpposite = flank != null && (ReferenceEquals(source, world.Party.GetByJobSeat(PartyRole.CasterDps)) ||
             ReferenceEquals(source, world.Party.GetByJobSeat(PartyRole.RegenHealer)));
         double Priority(SimEnemy e) => coverOpposite ? Share(e, e == flank ? 1 : 0)
             : finalGcd ? e.Health : UncoveredHealth(e);
-        // The bard ends its line LB on the rim. Clean its own flank while the central casters
-        // keep the high-HP meteor and the melee pair already on the opposite side.
+        // D3 can finish a nearby flank while the central casters cover the far side.
         if (flank != null && ReferenceEquals(source, flankAttacker)) return flank;
         return available.OrderBy(e => Distance(e) > 24 + e.HitboxRadius)
-            .ThenByDescending(InLine).ThenByDescending(Priority).ThenBy(Distance).First();
+            .ThenByDescending(Covered).ThenByDescending(Priority).ThenBy(Distance).First();
     }
 
     private static Shot? FindShot(SimCharacter bot, SimEnemy[] meteors, uint action)
     {
-        var positions = from radius in new[] { 12f, 15f, 18f } from angle in Enumerable.Range(0, 48)
-                        select Bearing(angle * 7.5f, radius);
-        foreach (var origin in positions.Prepend(bot.Position).OrderBy(p => Vector3.DistanceSquared(p, bot.Position)))
-        foreach (var aim in meteors.OrderByDescending(e => Vector3.DistanceSquared(e.Position, origin)))
+        // On the eight-point ring, the midpoint of the two outermost meteors
+        // minimizes the radius needed for the arc. Wider LBs can aim farther out.
+        Shot? best = null;
+        for (var i = 0; i < meteors.Length; i++)
+        for (var j = i; j < meteors.Length; j++)
         {
-            var distance = Vector3.Distance(aim.Position, origin);
-            if (distance < 1 || distance > 30 + aim.HitboxRadius + bot.HitboxRadius) continue;
-            var line = new AoeQuery(action, new Placement(origin, 0).Face(aim.Position), casterHitboxRadius: bot.HitboxRadius);
-            var hits = meteors.Where(e => line.SignedDistance(e.Position) <= e.HitboxRadius - .15f).ToArray();
-            if (hits.Length >= 3) return new(origin, aim, hits, action);
+            var point = (meteors[i].Position + meteors[j].Position) * .5f;
+            if (Vector3.Distance(bot.Position, point) > SimParty.CasterLimitBreakRange) continue;
+            var circle = new AoeQuery(action, new Placement(point, 0));
+            var hits = meteors.Where(e => circle.SignedDistance(e.Position) <= e.HitboxRadius).ToArray();
+            if (hits.Length is < 3 or > 4 || best != null && hits.Length <= best.Targets.Length) continue;
+            best = new(point, hits, action);
+            if (hits.Length == 4) return best;
         }
-        return null;
+        return best;
     }
 
-    internal bool TryLimitBreak(SimWorld world, SimPartyNpc bot, bool sourceReady)
+    internal LimitBreakAim? AssignedLimitBreak(SimWorld world, SimCharacter member)
     {
-        var reserved = WantsLimitBreak(world, bot, out var aim);
-        if (sourceReady && aim != null) world.Party.UseRangedLimitBreak(aim, null);
-        return reserved;
+        if (released || shot is not { } plan || !ReferenceEquals(member, Caster(world)) || Casting(world, member) ||
+            CurrentAction(world, member) != plan.ActionId || !CanLandLimitBreak(world, plan.ActionId) ||
+            Vector3.Distance(member.Position, plan.Ground) > SimParty.CasterLimitBreakRange ||
+            plan.Targets.Any(e => !e.IsAlive() || !e.Targetable)) return null;
+        return new(Ground: plan.Ground, RequiredBars: world.Party.LimitBreak.FilledBars);
     }
 
-    private static bool CoversLane(SimCharacter member, Shot lane)
+    internal void OnCasterSnapshot(SimWorld world, ActionResolved resolved)
     {
-        if (Core.Native.Interfaces.Natives.Data.Action(lane.ActionId) is not { } row ||
-            Vector3.Distance(member.Position, lane.Aim.Position) > row.EffectRange + member.HitboxRadius + lane.Aim.HitboxRadius) return false;
-        var line = new AoeQuery(lane.ActionId, member.Placement().Face(lane.Aim.Position), casterHitboxRadius: member.HitboxRadius);
-        return lane.Targets.All(enemy => line.SignedDistance(enemy.Position) <= enemy.HitboxRadius - .15f);
+        if (!released && LimitBreakHandler.IsCasterDamage(resolved.Action.ActionId) &&
+            ReferenceEquals(resolved.Caster, world.Party.GetByJobSeat(PartyRole.CasterDps)))
+            casterSnapshot = resolved;
     }
 
-    internal bool WantsLimitBreak(SimWorld world, SimCharacter member, out SimEnemy? aim)
+    internal void OnCasterRelease(ActionReleased release)
     {
-        aim = null;
-        if (!ReferenceEquals(member, DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps))) return false;
-        if (released) return world.Events.Elapsed < unlockAt;
-        if (world.Party.IsUsingLimitBreak(member)) return true;
-        if (shot is not { } lane || !CanLandLimitBreak(world, lane.ActionId) || !lane.Aim.IsAlive() || !CoversLane(member, lane) ||
-            lane.Targets.Count(e => e.IsAlive()) < 3 || world.Events.Elapsed < lastStart && lane.Targets.Any(e => e.Health > shotDamage)) return false;
-        aim = lane.Aim;
-        return true;
-    }
-
-    internal void OnRangedRelease(SimWorld world, ActionReleased release)
-    {
-        if (release.Sequence == 0 || released || shot?.ActionId != release.Action.ActionId ||
-            !ReferenceEquals(release.Caster, world.Party.GetByJobSeat(PartyRole.PhysRangedDps))) return;
-        var spec = LimitBreakHandler.RangedDamage(release.Action.ActionId);
+        if (release.Sequence == 0 || casterSnapshot is not { } snapshot || snapshot.ExecutionId != release.ExecutionId) return;
+        casterSnapshot = null;
+        // A manual cast may land somewhere other than the bot's proposed circle.
+        // Reserve only the original targets confirmed by this execution.
+        shot = new(snapshot.Origin.Position, snapshot.Hits.OfType<SimEnemy>().ToArray(), release.Action.ActionId);
         released = true;
-        impactAt = release.WorldTime + spec.Delay;
-        unlockAt = release.WorldTime + spec.Lock;
+        impactAt = release.WorldTime + DragonsongLimitBreak.CasterDelay(release.Action.ActionId);
         Core.DiagnosticLog.Info($"[DragonsongMeteor] LB {release.Action.ActionId} released by {release.Caster.EntityId:X} at {release.WorldTime:F3}, expected impact {impactAt:F3}.");
     }
 
@@ -255,37 +256,27 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
         meteorDecision -= delta;
         if (meteorDecision > 0) return;
         meteorDecision = .25f;
-        if (DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP1Support: true } fight &&
-            DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps) is { Proxy: { } rangedProxy } bot)
+        var caster = Caster(world);
+        if (released)
         {
-            var action = LimitBreakHandler.ActionId(rangedProxy.ClassJob, world.Party.LimitBreak.FilledBars);
-            var spec = LimitBreakHandler.RangedDamage(action);
-            if (!released && !world.Party.IsUsingLimitBreak(bot) && !CanLandLimitBreak(world, action))
-                shot = null;
-            else if (!released && !world.Party.IsUsingLimitBreak(bot) && (shot == null || shot.ActionId != action || shot.Targets.Any(e => !e.IsAlive())))
+            if (world.Events.Elapsed >= impactAt) shot = null;
+        }
+        else if (caster == null || world.Party.LimitBreakEncounter is not { } encounter) shot = null;
+        else if (!Casting(world, caster))
+        {
+            var action = CurrentAction(world, caster);
+            if (!CanLandLimitBreak(world, action)) shot = null;
+            else if (AssignedLimitBreak(world, caster) == null || shot?.Targets.Length == 3 && world.Events.Elapsed < acquireUntil)
             {
-                var live = world.Children.OfType<SimEnemy>().Where(e => e.BNpcBaseId == BNpcBaseId.MeteorCircle && e.IsAlive() && e.Targetable).ToArray();
-                shot = spec.Damage == 0 || live.Length < 3 ? null : FindShot(bot, live, action);
-                if (shot != null)
-                {
-                    shotDamage = spec.Damage;
-                    var cast = Core.Native.Interfaces.Natives.Data.Action(action)!.CastSeconds;
-                    lastStart = detonation - cast - spec.Delay - 1.1f;
-                    Core.DiagnosticLog.Info($"[DragonsongMeteor] {action} from {shot.Origin} toward {shot.Aim.EntityId:X}, targets {string.Join(",", shot.Targets.Select(e => e.EntityId.ToString("X")))} damage={shotDamage} latest={lastStart:F3}.");
-                }
+                var live = encounter.LimitBreakTargets(caster).ToArray();
+                shot = live.Length < 3 ? null : FindShot(caster, live, action);
             }
-            if (released && world.Events.Elapsed >= impactAt) shot = null;
         }
         foreach (var member in world.Party.ActiveMembers().Where(m => m.IsAlive()))
         {
-            if (shot is { } lane &&
-                ReferenceEquals(member, DragonsongFight.AutomaticPartyMember(world, PartyRole.PhysRangedDps)))
+            if (shot != null && !released && ReferenceEquals(member, caster))
             {
-                if (!released && !world.Party.IsUsingLimitBreak(member))
-                {
-                    if (!CoversLane(member, lane)) member.MovePreciselyTo(lane.Origin, speed: 6.5f);
-                    else if (member.MoveDestination.HasValue) member.StopMoving();
-                }
+                if (member.MoveDestination.HasValue) member.StopMoving();
                 continue;
             }
             if (DragonsongPartyCombat.Target(world, member) is not { BNpcBaseId: BNpcBaseId.MeteorCircle } meteor) continue;
@@ -304,7 +295,16 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
 
     internal void ObserveSalvation(Vector3[] positions)
     {
-        salvation = positions.OrderByDescending(p => (BearingOf(p) - state.GuerriqueBearing + 720f) % 360f).ToArray();
+        Array.Clear(salvation);
+        foreach (var p in positions)
+        {
+            var angle = BearingOf(p) - state.GuerriqueBearing;
+            var slot = Array.FindIndex(PoolBearings, b => MathF.Abs(MathF.IEEERemainder(angle - b, 360)) < 25f);
+            if (slot < 0) continue;
+            var expected = Bearing(state.GuerriqueBearing + PoolBearings[slot], 20f);
+            if (salvation[slot] is not { } old || Vector3.DistanceSquared(p, expected) < Vector3.DistanceSquared(old, expected))
+                salvation[slot] = p;
+        }
     }
 
     internal void ObserveCircles(SimWorld world)
@@ -317,20 +317,30 @@ public sealed class DragonsongP5DeathOfTheHeavensAi : IScenarioAi<DragonsongP5De
 
     private static float BearingOf(Vector3 p) => MathF.Atan2(p.X, -p.Z) * 180f / MathF.PI;
 
+    private bool FrontCross(PartyRole role) => state.Shapes.Where(p => p.Value == PlaystationShape.Cross).Min(p => p.Key) == role;
+
+    private string ChainHint(PartyRole role) => state.Shapes[role] switch
+    {
+        PlaystationShape.Circle => leftCircle == role ? "圆圈去左" : "圆圈去右",
+        PlaystationShape.Cross => FrontCross(role) ? "叉去正前" : "叉去正后",
+        PlaystationShape.Triangle => state.Dooms.Contains(role) ? "三角去右后" : "三角去左前",
+        _ => state.Dooms.Contains(role) ? "方块去左后" : "方块去右前"
+    };
+
     private Vector3 KnockbackSpot(PartyRole role)
     {
-        if (salvation.Length != 4) return Bearing((int)role * 45f, Spoke);
         var shape = state.Shapes[role];
         var axis = state.GuerriqueBearing;
         if (shape == PlaystationShape.Cross)
-            return Bearing(axis + (state.Shapes.Where(p => p.Value == shape).Min(p => p.Key) == role ? 0 : 180), Spoke);
+            return Bearing(axis + (FrontCross(role) ? 0 : 180), Spoke);
         var index = shape switch
         {
             PlaystationShape.Circle => leftCircle == role ? 0 : 3,
             PlaystationShape.Triangle => 2,
             _ => 1,
         };
-        var pool = salvation[index];
+        if (salvation[index] is not { } pool)
+            return Bearing(axis + PoolBearings[index] + (state.Dooms.Contains(role) ? 0 : 180), Spoke);
         return state.Dooms.Contains(role) ? Bearing(BearingOf(pool), Math.Clamp(pool.Length() - 16f, .5f, 4.5f))
             : Bearing(BearingOf(pool) + 180f, Spoke);
     }

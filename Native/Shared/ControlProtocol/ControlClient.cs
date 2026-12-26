@@ -20,7 +20,7 @@ namespace Moniqi.Control.Transport
         public bool Can(string action) => State == "connected" && Snapshot != null && !Snapshot.busy && !CommandPending &&
             Array.IndexOf(Snapshot.capabilities ?? new string[0], "command." + action) >= 0;
         public bool CanPracticeJob(int job,int level=90) => Can("setPracticeJob") && Snapshot.state == "ready" &&
-            (level == 90 || level == 100 && (job == 20 || Snapshot.dutyId == "fru" &&
+            (level == 90 || level == 100 && (job == 20 || (Snapshot.dutyId == "fru" || Snapshot.dutyId == "umad") &&
                 Snapshot.practiceJob?.originalLevel == 100 && Snapshot.practiceJob.originalJob == job)) &&
             (Snapshot.practiceJob?.supportedJobs ?? new PracticeJobOption[0]).Any(p => p != null && p.jobId == job && p.available && p.level==level);
         public bool CanNpc(string operation) => Can("setNpc") && Array.IndexOf(Snapshot.capabilities ?? new string[0], "npc." + operation) >= 0;
@@ -123,7 +123,9 @@ namespace Moniqi.Control.Transport
                         resumePhaseId = p.resumePhaseId }).ToArray() }).ToArray(),
                 actors = (s.actors ?? new ActorSnapshot[0]).Where(a => a != null).Select(a => new ActorSnapshot {
                     id = a.id, name = a.name, kind = a.kind, classJob = a.classJob, role = a.role, x = a.x, y = a.y, z = a.z,
-                    rotation = a.rotation, hp = a.hp, maxHp = a.maxHp, alive = a.alive, castActionId = a.castActionId, aiEnabled = a.aiEnabled }).ToArray() };
+                    rotation = a.rotation, hp = a.hp, maxHp = a.maxHp, alive = a.alive, castActionId = a.castActionId, aiEnabled = a.aiEnabled,
+                    shieldHp = a.shieldHp, shieldPercent = a.shieldPercent, targetSignMask = a.targetSignMask,
+                    statusIds = a.statusIds?.ToArray() }).ToArray() };
         }
         static bool Terminal(string status) => status == "completed" || status == "rejected" || status == "failed";
 
@@ -145,6 +147,15 @@ namespace Moniqi.Control.Transport
                 if (command == null || !view.Can(command.action) || (command.action == "setPracticeJob" && !view.CanPracticeJob(command.playerJob,command.playerLevel)) || (command.action == "setNpc" && (command.npc == null || !view.CanNpc(command.npc.operation)))) return null;
                 if (command.roomOptions?.portMapping != null && (command.action != "createRoom" ||
                     !view.Snapshot.capabilities.Contains(ControlContract.RoomPortMappingFeature))) return null;
+                var lanHost = command.action == "createRoom" && command.roomOptions?.address?.StartsWith(RoomOptions.LanPrefix, StringComparison.Ordinal) == true;
+                var keyGuest = command.action == "joinRoom" && command.roomOptions?.invite?.TrimStart().StartsWith(RoomOptions.LanKeyPrefix, StringComparison.OrdinalIgnoreCase) == true;
+                var legacyGuest = command.action == "joinRoom" && command.roomOptions?.invite?.TrimStart().StartsWith(RoomOptions.LanInvitePrefix, StringComparison.OrdinalIgnoreCase) == true;
+                if (lanHost || keyGuest || legacyGuest)
+                {
+                    var required = keyGuest || lanHost && command.roomOptions.port == 0 ? ControlContract.RoomKeyFeature : ControlContract.RoomLanFeature;
+                    if (command.roomOptions.portMapping != null || !lanHost && command.roomOptions.port != 0 ||
+                        !view.Snapshot.capabilities.Contains(required)) return null;
+                }
                 var relayHost = command.action == "createRoom" && command.roomOptions?.address == RoomOptions.BuiltInRelay;
                 var relayGuest = command.action == "joinRoom" && command.roomOptions?.invite?.Trim().Length == 6;
                 if ((relayHost || relayGuest) && (command.roomOptions.portMapping != null || command.roomOptions.port != 0 ||
@@ -170,6 +181,11 @@ namespace Moniqi.Control.Transport
                 receipts.Add(new CommandReceipt { commandId = id, action = copy.action, status = "sending", message = "等待客户端接收；尚未确认执行" });
                 commandRuntimes[id] = snapshot.runtimeId;
                 current.Pending = new ControlRequest { requestId = id, operation = "command", command = copy };
+                // A shared pipe opens a fresh connection for the command, so
+                // its preceding status negotiation is no longer in scope.
+                if ((copy.action == "setAiBonuses" || copy.action == "setAiPresentation") &&
+                    snapshot.capabilities.Contains(ControlContract.AiSettingsFeature))
+                    current.Pending.queryCommandId = ControlContract.AiSettingsFeature;
                 message = "命令已提交一次；等待回执";
                 return id;
             }
@@ -268,7 +284,9 @@ namespace Moniqi.Control.Transport
                         request.session = connection.Session;
                     }
                     // A fresh shared connection has no negotiated fields in its hello snapshot.
-                    var needsStatus = hello.snapshot.capabilities?.Any(c => c == ControlContract.BriefingFeature || c == ControlContract.LastRunFeature || c == ControlContract.RaidbossFeature || c == ControlContract.CueFeature) == true;
+                    var needsStatus = hello.snapshot.capabilities?.Any(c => c == ControlContract.BriefingFeature || c == ControlContract.LastRunFeature ||
+                        c == ControlContract.RaidbossFeature || c == ControlContract.CueFeature || c == ControlContract.AiSettingsFeature ||
+                        c == ControlContract.AiBonusesFeature) == true;
                     var response = sharePipeBetweenPolls && !needsStatus && request.operation == "status"
                         ? hello : await Exchange(connection, request).ConfigureAwait(false);
                     lock (gate)

@@ -108,7 +108,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         actors.At(125.86f, opening.PowderMark);
         actors.At(133.35f, Recenter);
         actors.At(135.98f, Explosions);
-        actors.At(151.62f, () =>
+        actors.At(EnrageCastAt, () =>
         {
             BattleTalk(2);
             boss.Cast(Enrage);
@@ -117,6 +117,8 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         foreach (float time in new[] { .808f, 3.837f, 6.866f, 27.349f, 30.376f, 81.85f, 89.90f, 92.93f, 116.24f, 124.30f, 133.26f, 146.50f, 149.52f })
             actors.At(time, () => { if (currentAggro() is { } tank) boss.Cast(Auto, tank); });
     }
+
+    internal const float EnrageCastAt = 151.62f;
 
     // Stop before Cyclonic, Concitation, Fall of Faith and the tower assignments.
     // The Bound stacks must both have snapshotted before leaving their lanes.

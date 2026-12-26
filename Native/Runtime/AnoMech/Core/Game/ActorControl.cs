@@ -18,7 +18,7 @@ public sealed class ActorControl
     private const uint CancelCastCategory = 0x0F;
     private const uint GainEffectCategory = 0x14;
     private const uint LoseEffectCategory = 0x15;
-    private const uint PeriodicHealthCategory = 0x17;
+    internal const uint PeriodicHealthCategory = 0x17;
     private const uint HeadMarkerCategory = 0x22;
     private const uint SetTetherCategory = 0x23;
     private const uint CorpseFadeCategory = 0x27;

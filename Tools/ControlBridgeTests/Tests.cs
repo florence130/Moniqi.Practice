@@ -10,6 +10,51 @@ namespace AnoMech.Tests;
 
 public class ControlBridgeTests
 {
+    [TestCase("createRoom", true)]
+    [TestCase("joinRoom", true)]
+    [TestCase("createRoom", false)]
+    [TestCase("joinRoom", false)]
+    public void LanRoomCommandAndPrivateInviteSurviveTheDesktopBridge(string action, bool manualIp)
+    {
+        var invite = manualIp
+            ? RoomLanKey.Encode(RoomOptions.LanKeyPrefix, new(System.Net.IPAddress.Loopback, 53421), new byte[16], new byte[32])
+            : RoomOptions.LanInvitePrefix + "1A070809-96F6-" + new string('A', 32) + "-" + new string('B', 64);
+        Assert.That(invite.Length, Is.EqualTo(manualIp ? 84 : RoomOptions.LanInviteLength));
+        adapter.Room = new RoomSnapshot { state = "idle", invite = invite };
+        adapter.Capabilities = [manualIp ? ControlContract.RoomKeyFeature : ControlContract.RoomLanFeature, "command." + action];
+        runtime.Tick();
+        var ordinary = connection.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "status", session = hello.session });
+        Assert.That(ordinary.snapshot.room, Is.Null);
+        Assert.That(JsonSerializer.Serialize(ordinary, ControlJson.Options), Does.Not.Contain(invite));
+        var desktop = runtime.OpenConnection();
+        var greeting = desktop.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "hello",
+            queryCommandId = ControlContract.DesktopRoomsFeature });
+        Assert.That(greeting.snapshot.room.invite, Is.EqualTo(invite));
+        var request = Command(action);
+        request.session = greeting.session;
+        request.command.roomOptions = action == "createRoom"
+            ? new() { address = RoomOptions.LanPrefix + (manualIp ? "127.0.0.1" : "26.7.8.9"), port = manualIp ? 0 : 38646 }
+            : new() { invite = invite };
+        Assert.That(desktop.Process(request).ok, Is.True);
+        request.command.roomOptions.invite = "mutated";
+        request.command.roomOptions.address = "mutated";
+        runtime.Tick();
+        var options = adapter.LastCommand!.roomOptions;
+        Assert.That(options.portMapping, Is.Null);
+        if (action == "joinRoom")
+        {
+            Assert.That(options.invite, Is.EqualTo(invite));
+            Assert.That(options.address, Is.Null);
+            Assert.That(options.port, Is.Zero);
+        }
+        else
+        {
+            Assert.That(options.address, Is.EqualTo(manualIp ? "lan/127.0.0.1" : "lan/26.7.8.9"));
+            Assert.That(options.port, Is.EqualTo(manualIp ? 0 : 38646));
+            Assert.That(options.invite, Is.Null);
+        }
+    }
+
     [Test]
     public void RoomMappingIsOptInAndKeepsTheListenerAndAdvertisedPortSeparate()
     {
@@ -291,6 +336,72 @@ public class ControlBridgeTests
         var previous = legacy.Process(new() { requestId = Guid.NewGuid().ToString(), session = old.session, operation = "status",
             queryCommandId = ControlContract.FormationFeature });
         Assert.That(previous.snapshot.aiBonuses, Is.Null);
+    }
+
+    [Test]
+    public void OldSlidersPreserveLocalOptionsAndNewClientsCanSaveExplicitDefaults()
+    {
+        adapter.Capabilities = [ControlContract.AiBonusesFeature, ControlContract.AiSettingsFeature,
+            "command.setAiBonuses", "command.setAiPresentation"];
+        adapter.AiBonuses = new() { damagePercent = 4, healingPercent = 38, healingPriority = 4,
+            muteVoices = true, autoStop = true, model = 2 };
+        adapter.CompleteImmediately = true;
+        runtime.Tick();
+        ControlRequest Status(string feature) => new() { requestId = Guid.NewGuid().ToString(),
+            session = hello.session, operation = "status", queryCommandId = feature };
+        var legacy = connection.Process(Status(ControlContract.AiBonusesFeature)).snapshot;
+        var request = Command("setAiBonuses");
+        request.command.expectedGeneration = legacy.generation;
+        request.command.aiBonuses = new() { damagePercent = 0, healingPercent = 20 };
+        Assert.That(connection.Process(request).receipt.status, Is.EqualTo("queued"));
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.aiBonuses is { damagePercent: 0, healingPercent: 20,
+            healingPriority: 4, muteVoices: true, autoStop: true, model: 2 }, Is.True);
+        runtime.Tick();
+        var modern = connection.Process(Status(ControlContract.AiSettingsFeature)).snapshot;
+        Assert.That(modern.aiBonuses.healingPriority, Is.EqualTo(4));
+        var reset = Command("setAiBonuses");
+        reset.command.expectedGeneration = modern.generation;
+        reset.command.aiBonuses = new() { damagePercent = 0, healingPercent = 1 };
+        Assert.That(connection.Process(reset).receipt.status, Is.EqualTo("queued"));
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.aiBonuses is { healingPriority: 0, autoStop: false, model: 0, muteVoices: false }, Is.True);
+    }
+
+    [TestCase(-1, 0)]
+    [TestCase(5, 0)]
+    [TestCase(3, 3)]
+    public void RejectMalformedAiSettingsBeforeDispatch(int priority, int model)
+    {
+        adapter.Capabilities = [ControlContract.AiSettingsFeature, "command.setAiBonuses"];
+        runtime.Tick();
+        var snapshot = connection.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "status",
+            session = hello.session, queryCommandId = ControlContract.AiSettingsFeature }).snapshot;
+        var request = Command("setAiBonuses");
+        request.command.expectedGeneration = snapshot.generation;
+        request.command.aiBonuses = new() { damagePercent = 10, healingPercent = 30, healingPriority = priority, model = model };
+        Assert.That(connection.Process(request).receipt.status, Is.EqualTo("rejected"));
+        runtime.Tick();
+        Assert.That(adapter.LastCommand, Is.Null);
+    }
+
+    [TestCase("setAiPresentation")]
+    [TestCase("setAiBonuses")]
+    public void ASharedPipeCanSendAdvancedSettingsImmediatelyAfterANewHello(string action)
+    {
+        adapter.Capabilities = [ControlContract.AiSettingsFeature, "command." + action];
+        runtime.Tick();
+        var fresh = runtime.OpenConnection();
+        var greeting = fresh.Process(new() { requestId = Guid.NewGuid().ToString(), operation = "hello" });
+        var request = Command(action);
+        request.session = greeting.session;
+        request.queryCommandId = ControlContract.AiSettingsFeature;
+        request.command.expectedGeneration = greeting.snapshot.generation;
+        request.command.aiBonuses = new() { damagePercent = 1, healingPercent = 20, healingPriority = 4,
+            model = 2, muteVoices = true, autoStop = true };
+        Assert.That(fresh.Process(request).receipt.status, Is.EqualTo("queued"));
+        runtime.Tick();
+        Assert.That(adapter.LastCommand!.aiBonuses is { healingPriority: 4, model: 2, muteVoices: true, autoStop: true }, Is.True);
     }
 
     [Test]

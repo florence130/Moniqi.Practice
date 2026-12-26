@@ -71,7 +71,7 @@ namespace Moniqi.Desktop
             CancelNewsCheck();
             ClearNewsOffer();
             inbox = null;
-            if (!installing) InstallStatus.Text = "路径或更新源已变更，请重新检查更新。";
+            if (!installing) InstallStatus.Text = "游戏路径已变更，请重新检查更新。";
         }
 
         private async Task RecheckAfterLogin()
@@ -96,8 +96,7 @@ namespace Moniqi.Desktop
         {
             if (newsStopped || !IsLoaded || installing || CheckingNews) return;
             var path = GamePath.Text.Trim();
-            var source = UpdateSource.Text.Trim();
-            var zipOverride = PluginUrl.Text.Trim();
+            const string source = "";
             var loginChannel = SelectedChannel;
             using (var request = new CancellationTokenSource())
             {
@@ -112,7 +111,7 @@ namespace Moniqi.Desktop
                     var channel = officialSource ? GitHubReleaseNews.Feed :
                         string.IsNullOrWhiteSpace(source) ? bundled.updateBaseUrl ?? "local" : source;
                     if (loginChannel == PracticeChannel.Soil) channel += "#soil";
-                    if (inbox == null) inbox = new UpdateInbox(Path.Combine(EnvironmentInstaller.CachePath, "messages"), channel);
+                    if (inbox == null) inbox = new UpdateInbox(Path.Combine(EnvironmentInstaller.DataPath, "messages"), channel);
                     var publication = officialSource ? ReadPublication(token) : Task.FromResult<GitHubReleaseNews.Publication>(null);
                     UpdateInspection result = null;
                     string error = null;
@@ -125,8 +124,8 @@ namespace Moniqi.Desktop
                             {
                                 var installer = new EnvironmentInstaller(EnvironmentInstaller.ProfileForInspection(loginChannel),
                                     EnvironmentInstaller.DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, bundled, loginChannel);
-                                installer.PreviousLauncher = LastLauncher(loginChannel);
-                                return installer.InspectUpdates(path, source, inspectEnvironment, token, zipOverride);
+                                ApplyLauncherPaths(installer, loginChannel);
+                                return installer.InspectUpdates(path, source, inspectEnvironment, token);
                             }, token);
                         }
                         catch (Exception ex) when (!token.IsCancellationRequested)
@@ -144,7 +143,7 @@ namespace Moniqi.Desktop
                         error = fault.Message;
                         RememberError(fault, fault.Stamp(inspectionFailure), loginChannel);
                     }
-                    if (resumeSoilUpdate && officialSource && loginChannel == PracticeChannel.Soil &&
+                    if (resumeSoilUpdate && EnvironmentInstaller.HasStorageChoice && officialSource && loginChannel == PracticeChannel.Soil &&
                         result?.Plugin == true && !result.Console && !result.BundledPlugin && !InPractice)
                     {
                         SetInstalling(true);
@@ -153,6 +152,7 @@ namespace Moniqi.Desktop
                         {
                             var installer = await Task.Run(() =>
                                 EnvironmentInstaller.PrepareForChannel(loginChannel, bundled, progress), token);
+                            ApplyLauncherPaths(installer, loginChannel);
                             if (await Task.Run(() => installer.TryResumeSoilUpdate(path, result.Offer, progress, token), token))
                                 result = UpdateInspection.Ready("卫月和练习插件已更新。请重启练习客户端。");
                         }
@@ -281,7 +281,7 @@ namespace Moniqi.Desktop
         private void ShowFullDownload(FullDownloadRequiredException exception)
         {
             inspection = UpdateInspection.Download(exception.Release);
-            officialSource = GitHubReleaseNews.IsOfficial(UpdateSource.Text, ReleaseInfo.Read());
+            officialSource = GitHubReleaseNews.IsOfficial("", ReleaseInfo.Read());
             newsError = null;
             news = UpdateMessage.From(inspection, null, typeof(ConsoleWindow).Assembly.GetName().Version.ToString(), installedPluginVersion);
             InstallStatus.Text = inspection.Status;
@@ -356,7 +356,7 @@ namespace Moniqi.Desktop
             NewsReleaseButton.Tag = tag;
             NewsReleaseButton.Visibility = !bundled && officialSource && GitHubReleaseNews.ReleasePage(tag) != null
                 ? Visibility.Visible : Visibility.Collapsed;
-            NewsActivity.Text = (bundled ? "随包插件" : localCheck ? "本机版本核对" : officialSource ? "GitHub 正式版" : "自定义更新源") +
+            NewsActivity.Text = (bundled ? "随包插件" : localCheck ? "本机版本核对" : officialSource ? "GitHub 正式版" : "内置更新源") +
                 (CheckingNews ? "   ·   正在检查…" : checkedAt == default ? "" : "   ·   " + checkedAt.ToString("MM-dd HH:mm") + " 检查") +
                 "   ·   每 15 分钟自动检查";
             NewsRows.Children.Clear();

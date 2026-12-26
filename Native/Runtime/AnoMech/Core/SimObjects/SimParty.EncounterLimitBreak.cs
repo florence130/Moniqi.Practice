@@ -21,12 +21,15 @@ internal interface IEncounterLimitBreak
     LimitBreakAim? AssignedLimitBreak(SimCharacter actor);
     IReadOnlyList<SimEnemy> LimitBreakTargets(SimCharacter actor);
     uint LimitBreakDamage(uint action, SimEnemy target);
+    float CasterLimitBreakDelay(uint action) => SimParty.CasterLimitBreakDelay;
     void LimitBreakReleased(ActionReleased release, int level);
 }
 
 public sealed partial class SimParty
 {
     internal const float MeleeLimitBreakDelay = 2.23f;
+    internal const float CasterLimitBreakDelay = 3.16f;
+    internal const float CasterLimitBreakRange = 25f;
 
     internal IEncounterLimitBreak? LimitBreakEncounter =>
         world?.SimEvents.Listener is IEncounterLimitBreak { OwnsLimitBreak: true } encounter ? encounter : null;
@@ -55,6 +58,11 @@ public sealed partial class SimParty
         return TryEncounterLimitBreak(player, action.ActionId, aim, action.SourceSequence);
     }
 
+    internal bool ReleasePeerGroundLimitBreak(SimCharacter actor, PlayerAction action) =>
+        world != null && !ReferenceEquals(Player, actor) && action is { Step: PlayerActionStep.Resolved,
+            SourceSequence: > 0, GroundPosition: { } point } && LimitBreakHandler.IsCasterDamage(action.ActionId) &&
+        TryEncounterLimitBreak(actor, action.ActionId, new(Ground: world.Coordinates.ToLocal(point)), action.SourceSequence);
+
     private bool TryEncounterLimitBreak(SimCharacter user, uint id, LimitBreakAim aim, ushort sequence)
     {
         if (world is not { } arena || LimitBreakEncounter is not { } encounter ||
@@ -74,7 +82,7 @@ public sealed partial class SimParty
         bool ValidAim()
         {
             if (arena.DamageContext != context || LimitBreakEncounter != encounter || !source.IsCurrent) return false;
-            if (caster) return aim.Ground is { } point && Vector3.Distance(point, user.Position) <= 25;
+            if (caster) return aim.Ground is { } point && Vector3.Distance(point, user.Position) <= CasterLimitBreakRange;
             if (!hostile) return aim == default;
             return aim.Enemy is { } enemy && target is { IsCurrent: true } && enemy.TargetabilityRevision == targetWindow &&
                 encounter.LimitBreakTargets(user).Contains(enemy) &&
@@ -113,7 +121,8 @@ public sealed partial class SimParty
                         .Where(e => shape.SignedDistance(e.Position) <= e.HitboxRadius).Cast<SimCharacter>().ToArray();
                 } },
                 Effects = [new DamageLimitBreakHit(enemy => encounter.LimitBreakDamage(id, enemy))],
-                Timing = new() { DamageDelay = releaseOffset + (ranged.Delay > 0 ? ranged.Delay : caster ? 3.16f : MeleeLimitBreakDelay) }
+                Timing = new() { DamageDelay = releaseOffset + (ranged.Delay > 0 ? ranged.Delay :
+                    caster ? encounter.CasterLimitBreakDelay(id) : MeleeLimitBreakDelay) }
             };
         }
         else

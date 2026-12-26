@@ -440,6 +440,41 @@ public sealed partial class TopPlayerCombatTests
         }
     }
 
+    [TestCase(635, 0)]
+    [TestCase(635, 4)]
+    [TestCase(29328793, 4)]
+    [Explicit("Keep the delegated Reaper and the other seven job models from intermission through Blue Screen.")]
+    public void ReaperPartyCanCrossRebootWithoutInjectedDamage(int seed, int bonus)
+    {
+        using var session = new Session(39, TopRun.BeetleHealth, TopControlDuty.Intermission, seed, countdown: true,
+            configureParty: _ => Plugin.Config.SaveAiBonuses(new() { damagePercent = bonus, healingPercent = 15 }));
+        var game = session.Game;
+        var run = session.Run;
+        var issues = new List<string>();
+        game.PartyMemberKilled += (seat, cause, _, _) => issues.Add($"{session.CombatTime:F2} {seat} {cause}");
+        game.MechanicFailed += issues.Add;
+        uint? blueHp = null;
+        int? reboot = null;
+        var effects = session.Fake.BattleCharas.ActionEffects;
+        for (var frame = 0; frame < 260 * 20 && !game.Paused && issues.Count == 0 && run.P5 == null; ++frame)
+        {
+            session.Frames(1);
+            if (run.Phase != TopZone.P4) continue;
+            reboot ??= effects.Count;
+            if (run.P4?.Passed == true) blueHp ??= run.Boss!.Health;
+        }
+        Assert.That(issues, Is.Empty);
+        Assert.That(run.Phase, Is.SameAs(TopZone.P5));
+        Assert.That(game.World.Party.ActiveMembers().Count(), Is.EqualTo(8));
+        Assert.That(blueHp, Is.LessThan(TopRun.P4Health * .2));
+        var player = game.Player!;
+        var attacks = effects.Where(e => e.Source == player.EntityId).Select(e => e.Effect.ActionId);
+        Assert.That(attacks.First(id => id is 24378 or 24380 or 24388), Is.EqualTo(24378u));
+        Assert.That(effects.Skip(reboot!.Value).Count(e => e.Source == player.EntityId && e.Effect.ActionId == 24387),
+            Is.EqualTo(1));
+        TestContext.Progress.WriteLine($"Reaper +{bonus}% seed {seed} reached P5 with Blue Screen at {blueHp} HP.");
+    }
+
     private static IEnumerable<TestCaseData> DelegatedOpeners() => CombatJobCatalog.Jobs.Select(job =>
         new TestCaseData((byte)job.JobId).SetName($"TopDelegatedOpener_{job.Key}"));
 

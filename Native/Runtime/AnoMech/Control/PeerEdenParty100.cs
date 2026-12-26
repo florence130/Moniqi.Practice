@@ -15,7 +15,7 @@ internal sealed class PeerFruPartyEncounter(SimWorld world) : IFruCombatTimeline
 {
     public bool LocalSeatOnly => true;
     private static FruRoomPlan? Plan => Plugin.Multiplayer?.EdenPlan;
-    public EdenPhase StartingPhase => Plugin.Game.ActiveScenario is FruEncounterScenario scenario
+    public EdenPhase StartingPhase => Plugin.Game.CombatSession?.Scenario is FruEncounterScenario scenario
         ? scenario.StartingPhase : EdenPhase.Fatebreaker;
 
     public EdenPhase CombatPhase => Plan?.Phase ?? StartingPhase;

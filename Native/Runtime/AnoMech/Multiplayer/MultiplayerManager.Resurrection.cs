@@ -4,9 +4,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using AnoMech.Core.Combat;
+using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Multiplayer;
@@ -24,7 +26,7 @@ public sealed partial class MultiplayerManager
 
     private void ReportRoomResurrection(CombatResurrectionPlan plan)
     {
-        if (!PeerOwnsLocalCombat || !peerRunStarted || Session.PullId == Guid.Empty || replay == null ||
+        if (!PeerOwnsLocalCombat || !CanReportSeatChanges || Session.PullId == Guid.Empty || replay == null ||
             Plugin.Game.Player is not { } player || player.EntityId != plan.Source.EntityId ||
             player.GameObjectId.Id != plan.Source.GameObjectId || player.Role != MyClaimedRole ||
             !PacketActor.IsSeat(replay.HostActorOfObject(plan.Target.GameObjectId), out var target)) return;
@@ -32,6 +34,7 @@ public sealed partial class MultiplayerManager
             PacketActor.Seat(target), 0, Session.PullId)
         {
             OwnerSettled = true,
+            Preparation = peerRunStarted ? null : new(++preparationRevision, player.LifeRevision, plan.DeathRevision),
             Resurrection = new(plan.ExecutionId, player.LifeRevision, plan.DeathRevision),
         });
     }
@@ -68,6 +71,7 @@ public sealed partial class MultiplayerManager
     {
         internal readonly ResurrectionOfferMessage Message = message;
         internal readonly SimCharacter Target = target;
+        internal readonly CombatResurrectionOffer? Original = target.ResurrectionOffer;
         internal readonly long Death = target.LifeRevision;
         internal readonly Func<float> Remaining = remaining;
         internal readonly Action<bool> Decide = decide;
@@ -96,15 +100,98 @@ public sealed partial class MultiplayerManager
     private readonly Dictionary<Guid, HostedResurrection> hostedResurrections = [];
     private readonly HashSet<Guid> resurrectionIds = [];
     private LocalResurrection? localResurrection;
+    private RoomRaiseAssignment? roomRaise;
+    private Guid roomRaisePull;
+    private long roomRaiseAt;
+    private readonly RaiseTurn raiseTurn = new();
+
+    // A healthy-looking NPC may be moving, out of Swiftcast or occupied by a
+    // lethal hit. Give it first choice, then rotate an unstarted assignment.
+    internal sealed class RaiseTurn
+    {
+        private (Guid Pull, PartyRole Target, long Life) key;
+        private float since;
+        private float assignedAt;
+        private RoomRaiseAssignment? active;
+
+        internal RoomRaiseAssignment? Choose(Guid pull, PartyRole target, long death, float now, bool hasHealer,
+            IReadOnlyList<RoomRaiseAssignment> choices)
+        {
+            if (key != (pull, target, death) || now < since)
+            {
+                key = (pull, target, death);
+                since = now;
+                active = null;
+            }
+            if (choices.Count == 0) return active = null;
+            if (active == null && hasHealer && now - since < 3.5f) return null;
+            int previous = -1;
+            for (var i = 0; i < choices.Count; i++)
+                if (active == choices[i]) { previous = i; break; }
+            if (previous >= 0 && now - assignedAt < 5) return active;
+            if (previous == choices.Count - 1 && hasHealer)
+            {
+                since = now;
+                return active = null;
+            }
+            assignedAt = now;
+            return active = choices[(previous + 1) % choices.Count];
+        }
+
+        internal bool AssignedTo(Guid pull, PartyRole target, long death) => active != null && key == (pull, target, death);
+    }
+
+    internal bool ReservedForDelegatedRaise(SimCharacter target) => Plugin.Game?.Mode == SessionMode.Host && IsHost && IsRunning &&
+        target is ISimPartyMember seat && roomRaise is { } grant && grant.Target == seat.Role &&
+        grant.Death == target.LifeRevision && raiseTurn.AssignedTo(Session.PullId, seat.Role, target.LifeRevision);
+
+    private RoomRaiseAssignment? SelectDelegatedRaise(SimWorld world)
+    {
+        if (!hostScenarioStarted || !world.Party.AllMembers().Any(a => a.Dead) ||
+            world.Party.ActiveMembers().Any(a => a.Casting.IsCasting && IsRoomRaise(a.Casting.ActionId))) return null;
+        foreach (var target in PartyHealerRaise.Candidates(world))
+        {
+            if (target is not ISimPartyMember patient) continue;
+            var choices = new List<RoomRaiseAssignment>(2);
+            foreach (var (role, caster) in world.Party.FilledSlots().OrderBy(s => s.Item1.IsDps()))
+            {
+                if (!Session.ClaimedBy.TryGetValue(role, out var peer) || !Session.DebugBots.Contains(peer) ||
+                    peer != MyPeerId && (!OwnerCombat(peer) || !DelegatedSeat(peer) || IsPeerStale(peer)) ||
+                    !PartyHealerRaise.CanReachRaise(world, caster, target))
+                    continue;
+                choices.Add(new(role, caster.LifeRevision, patient.Role, target.LifeRevision));
+            }
+            if (choices.Count > 0)
+                return raiseTurn.Choose(Session.PullId, patient.Role, target.LifeRevision, world.Events.Elapsed,
+                    PartyHealerRaise.HasHealer(world, target), choices);
+        }
+        return null;
+    }
+
+    internal SimCharacter? DelegatedRaiseTarget(SimWorld world, SimPlayer caster)
+    {
+        if (!IsRunning || !Session.Started || !DebugBotControlled || !OwnAiConfirmed || !IsConnected ||
+            IsReconnecting || IsHostStale || Session.PullId == Guid.Empty || !ReferenceEquals(world.Party.Player, caster)) return null;
+        var choice = IsHost ? SelectDelegatedRaise(world) :
+            roomRaisePull == Session.PullId && NowMs - roomRaiseAt <= 2 * PoseRefreshMs ? roomRaise : null;
+        return choice != null && choice.Caster == caster.Role && choice.CasterLife == caster.LifeRevision &&
+            Enum.IsDefined(choice.Target) && world.Party.Get(choice.Target) is { Dead: true } target &&
+            target.LifeRevision == choice.Death ? target : null;
+    }
 
     private bool ResurrectionLink(Guid pull) => pull != Guid.Empty && pull == Session.PullId && Session.Started &&
         running && stream != null && IsConnected && !IsReconnecting;
 
     private bool CanOfferResurrection(Guid owner, PartyRole role, Guid pull, SimCharacter target) =>
-        IsHost && hostScenarioStarted && ResurrectionLink(pull) && owner != Guid.Empty && owner != MyPeerId &&
+        IsHost && (hostScenarioStarted || IsLan && Plugin.Game.Opening is { } opening &&
+            ReferenceEquals(opening.Parameters, hostRunParams) && pendingEntered?.Contains(owner) != true) &&
+        ResurrectionLink(pull) && owner != Guid.Empty && owner != MyPeerId &&
         Session.RoleOf(owner) == role && peerConnectionIds.ContainsKey(owner) && !deferredLeaveMs.ContainsKey(owner) &&
-        !IsPeerStale(owner) && (target is SimNetworkPuppet || RemoteCombatSeat(target)) && target.IsActive && target.Dead &&
+        !IsPeerStale(owner) && IsRemoteRecipient(target) && target.IsActive && target.Dead &&
         Plugin.Game.World.Map.IsInInstance && ReferenceEquals(Plugin.Game.World.Party.Get(role), target);
+
+    internal bool IsRemoteRecipient(SimCharacter target) => target is SimNetworkPuppet ||
+        RemoteCombatSeat(target) || target is SimPartyNpc actor && IsPlayerRoomSeat(actor);
 
     internal IDisposable? OfferResurrection(SimCharacter target, Guid id, string caster, string spell,
         Func<float> remaining, Action<bool> decide)
@@ -114,7 +201,11 @@ public sealed partial class MultiplayerManager
             hostedResurrections.ContainsKey(owner) || !CanOfferResurrection(owner, member.Role, pull, target)) return null;
         var seconds = NetGuard.Clamp(remaining(), 0, CombatResurrectionRules.Embedded.Data.OfferSeconds);
         if (seconds <= 0 || !resurrectionIds.Add(id)) return null;
-        var message = new ResurrectionOfferMessage(owner, member.Role, pull, id, NetGuard.Clean(caster), NetGuard.Clean(spell), seconds);
+        var message = new ResurrectionOfferMessage(owner, member.Role, pull, id, NetGuard.Clean(caster), NetGuard.Clean(spell), seconds)
+        {
+            Death = IsLan ? target.LifeRevision : 0,
+            ExpiresAt = IsLan ? Plugin.Game.World.Events.Elapsed + seconds : 0
+        };
         var offer = new HostedResurrection(this, message, target, remaining, decide);
         hostedResurrections.Add(owner, offer);
         // Deliver pending death mode and HP before the invitation on the same ordered stream.
@@ -154,14 +245,17 @@ public sealed partial class MultiplayerManager
     {
         if (!hostedResurrections.TryGetValue(owner, out var offer)) return;
         offer.Dispose();
-        offer.Decide(false);
+        // A withdrawal must not mark this death as explicitly declined.
+        offer.Original?.Dispose();
     }
 
     private SimPlayer? ResurrectionRecipient(ResurrectionOfferMessage message) =>
-        message.Owner == MyPeerId && ResurrectionLink(message.Pull) && PeerInRun && peerRunStarted &&
-        !peerRunStartPending && !IsHostStale && MyClaimedRole == message.Role &&
+        message.Owner == MyPeerId && message.Pull != Guid.Empty && message.Pull == Session.PullId &&
+        Session.Started && stream != null && (IsLan || ResurrectionLink(message.Pull)) && PeerInRun &&
+        (peerRunStarted && !peerRunStartPending || IsLan && !waitingForLanScene && Plugin.Game.Opening is { } opening &&
+            ReferenceEquals(opening.Parameters, peerRunParams)) && !IsHostStale && MyClaimedRole == message.Role &&
         Plugin.Game.World.Party.Player is { } player && player.Role == message.Role &&
-        replay?.IsResurrectionTarget(player) == true ? player : null;
+        replay?.IsResurrectionTarget(player) == true && (!IsLan || message.Death == player.LifeRevision) ? player : null;
 
     private void ReceiveResurrectionOffer(ResurrectionOfferMessage message)
     {
@@ -172,12 +266,14 @@ public sealed partial class MultiplayerManager
                 CloseLocalResurrection();
             return;
         }
-        if (ResurrectionRecipient(message) is not { } player || !float.IsFinite(message.Seconds) || message.Seconds < 0 ||
+        var clock = Plugin.Game.World.Events;
+        if (IsLan && (!float.IsFinite(message.ExpiresAt) || message.ExpiresAt <= clock.Elapsed) ||
+            ResurrectionRecipient(message) is not { } player || !float.IsFinite(message.Seconds) || message.Seconds < 0 ||
             message.Seconds > CombatResurrectionRules.Embedded.Data.OfferSeconds || !resurrectionIds.Add(message.Id)) return;
         CloseLocalResurrection();
-        var clock = Plugin.Game.World.Events;
-        var expires = clock.Elapsed + message.Seconds;
-        localResurrection = new LocalResurrection(message, player, () => expires - clock.Elapsed,
+        var remaining = IsLan ? Math.Min(message.Seconds, message.ExpiresAt - clock.Elapsed) : message.Seconds;
+        var expires = clock.CombatElapsed + remaining;
+        localResurrection = new LocalResurrection(message, player, () => (float)(expires - clock.CombatElapsed),
             accepted => DecideLocalResurrection(message.Id, accepted));
     }
 
@@ -205,13 +301,13 @@ public sealed partial class MultiplayerManager
             return;
         }
         var choice = Volatile.Read(ref local.Choice);
-        if (choice == 0) return;
+        if (choice == 0 || !ResurrectionLink(m.Pull)) return;
         CloseLocalResurrection();
         if (choice > 0)
         {
             var events = Plugin.Game.World.Events;
-            ResurrectionPresentation.BeginFade(local.Player, () => events.Elapsed,
-                events.Elapsed + CombatResurrectionRules.Embedded.Data.RiseSeconds, () => ResurrectionLink(m.Pull));
+            ResurrectionPresentation.BeginFade(local.Player, () => (float)events.CombatElapsed,
+                (float)events.CombatElapsed + CombatResurrectionRules.Embedded.Data.RiseSeconds, () => ResurrectionLink(m.Pull));
         }
         _ = Send(new ClaimRoleMessage(MyPeerId, m.Role) { Pull = m.Pull, ResurrectionId = m.Id, AcceptResurrection = choice > 0 });
     }
@@ -222,6 +318,8 @@ public sealed partial class MultiplayerManager
         CloseLocalResurrection();
         if (endPull)
         {
+            roomRaise = null;
+            roomRaisePull = default;
             replay?.ClearResurrectionProtection();
             resurrectionIds.Clear();
         }

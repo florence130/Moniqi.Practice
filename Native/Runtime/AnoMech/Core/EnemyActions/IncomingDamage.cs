@@ -32,6 +32,8 @@ public interface IDutyNumbers
 
     // `target` has just taken an enemy hit and lived (a heal that waits on its holder's HP).
     void Damaged(SimCharacter target) { }
+    // A mechanic can consume a one-use lethal-hit status after job and shield protection.
+    bool ConsumeLethalProtection(SimCharacter target) => false;
 
     // What `target`'s hits are multiplied by before its mitigation: 1 keeps the logged amounts.
     float HpScale(SimCharacter target) => 1f;
@@ -90,6 +92,17 @@ public readonly record struct IncomingHit(uint Tank, uint Other, uint TankLost, 
 
 public static class IncomingDamage
 {
+    // A helper can deliver its owner's hit without carrying the owner's status list.
+    internal static float? Level100PartyReduction(ushort status) => status switch
+    {
+        1826 or 1934 or 1951 => CombatPartyMitigationRules.Embedded.ByStatus(status)!.ReductionAt(100) / 100f,
+        1179 => CombatMnkEarthRules.Rule.ReductionPercent / 100f,
+        1176 => .15f, // Recipient of Passage of Arms.
+        _ => null
+    };
+
+    internal static bool IsOutgoingDebuff(ushort id) => id is 860 or 1193 or 1195 or 1203;
+
     // Retail's damage variance, both ways.
     public const float Variance = 0.05f;
 
@@ -120,7 +133,7 @@ public static class IncomingDamage
     // HP the hit takes from `target`, varied. `enemyDebuffs`: the statuses on the enemy side that
     // count against it (IDutyNumbers.EnemyDebuffs).
     // - A tank-direct hit on a tank: the tank's unmitigated amount through its own statuses and the
-    //   enemy's debuffs (Reprisal, Addle, Feint), then its shields.
+    //   enemy's debuffs (Dismantle, Reprisal, Addle, Feint), then its shields.
     // - Any other hit, on a bot or the human player alike: what a retail member in its place lost,
     //   scaled by the percentage mitigation up now (on the target and the enemy) against what the
     //   retail party had up (RetailThrough), then less the target's shields. A raidwide taken with

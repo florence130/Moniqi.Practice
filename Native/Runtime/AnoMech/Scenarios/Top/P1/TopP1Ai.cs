@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Scenarios.Top.P1;
@@ -14,6 +15,19 @@ internal sealed class TopP1Ai : IScenarioAi<TopP1State>
     internal static TopPair Rank(TopPair pair) =>
         TopMoogleAi.Rank(pair.First) < TopMoogleAi.Rank(pair.Second)
             ? pair : new(pair.Second, pair.First);
+
+    internal static void MarkWave(SimWorld world, object owner, TopPair attack, TopPair ignore)
+    {
+        world.Party.ClearOwnedMarks(owner);
+        void Mark(TopPair pair, Sign first, Sign second)
+        {
+            var ranked = Rank(pair);
+            if (world.Party.Get(ranked.First) is { } high) world.Party.TryMarkUnassigned(first, high, owner);
+            if (world.Party.Get(ranked.Second) is { } low) world.Party.TryMarkUnassigned(second, low, owner);
+        }
+        Mark(attack, Sign.Attack1, Sign.Attack2);
+        Mark(ignore, Sign.Ignore1, Sign.Ignore2);
+    }
 
     internal static IAiMove Resolve(TopOrdinals ordinals, TopLoopWave wave, bool collect)
     {

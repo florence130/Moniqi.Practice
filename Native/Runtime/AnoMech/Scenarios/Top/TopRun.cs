@@ -26,6 +26,14 @@ internal enum TopCheckpoint { Opening, Intermission, HelloWorld, Monitors, P4, P
 internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null, bool startAtPantokrator = false,
     bool startAtTwins = false, TopCheckpoint checkpoint = TopCheckpoint.Opening) : IScenario, ICombatEncounter90, IPartyEnmitySource
 {
+    internal void FollowRoomPhase(string phase)
+    {
+        Phase = phase switch
+        {
+            "P1" => TopZone.P1, "P2" => TopZone.P2, "P3" => TopZone.P3,
+            "P4" => TopZone.P4, "P5" => TopZone.P5, "P6" => TopZone.P6, _ => Phase
+        };
+    }
     internal const uint BeetleHealth = 8_557_964;
     // One observed HP update at 31499 cast start. Only the direct opening uses it.
     internal const uint PantokratorHealth = 3_811_246;
@@ -445,7 +453,7 @@ internal partial class TopRun(uint? openingHealth = null, TopRoute? route = null
                 P6 is { Opened: true, Cleared: false, Expired: false })
             {
                 phaseEvents?.Dispose();
-                P6.Victory();
+                P6.Victory(startAtPantokrator || startAtTwins || checkpoint != TopCheckpoint.Opening);
             }
             return;
         }

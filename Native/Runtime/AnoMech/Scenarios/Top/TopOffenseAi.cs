@@ -5,6 +5,8 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Core.UserActions;
+using AnoMech.Scenarios.Top.P3;
+using AnoMech.Scenarios.Top.P6;
 using static AnoMech.Core.Game.Party.PartyRole;
 
 namespace AnoMech.Scenarios.Top;
@@ -29,12 +31,19 @@ internal partial class TopRun
     bool ICombatEncounter90.HoldsOffense(SimCharacter source) =>
         moveParty && openingHealth is > 0 && !enraged && Member(source) == source &&
         currentWorld?.Party.IsBotDriven(source) == true &&
-        (heldDamagePerSecond.HasValue || P4?.BelowThreshold == true ||
+        (CombatAutoStop.Enabled && (heldDamagePerSecond.HasValue || currentWorld.Party.AutoStop.Holding(currentWorld)) ||
+         P4?.BelowThreshold == true ||
          P5 is { BelowBlindFaithThreshold: true, FinalRaysComplete: true });
 
     private void UpdateOffense(SimWorld world)
     {
         if (!moveParty || openingHealth is not > 0 || enraged) return;
+        if (P6 != null)
+        {
+            world.Party.AutoStop.Update(world, P6.Targets() is [var targetBoss] && targetBoss == Boss ? Boss : null,
+                TopP6.EnrageAt - P6.Elapsed);
+            return;
+        }
         var target = (Phase == TopZone.P1 && route != null || Phase == TopZone.P3) ? Boss : null;
         if (Twins is { FirstF.Targetable: false, Limitless: { PassageStarted: true, Enraged: false } } twins)
             target = twins.FirstM;
@@ -48,6 +57,7 @@ internal partial class TopRun
         if (Twins != null && !spentDuringTwins)
             UpdateFemaleForecast(now, remaining, health);
 
+        if (!CombatAutoStop.Enabled) { heldDamagePerSecond = null; return; }
         if (resumedOffense || spentDuringTwins && Twins != null) return;
         if (heldDamagePerSecond is { } rate)
         {
@@ -58,13 +68,18 @@ internal partial class TopRun
             }
             return;
         }
-        if (health <= target.MaxHealth * .04 && estimate is > 0 && remaining > 4 + 1.3 * estimate.Value &&
-            world.Party.ActiveMembers().Count() == 8)
+        if (health > target.MaxHealth * .04 || estimate is not > 0 || world.Party.ActiveMembers().Count() != 8) return;
+        var killTime = estimate.Value;
+        if (Phase == TopZone.P3 && checkpoint != TopCheckpoint.Monitors)
         {
-            heldDamagePerSecond = health / estimate.Value;
-            shortfallSince = null;
-            femaleHealth.Clear();
+            var elapsed = TopMonitors.CastAt + TopMonitors.EnrageAt - remaining;
+            var damage = target.MaxHealth - target.Health;
+            killTime = System.Math.Max(killTime, health * (double)elapsed / damage);
         }
+        if (remaining <= 4 + 1.3 * killTime) return;
+        heldDamagePerSecond = health / killTime;
+        shortfallSince = null;
+        femaleHealth.Clear();
     }
 
     private void UpdateFemaleForecast(float now, float remaining, uint health)

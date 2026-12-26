@@ -46,9 +46,12 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
                 0 => "坦克贴外侧居中。", 1 => "治疗站内侧居中。",
                 2 => "D1、D2 站左侧。", _ => "D3、D4 站右侧。"
             }), GapSpot);
-        world.Teaching.Explain(35f, 4.4f, "大地震 · 阿斯卡隆之仁·隐秘", "穿进内圈集合诱导扇形，读条结束立刻横向穿出。",
-            _ => world.Events.Elapsed < mercyLockedAt ? "随大地震穿进安全点内圈集合，集中诱导隐秘扇形。" : "隐秘扇形方向已锁定，立刻横向走出扇形。",
-            role => world.Events.Elapsed < mercyLockedAt ? MercyBaitSpot(role) : MercyDodgeSpot(role));
+        var start = world.Events.Elapsed;
+        world.Teaching.Explain(SpiralThrustAt, 39.4f - SpiralThrustAt, "大地震 · 阿斯卡隆之仁·隐秘", "看骑士脚下的震源，跟着震波进圈，诱导扇形。",
+            role => world.Events.Elapsed >= mercyLockedAt ? "隐秘扇形方向已锁定，立刻横向走出扇形。" :
+                world.Events.Elapsed < start + EnterAt(role) ? "在安全区等震波经过，再向场中移动。" : "沿安全区中线集合，集中诱导隐秘扇形。",
+            role => world.Events.Elapsed >= mercyLockedAt ? MercyDodgeSpot(role) :
+                world.Events.Elapsed < start + EnterAt(role) ? ImpactWaitSpot(role) : MercyBaitSpot(role));
         world.Teaching.Explain(ObserveLeapAt, TowersAt - ObserveLeapAt, "苍穹骑士团 · 跳跃与冲锋", "以托尔丹为正北，双坦各接一条冲锋线。",
             role => role.IsTank() ? role == PartyRole.MainTank ? "截左骑士的线，带到人群右侧贴边分摊。" : "截右骑士的线，带到人群左侧贴边分摊。" :
                 !state.Leapers.Contains(role) ? StackHints[StackIndex(role)] :
@@ -73,9 +76,10 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
             MeleeApproach.CloseRange(actor) ? OpeningMercyBaitSpot(role) : null), arrivalTime: 6.0f);
 
         ai.Move(KnightsLandAt, () => ByRole(GapSpot), jitter: 0, sprint: true, precise: true, casterArrivalTime: SpiralThrustAt - .6f);
-        ai.Move(SpiralThrustAt + .25f, () => ByRole(OuterMercyBaitWaitingSpot), jitter: 0, precise: true);
-        ai.Move(35.0f, () => ByRole(HealerMercyBaitSpot), jitter: 0, precise: true);
-        ai.Move(36.85f, () => ByRole(MercyBaitSpot), jitter: 0, precise: true);
+        ai.Move(SpiralThrustAt + .05f, () => ByRole(ImpactWaitSpot), jitter: 0, precise: true);
+        foreach (var wave in new[] { 1, 2 })
+            ai.Move(HeavyImpactAt(wave) + .05f, () => ByRole(role => EntryWave(role) == wave ? MercyBaitSpot(role) : null),
+                jitter: 0, precise: true);
         ai.Move(MercyConesAt + .05f, () => ByRole(MercyDodgeSpot), jitter: 0, precise: true);
 
         ScheduleLeapPositions(world, ai);
@@ -124,20 +128,27 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         return GroupOf(role).Index switch
         {
             0 => Bearing(g, 19.5f),
-            1 => Bearing(g, 13f),
+            1 => Bearing(g, 13.75f),
             2 => Bearing(g + 17f, 19.5f),
             _ => Bearing(g - 17f, 19.5f),
         };
     }
 
-    private Vector3? OuterMercyBaitWaitingSpot(PartyRole role)
-        => GroupOf(role).Index != 1 ? Bearing(GapBearing(role), 18.6f) : null;
+    private float ImpactProjection(PartyRole role) => Vector3.Dot(state.ImpactOrigin, Bearing(GapBearing(role), 1));
 
-    private Vector3? HealerMercyBaitSpot(PartyRole role)
-        => GroupOf(role).Index == 1 ? MercyBaitSpot(role) : null;
+    private int EntryWave(PartyRole role) => ImpactProjection(role) switch { > 6 => 0, < -1 => 2, _ => 1 };
+
+    private float EnterAt(PartyRole role) => HeavyImpactAt(EntryWave(role)) + .05f;
+
+    private Vector3? ImpactWaitSpot(PartyRole role) => ImpactProjection(role) switch
+    {
+        > 6 => MercyBaitSpot(role),
+        > 1 => Bearing(GapBearing(role), 18.6f),
+        _ => Bearing(GapBearing(role), 14.5f),
+    };
 
     private Vector3? MercyBaitSpot(PartyRole role)
-        => Bearing(GapBearing(role), 10.5f);
+        => Bearing(GapBearing(role), MathF.Abs(ImpactProjection(role)) < 1 ? 8.75f : 10.5f);
 
     private Vector3? MercyDodgeSpot(PartyRole role)
         => Bearing(GapBearing(role) + (GroupOf(role).Index % 2 == 0 ? -26f : 26f), 9.5f);
@@ -148,7 +159,12 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
         PartyRole[] LeftToRight() => state.Leapers
             .OrderBy(role => Vector3.Dot(world.Party.Get(role)?.Position ?? Vector3.Zero, Bearing(state.ThordanBearing + 90f, 1)))
             .ThenBy(role => role).ToArray();
-        world.Events.Add(ObserveLeapAt, () => leapOrder = LeftToRight());
+        PartyRole[] original = [];
+        world.Events.Add(ObserveLeapAt, () =>
+        {
+            original = LeftToRight();
+            leapOrder = original.ToArray();
+        });
         ai.Move(ThordanEdgeAt + .05f, () => ByRole(role =>
             state.Leapers.Contains(role) ? LeapApproach(role) : InterceptSpot(role)), jitter: 0, sprint: true, precise: true);
 
@@ -164,8 +180,9 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
                     if (claimed.Contains(leapOrder[lane])) continue;
                     var spot = LeapSpot(lane);
                     var first = state.Leapers.Where(role => !claimed.Contains(role) && world.Party.Get(role) is { } actor &&
-                            actor.IsAlive() && Vector3.DistanceSquared(actor.Position, spot) < 9f * 9f)
-                        .OrderBy(role => Vector3.DistanceSquared(world.Party.Get(role)!.Position, spot)).Select(role => (PartyRole?)role).FirstOrDefault();
+                            actor.IsAlive() && !world.Party.IsBotDriven(actor) && Vector3.DistanceSquared(actor.Position, spot) < 9f * 9f)
+                        .OrderBy(role => Vector3.DistanceSquared(world.Party.Get(role)!.Position, spot)).ThenBy(role => role)
+                        .Select(role => (PartyRole?)role).FirstOrDefault();
                     if (first is not { } owner) continue;
                     var oldLane = LeaperIndex(owner);
                     changed |= oldLane != lane;
@@ -173,7 +190,7 @@ public sealed class DragonsongP2StrengthOfTheWardMoguAi : IScenarioAi<Dragonsong
                     claimed.Add(owner);
                 }
                 if (!changed) return;
-                var free = new Queue<PartyRole>(LeftToRight().Where(r => !claimed.Contains(r)));
+                var free = new Queue<PartyRole>(original.Where(r => !claimed.Contains(r)));
                 for (var i = 0; i < leapOrder.Length; i++)
                     if (!claimed.Contains(leapOrder[i])) leapOrder[i] = free.Dequeue();
                 if (redirect) ai.Move(0, () => ByRole(role => state.Leapers.Contains(role) ? SecondHalfSpot(role) : null),

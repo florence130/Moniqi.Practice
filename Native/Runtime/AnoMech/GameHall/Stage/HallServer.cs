@@ -30,7 +30,7 @@ internal sealed class HallServer : IDisposable
                 deadline.CancelAfter(2400);
                 var request=JsonSerializer.Deserialize<HallCommand>(await HallProtocol.Read(pipe,deadline.Token).ConfigureAwait(false),Json);
                 if(request==null || request.Operation is not {Length:>0 and <=12} || request.Session is not {Length:<=36} ||
-                    request.Address is not {Length:<=384} || request.Invite is not {Length:<=12} || request.Nickname is not {Length:<=16})continue;
+                    request.Address is not {Length:<=384} || request.Invite is not {Length:<=160} || request.Nickname is not {Length:<=16})continue;
                 var call=new Call(request,deadline.Token,new(TaskCreationOptions.RunContinuationsAsynchronously));
                 Interlocked.Exchange(ref pending,call);
                 try

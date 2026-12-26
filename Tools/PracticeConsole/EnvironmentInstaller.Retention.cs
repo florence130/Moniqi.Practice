@@ -34,10 +34,12 @@ namespace Moniqi.Desktop
             Directory.Delete(directory, true);
         }
 
-        private static void PruneStaging(string root, string prefix)
+        private static void PruneStaging(string root, string prefix) => PruneStagingWithSuffix(root, prefix, 32);
+
+        private static void PruneStagingWithSuffix(string root, string prefix, int digits)
         {
             RequireOrdinaryPath(root);
-            var pattern = @"\A" + Regex.Escape(prefix) + @"[a-f0-9]{32}\z";
+            var pattern = @"\A" + Regex.Escape(prefix) + @"[a-f0-9]{" + digits + @"}\z";
             foreach (var item in new DirectoryInfo(root).GetDirectories(prefix + "*"))
                 if (Regex.IsMatch(item.Name, pattern) && item.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-2) &&
                     !item.Attributes.HasFlag(FileAttributes.ReparsePoint))

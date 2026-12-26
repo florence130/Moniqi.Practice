@@ -4,11 +4,9 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Multiplayer;
-using AnoMech.Network;
 using AnoMech.Scenarios;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
-using Dalamud.Utility;
 
 namespace AnoMech.Windows;
 
@@ -21,30 +19,25 @@ internal sealed class MultiplayerUi
     internal static readonly Vector4 BadColor = new(1f, 0.4f, 0.4f, 1f);
     internal static readonly Vector4 MutedColor = new(0.6f, 0.6f, 0.6f, 1f);
     private static readonly Vector4 CodeColor = new(1f, 0.85f, 0.3f, 1f);
-    private string? advertisedAddress;
-    private int hostPort;
+    private bool showRoomGuide;
     private string inviteText = "";
+    private string virtualIp = "";
     private const string LockedWhileRunning = "Locked while the fight is running -- changes apply to the next start.";
 
     private readonly Plugin plugin;
     private readonly MultiplayerManager mp;
-    private string joinCode = "";
     private string? embeddedError;
-    // Shown until the code is edited.
-    private (string Code, string Message)? codeError;
 
     internal MultiplayerUi(Plugin plugin)
     {
         this.plugin = plugin;
         mp = Plugin.Multiplayer;
-        hostPort = Plugin.Config.EmbeddedRelayPort;
     }
 
     // ---- Setup screen ---------------------------------------------------------------------
 
     internal void DrawSetupScreen(Action back, bool roomsOnly)
     {
-        var scale = ImGuiHelpers.GlobalScale;
         if (ImGui.Button("返回")) back();
         ImGui.SameLine();
         ImGui.TextUnformatted("联机房间");
@@ -55,186 +48,32 @@ internal sealed class MultiplayerUi
             ImGui.TextWrapped("请先回到旅馆，再创建或加入房间。");
             return;
         }
-        advertisedAddress ??= mp.SuggestedAddress;
-        ImGui.InputText("房主 IPv4 / IPv6", ref advertisedAddress, 64);
-        ImGui.InputInt("房主端口", ref hostPort);
-        ImGui.TextWrapped("可填局域网或虚拟局域网地址。异地可填已映射同一端口的公网 IPv4，或双方都有 IPv6 时填本机公网 IPv6。请在路由器和电脑放行该 TCP 端口。自动映射请使用桌面帮手。");
+        ImGui.InputTextWithHint("##roomHostIp", "房主虚拟 IP（UU 或 Radmin）", ref virtualIp, 32);
+        ImGui.TextWrapped("从 UU 的「复制 IP 地址」或 Radmin 窗口复制。同机双开可填 127.0.0.1。");
+        ImGui.BeginDisabled(virtualIp.Trim().Length == 0);
         if (ImGui.Button("创建房间"))
         {
             mp.SetRoomAlias(null);
-            embeddedError = mp.CreateRoom(advertisedAddress, hostPort);
+            embeddedError = mp.CreateRoom(Moniqi.Control.Protocol.RoomOptions.LanPrefix + virtualIp.Trim(), 0);
         }
+        ImGui.EndDisabled();
         ImGui.Separator();
-        ImGui.InputTextWithHint("##roomInvite", "粘贴完整邀请码", ref inviteText, 64);
+        ImGui.InputTextWithHint("##roomInvite", "粘贴小队密钥", ref inviteText, 256, ImGuiInputTextFlags.Password);
         ImGui.SameLine();
         if (ImGui.Button("加入房间"))
         {
-            if (RoomInvite.TryParse(inviteText, out var invite))
+            if (LanInvite.TryParse(inviteText, out var invite))
             {
                 mp.SetRoomAlias(null);
                 embeddedError = null;
-                mp.JoinRoom(invite!);
+                mp.JoinLan(invite!);
+                inviteText = "";
             }
-            else embeddedError = "邀请码格式不正确，请向房主复制完整邀请码。";
+            else embeddedError = Moniqi.Control.Protocol.RoomGuide.KeyHint;
         }
         if ((embeddedError ?? mp.ConnectionError ?? mp.SessionEndReason) is { } message) ImGui.TextColored(BadColor, message);
-        if (roomsOnly || !ImGui.CollapsingHeader("其他中继服务器")) return;
-        var serverProblem = DrawServer();
-        var canConnect = serverProblem == null;
-        var relayUrl = Plugin.Config.ActiveRelayUrl();
-        var group = RelayGroups.Current;
-        ImGui.Spacing();
-
-        const string hostLabel = "Host";
-        const string joinLabel = "Join";
-        var buttonWidth = MathF.Max(80f * scale,
-            MathF.Max(ImGui.CalcTextSize(hostLabel).X, ImGui.CalcTextSize(joinLabel).X) + ImGui.GetStyle().FramePadding.X * 2);
-        ImGui.BeginDisabled(!canConnect);
-        if (ImGui.Button(hostLabel, new Vector2(buttonWidth, 0)))
-        {
-            mp.SetRoomAlias(null);
-            embeddedError = null;
-            codeError = null;
-            mp.HostSession(group is null
-                ? [relayUrl]
-                : RelayGroups.HostOrder(group, Plugin.Config.HostRelayUrl, RelayPings.Of).Select(m => RelayGroups.DialUrl(group, m, relayUrl)).ToList());
-        }
-        if (serverProblem != null && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(serverProblem);
-        // The code only matters for joining: a hosted session gets one from the server.
-        var code = joinCode.Trim().ToUpperInvariant();
-        var codeProblem = code.Length == 0 ? "Type the session code first."
-            : RelayWire.IsValidCode(code) ? null
-            : code.Length != RelayWire.CodeLength ? $"A session code is {RelayWire.CodeLength} characters."
-            : "Session codes never contain 0, O, 1 or I. Check it for typos.";
-        ImGui.BeginDisabled(codeProblem != null);
-        var join = ImGui.Button(joinLabel, new Vector2(buttonWidth, 0));
-        ImGui.EndDisabled();
-        if ((serverProblem ?? codeProblem) is { } joinBlocked && ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
-            ImGui.SetTooltip(joinBlocked);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(100f * scale);
-        join |= ImGui.InputTextWithHint("##joincode", "Session code", ref joinCode, 16,
-            ImGuiInputTextFlags.CharsUppercase | ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGui.EndDisabled();
-        if (join && canConnect)
-        {
-            // The server has listed every member of its group, so a code naming none of them is mistyped.
-            var problem = codeProblem ?? (group is not null && RelayGroups.Confirmed && group.Member(RelayWire.CodeServer(code)) is null
-                ? $"No server has a session {code}. Check the code for typos."
-                : null);
-            codeError = problem is null ? null : (code, problem);
-            if (problem is null)
-            {
-                mp.SetRoomAlias(null);
-                embeddedError = null;
-                mp.JoinSession(RelayGroups.JoinUrl(group, code, relayUrl), code);
-            }
-        }
-
-        if (codeError is { } shown && shown.Code == code)
-            ImGui.TextColored(BadColor, shown.Message);
-        else if (mp.ConnectionError is { } err)
-            ImGui.TextColored(BadColor, $"Connection failed: {err}");
-        else if (mp.SessionEndReason is { } endReason)
-            ImGui.TextColored(WarnColor, endReason);
+        ClientBridgeWindow.DrawRoomGuide(ref showRoomGuide);
     }
-
-    internal const string RelayReadmeUrl = "https://github.com/anomek/AnoMech/blob/master/AnoMech.Relay.Host/README.md";
-    private static readonly Vector4 LinkColor = new(0.45f, 0.7f, 1f, 1f);
-
-    internal static void DrawLink(string label, string url)
-    {
-        ImGui.TextColored(LinkColor, label);
-        if (!ImGui.IsItemHovered()) return;
-        ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        var min = ImGui.GetItemRectMin();
-        var max = ImGui.GetItemRectMax();
-        ImGui.GetWindowDrawList().AddLine(new Vector2(min.X, max.Y), max, ImGui.GetColorU32(LinkColor));
-        ImGui.SetTooltip(url);
-        if (ImGui.IsMouseClicked(ImGuiMouseButton.Left)) Util.OpenLink(url);
-    }
-
-    // The server Host and Join use, as picked in Settings. Returns why it can't be used yet.
-    private string? DrawServer()
-    {
-        var config = Plugin.Config;
-        var url = config.ActiveRelayUrl();
-        var valid = IsPlausibleRelayUrl(url);
-        var (state, needsPassword) = valid ? RelayServerStatus.Of(url) : default;
-        var group = valid ? RelayGroups.Current : null;
-        if (group is not null) RelayPings.Measure(url, group);
-
-        ImGui.AlignTextToFramePadding();
-        ImGui.TextDisabled("Server");
-        ImGui.SameLine();
-        var detailX = ImGui.GetCursorPosX();
-        if (valid)
-        {
-            ImGui.TextUnformatted(config.UseCustomRelay ? url : "Default server");
-            ImGui.SameLine();
-            DrawServerStatus(state);
-        }
-        else ImGui.TextColored(WarnColor, "No address set");
-        ImGui.SameLine();
-        if (ImGui.Button("Change...")) plugin.OpenSettings();
-        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Choose the server in Settings.");
-        ImGui.SetCursorPosX(detailX);
-        if (group is not null) DrawHostTarget(group);
-        else ImGui.TextDisabled(config.UseCustomRelay ? "Custom server" : DefaultRelay.Location);
-
-        if (!valid) return "Enter your server's address in Settings first.";
-        if (!needsPassword || config.TokenForRelay(url).Length != 0) return null;
-        const string passwordMissing = "This server needs a password. Enter it in Settings.";
-        ImGui.TextColored(WarnColor, passwordMissing);
-        return passwordMissing;
-    }
-
-    // Where a session hosted now would run.
-    private void DrawHostTarget(RelayGroupInfo group)
-    {
-        var chosen = Plugin.Config.HostRelayUrl;
-        var target = RelayGroups.HostOrder(group, chosen, RelayPings.Of)[0];
-        ImGui.TextDisabled(RelayGroups.SameServer(target.Url, chosen) ? $"{target.Location}{PingSuffix(target.Url)} (picked in Settings)"
-            : RelayPings.Of(target.Url) is not null ? $"Closest: {target.Location}{PingSuffix(target.Url)}"
-            : RelayPings.Measuring ? "Finding the closest server..."
-            : target.Location);
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Sessions you host run on this server. Players who join are connected to it automatically.\n" +
-                             "Pick a different server in Settings.");
-    }
-
-    internal static string PingSuffix(string url) => RelayPings.Of(url) is { } ms ? $" · {ms:F0} ms" : "";
-
-    internal static void DrawServerStatus(RelayServerStatus.Reachability state)
-    {
-        switch (state)
-        {
-            case RelayServerStatus.Reachability.Online:
-                ImGui.TextColored(GoodColor, "● Online");
-                break;
-            case RelayServerStatus.Reachability.Unreachable:
-                ImGui.TextColored(BadColor, "● Can't reach");
-                if (ImGui.IsItemHovered()) ImGui.SetTooltip("No answer from this server. Check the address, or try again later.");
-                break;
-            default:
-                ImGui.TextColored(MutedColor, "● Checking...");
-                break;
-        }
-    }
-
-    // Fails fast on a blank/garbled field, not reachability. A bare "host:port" parses as an
-    // absolute URI on its own (scheme "host"), so "://" is checked first.
-    internal static bool IsPlausibleRelayUrl(string url)
-    {
-        var trimmed = url.Trim();
-        if (trimmed.Length == 0) return false;
-        if (trimmed.Contains("://", StringComparison.Ordinal))
-            return Uri.TryCreate(trimmed, UriKind.Absolute, out var explicitUri)
-                && explicitUri.Scheme is "ws" or "wss" or "http" or "https";
-        return Uri.TryCreate($"ws://{trimmed}", UriKind.Absolute, out var probe) && !string.IsNullOrEmpty(probe.Host);
-    }
-
     // ---- Session strip --------------------------------------------------------------------
 
     internal void DrawSessionStrip(PartyPanelWindow partyPanel)
@@ -246,7 +85,7 @@ internal sealed class MultiplayerUi
         var joining = !mp.IsHost && !mp.EverHeardFromHost;
         if (mp.IsHostConnecting || joining)
         {
-            ImGui.TextUnformatted(mp.IsHostConnecting ? "正在创建房间…" : $"正在加入 {mp.SessionCode} · {JoinProgress()}");
+            ImGui.TextUnformatted(mp.IsHostConnecting ? "正在创建房间…" : $"正在加入房间 · {JoinProgress()}");
             ImGui.SameLine();
             if (StripButton("取消")) LeaveSession();
             return;
@@ -256,21 +95,16 @@ internal sealed class MultiplayerUi
         {
             ImGui.TextUnformatted("房主");
             ImGui.SameLine();
-            ImGui.TextColored(CodeColor, mp.SessionCode);
-            ImGui.SameLine();
-            if (StripButton(mp.Embedded.IsRunning ? "复制邀请码" : "Copy"))
+            if (mp.FullInvite is { } invite)
             {
-                var invite = mp.FullInvite ?? mp.SessionCode;
-                ImGui.SetClipboardText(invite);
+                if (StripButton("复制小队密钥")) ImGui.SetClipboardText(invite);
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("小队密钥请只私发给可信队友。");
             }
-            if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(mp.Embedded.IsRunning ? "队友粘贴完整邀请码即可加入房间。" : Plugin.Config.UseCustomRelay
-                    ? "Copy the session code. Others join with it and your server's address."
-                    : "Copy the session code. Anyone on the default server can join with it.");
+            else ImGui.TextColored(WarnColor, "暂停分享");
         }
         else
         {
-            ImGui.TextUnformatted($"房间 {mp.SessionCode} · 房主 {mp.Session.NameOf(mp.Session.HostId)}");
+            ImGui.TextUnformatted($"房主 {mp.Session.NameOf(mp.Session.HostId)}");
         }
 
         ImGui.SameLine();
@@ -297,9 +131,9 @@ internal sealed class MultiplayerUi
     // Where the join is, and how long until it gives up.
     private string JoinProgress()
     {
-        var step = mp.IsReconnecting ? "can't reach the server, retrying"
-            : mp.IsWaitingForHost ? "waiting for the host to answer"
-            : "connecting to the server";
+        var step = mp.IsReconnecting ? "正在重连房主"
+            : mp.IsWaitingForHost ? "等待房主确认"
+            : "正在连接房主";
         return $"{step}... ({mp.JoinElapsedSeconds:F0}/{MultiplayerManager.JoinDeadlineSeconds:F0}s)";
     }
 
@@ -314,16 +148,12 @@ internal sealed class MultiplayerUi
         if (mp.IsConnected)
         {
             color = mp.IsEncrypted ? GoodColor : WarnColor;
-            tooltip = (RelayGroups.LocationOf(mp.RelayUrl) is { } location ? $"Connected to the server in {location}" : "Connected to the server")
-                      + (mp.IsEncrypted ? " (encrypted)."
-                         : mp.FellBackToUnencrypted ? " -- NOT encrypted, this server doesn't support wss://."
-                         : " -- NOT encrypted.");
-            if (!mp.SupportsCompression) tooltip += "\nThis server doesn't support compression.";
+            tooltip = mp.IsLan ? "局域网直连 · TLS 加密" : mp.IsEncrypted ? "已加密" : "未加密";
         }
         else if (mp.IsReconnecting)
         {
             color = WarnColor;
-            tooltip = $"Reconnecting to the server... (attempt {mp.ReconnectAttempt})";
+            tooltip = $"正在重连房主，已尝试 {mp.ReconnectAttempt} 次。";
         }
         else if (mp.IsHostConnecting || (!mp.IsHost && !mp.EverHeardFromHost))
         {

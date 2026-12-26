@@ -11,7 +11,7 @@ internal sealed class SprintHandler : IUserActionHandler
     private const uint SprintActionId = 3;
     public const ushort SprintStatusId = 50;
     private const float SprintDuration = 10f;
-    private const ushort SprintStatusParam = 30; // speed magnitude, carried in Status.Param
+    internal const ushort SprintStatusParam = 30; // speed magnitude, carried in Status.Param
 
     public bool RunsWhenDisabled => true;
 

@@ -84,12 +84,6 @@ internal sealed class MultiplayerRun
         try
         {
             run.Lobby(host, peers);
-            if (inLobby != null)
-            {
-                foreach (var client in run.Peers.Prepend(run.Host)) client.Do(() => inLobby(client));
-                run.RunUntil(() => run.Peers.All(peer => run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob &&
-                    peer.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob), LobbySeconds, "room jobs acknowledged");
-            }
             if (publishDuty && roomDuty != null)
             {
                 var usesCurrentJob = roomDuty.Create() is IRoomCombatScenario { AllowsJobOverride: false };
@@ -99,6 +93,13 @@ internal sealed class MultiplayerRun
                     (!usesCurrentJob ||
                         peer.Multiplayer.RoomJob == 0 && run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Fake.BattleCharas.Player.ClassJob)),
                     LobbySeconds, "lobby duty and current jobs before start");
+            }
+            // The selected duty determines which practice jobs the lobby accepts.
+            if (inLobby != null)
+            {
+                foreach (var client in run.Peers.Prepend(run.Host)) client.Do(() => inLobby(client));
+                run.RunUntil(() => run.Peers.All(peer => run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob &&
+                    peer.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob), LobbySeconds, "room jobs acknowledged");
             }
             for (var i = 0; i < runs; i++)
             {

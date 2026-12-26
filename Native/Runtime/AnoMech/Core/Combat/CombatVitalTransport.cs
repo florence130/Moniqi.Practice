@@ -32,7 +32,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatVitalTransport
     {
         var instance = request.Execution.ToString("N");
         var result = ApplyVital(request.Source, request.Target, request.Rule, instance, request.Remaining,
-            UsesLevel100Rules ? 100 : 90, global, calculator, () => { });
+            JobSync.SynchronizedLevel(), global, calculator, () => { });
         var effect = vitalTargets[request.Target].Effects[request.Rule.StatusId];
         // A remote source has no host job clock. Its confirmed recipient's own
         // expiry closes the lease. Replacement and run teardown already retire it.

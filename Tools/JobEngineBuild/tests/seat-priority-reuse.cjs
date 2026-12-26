@@ -20,7 +20,9 @@ const control = engine(process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8'
 // if the fallback still evaluated every row twice.
 const candidate = engine(bundle
     .replaceAll('session.game.getSkillAvailabilityStatus(key)', '(globalThis.checked.push(key), session.game.getSkillAvailabilityStatus(key))')
-    .replaceAll('getConditionalReplacement(key, session.game)', '(globalThis.resolved.push(key), getConditionalReplacement(key, session.game))'));
+    // The alias pass uses the row key directly. Remaining rows resolve its synced tier.
+    .replace(/getConditionalReplacement\((?:index\?\.tiers\.get\(key\) \?\? )?key, session\.game\)/g,
+        '(globalThis.resolved.push(key), $&)'));
 function call(request) {
     const json = JSON.stringify(request);
     if (request.op === 'actions') control.MoniqiJobEngine('{"op":"catalog"}');

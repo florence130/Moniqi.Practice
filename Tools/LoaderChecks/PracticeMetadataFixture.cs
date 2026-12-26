@@ -6,11 +6,14 @@ using System.Threading.Tasks;
 public sealed class PracticeMetadataFixture
 {
     public string Offer, Orange, OrangeLauncher, Blue, BlueLauncher;
+    public string BluePortableFeed, BlueLauncherTag, BlueTagPath, BlueFailure;
     public byte[] Files;
-    public int FeedCalls, HostCalls;
+    public int FeedCalls, HostCalls, PortableCalls, TagCalls;
     public bool HostTimeout;
     public Func<bool, HttpMessageHandler> Factory { get { return redirect => new Handler(this); } }
     public string PackageFailure;
+    public string PackageUrl;
+    public byte[] PackageBytes;
     public int PackageCalls;
     public Func<HttpMessageHandler> PackageFactory { get { return () => new PackageHandler(this); } }
     private sealed class PackageHandler : HttpMessageHandler
@@ -20,6 +23,10 @@ public sealed class PracticeMetadataFixture
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             int call = Interlocked.Increment(ref data.PackageCalls);
+            data.PackageUrl = request.RequestUri.AbsoluteUri;
+            if (data.PackageBytes != null)
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    { RequestMessage = request, Content = new ByteArrayContent(data.PackageBytes) });
             if (data.PackageFailure == "timeout") throw new TaskCanceledException("Download timeout");
             if (data.PackageFailure == "corrupt" || data.PackageFailure == "mixed" && call == 1)
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -37,11 +44,29 @@ public sealed class PracticeMetadataFixture
             var path = request.RequestUri.AbsolutePath;
             var response = new HttpResponseMessage(HttpStatusCode.OK) { RequestMessage = request };
             if (host == "dalamud-dis.atmoomen.top" || host == "xl-dis.atmoomen.top" ||
-                host == "aonyx.ffxiv.wang" || host == "api.github.com")
+                host == "aonyx.ffxiv.wang" || host == "api.github.com" || host == "s3.ffxiv.wang")
             {
                 Interlocked.Increment(ref data.HostCalls);
                 if (data.HostTimeout) throw new TaskCanceledException("Publisher timeout");
-                if (path.EndsWith("/RELEASE")) response.Content = new StringContent(data.Orange);
+                if (!string.IsNullOrEmpty(data.BlueFailure) && (host == "api.github.com" || host == "s3.ffxiv.wang"))
+                {
+                    if (data.BlueFailure == "tls") throw new HttpRequestException("TLS handshake failed");
+                    response.StatusCode = HttpStatusCode.NotFound;
+                    return response;
+                }
+                if (host == "s3.ffxiv.wang" && path == "/xivlauncher-cn/releases.win.json")
+                {
+                    Interlocked.Increment(ref data.PortableCalls);
+                    response.Content = new StringContent(data.BluePortableFeed ?? "{\"Assets\":[]}");
+                }
+                else if (path.StartsWith("/repos/ottercorp/FFXIVQuickLauncher/releases/tags/", StringComparison.Ordinal))
+                {
+                    Interlocked.Increment(ref data.TagCalls);
+                    data.BlueTagPath = path;
+                    if (data.BlueLauncherTag == null) response.StatusCode = HttpStatusCode.NotFound;
+                    else response.Content = new StringContent(data.BlueLauncherTag);
+                }
+                else if (path.EndsWith("/RELEASE")) response.Content = new StringContent(data.Orange);
                 else if (path.EndsWith("/hashes.json")) response.Content = new ByteArrayContent(data.Files);
                 else if (path.EndsWith("/releases.win.json")) response.Content = new StringContent(data.OrangeLauncher);
                 else if (host == "aonyx.ffxiv.wang") response.Content = new StringContent(data.Blue);

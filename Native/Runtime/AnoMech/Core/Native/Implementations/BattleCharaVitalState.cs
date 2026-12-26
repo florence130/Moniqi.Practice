@@ -14,7 +14,7 @@ internal sealed unsafe partial class BattleCharaProxy:ICombatVitalState
         {
             var actor=p.Ptr;
             if(actor==null)return "A registered vital actor disappeared before retiring its lease.";
-            if(!ReferenceEquals(p.vitalWorld,Plugin.Game?.World)||!ReferenceEquals(p.vitalRun,Plugin.Game?.LastRun)||actor->ClassJob!=p.vitalJob||actor->Level!=p.vitalLevel)return "Vital run, actor job or level identity changed.";
+            if(!ReferenceEquals(p.vitalWorld,Plugin.Game?.World)||!ReferenceEquals(p.vitalRun,Plugin.Game?.CombatSession??Plugin.Game?.LastRun)||actor->ClassJob!=p.vitalJob||actor->Level!=p.vitalLevel)return "Vital run, actor job or level identity changed.";
             if(p.vitalLease.Validate(actor->EntityId,actor->GetGameObjectId().Id,actor->MaxHealth) is{} failure)return failure;
         }
         return null;
@@ -27,7 +27,7 @@ internal sealed unsafe partial class BattleCharaProxy:ICombatVitalState
         var actor=Ptr;if(actor==null||actor->EntityId!=write.Identity.EntityId||actor->GetGameObjectId().Id!=write.Identity.GameObjectId||actor->Mana!=mana||statuses.Count!=60)return false;
         if (write.Cap is { } cap && !statuses.Any(s => s.StatusId == cap.StatusId &&
             s.SourceEntityId == cap.SourceEntityId && s.RemainingTime > 0)) return false;
-        var game=Plugin.Game;var run=game.LastRun;
+        var game=Plugin.Game;var run=game.CombatSession??(write.Retirement?game.LastRun:null);
         reason="Vital lease belongs to another run, job or level.";
         if(vitalLease.Active&&(!ReferenceEquals(vitalWorld,game.World)||!ReferenceEquals(vitalRun,run)||actor->ClassJob!=vitalJob||actor->Level!=vitalLevel))return false;
         if(!write.Retirement)

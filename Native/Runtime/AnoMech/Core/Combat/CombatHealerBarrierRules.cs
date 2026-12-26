@@ -36,6 +36,9 @@ public sealed class CombatHealerBarrierRules
     internal static bool CanStackHealerBarriers(string? profile, CombatHealerBarrierAmount amount,
         CombatShieldActor source, IReadOnlyList<CombatShieldEntry> current)
     {
+        if (profile == CombatHealerShieldPolicy.Profile)
+            return amount is { Job: 28 or 40, Level: 80 or 90 or 100, EmergencyTactics: false, Barriers.Count: > 0 } &&
+                amount.Barriers.All(g => CombatHealerShieldPolicy.Managed(g.Status));
         if (profile == CombatShieldDefinitions.DivineVeil90)
             return amount is { Job: 28, Level: 90, Action: 185 or 186, EmergencyTactics: false } &&
                 amount.Barriers.Any(b => b.Status == 297) &&
@@ -111,6 +114,7 @@ public sealed class CombatHealerBarrierRules
     }
     public bool OwnsResource(string job,string key)=>CombatJobCatalog.Jobs.FirstOrDefault(j=>j.Key==job) is{} identity&&rules.Values.Any(r=>r.Job==identity.JobId&&r.Resource==key);
     public bool ContainsStatus(ushort status)=>status!=0&&rules.Values.Any(r=>r.Status==status||r.CriticalStatus==status);
+    internal bool ContainsAction(uint job, uint action) => rules.ContainsKey((job, action));
     public bool RulesForFeedback(uint job,uint action,uint status)=>rules.TryGetValue((job,action),out var rule)&&rule.Status==status&&!string.IsNullOrWhiteSpace(rule.Resource);
     public static CombatHealerBarrierRules LoadEmbedded()=>current.Value;
     public static CombatHealerBarrierRules LoadLegacy()=>ReadResource("Moniqi.Combat.HealerBarriers.json");

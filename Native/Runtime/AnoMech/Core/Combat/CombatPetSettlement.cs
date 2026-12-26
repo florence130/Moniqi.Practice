@@ -39,7 +39,7 @@ public static class CombatPetSettlement
     public const string Revision="cn-queen-shadow-damage-reference-v1";
     private static readonly Dictionary<string,(uint Job,uint Action)> actions=new()
     {
-        ["ARM_PUNCH"]=(31,16504),["PILE_BUNKER"]=(31,16503),["CROWNED_COLLIDER"]=(31,25787),
+        ["ROLLER_DASH"]=(31,17206),["ARM_PUNCH"]=(31,16504),["PILE_BUNKER"]=(31,16503),["CROWNED_COLLIDER"]=(31,25787),
         ["ABYSSAL_DRAIN_PET"]=(32,17904),["FLOOD_OF_SHADOW_PET"]=(32,17907),["SHADOWBRINGER_PET"]=(32,25881),["EDGE_OF_SHADOW_PET"]=(32,17908),
         ["BLOODSPILLER_PET"]=(32,17909),["CARVE_AND_SPIT_PET"]=(32,17915),["DISESTEEM_PET"]=(32,36933),
     };
@@ -93,7 +93,7 @@ public static class CombatPetSettlement
             input.Factors.Any(f=>f.Source=="PET"||f.Source=="DARKSIDE")||input.ForceCritical||input.ForceDirect||
             !input.CanCritical||!input.CanDirect)
             throw new InvalidOperationException("Unsupported pet component, source factor or attribute inheritance.");
-        var minimum=pet.ActionId switch{16504=>120m,16503=>340m,25787=>390m,_=>0};
+        var minimum=pet.ActionId switch{17206=>240m,16504=>120m,16503=>340m,25787=>390m,_=>0};
         if(owner.Job==31)
         {
             var battery=(input.BasePotency/minimum-1)*50;

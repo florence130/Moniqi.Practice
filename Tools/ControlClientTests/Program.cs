@@ -9,6 +9,7 @@ var json = new JsonSerializerOptions { IncludeFields = true };
 string Encode<T>(T value) => JsonSerializer.Serialize(value, json);
 async Task Until(Func<bool> condition) { for (var i = 0; i < 200; i++) { if (condition()) return; await Task.Delay(20); } throw new Exception("timed out waiting for test state"); }
 var pipeName = "Moniqi.Control.Test." + Guid.NewGuid().ToString("N");
+var roomKey = RoomLanKey.Encode(RoomOptions.LanKeyPrefix, new(System.Net.IPAddress.Loopback, 49761), new byte[16], new byte[32]);
 int commandCount = 0, queryCount = 0;
 string commandId = "";
 ControlCommand received = null;
@@ -52,6 +53,10 @@ async Task Serve()
         catch (IOException) { }
     }
 }
+// The 250 ms deadline below measures pipe traffic. Build the large snapshot's
+// JSON metadata before timing the intentionally delayed acknowledgement.
+_ = JsonSerializer.Deserialize<ControlResponse>(Encode(new ControlResponse { snapshot = Snapshot(1) }), json);
+_ = JsonSerializer.Deserialize<ControlRequest>(Encode(new ControlRequest { operation = "hello" }), json);
 var server = Serve();
 await serverReady.Task;
 using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<ControlResponse>(s, json), pipeName, 250))
@@ -70,6 +75,12 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = RoomOptions.BuiltInRelay } }) == null &&
         client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = " ABCD23 " } }) == null,
         "Short invitations require an updated room plugin");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "lan/26.7.8.9", port = 38646 } }) == null &&
+        client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = "  mql1-example" } }) == null,
+        "LAN invitations require a compatible plugin");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "lan/127.0.0.1" } }) == null &&
+        client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = roomKey } }) == null,
+        "Legacy plugins cannot host with port zero or join with a new room key");
     Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "fd42::5", port = 38646 } }) == null &&
         client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = "  mq6-example" } }) == null,
         "IPv6 hosting and joining require the advertised IPv6 capability");
@@ -110,7 +121,7 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var rich=new RuntimeSnapshot { runtimeId="copy-test", generation=1, state="ready",dutyId="fru",playerRoleOverride=6,dutyComplete=true,
         playerAiEnabled=true,playerAiStatus="automatic input active",aiBonuses=new() { damagePercent=2,healingPercent=15 },
         capabilities=new[]{"command.setPlayerRole","command.setPracticeJob","command.setNpc","npc.preset","command.setPlayerAi","command.setAiBonuses","command.start",ControlContract.DragonsongTargetsFeature,
-            "command.createRoom", "command.joinRoom", ControlContract.RoomPortMappingFeature, ControlContract.RoomIPv6Feature, ControlContract.RoomRelayFeature},
+            "command.createRoom", "command.joinRoom", ControlContract.RoomPortMappingFeature, ControlContract.RoomIPv6Feature, ControlContract.RoomRelayFeature, ControlContract.RoomLanFeature, ControlContract.RoomKeyFeature},
         room=new RoomSnapshot{state="idle",mappingDetail="Gateway status"},
         practiceJob=new PracticeJobSnapshot{selectedJob=28,effectiveJob=28,effectiveLevel=90,originalJob=24,originalLevel=100,state="active",reason="reference",restorationPending=true,supportedJobs=new[]{new PracticeJobOption{jobId=28,name="SCH",level=90,available=true},new PracticeJobOption{jobId=20,name="MNK100",level=100,available=true},new PracticeJobOption{jobId=22,name="Unreviewed100",level=100,available=true},new PracticeJobOption{jobId=24,name="WHM Eden",level=100,available=true}}},
         npcPresets=new[]{new NpcPresetInfo{id="pld-af1",name="Paladin",classJob=19,roleFamily="tank",appearance="AF1",selectedRoles=new[]{0,1}}},
@@ -145,13 +156,17 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var edited = client.View.Snapshot.aiBonuses;
     edited.damagePercent = 0;
     edited.healingPercent = 41;
+    edited.healingPriority = 4;
+    edited.autoStop = edited.muteVoices = true;
+    edited.model = 2;
     Check(client.View.Snapshot.aiBonuses is { damagePercent: 2, healingPercent: 15 }, "AI bonus drafts do not mutate the active party");
     var bonusId = client.Submit(new ControlCommand { action = "setAiBonuses", dutyId = "fru", aiBonuses = edited });
     edited.damagePercent = 90;
     await Until(() => client.View.Receipts.Any(r => r.commandId == bonusId && r.status == "completed"));
     lock (wire)
     {
-        Check(wire.Single() is { action: "setAiBonuses", dutyId: "fru", aiBonuses: { damagePercent: 0, healingPercent: 41 }, partyJobs: null },
+        Check(wire.Single() is { action: "setAiBonuses", dutyId: "fru", aiBonuses: { damagePercent: 0, healingPercent: 41,
+            healingPriority: 4, model: 2, autoStop: true, muteVoices: true }, partyJobs: null },
             "AI bonuses are copied independently and explicit zero survives the pipe");
         wire.Clear();
     }
@@ -172,7 +187,17 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
         wire.Clear();
     }
     const string ipv6Invite = "MQ6-FD420000000000000000000000000005-96F6-ABCD23";
+    var lanInvite = "MQL1-1A070809-96F6-" + new string('A', 32) + "-" + new string('B', 64);
+    Check(lanInvite.Length == RoomOptions.LanInviteLength, "Full LAN ticket length");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "lan/26.7.8.9",
+        port = 38646, portMapping = create.roomOptions.portMapping } }) == null, "LAN never opens a gateway mapping");
+    Check(client.Submit(new ControlCommand { action = "createRoom", roomOptions = new RoomOptions { address = "lan/127.0.0.1",
+        portMapping = create.roomOptions.portMapping } }) == null &&
+        client.Submit(new ControlCommand { action = "joinRoom", roomOptions = new RoomOptions { invite = roomKey, port = 1234 } }) == null,
+        "Key-based rooms reject mappings and unexpected guest ports");
     foreach (var options in new[] { new RoomOptions { address = "fd42::5", port = 38646 }, new RoomOptions { invite = ipv6Invite },
+        new RoomOptions { address = "lan/127.0.0.1" }, new RoomOptions { invite = roomKey },
+        new RoomOptions { address = "lan/26.7.8.9", port = 38646 }, new RoomOptions { invite = lanInvite },
         new RoomOptions { address = RoomOptions.BuiltInRelay }, new RoomOptions { invite = "ABCD23" } })
     {
         var action = options.invite == null ? "createRoom" : "joinRoom";
@@ -182,7 +207,7 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
         {
             var actual = wire.Single().roomOptions;
             Check(actual.portMapping == null && actual.address == options.address && actual.port == options.port &&
-                actual.invite == options.invite, $"IPv6 or relay {action} survives the framed wire without a mapping");
+                actual.invite == options.invite, $"Room {action} survives the framed wire without a mapping");
             wire.Clear();
         }
     }
@@ -310,6 +335,7 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var commandIds = new System.Collections.Concurrent.ConcurrentQueue<string>();
     var sessionCount = 0;
     var dropOneHello = 1;
+    var advancedSent = 0;
     var restart = 0;
     async Task ServeShared()
     {
@@ -328,7 +354,11 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
                     {
                         var request = JsonSerializer.Deserialize<ControlRequest>(await ControlFraming.ReadAsync(pipe, stop.Token), json);
                         var snapshot = Snapshot(10);
-                        snapshot.capabilities = new[] { "command.enter", ControlContract.BriefingFeature, ControlContract.LastRunFeature };
+                        snapshot.capabilities = new[] { "command.enter", "command.setAiPresentation", ControlContract.BriefingFeature,
+                            ControlContract.LastRunFeature, ControlContract.AiSettingsFeature };
+                        if (request.operation == "command" && request.command.action == "setAiPresentation" &&
+                            request.queryCommandId == ControlContract.AiSettingsFeature && request.command.aiBonuses is { muteVoices: true, model: 2 })
+                            Interlocked.Increment(ref advancedSent);
                         if (request.operation != "status" || !request.queryCommandId.Split('+').Contains(ControlContract.LastRunFeature)) snapshot.lastRun = null;
                         if (Volatile.Read(ref restart) == 1) snapshot.runtimeId = "runtime-B";
                         var response = new ControlResponse { requestId = request.requestId, session = session, ok = true, snapshot = snapshot };
@@ -366,9 +396,13 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
         var id = desktop.Submit(new ControlCommand { action = "enter" });
         await Until(() => desktop.View.Receipts.Any(r => r.commandId == id && r.status == "completed"));
         Check(commandIds.SequenceEqual(new[] { id }), "a shared-pipe command is sent once and its receipt survives a new handshake");
+        var personal = desktop.Submit(new ControlCommand { action = "setAiPresentation",
+            aiBonuses = new() { damagePercent = 0, healingPercent = 0, model = 2, muteVoices = true } });
+        await Until(() => desktop.View.Receipts.Any(r => r.commandId == personal && r.status == "completed"));
+        Check(advancedSent == 1, "an AI appearance command carries its version across a new handshake");
         Interlocked.Exchange(ref restart, 1);
         await Until(() => desktop.View.State == "error" && meter.View.State == "error");
-        Check(desktop.View.Snapshot == null && commandIds.Count == 1, "a replaced runtime invalidates both views without replaying a command");
+        Check(desktop.View.Snapshot == null && commandIds.Count == 2, "a replaced runtime invalidates both views without replaying a command");
     }
     finally { stop.Cancel(); await serving; }
 }

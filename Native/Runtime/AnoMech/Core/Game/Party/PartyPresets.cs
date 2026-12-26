@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AnoMech.Core.UserActions;
 
 namespace AnoMech.Core.Game.Party;
@@ -49,11 +50,20 @@ public static class PartyPresets
 // leaves the preset's job.
 public sealed record NetworkSeat(string Name, byte ClassJob)
 {
-    public PartyMemberPreset Dress(PartyMemberPreset preset) => preset with
+    internal PartyAppearance? Appearance { get; init; }
+
+    public PartyMemberPreset Dress(PartyMemberPreset preset)
     {
-        Name = Name.Length > 0 ? Name : preset.Name,
-        ClassJob = ClassJob != 0 ? ClassJob : preset.ClassJob,
-    };
+        var job = ClassJob != 0 ? ClassJob : preset.ClassJob;
+        var gear = AllJobPartyPresets.All.FirstOrDefault(p => p.Member.ClassJob == job)?.Member ?? preset;
+        return gear with
+        {
+            Name = Name.Length > 0 ? Name : gear.Name,
+            ClassJob = job,
+            EncounterMaximumHealth = preset.EncounterMaximumHealth,
+            Appearance = Appearance is { Valid: true } ? Appearance : null,
+        };
+    }
 }
 
 public sealed record PartyMemberPreset(
@@ -68,7 +78,14 @@ public sealed record PartyMemberPreset(
     uint OffHand = 0)
 {
     internal bool UseTataruAppearance { get; init; }
+    internal PartyAppearance? Appearance { get; init; }
+    internal int BotModel { get; init; }
 
+    internal const uint DefaultMaximumHealth = 100_000;
     // Set only by a duty-specific roster when it constructs a local NPC.
     internal uint? EncounterMaximumHealth { get; init; }
+    // Runtime-only repair of a practice doppel. Never populated by a remote appearance.
+    internal RoomSeatRestore? Restore { get; init; }
 }
+
+internal readonly record struct RoomSeatRestore(int Slot, uint Health, uint Maximum, uint Mana, bool Dead, bool RequireSlot);

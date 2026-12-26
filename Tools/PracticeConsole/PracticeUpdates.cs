@@ -428,6 +428,7 @@ namespace Moniqi.Desktop
             if (AcceptsPracticeLogin(installed, version, imageHash) && (!compareBundle || installed.revision >= release.revision) &&
                 PracticeLoginFilesReady(installed, soilTarget))
             {
+                TryRecoverBlueLauncher(progress, installationLocked: false);
                 RememberVerifiedLauncher();
                 return IsSoil ? SoilStartInfo(profile, installed, game) : LoginStartInfo(profile, installed, game);
             }
@@ -482,7 +483,9 @@ namespace Moniqi.Desktop
 
         private EnvironmentInstaller ForSelection(ReleaseInfo selected) =>
             new EnvironmentInstaller(profile, cache, bundle, selected, channel)
-                { officialLauncher = this.officialLauncher, blueTarget = this.blueTarget, PreviousLauncher = this.PreviousLauncher,
+                { officialLauncher = this.officialLauncher, blueTarget = this.blueTarget, blueUpdate = this.blueUpdate,
+                    PreviousLauncher = this.PreviousLauncher, PreferredLauncher = this.PreferredLauncher,
+                    blueDownload = this.blueDownload,
                     PackageHandler = this.PackageHandler };
 
         private bool PracticePluginReady(ReleaseInfo selected, ReleaseInfo installed)
@@ -553,14 +556,24 @@ namespace Moniqi.Desktop
                         if (!target.Ready(target.DirectoryFor(profile))) updates.Add("橙月卫月 " + target.Release);
                         else if (!target.VerifiedForPractice(target.DirectoryFor(profile))) updates.Add("橙月卫月兼容性核对");
                     }
-                    if (FindLauncher() == null) updates.Add("橙月启动器");
+                    if (FindLauncher() == null)
+                    {
+                        if (ManualLauncher && !needsConsole) return new UpdateInspection(LauncherProblem);
+                        updates.Add("橙月启动器");
+                    }
                     if (!ConfigureSoil(profile, game, false)) updates.Add("橙月登录配置");
                 }
                 else
                 {
                     await CheckBlueDistribution(selected, null, cancellation).ConfigureAwait(false);
                     if (!BlueReady(selected)) updates.Add("蓝月卫月 " + (blueTarget?.AssemblyVersion ?? selected.frameworkVersion));
-                    if (FindLauncher() == null) updates.Add("蓝月启动器");
+                    var launcher = FindLauncher();
+                    if (launcher == null)
+                    {
+                        if (ManualLauncher && !needsConsole) return new UpdateInspection(LauncherProblem);
+                        updates.Add("蓝月启动器 " + (blueDownload ?? Launcher).VersionName);
+                    }
+                    else if (BlueRecoveryPackage(launcher) != null) updates.Add("从本机备份恢复蓝月 " + BlueInPlaceVersion);
                 }
                 if (IsLiveConsoleBundle && !SelectedRuntimeReady(selected)) updates.Add("x64 .NET 10 运行时");
             }
@@ -644,6 +657,7 @@ namespace Moniqi.Desktop
                     (!IsSoil || ConfigureSoil(profile, game, false)))
                 {
                     if (!IsSoil) EnsureLauncherConfig(profile, game);
+                    TryRecoverBlueLauncher(progress, installationLocked: false);
                     RememberVerifiedLauncher();
                     AlreadyCurrent = true;
                     progress.Report(CurrentStatus);
@@ -651,6 +665,9 @@ namespace Moniqi.Desktop
                 }
                 var installer = ForSelection(selected);
                 await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, soil, packageDir).ConfigureAwait(false);
+                ResolvedLauncher = installer.ResolvedLauncher;
+                blueFolder = installer.blueFolder;
+                loginNotice = installer.loginNotice;
                 AlreadyCurrent = samePlugin && installed == null && selected.PracticeAvailability.Length == 0;
                 return true;
             }
@@ -675,6 +692,12 @@ namespace Moniqi.Desktop
                 }
                 if (!IsSoil) await CheckBlueDistribution(selected, progress, default).ConfigureAwait(false);
                 var installer = ForSelection(selected);
+                if (target != null) installer.officialLauncher = target.Launcher;
+                if (ManualLauncher && installer.FindLauncher() == null)
+                {
+                    progress.Report(LauncherProblem + "将先更新控制台，重启后请重新选择启动器。");
+                    return;
+                }
                 try { await installer.InstallForTarget(game, packageUrl ?? zipOverride, progress, target, staged).ConfigureAwait(false); }
                 catch (FrameworkPendingException)
                 {

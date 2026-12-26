@@ -41,6 +41,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
     public CombatLayeredRecipientModifiers ReadLayeredModifiers(CombatActorToken target)
     {
         var binding=Get(target);if(binding.Proxy is not ICombatStatusReadback read)throw new InvalidOperationException("Native healing modifier status readback required.");
+        if (JobSync.IsSynchronized()) binding.Actor.FlushPendingStatuses();
         var native=read.ReadCombatStatuses()??throw new InvalidOperationException("Native healing modifier statuses are unavailable.");
         bool Has(ushort id)
         {
@@ -62,9 +63,14 @@ public sealed partial class OwnedWorldCombatTransport:ICombatLayeredBarrierTrans
         if(renewal!=null&&(!confirmedShieldReceipts.TryGetValue(renewal.ReceiptId,out var proof)||proof!=renewal||
             renewal.Source!=source||renewal.Target!=target||renewal.StatusId!=rule.Status||layeredRenewalReceipts.Contains(renewal.ReceiptId)))
         {reason="Replenishment requires an unused exact native-confirmed depletion receipt.";return null;}
-        var balance=TankSupplementBalance(target);
+        // A layer or its replenishment quotes every other shield without spending it.
+        if (shieldOwners.TryGetValue(target, out var layers) &&
+            layers.Any(s => s.Source == source && s.Key.StatusId == rule.Status))
+        { reason = "This source already has an active layer on the recipient."; return null; }
+        var balance = JobSync.IsSynchronized() && rule.Status is 2612 or 2613
+            ? ExactShieldHp(target) : TankSupplementBalance(target);
         if(amount>uint.MaxValue-balance){reason="The combined barrier amount exceeds the exact ledger range.";return null;}
-        if(!TryPrepareShield(target,balance,0,out var census,out reason))return null;
+        if(!TryPrepareShield(target,balance,0,null,"",out var census,out reason, reconcileDisplay: JobSync.IsSynchronized()))return null;
         var expiry=world.Events.Elapsed+remaining;
         if(renewal?.RoomExpiry is { } original)expiry=Math.Min(expiry,original);
         var plan=new CombatNativeLayeredBarrierPlan(source,target,rule,execution,amount,stacks,expiry,census!,renewal);

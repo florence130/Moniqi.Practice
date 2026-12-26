@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.CompilerServices;
+using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Game;
 
@@ -9,10 +10,13 @@ public sealed class EventScheduler
 {
     private readonly List<Entry> entries = new();
     private float elapsed;
+    private double preparationSeconds;
     private long generation;
     private Scope? currentScope;
 
     public float Elapsed => elapsed;
+    // Lifetime and readiness checks can span the pull without moving the encounter origin.
+    internal double CombatElapsed => preparationSeconds + elapsed;
     internal Scope? CurrentScope => currentScope;
     public bool IsEmpty => entries.Count == 0;
     public float LastDue => entries.Count == 0 ? elapsed : entries[^1].Time;
@@ -34,6 +38,17 @@ public sealed class EventScheduler
         private readonly EventScheduler scheduler;
         private readonly long generation;
         private bool disposed;
+        private List<ISimObject>? ownedObjects;
+
+        // Opt in only for phases whose actors have the same lifetime as their callbacks.
+        // Job pets, players and run-level services never enter this list.
+        internal void OwnMechanicObjects() => ownedObjects ??= [];
+        internal void Track(ISimObject actor)
+        {
+            if (!IsCancelled && actor is SimEnemy { SpawnConfig: { IsHostile: true, PetOwnership: null } }
+                or SimEventObject or SimTether)
+                ownedObjects?.Add(actor);
+        }
 
         internal Scope(EventScheduler scheduler, long generation)
         {
@@ -54,11 +69,17 @@ public sealed class EventScheduler
             finally { scheduler.currentScope = previous; }
         }
 
+        internal void CancelPending() => scheduler.entries.RemoveAll(entry => ReferenceEquals(entry.Owner, this));
+
         public void Dispose()
         {
             if (disposed) return;
             disposed = true;
-            scheduler.entries.RemoveAll(entry => ReferenceEquals(entry.Owner, this));
+            CancelPending();
+            if (ownedObjects == null) return;
+            for (int i = ownedObjects.Count - 1; i >= 0; --i)
+                if (ownedObjects[i].IsActive) ownedObjects[i].Despawn();
+            ownedObjects.Clear();
         }
     }
 
@@ -100,10 +121,22 @@ public sealed class EventScheduler
         }
     }
 
+    // Before the scenario has scheduled anything, only preparation timers exist.
+    // Keep their residual delay across Start without advancing the encounter clock.
+    internal void TickPreparation(float deltaSeconds)
+    {
+        preparationSeconds += deltaSeconds;
+        if (entries.Count == 0) return;
+        for (var i = 0; i < entries.Count; ++i)
+            entries[i] = entries[i] with { Time = entries[i].Time - deltaSeconds };
+        Tick(0);
+    }
+
     public void Clear()
     {
         entries.Clear();
         elapsed = 0f;
+        preparationSeconds = 0;
         generation++;
     }
 

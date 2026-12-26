@@ -21,6 +21,7 @@ internal partial class CombatParty100
     internal Action<PlayerAction>? PlayerReleased { get; set; }
     internal bool PlayerSequenceReserved(ushort sequence) => manualQueue.Reserved(sequence) || pendingPlayer.ContainsKey(sequence);
     internal bool HasQueuedPlayerInput => manualQueue.HasPending;
+    internal bool HasCommittedRelease(uint action, ulong target, bool selfOnly) => manualQueue.HasCommittedRelease(action, target, selfOnly);
     internal bool HasPlayerRequest(PlayerAction action) => manualQueue.Matches(action) ||
         pendingPlayer.TryGetValue(action.SourceSequence, out var pending) && ManualActionSeat.SameRequest(pending.Action, action);
     protected sealed record PeerCastInput(PeerCast Origin, uint ResolvedAction, SimCharacter Target, string Key);
@@ -50,6 +51,12 @@ internal partial class CombatParty100
     internal bool OwnsPlayerJobState => !disposed && current() && world.Party.Player is { } player &&
         Model(player) is { Faulted: false };
 
+    internal void AdvancePlayerInput(SimPlayer player, CombatJobModelBridge model)
+    {
+        if (ExistingPlayerModel(player) == model && !model.Faulted)
+            AdvanceModel(player, model, world.Events.Elapsed);
+    }
+
     internal bool OwnsPlayerAction(PlayerAction action) => arena is not ILocalActionSet && !disposed && current() && action.ActionType == ActionType.Action &&
         action.SourceSequence != 0 && world.Party.Player is { } player && Model(player) is { Faulted: false } model &&
         (manualQueue.Matches(action) || pendingPlayer.TryGetValue(action.SourceSequence, out var held) &&
@@ -70,7 +77,7 @@ internal partial class CombatParty100
         if (world.Party.Player is not { } player || disposed || !current() ||
             retry == null && (!OwnsPlayerAction(action) || pendingPlayer.ContainsKey(action.SourceSequence) ||
                 !manualQueue.Observe(action, out _)) || Model(player) is not { } model) return;
-        AdvanceModel(player, model, world.Events.Elapsed);
+        AdvancePlayerInput(player, model);
         SimEnemy? Opener(CombatJobModelAction skill) => arena.CountdownTarget is { } opener &&
             action.TargetId == opener.GameObjectId.Id && action.Step == PlayerActionStep.CastStarted &&
             arena.CanPrecast(player, opener, skill.ActionId, skill.CastSeconds) ? opener : null;
@@ -78,7 +85,9 @@ internal partial class CombatParty100
             .Concat(world.Children.OfType<SimEnemy>().Where(e => !e.SpawnConfig.IsHostile));
         // A staged boss can be the hard target of a friendly spell. Recognition
         // never adds it to EligibleTargets or grants an offensive precast.
-        if (arena.PartyPreparation && arena.CountdownTarget is { IsActive: true } staged)
+        if (Plugin.Game?.World == world && Plugin.Game.Opening != null)
+            candidates = candidates.Concat(world.Children.OfType<SimEnemy>().Where(e => e.IsOpeningTarget && e.IsActive));
+        else if (arena.PartyPreparation && arena.CountdownTarget is { IsActive: true } staged)
             candidates = candidates.Append(staged);
         if (manualQueue.Prepare(world, transport, player, model, action, retry, id => Metadata(player, id), candidates,
             skill => arena.EligibleTargets(world, player, skill.ActionId), Opener,
@@ -88,16 +97,35 @@ internal partial class CombatParty100
                     !ReferenceEquals(ExistingPlayerModel(player), model)) return;
                 AcceptPlayer(action, next);
                 if (release != null) ReleasePlayer(release);
-            }, out _) is not { } selected) return;
+            }, out var failure) is not { } selected)
+        {
+            if (failure != null) RestoreDeclinedInput(player, model);
+            return;
+        }
         var skill = selected.Skill;
         var key = $"player:{action.SourceSequence}:{++sequence}";
         try
         {
             if (PressManual(selected, model, key, action.SourceSequence))
                 pendingPlayer.Add(action.SourceSequence, new(action, player, selected.Target, key, selected.ReleaseAction, world.DamageContext));
-            else Core.DiagnosticLog.Info($"[PartyCast] input={action.SourceSequence} button={action.ActionId} action={skill.ActionId} key={skill.Key} declined={model.UnsupportedActionReason ?? "admission"}");
+            else
+            {
+                Core.DiagnosticLog.Info($"[PartyCast] input={action.SourceSequence} button={action.ActionId} action={skill.ActionId} key={skill.Key} declined={model.UnsupportedActionReason ?? "admission"}");
+                RestoreDeclinedInput(player, model);
+            }
         }
-        catch (InvalidOperationException error) { Report(player, action.ActionId, error.Message); }
+        catch (InvalidOperationException error)
+        {
+            Report(player, action.ActionId, error.Message);
+            if (model.CanDeclineInput(key)) RestoreDeclinedInput(player, model);
+        }
+    }
+
+    private void RestoreDeclinedInput(SimPlayer player, CombatJobModelBridge model)
+    {
+        if (model.Faulted || model.AwaitingInputResponse || ExistingPlayerModel(player) != model) return;
+        SynchronizeMana(player, model);
+        Natives.UserActions.PresentJobGauge(model);
     }
 
     private bool PressManual(ManualCombatInput manual, CombatJobModelBridge model, string key, ushort nativeSequence)
@@ -202,7 +230,8 @@ internal partial class CombatParty100
         {
             if (!Release(input.Source, input.Target, model, input.Key, input.ResolvedAction)) return PlayerActionResponseDisposition.Uncertain;
             Core.UserActions.SprintHandler.ApplyConfirmed(input.Source, action, model, input.Key);
-            PlayerReleased?.Invoke(input.Action with { Step = PlayerActionStep.Resolved, CastSeconds = 0, ActionId = input.ResolvedAction });
+            PlayerReleased?.Invoke(input.Action with { Step = PlayerActionStep.Resolved, CastSeconds = 0, ActionId = input.ResolvedAction,
+                TargetId = input.ResolvedAction is 7538 or 7551 or 3561 or 7568 or 7385 ? input.Target.GameObjectId.Id : input.Action.TargetId });
             return PlayerActionResponseDisposition.Owned;
         }
         Withdraw(model, input.Key);

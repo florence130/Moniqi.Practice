@@ -28,7 +28,7 @@ internal sealed unsafe class SourceRecastMirror
         var player=Plugin.ObjectTable.LocalPlayer;
         var mnk100=PracticeJobOverride.Current?.ConfirmedMnk100;
         var profile=PracticeJobOverride.Current?.ConfirmedProfile;
-        var peer100 = Plugin.Game?.Mode == Game.SessionMode.Peer && Plugin.Game.ActiveScenario is Combat.ICombatEncounter100 &&
+        var peer100 = Plugin.Game?.Mode == Game.SessionMode.Peer && Plugin.Game.CombatSession?.Scenario is Combat.ICombatEncounter100 &&
             Plugin.Multiplayer is { IsRunning: true, IsHost: false, MyClaimedRole: not null };
         var selected100 = selectedProfile != null && Plugin.Game is { Mode: Game.SessionMode.Local, PartyCombat: null } &&
             PracticeJobOverride.Current?.Active != true && CombatJobCatalog.Find(jobId) is { } jobIdentity &&
@@ -38,7 +38,7 @@ internal sealed unsafe class SourceRecastMirror
         var synced80 = profile is { Level: 80 } && PracticeJobOverride.Current?.ConfirmedEquipment80 is { } gear &&
             gear.Practice.JobId == jobId && gear.Sync.IsLevel80();
         var level=(mnk100!=null||party100)?100:synced80?80:90;
-        if(Plugin.Game?.ActiveScenario==null||Plugin.Game.LastRun is not{Ended:false}||
+        if(Plugin.Game?.CombatSession is not{Ended:false}||
             (mnk100!=null?jobId!=20||mnk100.Stats.EntityId!=sourceEntityId:!party100&&(profile==null||profile.JobId!=jobId))||
             player==null||player.EntityId!=sourceEntityId||player.ClassJob.RowId!=jobId||player.Level!=level||
             Plugin.Game.Player?.Proxy?.EntityId!=sourceEntityId)return false;

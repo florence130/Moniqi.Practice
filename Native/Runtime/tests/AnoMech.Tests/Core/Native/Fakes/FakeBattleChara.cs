@@ -105,7 +105,7 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
             $"cast={SimTimeline.F(cast.CastTime)}s interruptible={(cast.Interruptible ? 1 : 0)} rel_rot={SimTimeline.F(float.Ieee754Remainder(cast.Rotation - a.Rotation, MathF.Tau))}",
             extra: new Dictionary<string, string>
             {
-                ["omen_delay"] = SimTimeline.F(cast.OmenDelay, "F1"),
+                ["omen_delay"] = SimTimeline.F(cast.NativeOmenDelay / 10f, "F1"),
                 ["ballista"] = Id(cast.Ballista) is var b and not 0 ? b.ToString("X8") : "",
             });
         a.IsCasting = true;

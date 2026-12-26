@@ -40,6 +40,15 @@ namespace Moniqi.Desktop
             public string name { get; set; }
             public string digest { get; set; }
         }
+        private sealed class LauncherFeed { public List<LauncherAsset> Assets { get; set; } }
+        private sealed class LauncherAsset
+        {
+            public string Type { get; set; }
+            public string Version { get; set; }
+            public string SHA256 { get; set; }
+            public string FileName { get; set; }
+            public string PackageId { get; set; }
+        }
         private static Publication ParsePublication(string json)
         {
             var item = new JavaScriptSerializer().Deserialize<Publication>(json);
@@ -246,6 +255,68 @@ namespace Moniqi.Desktop
             }
         }
 
+        private const string BlueDistribution = "https://s3.ffxiv.wang/xivlauncher-cn/";
+
+        // The public Windows channel can advance while the GitHub release remains
+        // unchanged. Only a unique full package with the publisher's exact name
+        // can select a new download. A preview may only verify an existing tree.
+        private static LauncherAsset[] BlueWindowsAssets(string json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return Array.Empty<LauncherAsset>();
+            try
+            {
+                var feed = new JavaScriptSerializer { MaxJsonLength = 1048576 }.Deserialize<LauncherFeed>(json);
+                return feed?.Assets?.Where(x => x?.Type == "Full").ToArray() ?? Array.Empty<LauncherAsset>();
+            }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is OverflowException)
+            { return Array.Empty<LauncherAsset>(); }
+        }
+
+        private void SelectBlueStable(LauncherAsset[] assets)
+        {
+            var best = LauncherRelease.Number(Launcher.VersionName) < LauncherRelease.Number(BlueInPlaceVersion)
+                ? new LauncherRelease(false, BlueInPlaceVersion, BlueInPlaceHash) : Launcher;
+            foreach (var group in assets.Where(a => Regex.IsMatch(a.Version ?? "", @"\A" + LauncherNumber + @"\z"))
+                .GroupBy(a => a.Version))
+            {
+                var entry = group.First();
+                if (LauncherRelease.Number(group.Key) <= LauncherRelease.Number(best.VersionName) || group.Count() != 1 ||
+                    entry.PackageId != "XIVLauncherCN" || entry.FileName != "XIVLauncherCN-" + group.Key + "-full.nupkg" ||
+                    !Regex.IsMatch(entry.SHA256 ?? "", @"\A[A-Fa-f0-9]{64}\z"))
+                    continue;
+                best = new LauncherRelease(false, group.Key, entry.SHA256);
+            }
+            blueDownload = best;
+        }
+
+        private async Task<LauncherRelease> ResolveBlueUpdate(LauncherAsset[] assets, Func<string, Task<string>> read, CancellationToken token)
+        {
+            var version = BluePortableUpdates().OrderByDescending(x => LauncherRelease.PortableNumber(x.version))
+                .Select(x => x.version).FirstOrDefault();
+            if (version == null) return null;
+            var known = KnownBlueUpdate(version);
+            if (known != null) return known;
+            var name = "XIVLauncherCN-" + version + "-full.nupkg";
+            var parser = new JavaScriptSerializer { MaxJsonLength = 1048576 };
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                var matches = assets.Where(x => x.Version == version).ToArray();
+                if (matches.Length > 0)
+                {
+                    if (matches.Length != 1 || matches[0].PackageId != "XIVLauncherCN" || matches[0].FileName != name) return null;
+                    return new LauncherRelease(false, version, matches[0].SHA256, portable: true);
+                }
+                var json = await read("https://api.github.com/repos/" + BluePublisher + "/releases/tags/" + version).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                var tag = json == null ? null : parser.Deserialize<Publication>(json);
+                if (tag?.draft != false || tag.tag_name != version || !tag.prerelease.HasValue) return null;
+                return new LauncherRelease(false, version, tag.Digest(name), portable: true);
+            }
+            catch (Exception ex) when (ex is InvalidDataException || ex is ArgumentException ||
+                ex is InvalidOperationException || ex is FormatException || ex is OverflowException) { return null; }
+        }
+
         private async Task CheckBlueDistribution(ReleaseInfo selected, IProgress<string> progress, CancellationToken token)
         {
             if (!IsLiveConsoleBundle && MetadataHandler == null) return;
@@ -267,11 +338,13 @@ namespace Moniqi.Desktop
                 }
                 var info = Read(BlueInfo);
                 var launcher = Read("https://api.github.com/repos/" + BluePublisher + "/releases/latest");
-                await Task.WhenAll(info, launcher).ConfigureAwait(false);
+                var windows = Read(BlueDistribution + "releases.win.json");
+                await Task.WhenAll(info, launcher, windows).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 var metadata = await info;
                 var publication = await launcher;
-                distributionOffline = metadata == null || publication == null;
+                var assets = BlueWindowsAssets(await windows);
+                distributionOffline = metadata == null || publication == null && assets.Length == 0;
                 blueFolder = null;
                 blueTarget = metadata == null ? CachedBlueTarget(selected) : BlueTarget.Parse(metadata, selected);
                 officialLauncher = publication == null ? OfflineLauncher() : null;
@@ -282,6 +355,9 @@ namespace Moniqi.Desktop
                         officialLauncher = new LauncherRelease(false, latest.tag_name,
                             latest.Digest("XIVLauncherCN-" + latest.tag_name + "-full.nupkg"));
                 }
+                SelectBlueStable(assets);
+                blueUpdate = null;
+                blueUpdate = await ResolveBlueUpdate(assets, Read, token).ConfigureAwait(false);
             }
         }
     }

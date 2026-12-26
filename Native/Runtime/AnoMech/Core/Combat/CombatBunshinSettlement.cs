@@ -69,44 +69,64 @@ public static class CombatBunshinSettlement
 
     // The full-party i735 capture has 5173 DEX, including 246 from the party. Race is
     // already in the remaining 4927 and cancels between the owner and shadow bases.
-    internal static bool RecordedOwner(CombatNumericProfile p, CombatAutoAttackProfile? weapon) =>
-        p is { Level: 100, WeaponDamage: 146, MainStat: 5173, WeaponJobModifier: 110 } &&
-        p.Source == CombatGear100.Version + "; tyAGQ8ZhFgMH9YCK/4; ItemLevel[735]" &&
-        weapon is { MainStat: 5173, PhysicalDamage: 146, DelayMilliseconds: 2560 } &&
-        weapon.JobModifier == p.WeaponJobModifier;
+    internal static bool RecordedOwner(CombatNumericProfile p, CombatAutoAttackProfile? weapon)
+    {
+        if (p.WeaponDamage == 158)
+        {
+            var gear = CombatGear100.For(30, CombatJobSync.Level100Raid790V1);
+            return CombatGear100.Numeric(gear) == p && CombatGear100.Weapon(gear) == weapon;
+        }
+        return p is { Level: 100, WeaponDamage: 146, MainStat: 5173, WeaponJobModifier: 110 } &&
+            p.Source == CombatGear100.Version + "; tyAGQ8ZhFgMH9YCK/4; ItemLevel[735]" &&
+            weapon is { MainStat: 5173, PhysicalDamage: 146, DelayMilliseconds: 2560 } &&
+            weapon.JobModifier == p.WeaponJobModifier;
+    }
 
     internal static CombatHitResult RecordedDamage(string id, CombatNumericProfile p, CombatAutoAttackProfile? weapon,
         CombatHitInput input, CombatHitRolls rolls, CombatMedicineProfile? medicine, int primaryPercent)
     {
         ValidateProfile(id, input.Profile, p, 30);
+        if (p.WeaponDamage == 158)
+        {
+            var gear = CombatGear100.For(30, CombatJobSync.Level100Raid790V1);
+            var set = gear.RaidSet!;
+            var owner = new CombatPetOwnerStats(30, set.OwnerBase, set.BeforeParty, set.BeforeParty * 5 / 100);
+            var baseline = CombatGear100.Numeric(gear);
+            if (weapon != CombatGear100.Weapon(gear) || input.Attributes != gear.Hits ||
+                !CombatPetSettlement.OwnerMatches(p, owner, primaryPercent) ||
+                p != (baseline with { MainStat = p.MainStat, Source = p.Source }))
+                throw new InvalidOperationException("Bunshin lost the selected raid equipment.");
+            var race = set.OwnerBase - p.BaseMain * p.WeaponJobModifier / 100;
+            return Calculate(p, set.BeforeParty, owner.PartyBonus, race, input, rolls, medicine, primaryPercent);
+        }
         if (primaryPercent != 100 || !RecordedOwner(p, weapon) || input.Attributes != new CombatHitAttributes(3114, 2010, 2380, 420, 420))
             throw new InvalidOperationException("Bunshin requires the recorded Ninja owner and weapon.");
         return Calculate(p, 4927, 246, 0, input, rolls, medicine);
     }
 
     private static CombatHitResult Calculate(CombatNumericProfile p, int baseAndGear, int party, int race,
-        CombatHitInput input, CombatHitRolls rolls, CombatMedicineProfile? medicine)
+        CombatHitInput input, CombatHitRolls rolls, CombatMedicineProfile? medicine, int primaryPercent = 100)
     {
         CombatHitSettlement.ValidateAttributes(input.Attributes, p);
         var potency = rules.Actions.SingleOrDefault(a => a.PetAction == input.Pet?.ActionId)?.Potency;
-        if (baseAndGear + party != p.MainStat || party < 0 || potency == null || input.Component != "pet" ||
+        if (primaryPercent == 100 && baseAndGear + party != p.MainStat || party < 0 || potency == null || input.Component != "pet" ||
             input.Pet?.Kind != "bunshin" || !input.PetModifier || input.AutoAttack != null || input.Periodic != null ||
             input.AdditivePotency != 0 || input.BasePotency != potency || input.EffectivePotency != potency ||
             input.Falloff != 1 || input.IndependentHitsRequired || input.Factors.Any(f => f.Source is "PET" or "BUNSHIN" or "KAZEMATOI") ||
             input.ForceCritical || input.ForceDirect || !input.CanCritical || !input.CanDirect)
             throw new InvalidOperationException("Unsupported Bunshin component or attribute inheritance.");
-        medicine?.Validate(p, input.Attributes);
+        medicine?.Validate(p, input.Attributes, primaryPercent);
         var bonus = 0;
         if (input.TinctureRequiresAttributeProfile)
         {
             if (medicine == null) throw new InvalidOperationException("Bunshin tincture requires its original attribute frame.");
-            bonus = medicine.BoostedNumeric.MainStat - p.MainStat;
+            bonus = medicine.BoostedWithPrimaryPenalty(primaryPercent).MainStat - p.MainStat;
         }
         var job = CombatAttributeRules.Embedded.Jobs.Single(j => j.JobId == 30);
         var ownerBase = p.BaseMain * job.MainModifiers[2] / 100 + race;
         var petBase = p.BaseMain + race;
         var gear = baseAndGear - ownerBase;
-        var scaling = new CombatPetScaling(checked(petBase + gear + bonus), bonus, p.MainStat, ownerBase, petBase, gear, party);
-        return CombatHitSettlement.Calculate(p, DirectFormula.PhysicalDamage, input, rolls, null, 100, 1, false, pet: scaling);
+        var scaling = new CombatPetScaling(checked((petBase + gear) * primaryPercent / 100 + bonus), bonus, p.MainStat, ownerBase, petBase, gear, party);
+        return CombatHitSettlement.Calculate(p, DirectFormula.PhysicalDamage, input, rolls, null, primaryPercent, 1, false, pet: scaling);
     }
 }

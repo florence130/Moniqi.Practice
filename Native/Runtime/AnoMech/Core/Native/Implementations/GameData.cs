@@ -56,6 +56,8 @@ internal sealed class GameData : IGameData, IMovementData
             row.ClassJobLevel)
         {
             Icon = row.Icon, IsPvP = row.IsPvP, CanTargetHostile = row.CanTargetHostile,
+            ReleaseTimeline = actionId == 7385 && row.AnimationEnd.ValueNullable is { RowId: > 0 and <= ushort.MaxValue } release
+                ? ((ushort)release.RowId, release.Key.ToString()) : null,
             Range = row.Range, RecastSeconds = row.Recast100ms / 10f, MaxCharges = row.MaxCharges,
             CooldownGroup = row.CooldownGroup, AdditionalCooldownGroup = row.AdditionalCooldownGroup
         };

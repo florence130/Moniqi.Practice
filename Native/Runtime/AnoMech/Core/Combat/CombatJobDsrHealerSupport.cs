@@ -69,7 +69,8 @@ public sealed partial class CombatJobModelBridge
                     row.GetProperty("actionId").GetUInt32()!=CombatDsrHealerSupportRules.BenisonAction||row.GetProperty("statusId").GetUInt16()!=CombatDsrHealerSupportRules.BenisonStatus||
                     row.GetProperty("base").GetInt32()!=CombatDsrHealerSupportRules.BenisonPotency)
                     throw new InvalidOperationException("Benison original source grant lost its version, target or potency identity.");
-                if(retiredDsrBenisons.Contains(origin)||cancelledInputs.Contains(origin)||row.GetProperty("remaining").GetDouble()<=0)
+                if(retiredDsrBenisons.Contains(origin)||cancelledInputs.Contains(origin)||previousLifeInputs.Contains(origin)||
+                    !SameRecipientLife(origin,token)||row.GetProperty("remaining").GetDouble()<=0)
                 {RetireDsrBenisonInput(origin);continue;}
                 if(!row.GetProperty("pending").GetBoolean()||pendingInputs.Contains(origin)||releasedSequences.Contains(origin))continue;
                 if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||!transport.TryRead(token,out var target,out _)||target is not{Alive:true,PartyMember:true,Hostile:false})

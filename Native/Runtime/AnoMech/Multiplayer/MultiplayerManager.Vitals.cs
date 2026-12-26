@@ -18,7 +18,7 @@ public sealed partial class MultiplayerManager
 
     private bool ReportRoomVital(CombatRoomVitalRequest request)
     {
-        if (!PeerOwnsLocalCombat || !peerRunStarted || Session.PullId == Guid.Empty || replay == null ||
+        if (!PeerOwnsLocalCombat || !CanReportSeatChanges || Session.PullId == Guid.Empty || replay == null ||
             Plugin.Game.Player is not { } player || player.EntityId != request.Source.EntityId ||
             player.GameObjectId.Id != request.Source.GameObjectId || player.Role != MyClaimedRole ||
             !PacketActor.IsSeat(replay.HostActorOfObject(request.Target.GameObjectId), out var role) ||
@@ -28,6 +28,7 @@ public sealed partial class MultiplayerManager
             PacketActor.Seat(role), 0, Session.PullId)
         {
             OwnerSettled = true,
+            Preparation = peerRunStarted ? null : new(++preparationRevision, player.LifeRevision, member.LifeRevision),
             Vital = new(request.Execution, player.LifeRevision, member.LifeRevision, request.Remaining)
         });
         return true;
@@ -42,7 +43,7 @@ public sealed partial class MultiplayerManager
             !caster.IsAlive() || caster.ResurrectionActionLocked || cast.CasterLife != caster.LifeRevision ||
             target is not ISimPartyMember || !target.IsAlive() || target.LifeRevision != cast.TargetLife ||
             CombatJobCatalog.Find(proxy.ClassJob) is not { } job || ActiveRoomTransport() is not { } transport ||
-            proxy.Level != (transport.UsesLevel100Rules ? 100 : 90) ||
+            !transport.JobSync.IsSynchronized() || proxy.Level != transport.JobSync.SynchronizedLevel() ||
             CombatMaxHealthRules.Embedded.Find(job.Key, message.ActionId, proxy.Level) is not { } rule ||
             rule.SelfOnly && !ReferenceEquals(caster, target) ||
             !transport.TryBind(caster, out var from) || !transport.TryBind(target, out var to)) return;

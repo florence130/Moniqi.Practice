@@ -26,17 +26,17 @@ public sealed class FruRecordedParty : IPartyProvider
 
     private readonly PartyMemberPreset[] members;
     private readonly PartyRole? requestedSeat;
-    private FruRecordedParty(byte rangedJob, PartyRole? requestedSeat)
+    internal FruRecordedParty(byte rangedJob, PartyRole? requestedSeat, CombatJobSync equipment = CombatJobSync.Level100Item735V1)
     {
         if (rangedJob is not (23 or 31 or 38)) throw new ArgumentOutOfRangeException(nameof(rangedJob));
-        members = Jobs.Select((job, i) => RecordedMember(i == (int)PartyRole.PhysRangedDps ? rangedJob : job)).ToArray();
+        members = Jobs.Select((job, i) => RecordedMember(i == (int)PartyRole.PhysRangedDps ? rangedJob : job, equipment)).ToArray();
         this.requestedSeat = requestedSeat;
     }
     public static FruRecordedParty Create(byte rangedJob = 38, PartyRole? requestedSeat = null) => new(rangedJob, requestedSeat);
 
-    internal static PartyMemberPreset RecordedMember(byte job)
+    internal static PartyMemberPreset RecordedMember(byte job, CombatJobSync equipment = CombatJobSync.Level100Item735V1)
     {
-        var member = CombatGear100.For(job);
+        var member = CombatGear100.For(job, equipment);
         return AllJobPartyPresets.All.Single(preset => preset.Member.ClassJob == job).Member with { EncounterMaximumHealth = member.Hp };
     }
 

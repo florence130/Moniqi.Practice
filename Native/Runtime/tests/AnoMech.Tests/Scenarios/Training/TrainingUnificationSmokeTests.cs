@@ -5,8 +5,10 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Native.Implementations;
 using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Training;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -51,11 +53,206 @@ public sealed class TrainingUnificationSmokeTests
         internal PlayerActionResponseDisposition? Commit(PlayerAction input) =>
             Runtime.Prepare(input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 })?.Commit();
 
+        private ushort sequence;
+        internal void Press(uint action, SimCharacter target)
+        {
+            var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, action,
+                target.GameObjectId.Id, SourceSequence: ++sequence);
+            Runtime.ObserveAccepted(input);
+            Assert.That(Commit(input), Is.EqualTo(PlayerActionResponseDisposition.Owned),
+                $"Action {action} {Model.Failure}");
+        }
+
         public void Dispose()
         {
             Runtime.Dispose();
             Game.Dispose();
         }
+    }
+
+    [TestCase(16498u, 1.15)]
+    [TestCase(16500u, 1.15)]
+    [TestCase(25788u, 1.03)]
+    [TestCase(36979u, .71)]
+    public void MachinistAcknowledgesManualAttackBeforeOneTimedHit(uint action, double delay)
+    {
+        using var run = new RegisteredTraining(31);
+        var dummy = run.Dummy;
+        run.Player.SetPosition(Vector3.Zero);
+        var actors = run.Fake.BattleCharas;
+        // A manual request first catches the model up to the current world frame.
+        var start = run.Game.World.Events.Elapsed;
+        run.Press(action, dummy);
+        var release = actors.ActionEffects.Single(e => e.Effect.ActionId == action).Effect;
+        Assert.That(release.SourceSequence, Is.EqualTo(1));
+        Assert.That(release.AnimationTarget?.Id, Is.EqualTo(dummy.GameObjectId.Id));
+        int Texts() => actors.DirectDamageText.Count(d => d.Action == action);
+        int Hits() => run.Runtime.Results.Count(r => r.ActionId == action && r.State == "applied");
+        Assert.That(Hits(), Is.Zero);
+        Assert.That(Texts(), Is.Zero);
+        for (int i = 0; i < 30 && Hits() == 0; ++i)
+        {
+            Assert.That(Texts(), Is.Zero);
+            run.Frames(1);
+        }
+        var elapsed = run.Game.World.Events.Elapsed - start;
+        Assert.That(elapsed, Is.InRange(delay - .001, delay + .051), run.Model.Failure);
+        var hit = run.Runtime.Results.Single(r => r.ActionId == action && r.State == "applied");
+        var text = actors.DirectDamageText.Single(d => d.Action == action);
+        Assert.That(text.Target, Is.EqualTo(dummy.EntityId));
+        Assert.That(text.Amount, Is.Positive.And.EqualTo(hit.HealthBefore - hit.HealthAfter));
+        run.Frames(32);
+        Assert.That(Hits(), Is.EqualTo(1));
+        Assert.That(Texts(), Is.EqualTo(1));
+        Assert.That(actors.ActionEffects.Count(e => e.Effect.ActionId == action), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MachinistDismantleCannotArriveInAnotherDamageWindow()
+    {
+        using var run = new RegisteredTraining(31);
+        var enemy = run.Dummy;
+        run.Player.SetPosition(Vector3.Zero);
+        run.Press(2887, enemy);
+        run.Game.World.SetDamageContext("another phase");
+        run.Frames(16);
+        Assert.That(run.Model.Failure, Is.Null);
+        Assert.That(enemy.FindStatus(860, run.Player.GameObjectId), Is.Null);
+        Assert.That(run.Model.ConfirmedGrants().Any(g => g.ActionId == 2887), Is.False);
+    }
+
+    [Test]
+    public void MachinistDismantleAppliesToOneEnemyForTenSeconds()
+    {
+        using var run = new RegisteredTraining(31);
+        var enemy = run.Dummy;
+        var player = run.Player;
+        // The sheet's -1 is resolved from the selected gun when the action is admitted.
+        player.SetPosition(enemy.Position + Vector3.UnitX * 25);
+        run.Press(2887, enemy);
+        var release = run.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == 2887).Effect;
+        Assert.That(release.Targets!.Single().Id.Id, Is.EqualTo(enemy.GameObjectId.Id));
+        Assert.That(release.Targets!.Single().Effects, Is.EqualTo(new[] { ActionEffectEntry.StatusGain(860) }));
+        run.Frames(12);
+        Assert.That(enemy.FindStatus(860, player.GameObjectId), Is.Null);
+        run.Frames(2);
+        Assert.That(player.FindStatus(860, player.GameObjectId), Is.Null);
+        var status = enemy.FindStatus(860, player.GameObjectId);
+        Assert.That(status?.RemainingTime, Is.EqualTo(9.92).Within(.06), run.Model.Failure);
+        Assert.That(((ICombatStatusReadback)enemy.Proxy!).ReadCombatStatuses()!
+            .Count(s => s.StatusId == 860 && s.SourceEntityId == player.EntityId), Is.EqualTo(1));
+        var grant = run.Model.ConfirmedGrants().Single(g => g.ActionId == 2887);
+        Assert.That(grant.Scope, Is.EqualTo("enemy"));
+        Assert.That(grant.Recipients.Single().EntityId, Is.EqualTo(enemy.EntityId));
+        foreach (var kind in new[] { DamageKind.Physical, DamageKind.Magic })
+        {
+            uint Roll(IEnumerable<ushort> statuses) => IncomingDamage.Taken(player, new(10000, 10000, 10000, 10000),
+                kind, new Rng(31), false, statuses, includeShields: false);
+            var bare = Roll([]);
+            var marks = enemy.ActiveStatusSnapshot.Select(s => s.StatusId);
+            Assert.That(Roll(marks), Is.EqualTo(bare * .90).Within(1));
+            Assert.That(Roll(marks.Append((ushort)860)), Is.EqualTo(Roll(marks)));
+            Assert.That(Roll(marks.Append((ushort)1193)), Is.EqualTo(bare * .81).Within(1));
+        }
+        run.Frames(197);
+        Assert.That(enemy.FindStatus(860, player.GameObjectId), Is.Not.Null);
+        run.Frames(3);
+        Assert.That(enemy.FindStatus(860, player.GameObjectId), Is.Null);
+        Assert.That(run.Runtime.Results.Any(r => r.ActionId == 2887 && r.AppliedDelta > 0), Is.False);
+        Assert.That(run.Model.SelectManualAction(2887), Is.Null);
+    }
+
+    [Test]
+    public void MachinistWildfireQueuesOnHyperchargeAndExplodesOnceOnTheDummy()
+    {
+        using var run = new RegisteredTraining(31);
+        var dummy = run.Dummy;
+        var player = run.Player;
+        player.SetPosition(Vector3.Zero);
+        run.Press(7411, dummy);
+        run.Frames(32);
+        run.Press(7414, player);
+        run.Frames(16);
+        run.Press(17209, player);
+        run.Frames(2);
+        Assert.That(run.Model.Actions(2878).Single().Availability.GetProperty("timeTillAvailable").GetDouble(),
+            Is.GreaterThan(.5));
+        run.Press(2878, dummy);
+        Assert.That(dummy.FindStatus(861, player.GameObjectId), Is.Null);
+        run.Frames(16);
+        Assert.That(player.FindStatus(1946, player.GameObjectId), Is.Not.Null, run.Model.Failure);
+        Assert.That(dummy.FindStatus(861, player.GameObjectId), Is.Not.Null);
+        Assert.That(run.Runtime.Results.Any(r => r.ActionId == 2878 && r.State == "applied"), Is.False);
+        run.Frames(16);
+        run.Press(36978, dummy);
+        run.Frames(210);
+        Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+        Assert.That(dummy.FindStatus(861, player.GameObjectId), Is.Null);
+        Assert.That(player.FindStatus(1946, player.GameObjectId), Is.Null);
+        var release = run.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == 2878).Effect;
+        Assert.That(release.SourceSequence, Is.EqualTo(4));
+        Assert.That(release.Targets!.Single().Id.Id, Is.EqualTo(dummy.GameObjectId.Id));
+        Assert.That(release.Targets!.Single().Effects, Is.EqualTo(new[] { ActionEffectEntry.StatusGain(861) }));
+        Assert.That(run.Runtime.Results.Single(r => r.ActionId == 2878 && r.State == "applied").AppliedDelta, Is.Positive);
+        Assert.That(run.Fake.Timeline.Rows.Count(r => r["actor"] == dummy.EntityId.ToString("X8") &&
+            r["id"] == "0x197" && r["p"] == SimTimeline.Params(11588)), Is.EqualTo(1));
+    }
+
+    [TestCase("turn")]
+    [TestCase("move-before-first-tick")]
+    [TestCase("other-action")]
+    [TestCase("expire")]
+    public void MachinistFlamethrowerHasOneReleaseAndNoLingeringStatus(string stop)
+    {
+        using var run = new RegisteredTraining(31);
+        var player = run.Player;
+        player.SetPosition(Vector3.Zero);
+        run.Press(7418, player);
+        run.Frames(stop == "move-before-first-tick" ? 3 : 60);
+        if (stop != "move-before-first-tick")
+            Assert.That(player.FindStatus(1205, player.GameObjectId), Is.Not.Null);
+        switch (stop)
+        {
+            case "turn": player.SetRotation(player.Proxy!.Rotation + 1); break;
+            case "move-before-first-tick": player.SetPosition(Vector3.UnitX); break;
+            case "other-action": run.Press(7411, run.Dummy); break;
+            case "expire": run.Frames(162); break;
+        }
+        run.Frames(25);
+        Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+        Assert.That(run.Model.Resource("FLAMETHROWER"), Is.Zero);
+        Assert.That(player.FindStatus(1205, player.GameObjectId), Is.Null);
+        Assert.That(run.Fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == 7418), Is.EqualTo(1));
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void MachinistOverdriveClosesOnManualOrNaturalFinishAndEndsTheSummon(bool manual)
+    {
+        using var run = new RegisteredTraining(31);
+        run.Player.SetPosition(Vector3.Zero);
+        foreach (var id in new uint[] { 16500, 25788, 7411, 7412, 7413 })
+        {
+            run.Press(id, run.Dummy);
+            run.Frames(60);
+        }
+        run.Press(16501, run.Player);
+        run.Frames(180);
+        var pet = run.Model.Summons.Single();
+        Assert.That(run.Model.LocalCommandPet, Is.EqualTo(pet));
+        Assert.That(run.Model.SelectManualAction(16502)?.Ready, Is.True);
+        if (manual) run.Press(16502, run.Player);
+        else run.Frames(92);
+        Assert.That(run.Model.LocalCommandPet, Is.Null);
+        Assert.That(run.Model.Summons.Single().Pawn, Is.EqualTo(pet.Pawn));
+        Assert.That(run.Model.SelectManualAction(16502), Is.Null);
+        run.Frames(240);
+        Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+        Assert.That(run.Runtime.Results.Where(r => r.FormulaRevision == CombatPetSettlement.Revision)
+            .Select(r => r.ActionId), Is.EqualTo(manual ? new uint[] { 17206, 16504, 16503, 25787 }
+                : new uint[] { 17206, 16504, 16504, 16504, 16503, 25787 }));
+        Assert.That(run.Model.Summons, Is.Empty);
+        Assert.That(run.Model.LocalCommandPet, Is.Null);
     }
 
     [Test]

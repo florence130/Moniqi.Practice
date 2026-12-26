@@ -14,4 +14,11 @@ public readonly record struct ActorCastData(
     float Rotation,
     Vector3 Position,
     GameObjectId? Target = null,
-    GameObjectId? Ballista = null);
+    GameObjectId? Ballista = null)
+{
+    internal (float Radius, int Steps)? CircleGrowth { get; init; }
+    internal long CastRevision { get; init; }
+    internal bool OmenReplaced { get; init; }
+    // Keep the bar and release, but defer the fixed omen past the bar if a growing one was placed.
+    internal byte NativeOmenDelay => OmenReplaced ? byte.MaxValue : (byte)(OmenDelay * 10);
+}

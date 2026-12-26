@@ -20,7 +20,7 @@ internal static class TopMoogleAi
     internal static void FaceMonitor(SimWorld world, PartyRole role, float facing, float duration)
     {
         if (world.Party.Get(role) is not { } member || !world.Party.IsBotDriven(member) ||
-            !member.IsAlive() || member.MovementLocked || member.IsForcedMoving) return;
+            !member.IsAlive() || member.MovementLocked || member.IsForcedMoving || member.ActorControl.Confused) return;
         if (member is SimPlayer player) player.PrepareAiFacing(facing, 0, duration);
         else member.SimulatedWalk?.AssignFacing(facing, world.Events.Elapsed, duration);
         member.TurnTo(facing);

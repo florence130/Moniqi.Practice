@@ -38,7 +38,6 @@ internal sealed class TopIntermission(SimWorld world, TopTwinDeparture departure
     private readonly List<SimEnemy> actors = [];
     internal bool Owns(SimEnemy actor) => actors.Contains(actor);
     private SimEventObject? pool;
-    private bool marked;
 
     internal void Schedule(bool moveParty)
     {
@@ -76,11 +75,7 @@ internal sealed class TopIntermission(SimWorld world, TopTwinDeparture departure
         });
         world.Events.Add(30.1f, ClearMarks);
         world.Events.Add(PoolEndsAt, Retire);
-        if (moveParty)
-        {
-            marked = true;
-            new TopIntermissionAi().Run(State, world);
-        }
+        new TopIntermissionAi().Schedule(State, world, moveParty);
     }
 
     // The low flags return both slots to state four. A snapshot of that
@@ -186,8 +181,7 @@ internal sealed class TopIntermission(SimWorld world, TopTwinDeparture departure
 
     private void ClearMarks()
     {
-        if (marked) world.Party.ClearMarks();
-        marked = false;
+        world.Party.ClearOwnedMarks(State);
     }
 
     internal void Retire()

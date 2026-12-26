@@ -68,7 +68,7 @@ public sealed partial class NpcControlService
             appearance = AllJobPartyPresets.All[index].Appearance,
             selectedRoles = Enum.GetValues<PartyRole>().Where(role => fixedParty != null
                 ? fixedParty[(int)role] is BotSlot bot && bot.Preset == preset
-                : game.Zone == Scenarios.Fru.FruZone.Instance && role == PartyRole.PhysRangedDps
+                : Eden && role == PartyRole.PhysRangedDps
                     ? preset.ClassJob == EdenRangedPartner && PartyPresets.SkipRoleForJob(Natives.BattleCharas.LocalPlayer.ClassJob) != role
                     : selected.GetValueOrDefault(role, (int)role) == index).Select(role => (int)role).ToArray(),
         }).ToArray();

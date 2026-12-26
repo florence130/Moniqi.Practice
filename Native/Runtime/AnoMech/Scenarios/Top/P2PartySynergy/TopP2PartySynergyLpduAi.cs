@@ -61,8 +61,9 @@ internal sealed class TopP2PartySynergyMoogleAi : TopP2PartySynergyColumnsAi
         return AiMove.Create(seats).NaturalOrder();
     }
 
-    internal void MarkRows(SimParty party, object owner)
+    internal void MarkRows(SimParty party, object owner, TopP2PartySynergyState? assignment = null)
     {
+        if (assignment != null) BindRows(assignment);
         Sign[] signs = [Sign.Circle, Sign.Attack1, Sign.Cross, Sign.Attack2, Sign.Triangle, Sign.Attack3, Sign.Square, Sign.Attack4];
         AssignedRows(AiMove.Create()).ApplySwaps(roles =>
         {
@@ -80,6 +81,7 @@ public abstract class TopP2PartySynergyColumnsAi : IScenarioAi<TopP2PartySynergy
     protected virtual void OrderSymbols(IAiRoles roles) { }
 
     private TopP2PartySynergyState state = null!;
+    protected void BindRows(TopP2PartySynergyState assignment) => state = assignment;
 
     public void Run(TopP2PartySynergyState s, SimWorld world)
     {

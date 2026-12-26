@@ -15,7 +15,7 @@
       "ActionId": 7568,
       "MinimumLevel": 10,
       "MaximumRemovals": 1,
-      "MultipleCandidates": "unsupported"
+      "MultipleCandidates": "lowest-visible-slot-estimate"
     }
   ]
 }

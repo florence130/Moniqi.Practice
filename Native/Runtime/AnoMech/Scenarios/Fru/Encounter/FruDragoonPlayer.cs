@@ -392,7 +392,7 @@ internal sealed partial class FruPartyCombat
 
     internal SimEnemy? DragoonTarget(SimPlayer player)
     {
-        if (!DragoonAiActive || !current() || disposed || encounter.PartyPreparation || !player.IsAlive() ||
+        if (!DragoonAiActive || !current() || disposed || encounter.PartyPreparation || !player.IsAlive() || world.Party.AutoStop.Holding(world) ||
             player.ActionsLocked || world.Party.IsUsingLimitBreak(player)) return null;
         var targets = encounter.DamageTargets;
         if (phase == EdenPhase.Ice)

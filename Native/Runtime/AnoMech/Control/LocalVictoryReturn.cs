@@ -17,13 +17,15 @@ internal sealed class LocalVictoryReturn
         victorySince = null;
         owner = action == "start" && mode == SessionMode.Local && (duty, phase) is
             ("dragonsong", nameof(DragonsongP1KnightsScenario)) or ("fru", nameof(FruEncounterScenario)) or
-            ("top", TopControlDuty.StackChasesFire or TopControlDuty.FireChasesStack) ? run : null;
+            ("top", TopControlDuty.StackChasesFire or TopControlDuty.FireChasesStack) or ("umad", nameof(Scenarios.Umad.UmadRun)) ? run : null;
     }
+
+    internal bool Owns(object? run, SessionMode? mode) => owner != null && ReferenceEquals(owner, run) && mode == SessionMode.Local;
 
     internal bool Due(object? run, SessionMode? mode, bool complete, bool playing, bool busy, long now)
     {
         if (owner == null) return false;
-        if (!ReferenceEquals(owner, run) || mode != SessionMode.Local)
+        if (!Owns(run, mode))
         {
             owner = null;
             return false;

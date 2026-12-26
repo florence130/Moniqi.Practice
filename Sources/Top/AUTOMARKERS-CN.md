@@ -1,6 +1,6 @@
 # TOP party signs for CN practice
 
-2026-12-23 JST · The progression and corresponding phase openings use the same assignments for movement and party signs. The December 19 comparison records the provenance of the two user-selected Delta signs. The other icons below are local conventions. Live display and room behavior still need verification.
+2026-12-26 JST · Progression and phase openings share the mechanic assignments for movement and signs. [REMOVED] Requiring delegated movement to schedule signs in these duties. The room host selects the saved P5 preset and owns the marks even with an all-human party. The December 19 comparison records the provenance of the two user-selected Delta signs. Additional icons are local practice conventions. Live display and room behavior still need verification.
 
 ## Scope and authority
 
@@ -18,8 +18,13 @@ On 2026-12-19 JST the project owner selected **fixed monitors** for the automate
 
 | Local mechanic | Assignment |
 | --- | --- |
+| P1 Program Loop | Each round assigns Attack1–2 to towers and Ignore1–2 to tethers in Moogle priority. |
+| P1 Pantokrator | Each round assigns Attack1–2 to cannon holders and Ignore1–2 to missile holders. |
 | P2 Party Synergy | Queue in Moogle priority. Read each resolved row from top to bottom. West takes Circle, Cross, Triangle and Square. East takes Attack1–4. |
-| P3 fixed monitors | Bind1–3 identify the three holders. Attack1–5 identify the other five positions. |
+| P2 Limitless Synergy | Attack1–3 identify the three actual meteor targets in Moogle priority. |
+| P3 intermission | Attack1–4 spread. Bind1–2 stack with matching Ignore1–2 partners. Each subset follows Moogle priority. |
+| P3 fixed monitors (2026-12-26 JST) | Bind2 and Bind3 stay west and aim north and south. Attack2 and Attack3 stay on the east radius. Bind1 and Attack1, 4 and 5 change sides with the boss screen. The same plan supplies signs, positions and facing instructions. |
+| P4 Wave Cannon | Bind1 marks the west stack and Bind2 the east stack after the round's position adjustment. |
 | Standard, Delta | Ignore1 is Near and Ignore2 is Distant. Bind1–2 identify the other pair. Attack1–2 identify the Near jumps and Attack3–4 the Distant jumps after the position swap. |
 | Standard, Sigma and each Omega pass | Triangle is Near and Cross is Distant. Bind1–2 identify the baits. Attack2–3 identify the Near jumps and Attack1 and Attack4 the Distant jumps. Recompute for the next pass. |
 | 莫灵喵, Delta | Bind1 is Distant and Bind2 is Near at 10.2 s. At 43.6 s the two Distant jumps get Attack1–2 and the Near jumps get Attack3–4. The other two seats stay unsigned. The six assignments clear at 56.9 s. |

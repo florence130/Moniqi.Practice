@@ -27,6 +27,9 @@ internal sealed class TopProgramLoop(SimWorld world, SimEnemy boss, TopP1State s
         world.Events.Add(state.Waves[0].CollectAt, AttachTethers);
         foreach (var wave in state.Waves)
         {
+            var markAt = wave.Index == 0 ? wave.ShowAt : state.Waves[wave.Index - 1].BlasterAt + .05f;
+            world.Events.Add(markAt, () => TopP1Ai.MarkWave(world, this, state.Loop.Pair(wave.TowerNumber),
+                state.Loop.Pair(wave.TetherNumber)));
             world.Teaching.Explain(wave.ShowAt + 2.2f, 3, "循环程序", "按本轮序号行动",
                 role => state.Loop.Number(role) == wave.TowerNumber ? "本轮踩塔" :
                     state.Loop.Number(role) == wave.TetherNumber ? "本轮接线，远离人群" : "让开塔和接线位");
@@ -34,6 +37,7 @@ internal sealed class TopProgramLoop(SimWorld world, SimEnemy boss, TopP1State s
             world.Events.Add(wave.TowerAt, () => ResolveTowers(wave));
             world.Events.Add(wave.BlasterAt, () => ResolveTethers(wave));
         }
+        world.Events.Add(state.Waves[^1].BlasterAt + .05f, () => world.Party.ClearOwnedMarks(this));
         world.Events.Add(state.Waves[^1].BlasterAt + 2, Retire);
     }
 
@@ -125,6 +129,7 @@ internal sealed class TopProgramLoop(SimWorld world, SimEnemy boss, TopP1State s
 
     internal void Retire()
     {
+        world.Party.ClearOwnedMarks(this);
         foreach (var tower in towers) tower?.Despawn();
         foreach (var timer in timers) timer?.Despawn();
         for (var i = 0; i < 2; i++)

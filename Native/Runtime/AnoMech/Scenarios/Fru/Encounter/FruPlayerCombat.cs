@@ -21,7 +21,6 @@ internal sealed partial class FruPartyCombat
     private static readonly string[] DisengagedDragoonPriority = [.. CombatJobActionPolicy.Priority("DRG"), "PIERCING_TALON"];
     private static readonly string[] DragoonSurgePriority = ["LIFE_SURGE", .. CombatJobActionPolicy.Priority("DRG")];
     private float[] partyBurstWindows = [];
-    internal Func<uint, double?>? ReadPlayerGcdRemaining { get; set; }
 
     internal static bool UsesAlternateRotation(SimCharacter actor) => actor.Proxy is { Exists: true, Level: 100 } proxy && actor is ISimPartyMember &&
         ((actor is SimPlayer or SimPartyNpc) && proxy.ClassJob is 20 or 21 or 33 or 37 or 40 ||
@@ -339,6 +338,7 @@ internal sealed partial class FruPartyCombat
             if (phase == EdenPhase.Both && recipient is SimEnemy primary && row != null && action.DamagePotency > 0 && !action.OverTime.EnumerateArray().Any())
                 recipient = AimJointAttack(actor, enemies, primary, row, action);
             if (row == null || recipient == null) return false;
+            if (HoldAttack(action, recipient)) return false;
             if (actor is SimPlayer player)
             {
                 if (!RequestPlayerInput!(action.ActionId, player, recipient, action.CastSeconds)) return false;

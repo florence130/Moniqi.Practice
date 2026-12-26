@@ -64,6 +64,8 @@ public sealed class DragonsongP3DiveFromGraceState
 
     public IReadOnlyDictionary<PartyRole, int> Order { get; }
     public IReadOnlyDictionary<PartyRole, JumpKind> Kind { get; }
+    private readonly int[] columns = new int[8];
+    private readonly bool[] arrows = new bool[4];
     // All four combinations occur in the 64 complete P3 samples. Each bar decides its own pair.
     public bool LashFirst { get; }
     public bool SecondLashFirst { get; }
@@ -123,17 +125,23 @@ public sealed class DragonsongP3DiveFromGraceState
                 order[role] = targets.Choice("p3.order", (int)role)[0] - '0';
                 kind[role] = Enum.Parse<JumpKind>(targets.Choice("p3.arrow", (int)role), ignoreCase: true);
             }
+        var next = new int[4];
+        foreach (var role in Enum.GetValues<PartyRole>())
+        {
+            columns[(int)role] = next[order[role]]++;
+            arrows[order[role]] |= kind[role] != JumpKind.High;
+        }
     }
 
+    internal int Column(PartyRole role) => columns[(int)role];
     public IEnumerable<PartyRole> InOrder(int o) => Order.Where(p => p.Value == o).Select(p => p.Key).OrderBy(r => r);
 
     public float Letter(PartyRole role)
     {
         var order = Order[role];
         if (order == 2) return 0f;
-        var group = InOrder(order).ToList();
-        return MoguJumpPositions.Letter(Kind[role], group.Any(r => Kind[r] != JumpKind.High), group.IndexOf(role));
+        return MoguJumpPositions.Letter(Kind[role], arrows[order], Column(role));
     }
 
-    public bool SecondLeft(PartyRole role) => Order[role] == 2 && MoguJumpPositions.SecondLeft(Kind[role], role == InOrder(2).First());
+    public bool SecondLeft(PartyRole role) => Order[role] == 2 && MoguJumpPositions.SecondLeft(Kind[role], Column(role) == 0);
 }

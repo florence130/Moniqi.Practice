@@ -18,7 +18,7 @@ using Moniqi.Control.Protocol;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
-public class DragonsongRun : IScenario, IPartyEnmityControl
+public class DragonsongRun : IScenario, IPartyEnmityControl, IEncounterLimitBreak
 {
     private readonly string label;
     private readonly IReadOnlyList<IScenario> blocks;
@@ -41,6 +41,19 @@ public class DragonsongRun : IScenario, IPartyEnmityControl
     private DragonsongProgression? progression;
     private DragonsongLimitBreak? limitBreak;
     public IScenario Current => blocks[index];
+    // Only the numerical Holy Meteor window uses the shared ground-targeted
+    // limit break handler. Rescue and the final melee LB keep their own gates.
+    bool IEncounterLimitBreak.OwnsLimitBreak => !ended && blockRunning && !transitioning &&
+        Current is DragonsongP5DeathOfTheHeavensScenario && DragonsongFight.Of(world)?.MeteorStrategy != null;
+    LimitBreakAim? IEncounterLimitBreak.AssignedLimitBreak(SimCharacter actor) =>
+        DragonsongFight.Of(world)?.MeteorStrategy?.AssignedLimitBreak(world, actor);
+    IReadOnlyList<SimEnemy> IEncounterLimitBreak.LimitBreakTargets(SimCharacter actor) =>
+        Current is DragonsongP5DeathOfTheHeavensScenario phase ? phase.LivingMeteors() : [];
+    uint IEncounterLimitBreak.LimitBreakDamage(uint action, SimEnemy target) => DragonsongLimitBreak.Damage(action);
+    float IEncounterLimitBreak.CasterLimitBreakDelay(uint action) => DragonsongLimitBreak.CasterDelay(action);
+    // The active block pairs the release with its resolved targets in event order.
+    void IEncounterLimitBreak.LimitBreakReleased(ActionReleased release, int level) { }
+
     private DragonsongTarget[]? targetPins;
     internal DragonsongTargetPlan? Targets { get; private set; }
 
@@ -54,7 +67,8 @@ public class DragonsongRun : IScenario, IPartyEnmityControl
     // deliberate swap on the next damage tick. Manual stance, Shirk and Provoke
     // remain independent inputs.
     bool IPartyEnmityControl.CanTakeLead(SimEnemy enemy, SimCharacter member, ThreatChange change) =>
-        Current.Phase != DragonsongZone.Thordan || enemy.BNpcBaseId != BNpcBaseId.KingThordan ||
+        !(Current.Phase == DragonsongZone.Thordan && enemy.BNpcBaseId == BNpcBaseId.KingThordan ||
+          Current.Phase == DragonsongZone.DragonKing && enemy.BNpcBaseId == BNpcBaseId.DragonKingThordan) ||
         change != ThreatChange.Damage && member is ISimPartyMember seat && seat.Role.IsTank();
 
     SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy)
@@ -388,8 +402,8 @@ public class DragonsongRun : IScenario, IPartyEnmityControl
         if (!ShowingVictory) return;
         blockScope?.Dispose();
         finalVictory = true;
-        if (!Plugin.Config.SuppressBgm) world.PlayBgm(18); // InstanceContent 30106.WinBGM
-        world.Announce("绝龙诗战争　任务完成");
+        world.Map.SetPhaseWeather(DragonsongZone.DragonKing.Weather, false);
+        DutyVictory.Present(world, DragonsongZone.Instance.TerritoryId, Opening is not P1Knights.DragonsongP1KnightsScenario);
     }
 
     private void StartPhaseTwoTransition()
@@ -602,7 +616,7 @@ public sealed class DragonsongRunFrom : DragonsongRun
 {
     public DragonsongRunFrom(IScenario first) : base($"{first.Phase.Name}–P7", From(first)) { }
 
-    private static IReadOnlyList<IScenario> From(IScenario first) => ScenarioCatalog.Create().Scenarios
+    internal static IReadOnlyList<IScenario> From(IScenario first) => ScenarioCatalog.Create().Scenarios
         .Where(s => s.Phase.Zone == DragonsongZone.Instance)
         .SkipWhile(s => s.GetType() != first.GetType())
         .ToArray();

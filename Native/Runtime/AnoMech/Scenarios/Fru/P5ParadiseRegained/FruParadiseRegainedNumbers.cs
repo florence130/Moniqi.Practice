@@ -54,7 +54,7 @@ internal sealed class FruParadiseRegainedNumbers : IDutyNumbers
         var own = Encounter.EnemyDebuffs(caster);
         if (!pandora.IsCurrent || !helpers.TryGetValue(caster, out var helper) || !helper.IsCurrent) return own;
         // Read the original body's outgoing mitigation at the helper's actual snapshot.
-        return own.Concat(pandora.Actor.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id is 1193 or 1195 or 1203)).Distinct();
+        return own.Concat(pandora.Actor.ActiveStatusSnapshot.Select(s => s.StatusId).Where(IncomingDamage.IsOutgoingDebuff)).Distinct();
     }
 
     public bool ResolvesProtectionAtImpact(uint actionId) => Encounter.ResolvesProtectionAtImpact(actionId) ||

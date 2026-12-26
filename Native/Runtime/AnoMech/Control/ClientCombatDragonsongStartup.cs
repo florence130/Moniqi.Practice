@@ -6,6 +6,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
 using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
@@ -26,23 +27,37 @@ public sealed partial class ClientCombatRuntime
             roster.Any(slot => Job(slot) == shieldJob && (slot is BotSlot || slot is PlayerSlot && playerAi));
     }
 
-    private void ConfigureDragonsongPreparation(RunScenarioParams parameters, bool local)
+    // Return the opening that can wait for party preparation, if any.
+    internal static IScenario? ConfigureDragonsongEntry(SimWorld world, IScenario scenario, bool local, bool precast)
     {
-        var first = parameters.Scenario is DragonsongRun run ? run.Opening : parameters.Scenario;
-        var opening = first as DragonsongP1KnightsScenario;
-        var checkpoint = first as DragonsongP2StrengthOfTheWardScenario;
-        var precast = local && PlayerAiEnabled && parameters.SelectedAi != null && Plugin.Config.DragonsongRealDamage &&
-            game.Zone == DragonsongZone.Instance && ConfirmedPracticeProfile is { Level: 90 };
-        if (parameters.Scenario is DragonsongRun duty) duty.ConfigureOpeningPrecasts(precast);
-        if (checkpoint != null)
+        var duty = scenario as DragonsongRun;
+        duty?.ConfigureOpeningPrecasts(precast);
+        var first = duty?.Opening ?? scenario;
+        if (first is DragonsongP1KnightsScenario knights) knights.ConfigurePreparation(null);
+        else if (first is DragonsongP2StrengthOfTheWardScenario checkpoint)
         {
-            checkpoint.UsePrecast = precast;
+            if (duty == null) checkpoint.UsePrecast = precast;
             checkpoint.PrepareFreshParty = null;
         }
-        opening?.ConfigurePreparation(null);
+        else return null;
+
+        // The solo timer must protect damage immediately, even while a shield is missing.
+        // Keep the duty's precast policy for later transitions and post-pull actions.
+        return local && duty != null && scenario.IncludesPullCountdown && PullCountdown.PlayerInitiated(world)
+            ? null : first;
+    }
+
+    private void ConfigureDragonsongPreparation(RunScenarioParams parameters, bool local)
+    {
+        var precast = local && PlayerAiEnabled && parameters.SelectedAi != null && Plugin.Config.DragonsongRealDamage &&
+            game.Zone == DragonsongZone.Instance && ConfirmedPracticeProfile is { Level: 90 };
+        var first = ConfigureDragonsongEntry(game.World, parameters.Scenario, local, precast);
+        if (first == null) return;
+        var opening = first as DragonsongP1KnightsScenario;
+        var checkpoint = first as DragonsongP2StrengthOfTheWardScenario;
         var roomOpening = RoomCombatHost && opening != null && parameters.SelectedAi != null &&
             game.Zone == DragonsongZone.Instance && ConfirmedPracticeProfile is { Level: 90 };
-        if (!roomOpening && (!precast || opening == null && checkpoint == null)) return;
+        if (!roomOpening && !precast) return;
         var playerJob = Natives.BattleCharas.LocalPlayer.ClassJob;
         var originalRoster = parameters.Party.Roster(playerJob);
         var roster = originalRoster;
@@ -94,7 +109,8 @@ public sealed partial class ClientCombatRuntime
 
         previousDragonsongRealDamage ??= Plugin.Config.DragonsongRealDamage;
         Plugin.Config.DragonsongRealDamage = true;
-        nextRunDirectHits = (game.World, true);
+        if (game.Opening?.Session != owner || owner == null || !directHitsEnabled)
+            nextRunDirectHits = (game.World, true);
     }
 
     internal bool DragonsongPlayerReady => OwnsJobState && playerModel is { Faulted: false } &&

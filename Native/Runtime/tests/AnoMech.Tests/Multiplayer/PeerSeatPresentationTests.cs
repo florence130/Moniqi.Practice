@@ -10,6 +10,51 @@ namespace AnoMech.Tests;
 
 public sealed partial class PeerCombatFeedbackTests
 {
+    [Test]
+    public void DelegatedScholarSummonsOnceAndManualHandoverKeepsTheSameFairy()
+    {
+        const PartyRole scholar = PartyRole.ShieldHealer;
+        CombatJobModelBridge? original = null;
+        uint? fairy = null;
+        CheckRoom(false, [(scholar, 28)],
+        [
+            (23.5, 1, c =>
+            {
+                original = LocalModel(c);
+                Assert.That(original.Summons, Is.Empty, "No automatic summon while manual.");
+                Assert.That(c.Multiplayer.SetDebugBotControlled(true), Is.True);
+            }),
+            (30.5, 1, c =>
+            {
+                var model = LocalModel(c);
+                Assert.That(c.Multiplayer.PeerCombatRuntime!.PlayerAiEnabled, Is.True);
+                Assert.That(model, Is.SameAs(original));
+                Assert.That(model.Faulted, Is.False, model.Failure);
+                Assert.That(model.Summons.Any(s => s.PetRow == 6 && s.State == "ready"), Is.True,
+                    $"A delegated player needs its own fairy before the next heal. {model.SummonReason} " +
+                    $"available={model.MissingPersistentPetSpell()?.ActionId} input={model.AwaitingInputResponse} " +
+                    $"bot={c.Game.World.Party.IsBotDriven(c.Game.Player!)} moving={c.Game.Player!.IsMoving} " +
+                    $"travel={c.Game.Player.HasTravelToDestination} {c.Multiplayer.PeerCombatRuntime.PlayerAiStatus}");
+                fairy = model.Summons.Single().Pawn!.EntityId;
+                Assert.That(c.Multiplayer.SetDebugBotControlled(false), Is.True);
+            }),
+            (31.5, 0, c =>
+            {
+                var scholarCopy = c.Game.World.Party.Get(scholar)!;
+                Assert.That(c.Fake.BattleCharas.ReadOwnedPets(scholarCopy.EntityId), Has.Count.EqualTo(1));
+                var releases = c.StreamTaken.Select(t => t.Message).OfType<ActedMessage>()
+                    .Where(m => m is { Step: PlayerActionStep.Resolved, ActionId: 17215 }).ToArray();
+                Assert.That(releases, Has.Length.EqualTo(1));
+                Assert.That(releases[0].OwnerSettled, Is.True);
+            }),
+            (32, 1, c =>
+            {
+                Assert.That(c.Multiplayer.PeerCombatRuntime!.PlayerAiEnabled, Is.False);
+                Assert.That(LocalModel(c).Summons.Single().Pawn!.EntityId, Is.EqualTo(fairy));
+            })
+        ], end: 33);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void BunshinReplaysOnceForOwnerHostAndObserverWithoutASecondDamageResult(bool eden)

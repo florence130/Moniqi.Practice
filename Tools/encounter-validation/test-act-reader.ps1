@@ -113,7 +113,7 @@ try {
     foreach ($h in $handlers) { $window.RemoveHandler([Windows.FrameworkElement]::LoadedEvent,$h.Handler) }
     $settings = [Activator]::CreateInstance($assembly.GetType('Moniqi.Desktop.Preferences',$true))
     Set-WindowField settings $settings
-    foreach ($field in 'Alias','GamePath','PluginUrl','UpdateSource') { (Read-WindowField $field).Text = '' }
+    foreach ($field in 'Alias','GamePath') { (Read-WindowField $field).Text = '' }
     $settings.cactbotAddress = 'invalid'
     $settings.actStyle = 'MopiMopi2'
     (Read-WindowField CalloutsEnabled).IsChecked = $false

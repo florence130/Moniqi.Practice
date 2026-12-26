@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net48</TargetFramework><UseWPF>true</UseWPF><OutputType>WinExe</OutputType>
-    <Version>1.0.5.1</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
-    <PreviousConsoleVersion>1.0.5.0</PreviousConsoleVersion>
-    <ConsolePatchBaseline>1.0.5.0</ConsolePatchBaseline>
+    <Version>1.0.6.0</Version><AssemblyName>MoniqiConsole</AssemblyName><RootNamespace>Moniqi.Desktop</RootNamespace>
+    <PreviousConsoleVersion>1.0.5.1</PreviousConsoleVersion>
+    <ConsolePatchBaseline>1.0.6.0</ConsolePatchBaseline>
     <Product>塔塔露帮手</Product><AssemblyTitle>塔塔露帮手</AssemblyTitle>
     <Description>塔塔露帮手 · 最终幻想14国服绝境战本地模拟与实战练习控制台</Description>
     <ApplicationIcon>TataruHelper.ico</ApplicationIcon>
@@ -22,6 +22,7 @@
     <Reference Include="System.Runtime.Serialization" />
     <Reference Include="System.Security" />
     <Reference Include="System.Speech" />
+    <Reference Include="System.Windows.Forms" />
     <Compile Include="../../Native/Runtime/AnoMech/Cn/CnClientRelease.cs" Link="CnClientRelease.cs" />
     <Compile Include="../../Native/Runtime/AnoMech/Cn/CnFrameworkPatch.cs" Link="CnFrameworkPatch.cs" />
     <EmbeddedResource Include="ActMeter.html" LogicalName="ActMeter.html"/><EmbeddedResource Include="MoniqiTimeline.js" LogicalName="MoniqiTimeline.js"/>
@@ -41,6 +42,7 @@
     <Compile Include="../../Native/Shared/GameHall/HallContract.cs" Link="GameHall/HallContract.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeFault.cs" Link="PracticeFault.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/RoomIPv6.cs" Link="RoomIPv6.cs"/>
+    <Compile Include="../../Native/Shared/ControlProtocol/RoomLan.cs" Link="RoomLan.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/DragonsongTargeting.cs" Link="DragonsongTargeting.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/FruTargeting.cs" Link="FruTargeting.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/FormationRecommendation.cs" Link="FormationRecommendation.cs"/>

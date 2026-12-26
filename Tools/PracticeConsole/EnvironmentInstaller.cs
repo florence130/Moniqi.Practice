@@ -50,8 +50,7 @@ namespace Moniqi.Desktop
         internal static string ProfileFor(PracticeChannel channel) => channel == PracticeChannel.Soil
             ? SelectSoilProfile(NativeSoilProfile, ManagedSoilProfile) : DefaultProfile;
         internal static string DataPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Moniqi", "Console");
-        private static readonly Lazy<string> DefaultCache = new Lazy<string>(ResolveDefaultCachePath);
-        internal static string CachePath => DefaultCache.Value;
+        internal static string CachePath => ResolveCachePath(null, ManagedDataPath);
         internal static string DownloadsPath => Path.Combine(CachePath, "downloads");
         internal bool ConsoleUpdatedPendingRestart { get; private set; }
         readonly string profile, cache, bundle;
@@ -66,6 +65,7 @@ namespace Moniqi.Desktop
             new EnvironmentInstaller(ProfileFor(channel), DownloadsPath, AppDomain.CurrentDomain.BaseDirectory, release, channel);
         internal static EnvironmentInstaller PrepareForChannel(PracticeChannel channel, ReleaseInfo release, IProgress<string> progress)
         {
+            PrepareStorage();
             PrepareManagedProfile(DataPath, ManagedDataPath, ManagedName(channel), progress);
             return ForChannel(channel, release);
         }
@@ -165,6 +165,7 @@ namespace Moniqi.Desktop
                     File.WriteAllText(Path.Combine(temp,"version.json"),release.frameworkMetadata);
                     if (!FrameworkReady(temp, release)) throw new IOException("卫月组件校验失败。");
                 });
+                blueFolder = framework;
             }
             await EnsureDotNetRuntime(progress, requirePortable: false);
         }
@@ -214,8 +215,7 @@ namespace Moniqi.Desktop
                 UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(launcher),
                 Arguments="--roamingPath \""+Path.GetFullPath(profile)+"\" --dalamud-runner-override \""+runner+"\""
             };
-            // Preflight normally updates the portable tree before login. Leave the publisher's
-            // updater available as well, including when its release feed was temporarily offline.
+            // The player's launcher owns its updates, including older verified builds.
             start.EnvironmentVariables.Remove("XL_NOAUTOUPDATE");
             var runtimeVer = RuntimeFor(selected);
             if (PortableRuntimeReady(profile, runtimeVer))

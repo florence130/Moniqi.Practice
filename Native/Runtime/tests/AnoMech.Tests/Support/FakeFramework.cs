@@ -7,7 +7,7 @@ namespace AnoMech.Tests;
 // Only Run(Action) is modelled; any other member throws.
 public class FakeFramework : DispatchProxy
 {
-    private readonly Queue<Action> pending = new();
+    private readonly System.Collections.Concurrent.ConcurrentQueue<Action> pending = new();
 
     internal static FakeFramework Create() => (FakeFramework)(object)Create<IFramework, FakeFramework>();
 
@@ -26,6 +26,6 @@ public class FakeFramework : DispatchProxy
     internal void RunPending()
     {
         for (var count = pending.Count; count > 0; count--)
-            pending.Dequeue()();
+            if (pending.TryDequeue(out var action)) action();
     }
 }

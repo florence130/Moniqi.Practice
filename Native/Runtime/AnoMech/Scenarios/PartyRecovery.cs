@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 
@@ -12,6 +13,26 @@ namespace AnoMech.Scenarios;
 internal static class PartyRecovery
 {
     internal readonly record struct Risk(SimCharacter Target, float In, float Deficit);
+
+    internal static int Priority => Plugin.Game?.Mode is SessionMode.Host or SessionMode.Peer &&
+        Plugin.Multiplayer is { InSession: true } room
+        ? room.Session.AiBonuses?.healingPriority ?? 0 : Plugin.Config?.AiHealingPriority ?? 0;
+
+    internal static decimal Threshold(int priority, decimal baseline) => Math.Max(baseline, priority switch
+    {
+        1 => .75m, 2 => .82m, 3 => .89m, 4 => .95m, _ => 0m
+    });
+
+    // A forecast with a deadline always wins. A higher tier adds an earlier check
+    // of actual injuries, without predicting future healing or increasing potency.
+    internal static Risk[] Injuries(SimWorld world, int priority, Func<SimCharacter, bool>? covered = null)
+    {
+        var threshold = Threshold(priority, .30m);
+        return world.Party.ActiveMembers().Where(m => m.MaxHealth > 0 && m.Health > 0 &&
+                m.Health + (long)m.ConfirmedShieldHp <= threshold * m.MaxHealth && covered?.Invoke(m) != true)
+            .OrderBy(m => (m.Health + (decimal)m.ConfirmedShieldHp) / m.MaxHealth)
+            .Select(m => new Risk(m, float.PositiveInfinity, 0)).ToArray();
+    }
 
     internal static bool Critical(SimCharacter member) => member.Health > 0 &&
         member.Health + (long)member.ConfirmedShieldHp <= .30m * member.MaxHealth;
@@ -35,9 +56,9 @@ internal static class PartyRecovery
 
     // Only visible casts with a known party hit or a real, single-target recipient qualify.
     internal static Risk[] Forecast(SimWorld world, OwnedWorldCombatTransport owner, Func<uint, uint> raidwide,
-        ICombatEncounter90? encounter = null)
+        ICombatEncounter90? encounter = null, IDutyNumbers? observed = null)
     {
-        if (world.Numbers is not { ConfirmsIncomingDamage: true } numbers) return [];
+        if ((observed ?? world.Numbers) is not { ConfirmsIncomingDamage: true } numbers) return [];
         List<(SimEnemy Boss, SimCharacter? Target, float In, IncomingHit Hit, DamageKind Kind)>? hits = null;
         foreach (var boss in world.Children.OfType<SimEnemy>())
         {

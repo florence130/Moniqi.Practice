@@ -18,6 +18,7 @@ namespace Moniqi.Control.Protocol
         public const string TeachingFeature = "desktopTeaching.v1";
         public const string FormationFeature = "desktopPartySetup.v1";
         public const string AiBonusesFeature = "desktopAiBonuses.v1";
+        public const string AiSettingsFeature = "desktopAiSettings.v2";
         public const string CasterMobileCastFeature = "desktopCasterMobileCast.v1";
         public const string PracticeOptionsFeature = "desktopPracticeOptions.v1";
         public const string RoomAliasFeature = "desktopRoomAlias.v1";
@@ -25,6 +26,8 @@ namespace Moniqi.Control.Protocol
         public const string RoomPortMappingFeature = "desktopRoomPortMapping.v1";
         public const string RoomIPv6Feature = "desktopRoomIPv6.v1";
         public const string RoomRelayFeature = "desktopRoomRelay.v1";
+        public const string RoomLanFeature = "desktopRoomLan.v1";
+        public const string RoomKeyFeature = "desktopRoomLan.v2";
         public const string DesktopRoomsFeature = "desktopRooms.v1";
         public const string DiagnosticsFeature = "desktopDiagnostics.v1";
         public const string LimitBreakControlFeature = "desktopLimitBreak.v1";
@@ -265,20 +268,33 @@ namespace Moniqi.Control.Protocol
 
     [Serializable] public sealed class AiBonusSettings
     {
-        public const int DefaultDamage = 2;
+        public const int DefaultDamage = 15;
         public const int DefaultHealing = 15;
         public const int Maximum = 100;
         // An incomplete command must not silently reset the other slider.
         public int damagePercent = -1;
         public int healingPercent = -1;
+        public int healingPriority;
+        public bool autoStop;
+        public bool muteVoices;
+        public int model;
+        public string npc;
+        public const int MaxPriority = 4;
+        public const int MaxModel = 2;
+        public const int NpcLookup = 3;
+        public static bool IsNpc(int id) => id >= 1000000 && id < 2000000;
         public static bool InRange(int value) => value >= 0 && value <= Maximum;
-        public bool IsValid() => InRange(damagePercent) && InRange(healingPercent);
+        public bool IsValid() => InRange(damagePercent) && InRange(healingPercent) &&
+            healingPriority >= 0 && healingPriority <= MaxPriority &&
+            (model >= 0 && model <= MaxModel || IsNpc(model) ||
+                model == NpcLookup && !string.IsNullOrWhiteSpace(npc) && npc.Length <= 64);
         public AiBonusSettings Copy() => (AiBonusSettings)MemberwiseClone();
     }
 
     [Serializable] public sealed class PracticeOptionsSnapshot
     {
         public bool suppressBgm;
+        public bool returnAfterVictory;
         public bool mechanicMarks;
         public bool tankMitigation = true;
         public float slidecastWindow = 0.5f;
@@ -297,6 +313,10 @@ namespace Moniqi.Control.Protocol
     {
         // A transport selection, never a user-supplied relay URL.
         public const string BuiltInRelay = "relay";
+        public const string LanPrefix = "lan/";
+        public const string LanKeyPrefix = "MQL2-";
+        public const string LanInvitePrefix = "MQL1-";
+        public const int LanInviteLength = 116;
         public string address, invite, scenario;
         public int port;
 #if NET5_0_OR_GREATER
@@ -330,6 +350,7 @@ namespace Moniqi.Control.Protocol
     [Serializable] public sealed class RoomSnapshot
     {
         public string state, detail, address, invite;
+        public string savedAlias;
 #if NET5_0_OR_GREATER
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
 #endif
@@ -617,5 +638,10 @@ namespace Moniqi.Control.Protocol
         public bool alive;
         public bool aiEnabled;
         public uint castActionId;
+        // LAN party diagnostics only. An unavailable client read is distinct from zero.
+        public uint shieldHp;
+        public int shieldPercent = -1;
+        public int targetSignMask = -1;
+        public ushort[] statusIds;
     }
 }

@@ -10,6 +10,7 @@ public interface ICombatSourceLifeObserver
 }
 public sealed partial class OwnedWorldCombatTransport:ICombatSourceLifeObserver
 {
+ internal long? BoundLife(CombatActorToken token) => CurrentProxyBinding(token)?.Actor.LifeRevision;
  // MarkDead advances the revision before native HP is written. A zero HP read alone
  // (for instance during teardown) is not an observed death.
  internal long? CurrentSourceDeath(CombatActorToken token)

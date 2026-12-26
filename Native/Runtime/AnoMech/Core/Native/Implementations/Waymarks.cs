@@ -8,8 +8,22 @@ using FFXIVClientStructs.FFXIV.Client.Game.UI;
 
 namespace AnoMech.Core.Native.Implementations;
 
-internal sealed unsafe class Waymarks : IWaymarks
+internal sealed unsafe class Waymarks : IWaymarks, IRoomTargetSigns
 {
+    public bool TryReadTargetSigns(Span<ulong> targets)
+    {
+        if (ZoneControl.Current?.IsContained != true) return false;
+        var controller = MarkingController.Instance();
+        if (controller == null || controller->Markers.Length < targets.Length) return false;
+        var markers = controller->Markers;
+        for (var i = 0; i < targets.Length; ++i)
+        {
+            var id = markers[i];
+            targets[i] = id.ObjectId is 0 or 0xE0000000 ? 0 : id.Id;
+        }
+        return true;
+    }
+
     public bool Place(IReadOnlyList<(WaymarkSlot Slot, Vector3 Position)> markers)
     {
         var packet = new FieldMarkerPresetPacket();

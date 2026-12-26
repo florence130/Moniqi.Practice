@@ -73,10 +73,20 @@ public sealed partial class CombatJobModelBridge
             foreach(var row in grants.Where(r=>r.GetProperty("remaining").GetDouble()>0&&r.GetProperty("layer").GetInt32()>0))
             {
                 var instance=row.GetProperty("instance").GetString()!;
+                var origin=row.GetProperty("origin").GetString()!;
+                var recipient=LayeredTarget(row);
+                if(previousLifeInputs.Contains(origin)||!SameRecipientLife(origin,recipient))
+                {RetireLayered(instance,recipient);continue;}
                 if(!row.GetProperty("pending").GetBoolean())
                 {if(layeredBindings.TryGetValue(instance,out var old))layeredBindings[instance]=old with{Active=row.GetProperty("barrierActive").GetBoolean(),Stacks=row.GetProperty("stacks").GetInt32()};continue;}
                 if(!layeredRenewals.Remove(instance,out var proof))throw new InvalidOperationException("Layer replenishment has no matching confirmed native break.");
-                var plan=PrepareLayer(row,native,proof,out var reason)??throw new InvalidOperationException(reason);
+                var plan=PrepareLayer(row,native,proof,out var reason);
+                if (plan == null)
+                {
+                    RejectedBarriers++; LayeredBarrierReason = reason;
+                    RetireLayered(instance, recipient);
+                    continue;
+                }
                 var committed=native.CommitLayeredBarrier(plan,null);
                 if(committed.State!="registered")throw new InvalidOperationException(committed.Reason);
                 ConfirmLayer(row,plan,native);AppliedBarriers++;LayeredBarrierReason=committed.Reason;
@@ -100,7 +110,7 @@ public sealed partial class CombatJobModelBridge
     private void ApplyInitialLayeredGroup(string origin,JsonElement[] rows,ICombatLayeredBarrierTransport native)
     {
         if(releasedSequences.Contains(origin))return;
-        if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true})
+        if(previousLifeInputs.Contains(origin)||!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true})
         {foreach(var row in rows)RetireLayered(row.GetProperty("instance").GetString()!,LayeredTarget(row));return;}
         var actionId=rows[0].GetProperty("actionId").GetUInt32();var metadata=this.metadata(actionId)??throw new InvalidOperationException("Layered native metadata missing.");
         var area=CombatLayeredBarrierRules.Embedded.Find(job,actionId,profile.Level)!.PartyArea;
@@ -108,8 +118,9 @@ public sealed partial class CombatJobModelBridge
         foreach(var row in rows)
         {
             var token=LayeredTarget(row);
-            if(!transport.TryRead(token,out var target,out _)||target is not{Alive:true,PartyMember:true,Hostile:false}||
-                Vector3.Distance(actor.Position,target.Position)>metadata.EffectiveRange+actor.HitboxRadius+target.HitboxRadius)
+            if(!SameRecipientLife(origin,token)||!transport.TryRead(token,out var target,out _)||target is not{Alive:true,PartyMember:true,Hostile:false}||
+                !(ProtectionRecipient(origin, actionId, token) ??
+                    Vector3.Distance(actor.Position,target.Position)<=metadata.EffectiveRange+actor.HitboxRadius+target.HitboxRadius))
             {RetireLayered(row.GetProperty("instance").GetString()!,token);CancelledTargets++;continue;}
             var plan=PrepareLayer(row,native,null,out var reason);selected.Add((row,target,plan,reason));
         }

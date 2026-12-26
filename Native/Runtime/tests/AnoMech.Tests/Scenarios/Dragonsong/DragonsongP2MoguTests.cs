@@ -43,7 +43,7 @@ public sealed class DragonsongP2MoguTests
                     {
                         var inwardLeft = Bearing(angle + 90, 1);
                         Assert.That(Vector3.Distance(p.Member(tank)!.Position, Bearing(angle, 19.5f)), Is.LessThan(.2f));
-                        Assert.That(Vector3.Distance(p.Member(healer)!.Position, Bearing(angle, 13)), Is.LessThan(.2f));
+                        Assert.That(Vector3.Distance(p.Member(healer)!.Position, Bearing(angle, 13.75f)), Is.LessThan(.2f));
                         Assert.That(Vector3.Dot(p.Member(melee)!.Position, inwardLeft), Is.GreaterThan(5), melee.ToString());
                         Assert.That(Vector3.Dot(p.Member(ranged)!.Position, inwardLeft), Is.LessThan(-5), ranged.ToString());
                     }
@@ -328,10 +328,43 @@ public sealed class DragonsongP2MoguTests
             }
         });
         Assert.That(run.Passed && checkedBar, Is.True, run.ToString);
-        Assert.That(instructions, Has.Count.EqualTo(3));
-        Assert.That(instructions[0], Does.Contain("留在 C 点"));
-        Assert.That(instructions[1], Does.Contain(shouldResist ? "踩中塔" : "左内塔"));
-        Assert.That(instructions[2], Does.Contain(shouldResist ? "开防击退" : "让击退送你进塔"));
+        Assert.That(instructions, Has.Count.EqualTo(4));
+        Assert.That(instructions[0], Does.Contain("去 C 点，与搭档并排"));
+        Assert.That(instructions[1], Does.Contain("留在 C 点"));
+        Assert.That(instructions[2], Does.Contain(shouldResist ? "踩中塔" : "左内塔"));
+        Assert.That(instructions[3], Does.Contain(shouldResist ? "开防击退" : "让击退送你进塔"));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void InnerSeatHoldsItsTwoYalmAimUntilFaithActuallyMovesIt(bool local)
+    {
+        var duty = MarkBothMelee();
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongRun), 0, SingleSouthTowerSeed(180, 5), new()
+        {
+            CreateScenario = () => duty, PlayerRole = local ? OffTank : MeleeDpsA, StopAt = 26.8f,
+            Probe = p =>
+            {
+                var inner = p.Member(OffTank)!;
+                if (p.Crossed(24.35f))
+                {
+                    Assert.That(inner.HasConfirmedKnockbackImmunity, Is.False);
+                    Assert.That(Vector3.Distance(inner.Position, Bearing(225, 2)), Is.LessThan(.2f));
+                    Assert.That((inner.MoveDestination ?? inner.Position).Length(), Is.LessThan(2.2f));
+                    checks++;
+                }
+                if (p.Time is >= 23.7f and <= 26.69f)
+                    Assert.That(inner.Position.Length(), Is.LessThan(19f), $"Outward drift at {p.Time}");
+                if (p.Crossed(25.5f))
+                {
+                    Assert.That(Vector3.Distance(inner.Position, Bearing(225, 18)), Is.LessThan(.4f));
+                    checks++;
+                }
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(2));
     }
 
     private static int SingleSouthTowerSeed(int south, int outerCount) => Enumerable.Range(0, 1000).First(seed =>

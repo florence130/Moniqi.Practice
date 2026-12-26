@@ -60,6 +60,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public uint EntityId => Proxy?.EntityId ?? 0u;
 
     internal bool TimersHeld { get; private set; }
+    internal byte? TimerHoldSlot => statusList.Find(static s => s.IsActive && s.HoldsOtherTimers &&
+        !s.Hidden && s.Slot >= 0 && s.RemainingTime > 0) is { } hold ? (byte)hold.Slot : null;
 
     public virtual void Tick(float deltaSeconds)
     {
@@ -69,7 +71,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
         FlushStatusList();
         ResurrectionOffer?.Tick();
         Casting.Tick(deltaSeconds);
-        var expedience = this is SimPartyNpc && statusList.Exists(static s => s.IsActive && s.StatusId == 2712);
+        var expedience = this is SimPartyNpc or SimPlayer && statusList.Exists(static s => s.IsActive && s.StatusId == 2712);
         Motion.Tick(deltaSeconds, new MotionGates(this.IsAlive(), MovementLocked, AnimationLock || CastMovePauseRemaining > 0,
             LimitSprintSpeed && !expedience && !HasStatus(50) ? AnoMech.Core.Game.Ai.AiManager.RunSpeed : float.PositiveInfinity,
             expedience));
@@ -253,8 +255,11 @@ public abstract class SimCharacter : ISimObject, IPositioned
         CastMovePauseRemaining = stationary;
         return true;
     }
-    internal bool PracticeProtected => (this is ISimPartyMember || this is SimEnemy { SpawnConfig.ProtectWithParty: true })
-        && Plugin.Game?.GodMode == true;
+    internal bool PracticeProtected => Plugin.Game is { } game &&
+        (this is ISimPartyMember member && game.Mode is SessionMode.Host or SessionMode.Peer &&
+         Plugin.Multiplayer is { InSession: true } room
+            ? room.Session.Protects(member.Role)
+            : game.GodMode && (this is ISimPartyMember || this is SimEnemy { SpawnConfig.ProtectWithParty: true }));
     private bool AiNavigationDisabled => this is SimPartyNpc { NavigationEnabled: false };
 
     // An AI order; a mechanic that takes control uses ForceFollow. A null or dead target releases it.
@@ -337,6 +342,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     private void Force(ForcedMove move)
     {
+        if (ResurrectionActionLocked && move is ForcedMove.Knockback or ForcedMove.Push or ForcedMove.PushAway) return;
         if (this.IsAlive() && (!PracticeProtected || move.KeepInPractice || PlacesIntoMechanic(move))) Motion.Force(move);
     }
 
@@ -376,6 +382,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
         bool hidden, (EnemyAction Action, SimCharacter Caster)? appliedBy)
     {
         if (PracticeProtected && IsControlStatus(statusId)) return null;
+        if (!hidden && stacks > 0 && this is ISimPartyMember && CombatReleasedUtility.ConsumePaean(this, statusId))
+            return null;
         Core.DiagnosticLog.Info($"[SimCharacter] AddStatus: {DiagnosticName} gets status {statusId} (duration={duration:F1}, stacks={stacks}, overrideStacks={overrideStacks}, source=0x{sourceObject.ObjectId:X}).");
         if (FindStatus(statusId, sourceObject) is {} status)
         {
@@ -417,6 +425,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public SimStatus? AddStatusParam(ushort statusId, int param, float duration = 0f)
     {
         if (PracticeProtected && IsControlStatus(statusId)) return null;
+        if (this is ISimPartyMember && CombatReleasedUtility.ConsumePaean(this, statusId)) return null;
         var added = SpawnStatus(statusId, duration, (ushort)param, default, broadcastAddEvent: true, hidden: false);
         RaiseStatusAdded(added, 0, appliedBy: null);
         return added;
@@ -427,6 +436,7 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal SimStatus? GrantFrom(ushort statusId, float duration, ushort param, GameObjectId source, bool hidden = false)
     {
         if (PracticeProtected && IsControlStatus(statusId)) return null;
+        if (!hidden && this is ISimPartyMember && CombatReleasedUtility.ConsumePaean(this, statusId)) return null;
         if (FindStatus(statusId, source) is { } existing)
         {
             var previous = existing.Stacks;
@@ -508,19 +518,27 @@ public abstract class SimCharacter : ISimObject, IPositioned
     {
         statusListChanged = false;
         if (Proxy is not { } chara) return;
-        var slots = new StatusSlot[StatusSlots];
-        foreach (var status in statusList)
-            if (status.IsActive && status.Slot >= 0 && !status.Hidden)
-                slots[status.Slot] = new StatusSlot(status.StatusId, status.Stacks, status.RemainingTime, (status.ShownSource ?? status.SourceObject).ObjectId);
-        var shield = exactShieldAmount != null
-            ? ExactShieldDisplayPercent(exactShieldAmount(), vital?.Maximum ?? chara.MaxHealth)
-            : (byte)Math.Clamp(Mitigation.ShieldFraction(statusList.Where(s => s.IsActive).Select(s => s.StatusId)) * 100f, 0f, 100f);
+        var (slots, shield) = CaptureStatusList(vital?.Maximum ?? chara.MaxHealth);
         if(vital!=null)
         {
             if(chara is not ICombatVitalState writer)throw new InvalidOperationException("Typed native vital transport unavailable.");
             if(!writer.TryWriteVitalState(vital,slots,mana,shield,out var reason))throw new InvalidOperationException("Vital native write failed: "+reason);
         }
         else chara.ReceiveStatusList(slots, health, mana, shield);
+    }
+
+    // A room checkpoint reads the same visible slots without flushing pending
+    // gains, writing the native, or consuming a maximum-HP transition.
+    internal (StatusSlot[] Slots, byte Shield) CaptureStatusList(uint maximum)
+    {
+        var slots = new StatusSlot[StatusSlots];
+        foreach (var status in statusList)
+            if (status.IsActive && status.Slot >= 0 && !status.Hidden)
+                slots[status.Slot] = new StatusSlot(status.StatusId, status.Stacks, status.RemainingTime, (status.ShownSource ?? status.SourceObject).ObjectId);
+        var shield = exactShieldAmount != null
+            ? ExactShieldDisplayPercent(exactShieldAmount(), maximum)
+            : (byte)Math.Clamp(Mitigation.ShieldFraction(statusList.Where(s => s.IsActive).Select(s => s.StatusId)) * 100f, 0f, 100f);
+        return (slots, shield);
     }
 
     private object? vitalOwner;private Action? retireVitals;private uint? vitalBaselineMaxHealth;
@@ -594,7 +612,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
     {
         var world = Plugin.Game?.World;
         bool Owned(SimCharacter actor) => world != null && (world.Party.AllMembers().Any(a => ReferenceEquals(a, actor)) || world.Children.Any(a => ReferenceEquals(a, actor)));
-        if (world?.Map.IsInInstance != true || !Owned(this) || Dead || Proxy is not { Exists: true } chara || PracticeProtected) return 0;
+        if (world?.Map.IsInInstance != true || !Owned(this) || Dead || Proxy is not { Exists: true } chara ||
+            PracticeProtected || ResurrectionActionLocked) return 0;
         if (source != null && (!Owned(source) || source.Proxy is not { Exists: true })) return 0;
         var before = chara.Health;
         var floor = this is SimEnemy { HealthFloor: var held } ? Math.Min(before, held) : 0u;
@@ -715,9 +734,10 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal long? ConfirmedResurrectionLife { get; set; }
     internal long? SpellResurrectionLife { get; private set; }
     internal SimStatus? ResurrectionProtection { get; set; }
-    internal float RemoteResurrectionProtectionUntil { get; set; }
+    internal double RemoteResurrectionProtectionUntil { get; set; }
     internal bool ResurrectionActionLocked => !Dead && (ResurrectionProtection is { IsActive: true } ||
-        RemoteResurrectionProtectionUntil > 0 && Plugin.Game?.World.Events.Elapsed < RemoteResurrectionProtectionUntil);
+        statusList.Exists(static s => s.IsActive && s.StatusId == 418) ||
+        RemoteResurrectionProtectionUntil > 0 && Plugin.Game?.World.Events.CombatElapsed < RemoteResurrectionProtectionUntil);
     public bool ActionsLocked => ResurrectionActionLocked || !PracticeProtected && AnyActiveStatusRow(row => row.LockActions || row.LockControl);
 
     private static bool IsControlStatus(ushort id)
@@ -758,6 +778,18 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     public bool Dead { get; private set; }
     internal long LifeRevision { get; private set; }
+    private Guid lastRoomPull;
+
+    // Room actions are keyed by (pull, seat, life). The two clients may reuse
+    // different native actors between pulls, e.g. after a local AI outfit change.
+    internal void BeginRoomPull(Guid pull)
+    {
+        if (pull == Guid.Empty || pull == lastRoomPull || Dead || this is not ISimPartyMember) return;
+        lastRoomPull = pull;
+        LifeRevision = 0;
+        DeclinedAutoRaiseLife = null;
+        ConfirmedResurrectionLife = SpellResurrectionLife = null;
+    }
     internal IReadOnlyList<ushort> LastDeathStatuses { get; private set; } = [];
 
     // Retail's death, all on one tick: 0x50 first for a death no action dealt (wall, falling off).

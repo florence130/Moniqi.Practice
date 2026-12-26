@@ -13,8 +13,8 @@ using Actions = AnoMech.Scenarios.Dragonsong.DragonsongActions;
 namespace AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 
 // P2 opening and Strength of the Ward on cactbot's phase 2 timeline (0 = 550.0), mechanics per
-// BossMod DSW2 (P2AscalonsMercyConcealed, P2StrengthOfTheWard1/2, HeavyImpact). UNVERIFIED: Ser
-// Guerrique's rings are centred on the arena; the Mercy cones come from the centre;
+// BossMod DSW2 (P2AscalonsMercyConcealed, P2StrengthOfTheWard1/2, HeavyImpact).
+// UNVERIFIED: the Mercy cones come from the centre;
 // tower spots are read off the Mogu diagram (P2 05m07s) at 12y
 // around Thordan's side.
 // The opening (video 2 and the logs): Thordan's speech box "反抗神明的光之战士啊……" (InstanceContentTextData
@@ -84,7 +84,8 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
             if (earliestPull.HasValue) world.Announce("开战！");
             StartOpening(selectedAi);
         }
-        if (UsePrecast && DragonsongFight.Of(world) is { } fight)
+        // With a fixed pull and no preparation, arm the timed cast synchronously below.
+        if (UsePrecast && (!manualCountdown || PrepareFreshParty != null) && DragonsongFight.Of(world) is { } fight)
         {
             var prepare = PrepareFreshParty;
             PrepareFreshParty = null;
@@ -310,12 +311,12 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         world.Events.Add(GrinnauxLandsAt, () => Land(grinnaux, Bearing(state.ThordanBearing, 15f)));
         world.Events.Add(27.0f, () => thordan?.Cast(Actions.LightningStorm));
         world.Events.Add(27.0f, () => { foreach (var knight in spiralKnights) knight.Cast(Actions.SpiralThrust); });
-        world.Events.Add(27.0f, () => helpers.At(Vector3.Zero)?.Cast(Actions.HeavyImpactFirst));
+        world.Events.Add(27.0f, () => helpers.At(state.ImpactOrigin)?.Cast(Actions.HeavyImpactFirst));
         world.Events.Add(SpiralThrustAt - 0.3f, LightningStormSpreads);
         for (var ring = 1; ring < HeavyImpactRings; ring++)
         {
             var action = Actions.HeavyImpactRings[ring - 1];
-            world.Events.Add(HeavyImpactAt(ring), () => helpers.At(Vector3.Zero)?.Cast(action));
+            world.Events.Add(HeavyImpactAt(ring), () => helpers.At(state.ImpactOrigin)?.Cast(action));
         }
         // warp_start hid him at ThordanLeavesAt and 25540 doesn't undo it (seen in game): video 2 has him
         // back at the centre for the second Mercy (P2 ~44) before the leap to the edge.
@@ -396,7 +397,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
         var t = state.ThordanBearing;
         var wanted = new List<(uint Base, uint Name, float Bearing)>();
         for (var i = 0; i < 3; i++) wanted.Add((bases[i], names[i], state.SpiralKnights[i] * 45f));
-        wanted.Add((BNpcBaseId.SerGuerrique, BNpcNameId.SerGuerrique, 225f));
+        wanted.Add((BNpcBaseId.SerGuerrique, BNpcNameId.SerGuerrique, state.GuerriqueBearing));
         wanted.Add((BNpcBaseId.SerHermenost, BNpcNameId.SerHermenost, t + 180f));
         wanted.Add((BNpcBaseId.SerAdelphel, BNpcNameId.SerAdelphel, t - 135f));
         wanted.Add((BNpcBaseId.SerJanlenoux, BNpcNameId.SerJanlenoux, t + 135f));
@@ -430,7 +431,7 @@ public sealed class DragonsongP2StrengthOfTheWardScenario : IScenario
     {
         for (var i = 0; i < spiralKnights.Count; i++)
             Land(spiralKnights[i], Bearing(state.SpiralKnights[i] * 45f, DragonsongZone.RoundRadius));
-        Land(guerrique, Bearing(225f, 2f));
+        Land(guerrique, state.ImpactOrigin);
         // Hermenost waits, hidden, on his side until the towers.
         if (hermenost is { IsActive: true } h)
         {

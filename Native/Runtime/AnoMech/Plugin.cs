@@ -316,6 +316,7 @@ public sealed class Plugin : IDalamudPlugin
         var fw = CSFramework.Instance();
         if (fw == null) return;
         var timingStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        EmbeddedJobEngine.Timing.BeginFrame();
         // First: the zone guard must run when Game.Tick is paused or throwing.
         try { Natives.Tick(fw->FrameDeltaTime); }
         catch (Exception e)
@@ -351,6 +352,7 @@ public sealed class Plugin : IDalamudPlugin
         catch (Exception e) { ReportFault(PracticeFault.Panel, e); }
         try { Game.Tick(simDelta); }
         catch (Exception e) { ReportFault(PracticeFault.Simulation, e); }
+        var timingAfterGame = Stopwatch.GetTimestamp();
         try { Cards?.Tick(fw->FrameDeltaTime); }
         catch (Exception e) { Log.Error(e, "Card room update failed."); }
         try { if (Cards?.Busy != true) SpectatorCamera.Tick(); }
@@ -383,6 +385,30 @@ public sealed class Plugin : IDalamudPlugin
             }
         }
         catch (Exception e) { ReportFault(PracticeFault.Control, e); }
+        var timingEnd = Stopwatch.GetTimestamp();
+        if (Game.CombatSession is { Ended: false } session &&
+            Stopwatch.GetElapsedTime(timingStart, timingEnd).TotalMilliseconds >= 25)
+        {
+            var elapsed = Game.Events.Elapsed;
+            var remaining = Game.Opening is { } opening ? opening.Remaining :
+                (session.OpeningCountdownDue ?? 0) - elapsed;
+            var nearPull = remaining is >= -1f and <= .25f && Game.Opening == null;
+            var now = Environment.TickCount64;
+            // Reserve a separate sample for the pull, even after a slow countdown frame.
+            if (now >= (nearPull ? nextPullTimingReport : nextSlowTimingReport))
+            {
+                if (nearPull) nextPullTimingReport = now + 1000;
+                else nextSlowTimingReport = now + 2000;
+                var stage = nearPull ? "pull" : remaining > 0 ? "countdown" : Game.Opening != null ? "waiting" : "run";
+                DiagnosticLog.Warn($"[PracticeSlowFrame] mode={Game.Mode} stage={stage} elapsed={elapsed:F3} remaining={remaining:F3} " +
+                    $"totalMs={Stopwatch.GetElapsedTime(timingStart, timingEnd).TotalMilliseconds:F2} " +
+                    $"nativeMs={Stopwatch.GetElapsedTime(timingStart, timingGame).TotalMilliseconds:F2} " +
+                    $"gameMs={Stopwatch.GetElapsedTime(timingGame, timingAfterGame).TotalMilliseconds:F2} " +
+                    $"roomAndUiMs={Stopwatch.GetElapsedTime(timingAfterGame, timingControl).TotalMilliseconds:F2} " +
+                    $"controlMs={Stopwatch.GetElapsedTime(timingControl, timingEnd).TotalMilliseconds:F2} " +
+                    $"engineMs={EmbeddedJobEngine.Timing.FrameMs:F2} created={EmbeddedJobEngine.Timing.FrameCreates} reused={EmbeddedJobEngine.Timing.FrameReused}");
+            }
+        }
         if (Game.ActiveScenario != null)
         {
             timingFrames++;
@@ -390,7 +416,7 @@ public sealed class Plugin : IDalamudPlugin
             timingMaxFrame = Math.Max(timingMaxFrame, fw->FrameDeltaTime);
             timingNativeMs += System.Diagnostics.Stopwatch.GetElapsedTime(timingStart, timingGame).TotalMilliseconds;
             timingGameMs += System.Diagnostics.Stopwatch.GetElapsedTime(timingGame, timingControl).TotalMilliseconds;
-            var controlFrameMs = System.Diagnostics.Stopwatch.GetElapsedTime(timingControl).TotalMilliseconds;
+            var controlFrameMs = System.Diagnostics.Stopwatch.GetElapsedTime(timingControl, timingEnd).TotalMilliseconds;
             timingControlMs += controlFrameMs;
             timingWorstControlMs = Math.Max(timingWorstControlMs, controlFrameMs);
             if (Environment.TickCount64 >= nextFrameTimingReport)
@@ -415,6 +441,7 @@ public sealed class Plugin : IDalamudPlugin
     // The most fight time one frame may advance (a 4 fps frame); see OnFrameworkUpdate.
     private const float MaxSimFrame = .25f;
     private long nextFrameTimingReport;
+    private long nextSlowTimingReport, nextPullTimingReport;
     private int timingFrames;
     private double timingSeconds, timingMaxFrame, timingNativeMs, timingGameMs, timingControlMs, timingWorstControlMs;
 

@@ -284,10 +284,10 @@ public static class DragonsongActions
         Effects = [Damage()],
     };
 
-    // Ser Grinnaux's void zones: the sheet's 3y grows to 9y by the time they go off (BossMod DSW2).
+    // The stepped tell is visible in the reference. Six 1y increments are an estimate.
     public static readonly EnemyAction DimensionalCollapseAoe = new(ActionId.DimensionalCollapseAoe)
     {
-        Area = new() { Range = 9f },
+        Area = new() { Range = 9f, CircleOmenSteps = 6 },
         Effects = [Damage(Lethal)],
         DeathExplanation = "caught in a Dimensional Collapse void zone",
     };
@@ -426,6 +426,7 @@ public static class DragonsongActions
     // second storm on top kills.
     public static readonly EnemyAction HiemalStormAoe = new(ActionId.HiemalStormAoe)
     {
+        Timing = new() { DamageDelay = .34f },
         Effects = [Damage(VulnerableTo(StatusId.IceResistanceDown)), ApplyStatus(StatusId.IceResistanceDown, 3f)],
         DeathExplanation = "caught in two Hiemal Storms",
     };
@@ -749,14 +750,9 @@ public static class DragonsongActions
     // A 6y drop on the Liquid Heaven target, five times; the pool it leaves burns later.
     public static readonly EnemyAction LiquidHeaven = new(ActionId.LiquidHeaven)
     {
+        Timing = new() { DamageDelay = 1.07f },
         Effects = [Damage(VulnToMagic)],
         DeathExplanation = "under Liquid Heaven while magic-vulnerable",
-    };
-    public static readonly EnemyAction LiquidHeavenPool = new(ActionId.LiquidHeaven)
-    {
-        Area = new() { CastTypeOverride = CastType.SingleTarget },
-        Effects = [Damage(Lethal)],
-        DeathExplanation = "stood in a Liquid Heaven pool",
     };
 
     public static readonly EnemyAction AltarFlare = new(ActionId.AltarFlare) { Cast = new() { AnimationLock = 0.6f } };

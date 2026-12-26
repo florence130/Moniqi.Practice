@@ -71,13 +71,18 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
     {
         world = worldParam;
         party = worldParam.Party;
-        state = new TopP5DeltaState(world.Rng, settingsWindow.Overrides, party.PlayerRole);
+        state = new TopP5DeltaState(world.Rng, settingsWindow.Overrides, party.PlayerRole, dutyRoll: boss != null);
+        DiagnosticLog.Info($"[TopP5Delta] seed={world.Rng.Seed} tethers={string.Join(",", state.TetherOrder)} " +
+            $"monitor={state.PlayerMonitorRole} near={state.NearWorldRole} far={state.FarWorldRole} fists={string.Join(",", state.FistColors)}");
         LastState = state;
         lastBroadcastBeyondDefenseTarget = null;
         objects = new TopMechanicObjects(world);
         helloWorldFailures = new HelloWorldFailures(objects);
-        if (selectedAi == 0 && boss != null)
-            Movement = new TopP5DeltaAi().Schedule(state, world, true, strategy);
+        if (boss != null)
+        {
+            var plan = new TopP5DeltaAi().Schedule(state, world, true, strategy, selectedAi == 0);
+            Movement = selectedAi == 0 ? plan : null;
+        }
         else if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<TopP5DeltaState>)AiStrats[idx]).Run(state, world);
 

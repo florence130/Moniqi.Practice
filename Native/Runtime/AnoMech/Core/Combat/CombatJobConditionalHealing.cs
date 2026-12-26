@@ -42,7 +42,8 @@ public sealed partial class CombatJobModelBridge
                 }
                 if(conditionalBindings.ContainsKey(instance)||!conditionalInputs.TryGetValue(origin,out var pending)||pendingInputs.Contains(origin))continue;
                 if(transport is not ICombatConditionalHealingTransport status)throw new InvalidOperationException("Conditional healing requires owned native status and health presentation.");
-                if(!transport.TryRead(source,out var owner,out _)||owner is not{Alive:true}||
+                if(previousLifeInputs.Contains(origin)||!SameRecipientLife(origin,pending.Target)||
+                    !transport.TryRead(source,out var owner,out _)||owner is not{Alive:true}||
                     !transport.TryRead(pending.Target,out var target,out _)||target is not{Alive:true,Hostile:false})
                 {dispatch(new{op="retireConditionalHeal",id,instance,origin});conditionalInputs.Remove(origin);continue;}
                 var end=effect.GetProperty("end").GetDouble();var remaining=end-snapshot.GetProperty("time").GetDouble();
@@ -78,20 +79,22 @@ public sealed partial class CombatJobModelBridge
     {
         if (!retiredConditionalBindings.Add(binding.Instance)) return;
         binding.Finished = finished;
-        if (transport is ICombatPeriodicTransport statuses)
+        if (SameRecipientLife(binding.Origin, binding.Target) && transport is ICombatPeriodicTransport statuses)
             statuses.RemovePeriodicStatus(source, binding.Target, binding.Rule.StatusId);
     }
 
     private void ValidateConditionalTargets()
     {
         foreach(var pair in conditionalInputs.ToArray())
-            if(!transport.TryRead(pair.Value.Target,out var recipient,out _)||recipient is not{Alive:true,Hostile:false})
+            if(!SameRecipientLife(pair.Key,pair.Value.Target)||!transport.TryRead(pair.Value.Target,out var recipient,out _)||recipient is not{Alive:true,Hostile:false})
             {
                 dispatch(new{op="retireConditionalInput",id,sequence=pair.Key});conditionalInputs.Remove(pair.Key);statusInputs.Remove(pair.Key);
                 RetireUnreleasedInput(pair.Key);
             }
         foreach(var pair in conditionalCompanions.ToArray())
-            if(!transport.TryRead(pair.Value.Target,out var actor,out _)||actor is not{Alive:true})
+            if (conditionalBindings.TryGetValue(pair.Key, out var owner) && !SameRecipientLife(owner.Origin, pair.Value.Target))
+                conditionalCompanions.Remove(pair.Key);
+            else if(!transport.TryRead(pair.Value.Target,out var actor,out _)||actor is not{Alive:true})
             {
                 if(transport is ICombatPeriodicTransport statuses)foreach(var status in pair.Value.Statuses)statuses.RemovePeriodicStatus(source,pair.Value.Target,status);
                 conditionalCompanions.Remove(pair.Key);
@@ -99,7 +102,7 @@ public sealed partial class CombatJobModelBridge
         foreach(var binding in conditionalBindings.Values.Where(b=>!retiredConditionalBindings.Contains(b.Instance)).ToArray())
         {
             var state=transport is ICombatPeriodicTransport statuses?statuses.PeriodicStatusState(source,binding.Target,binding.Rule.StatusId):CombatPeriodicStatusState.Missing;
-            if(transport.TryRead(binding.Target,out var target,out _)&&target is{Alive:true}&&
+            if(SameRecipientLife(binding.Origin,binding.Target)&&transport.TryRead(binding.Target,out var target,out _)&&target is{Alive:true}&&
                 state is CombatPeriodicStatusState.Active or CombatPeriodicStatusState.Expired)continue;
             CloseConditionalBinding(binding, finished: false);
             dispatch(new{op="retireConditionalHeal",id,instance=binding.Instance,origin=binding.Origin});
@@ -115,7 +118,7 @@ public sealed partial class CombatJobModelBridge
         var accepted=false;
         foreach(var binding in conditionalBindings.Values.Where(b=>b.Target==receipt.Target&&!retiredConditionalBindings.Contains(b.Instance)).ToArray())
         {
-            if(receipt.HealthAfter==0)
+            if(receipt.HealthAfter==0 || !SameRecipientLife(binding.Origin, binding.Target))
             {
                 CloseConditionalBinding(binding, finished: false);
                 dispatch(new{op="retireConditionalHeal",id,instance=binding.Instance,origin=binding.Origin});
@@ -136,6 +139,15 @@ public sealed partial class CombatJobModelBridge
             catch(Exception error){Faulted=true;Failure=ConditionalHealingReason=error.Message;throw;}
         }
         return accepted;
+    }
+    private bool StaleConditionalEvent(JsonElement emitted)
+    {
+        if (!emitted.GetProperty("args")[0].TryGetProperty("conditionalEffect", out var effect) ||
+            effect.ValueKind != JsonValueKind.Object ||
+            !conditionalBindings.TryGetValue(effect.GetProperty("instance").GetString()!, out var binding) ||
+            binding.Origin != effect.GetProperty("origin").GetString()) return false;
+        return !SameRecipientLife(binding.Origin, binding.Target) ||
+            !binding.Finished && retiredConditionalBindings.Contains(binding.Instance);
     }
     private ConditionalBinding? ConditionalEvent(JsonElement emitted)
     {

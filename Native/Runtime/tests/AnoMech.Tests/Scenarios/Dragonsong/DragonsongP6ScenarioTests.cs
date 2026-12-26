@@ -15,6 +15,52 @@ namespace AnoMech.Tests;
 
 public class DragonsongP6ScenarioTests
 {
+    [TestCase(31, false)]
+    [TestCase(2026, true)]
+    public void WrothFlamesMarksAllEightByStatusAndReleasesOnlyItsOwnSigns(int seed, bool manual)
+    {
+        const float start = DragonsongP6State.FlamesAt - 62f;
+        const float end = DragonsongP6State.FlamesResolveAt - 62f;
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongP6WrothFlamesScenario), 0, seed, new()
+        {
+            StopAt = end + .5f, PlayerRole = PartyRole.MeleeDpsB,
+            Probe = p =>
+            {
+                var party = p.World.Party;
+                var player = p.Member(PartyRole.MeleeDpsB)!;
+                if (p.Crossed(start - .2f))
+                {
+                    if (manual) party.Mark(Sign.Square, player);
+                    ++checks;
+                }
+                if (p.Crossed(start + .2f))
+                {
+                    var members = party.AllMembers().ToArray();
+                    Assert.That(members, Has.Length.EqualTo(8));
+                    foreach (var member in members)
+                    {
+                        var sign = Enum.GetValues<Sign>().Single(s => party.HasMark(s, member));
+                        if (manual && member == player) Assert.That(sign, Is.EqualTo(Sign.Square));
+                        else if (member.HasStatus(StatusId.SpreadingFlames)) Assert.That(sign, Is.InRange(Sign.Attack1, Sign.Attack4));
+                        else if (member.HasStatus(StatusId.EntangledFlames)) Assert.That(sign, Is.InRange(Sign.Bind1, Sign.Bind2));
+                        else Assert.That(sign, Is.InRange(Sign.Ignore1, Sign.Ignore2));
+                    }
+                    ++checks;
+                }
+                if (p.Crossed(end + .3f))
+                {
+                    foreach (var member in party.AllMembers())
+                    foreach (var sign in Enum.GetValues<Sign>())
+                        Assert.That(party.HasMark(sign, member), Is.EqualTo(manual && member == player && sign == Sign.Square));
+                    ++checks;
+                }
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(3));
+    }
+
     [TestCase(false, false)][TestCase(false, true)]
     [TestCase(true, false)][TestCase(true, true)]
     public void OnlyNidhoggTelegraphsHotWingOrTailAndHelpersStillRelease(bool second, bool tail)
@@ -683,10 +729,10 @@ public class DragonsongP6ScenarioTests
                 if (probe.Crossed(27f))
                 {
                     observed = true;
-                    var positions = Enum.GetValues<PartyRole>().Select(role => probe.Member(role)!.Position).ToArray();
-                    foreach (var a in positions)
-                        foreach (var b in positions.Where(b => b != a))
-                            Assert.That(Vector3.Distance(a, b), Is.GreaterThan(5f));
+                    var roles = Enum.GetValues<PartyRole>();
+                    foreach (var role in roles.Where(r => r.IsDps()))
+                        foreach (var other in roles.Where(r => r != role))
+                            Assert.That(Vector3.Distance(probe.Member(role)!.Position, probe.Member(other)!.Position), Is.GreaterThan(5f));
                 }
             }
         });
@@ -731,11 +777,55 @@ public class DragonsongP6ScenarioTests
     public void SelectedMeleeHoldingAndVowSpreadStayInsideMeleeReach(PartyRole role)
     {
         foreach (var position in new[] { DragonsongP6MoguAi.WyrmsbreathHoldingSpot(role, true),
-                     DragonsongP6MoguAi.MortalVowSpreadSpot(role, true) })
+                     DragonsongP6MoguAi.MortalVowSpreadSpot(role) })
             Assert.That(Math.Min(Vector3.Distance(position, new Vector3(-22, 0, 0)),
                 Vector3.Distance(position, new Vector3(22, 0, 0))), Is.LessThan(22f));
-        Assert.That(DragonsongP6MoguAi.MortalVowSpreadSpot(role, false),
-            Is.EqualTo(Bearing((int)role * 45f, 8f)));
+    }
+
+    [Test]
+    public void FirstVowKeepsSupportsApartAtCentreAndIsolatesEverySouthernDps(
+        [Values(PartyRole.MeleeDpsA, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps, PartyRole.CasterDps)] PartyRole target,
+        [Values] bool selected)
+    {
+        var at = DragonsongP6State.DescentLead + DragonsongP6State.VowApplyAt;
+        var checkedSpread = false;
+        var checkedVow = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongP6WyrmsbreathScenario), 0, 2026, new()
+        {
+            PlayerRole = target, StopAt = at + .5f,
+            Overrides = raw => ((DragonsongP6StateOverrides)raw).VowFirst = target,
+            Probe = p =>
+            {
+                if (selected)
+                {
+                    p.World.Numbers ??= new DragonsongFight("P6", [], []);
+                    var fight = DragonsongFight.Of(p.World)!;
+                    fight.SourceOwnsActions = fight.SourceOwnsP6Healing = true;
+                }
+                var roles = Enum.GetValues<PartyRole>();
+                Vector3 Spot(PartyRole role) => DragonsongHelpers.Flat(p.Member(role)!.Position);
+                if (p.Crossed(at - .1f))
+                {
+                    foreach (var role in roles)
+                    {
+                        if (role.IsDps()) Assert.That(Spot(role).Z, Is.GreaterThan(7f));
+                        else Assert.That(Spot(role).Length(), Is.LessThan(3f));
+                        foreach (var other in roles.Where(r => r != role))
+                            Assert.That(Vector3.Distance(Spot(role), Spot(other)), Is.GreaterThan(role.IsDps() ? 5f : 2f), $"{role} / {other}");
+                    }
+                    Assert.That(Spot(PartyRole.MeleeDpsA).X, Is.LessThan(-6f));
+                    Assert.That(Spot(PartyRole.CasterDps).X, Is.EqualTo(0f).Within(.5f));
+                    Assert.That(Spot(PartyRole.PhysRangedDps).X, Is.LessThan(Spot(PartyRole.MeleeDpsA).X));
+                    Assert.That(Spot(PartyRole.MeleeDpsB).X, Is.GreaterThan(8f));
+                    checkedSpread = true;
+                }
+                if (!p.Crossed(at + .3f)) return;
+                Assert.That(roles.Where(r => DragonsongP6Vows.VowOn(p.Member(r)!) != null), Is.EquivalentTo(new[] { target }));
+                Assert.That(roles.Any(r => p.Member(r)!.HasStatus(StatusId.Suppuration)), Is.False);
+                checkedVow = true;
+            }
+        });
+        Assert.That(run.Passed && checkedSpread && checkedVow, Is.True, run.ToString);
     }
 
     // D1 is poisoned and walks off before the first pass: the vow goes off with nobody in it.

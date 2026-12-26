@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnoMech.Core;
 using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Native.Interfaces;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using static AnoMech.Core.EnemyActions.Distribution;
 using static AnoMech.Core.EnemyActions.EnemyActionEffects;
@@ -23,8 +26,10 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 0.1f },
         Effects = [Damage()],
-        Timing = new() { DamageDelay = 0.72f },
+        Timing = new() { DamageDelay = 0.80f },
     };
+
+    public static readonly EnemyAction ChaosAutoAttack = AutoAttack with { Timing = new() { DamageDelay = 0.54f } };
 
     // -- P1 Tele-trouncing --
 
@@ -32,14 +37,18 @@ public static class UmadActions
     public static readonly EnemyAction TeleTrouncingArrowSpawn = new(UmadConstants.ActionId.TeleTrouncingArrowSpawn)
     {
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Timing = new() { DamageDelay = 0.63f },
     };
 
-    public static readonly EnemyAction DoubleTroubleTrapStack = new(UmadConstants.ActionId.DoubleTroubleTrapStack)
+    public static readonly EnemyAction DoubleTroubleTrapStack = Trap(Damage(MagicVulns, split: Stack(4)));
+    internal static readonly EnemyAction SharedTrap = Trap(OnOthers(Damage(MagicVulns, split: Stack(3))));
+
+    private static EnemyAction Trap(IEnemyActionEffect damage) => new(UmadConstants.ActionId.DoubleTroubleTrapStack)
     {
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
         Effects =
         [
-            Damage(MagicVulns, split: Stack(4)),
+            damage,
             OnOthers(MagicVulnerabilityUp),
             OnOthers(Knockback(UmadConstants.KnockbackId.DoubleTroubleTrapStack, knockbackDelay: 0.70f)),
         ],
@@ -61,7 +70,6 @@ public static class UmadActions
         Timing = new() { DamageDelay = 0.63f },
     };
 
-    // UNVERIFIED for Real1: no replay has it hitting anyone; Real2's delay is reused.
     public static readonly EnemyAction ThrummingThunderReal1 = ThrummingThunder(UmadConstants.ActionId.ThrummingThunderIII_Real);
     public static readonly EnemyAction ThrummingThunderReal2 = ThrummingThunder(UmadConstants.ActionId.ThrummingThunderIII_FakeAnim);
 
@@ -69,7 +77,7 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.60f },
+        Timing = new() { DamageDelay = 0.92f },
     };
 
     public static readonly EnemyAction IndolentWill = StatueGaze(UmadConstants.ActionId.IndolentWill, lookAway: true);
@@ -80,6 +88,18 @@ public static class UmadActions
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Gaze(lookAway)],
         Timing = new() { DamageDelay = 0.71f },
+    };
+
+    // The full encounter settles recoverable mistakes against HP. Isolated
+    // mechanics keep the original failure effects on their action templates.
+    internal static EnemyAction WithDamageDown(EnemyAction action) => action with
+    {
+        Effects = [Damage(MagicVulns), ApplyStatus(UmadConstants.StatusId.DamageDown, 180f)]
+    };
+
+    internal static EnemyAction FullGaze(bool inverted) => (inverted ? AveMaria : IndolentWill) with
+    {
+        Effects = [new GazeEffect(!inverted, Damage(MagicVulns), ApplyStatus(UmadConstants.StatusId.DamageDown, 180f))]
     };
 
     public static readonly EnemyAction FlagrantFireSpread = new(UmadConstants.ActionId.FlagrantFireSpread)
@@ -116,6 +136,7 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.63f },
         DeathExplanation = "a tower taken by fewer than two",
     };
 
@@ -148,7 +169,108 @@ public static class UmadActions
         Timing = new() { DamageDelay = 0.62f },
     };
 
-    // -- P3 Black Hole --
+    public static readonly EnemyAction UltimateEmbrace = new(UmadConstants.ActionId.UltimateEmbrace)
+    {
+        Cast = new() { AnimationLock = 2.1f },
+        Effects = [Damage(TankBuster)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction WingsOfDestructionWest = new(UmadConstants.ActionId.WingsOfDestructionWest)
+    {
+        Cast = new() { AnimationLock = 2.1f },
+        Area = new() { Rotation = MathF.PI / 2f, Size = MathF.PI / 2f, CastTypeOverride = CastType.Cone },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction WingsOfDestructionEast = new(UmadConstants.ActionId.WingsOfDestructionEast)
+    {
+        Cast = new() { AnimationLock = 2.1f },
+        Area = new() { Rotation = -MathF.PI / 2f, Size = MathF.PI / 2f, CastTypeOverride = CastType.Cone },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction WingsOfDestructionDoubleHit = new(UmadConstants.ActionId.WingsOfDestructionDoubleHit)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, TankBuster), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction TrineResolve = new(UmadConstants.ActionId.TrineResolve)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction HeartlessArchangelStorm = new(UmadConstants.ActionId.HeartlessArchangelStorm)
+    {
+        Cast = new() { AnimationLock = 3.1f },
+        Area = new() { CastTypeOverride = CastType.Circle },
+        Effects = [Knockback(112U, knockbackDelay: 0.60f)],
+        Timing = new() { DamageDelay = 0.80f },
+    };
+
+    // -- P3 Bowels of Agony --
+
+    public static readonly EnemyAction BowelsOfAgony = new(UmadConstants.ActionId.BowelsOfAgony)
+    {
+        Cast = new() { AnimationLock = 3.1f },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 0.80f },
+    };
+
+    public static readonly EnemyAction ChaoticBlaze = new(UmadConstants.ActionId.ChaoticBlaze)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns), ApplyStatus(UmadConstants.StatusId.MagicVulnerabilityUp, 3.96f)],
+        Timing = new() { DamageDelay = 0.60f },
+        DeathExplanation = "clipped by Chaotic Blaze",
+    };
+
+    private static IReadOnlyList<SimCharacter> CapSmallDonut(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits) =>
+        hits.Where(h =>
+        {
+            var dx = h.Position.X - ctx.Origin.Position.X;
+            var dz = h.Position.Z - ctx.Origin.Position.Z;
+            return dx * dx + dz * dz <= 144f;
+        }).ToList();
+
+    public static readonly EnemyAction BlazeCrystal = new(UmadConstants.ActionId.BlazeCrystal)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Area = new() { CastTypeOverride = CastType.Donut, Size = 5f, AdjustTargets = CapSmallDonut },
+        Effects = [Damage(MagicVulns), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction TsunamiCrystal = new(UmadConstants.ActionId.TsunamiCrystal)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns), ApplyStatus(UmadConstants.StatusId.MagicVulnerabilityUp, 3.96f)],
+        Timing = new() { DamageDelay = 0.60f },
+        DeathExplanation = "clipped by Tsunami Crystal",
+    };
+
+    public static readonly EnemyAction ChaoticTsunami = new(UmadConstants.ActionId.ChaoticTsunami)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Area = new() { CastTypeOverride = CastType.Donut, Size = 5f, AdjustTargets = CapSmallDonut },
+        Effects = [Damage(MagicVulns), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction ThunderIIILarge = new(UmadConstants.ActionId.ThunderIII_Large)
+    {
+        Cast = new() { AnimationLock = 4.1f },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.80f },
+    };
+
+// -- P3 Black Hole --
 
     public static readonly EnemyAction ExdeathAutoAttack = new(UmadConstants.ActionId.AutoAttack2)
     {
@@ -161,12 +283,14 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(Lethal)],
+        Timing = new() { DamageDelay = 0.18f },
     };
 
     public static readonly EnemyAction SlapHappyFinalSlap = new(UmadConstants.ActionId.SlapHappy_FinalSlap)
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(Lethal)],
+        Timing = new() { DamageDelay = 0.48f },
     };
 
     // Half-angle estimated from the animation.
@@ -192,13 +316,14 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 3.1f, OmenDelay = 4f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 1.19f },
     };
 
     public static readonly EnemyAction LookUponMeAndDespair = new(UmadConstants.ActionId.LookUponMeAndDespair_Omen)
     {
         Cast = new() { AnimationLock = 1.1f, OmenDelay = 4f },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.4f },
+        Timing = new() { DamageDelay = 0.48f },
     };
 
     public static readonly EnemyAction ThunderIII = new(UmadConstants.ActionId.ThunderIII_Resolve)
@@ -212,17 +337,42 @@ public static class UmadActions
         Timing = new() { DamageDelay = 0.22f },
     };
 
+    internal static readonly EnemyAction ThunderTankHit = ThunderIII with
+    {
+        Effects =
+        [
+            Damage(MagicVulns.VulnerableTo(UmadConstants.StatusId.LightningResistanceDownII, 1f)
+                with { MatchAnySource = true, TankInvulnerabilityCoversVulnerability = true }, TankBuster),
+            ApplyStatus(UmadConstants.StatusId.LightningResistanceDownII, 3.96f),
+        ],
+    };
+
     public static readonly EnemyAction ImplosionShockwave = new(UmadConstants.ActionId.Shockwave)
     {
         Cast = new() { AnimationLock = 1.1f },
         Area = new() { Size = MathF.PI / 4 },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.49f },
     };
 
     public static readonly EnemyAction BlizzardIII = new(UmadConstants.ActionId.BlizzardIII)
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.92f },
+    };
+
+    public static readonly EnemyAction BlizzardIIIRaidwide = new(UmadConstants.ActionId.BlizzardIII_Raidwide)
+    {
+        Cast = new() { AnimationLock = 4.1f },
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction BigBang = new(UmadConstants.ActionId.BigBang)
+    {
+        Cast = new() { AnimationLock = 1.1f },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.45f },
     };
 
     public static readonly EnemyAction KnockDown = new(UmadConstants.ActionId.KnockDown)
@@ -236,6 +386,7 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.67f },
         DeathExplanation = "a tower nobody took",
     };
 
@@ -247,7 +398,7 @@ public static class UmadActions
             Damage(MagicVulns, split: Stack(2)),
             ApplyStatus(UmadConstants.StatusId.MagicVulnerabilityUp, 3f),
         ],
-        Timing = new() { DamageDelay = 0.17f },
+        Timing = new() { DamageDelay = 0.48f },
     };
 
     public static readonly EnemyAction EarthquakeCleanse = new(UmadConstants.ActionId.Earthquake_Cleanse)
@@ -261,12 +412,28 @@ public static class UmadActions
         Timing = new() { DamageDelay = 0.64f },
     };
 
+    public static readonly EnemyAction StrayEarth = new(UmadConstants.ActionId.StrayEarth)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(Lethal)],
+        Timing = new() { DamageDelay = 0.63f },
+        DeathExplanation = "Primordial Crust ran out",
+    };
+
     // Lands on everyone for 0, typeless, whatever the sheet's AttackType says.
     public static readonly EnemyAction WhiteHole = new(UmadConstants.ActionId.WhiteHole)
     {
         Cast = new() { AnimationLock = 3.1f },
         Effects = [Damage(Harmless, kindOverride: DamageKind.Typeless)],
         Timing = new() { DamageDelay = 1.43f },
+    };
+
+    public static readonly EnemyAction BlackSpark = new(UmadConstants.ActionId.BlackSpark)
+    {
+        Cast = new() { AnimationLock = 0.6f, FaceTarget = false },
+        Area = new() { CastTypeOverride = CastType.SingleTarget },
+        Effects = [Damage(), ApplyStatus(UmadConstants.StatusId.DamageDown, 180f)],
+        Timing = new() { DamageDelay = 0.20f },
     };
 
     public static readonly EnemyAction Nothingness = new(UmadConstants.ActionId.Nothingness)
@@ -282,7 +449,7 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 4.1f },
         Effects = [Damage(split: Falloff(20f))],
-        Timing = new() { DamageDelay = 2.08f },
+        Timing = new() { DamageDelay = 2.00f },
     };
 
     public static readonly EnemyAction VacuumWave = new(UmadConstants.ActionId.VacuumWave)
@@ -291,20 +458,42 @@ public static class UmadActions
         Effects =
         [
             Push(VacuumWavePush, 40f, pushDelay: 1.06f),
-            RemoveStatus(UmadConstants.StatusId.Headwind, atImpact: true),
-            RemoveStatus(UmadConstants.StatusId.Tailwind, atImpact: true),
+            new ConsumeWindEffect(),
         ],
-        Timing = new() { DamageDelay = 1.14f },
+        Timing = new() { DamageDelay = 1.06f },
     };
 
-    private static float? VacuumWavePush(EnemyActionContext ctx, SimCharacter target)
+    private enum WindFacing { NoWind, Correct, Opposite, Sideways }
+
+    // UNVERIFIED: Sideways. Players left with their wind after Vacuum Wave fly ~20y, as if windless,
+    // and die to Stray Gusts when it runs out; facing sideways is the inferred cause, never observed.
+    private static WindFacing ClassifyWindFacing(EnemyActionContext ctx, SimCharacter target)
     {
         var headwind = target.HasStatus(UmadConstants.StatusId.Headwind);
-        if (!headwind && !target.HasStatus(UmadConstants.StatusId.Tailwind)) return 20f;
+        if (!headwind && !target.HasStatus(UmadConstants.StatusId.Tailwind)) return WindFacing.NoWind;
         var facing = target.Placement();
         var from = ctx.Caster.Position;
-        return (headwind ? facing.IsLookingAwayFrom(from) : facing.IsLookingAt(from)) ? 10f : 40f;
+        var toward = facing.IsLookingAt(from);
+        var away = facing.IsLookingAwayFrom(from);
+        if (headwind ? away : toward) return WindFacing.Correct;
+        if (headwind ? toward : away) return WindFacing.Opposite;
+        return WindFacing.Sideways;
     }
+
+    private static float? VacuumWavePush(EnemyActionContext ctx, SimCharacter target) => ClassifyWindFacing(ctx, target) switch
+    {
+        WindFacing.Correct => 10f,
+        WindFacing.Opposite => 40f,
+        _ => 20f,
+    };
+
+    public static readonly EnemyAction StrayGusts = new(UmadConstants.ActionId.StrayGusts)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(Lethal)],
+        Timing = new() { DamageDelay = 0.49f },
+        DeathExplanation = "wind ran out uncleansed",
+    };
 
     // Shorter than the clone's 1.8s materialise leaves it frozen white and translucent.
     public static readonly EnemyAction UltimaBlaster = new(UmadConstants.ActionId.UltimaBlaster)
@@ -370,7 +559,7 @@ public static class UmadActions
         Cast = new() { AnimationLock = 1.1f },
         Area = new() { Size = MathF.PI / 4 },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.6f },
+        Timing = new() { DamageDelay = 0.93f },
     };
 
     public static readonly EnemyAction ThrummingThunderIII = MysteryThunder(UmadConstants.ActionId.ThrummingThunderIII_Real);
@@ -380,13 +569,14 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.6f },
+        Timing = new() { DamageDelay = 0.93f },
     };
 
     public static readonly EnemyAction EdgeOfDeath = new(UmadConstants.ActionId.EdgeOfDeath)
     {
         Cast = new() { AnimationLock = 2.1f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.48f },
     };
 
     public static readonly EnemyAction WhiteAntilight = Antilight(UmadConstants.ActionId.WhiteAntilight, debuffsTrue: true, UmadConstants.StatusId.WhiteWound);
@@ -409,7 +599,7 @@ public static class UmadActions
                 RemoveStatus(UmadConstants.StatusId.BlackWound),
                 ApplyStatus(wound, 0f, delayToEffectResult: true),
             ],
-            Timing = new() { DamageDelay = 0.13f },
+            Timing = new() { DamageDelay = 0.48f },
         };
     }
 
@@ -439,6 +629,7 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Gaze(lookAway)],
+        Timing = new() { DamageDelay = 0.58f },
     };
 
     public static readonly EnemyAction StrayFlamesChariot = StrayBait(UmadConstants.ActionId.StrayFlames_Chariot);
@@ -451,13 +642,14 @@ public static class UmadActions
         Cast = new() { AnimationLock = 1.1f, OmenDelay = 4f },
         Area = new() { Size = 6f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.93f },
     };
 
     public static readonly EnemyAction DeathBomb = new(UmadConstants.ActionId.DeathBomb)
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.09f },
+        Timing = new() { DamageDelay = 0.18f },
         DeathExplanation = "failed Acceleration Bomb",
     };
 
@@ -508,7 +700,7 @@ public static class UmadActions
             Damage(),
             ApplyStatus(UmadConstants.StatusId.DamageDown, 180f),
         ],
-        Timing = new() { DamageDelay = 0.68f },
+        Timing = new() { DamageDelay = 0.63f },
     };
 
     public static readonly EnemyAction CatastrophicChoiceAero = new(UmadConstants.ActionId.CatastrophicChoiceAero_Resolve)
@@ -516,14 +708,14 @@ public static class UmadActions
         Cast = new() { AnimationLock = 1.1f },
         Area = new() { Size = 10f },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.23f },
+        Timing = new() { DamageDelay = 0.18f },
     };
 
     public static readonly EnemyAction CatastrophicChoiceEarth = new(UmadConstants.ActionId.CatastrophicChoiceEarth_Resolve)
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
-        Timing = new() { DamageDelay = 0.11f },
+        Timing = new() { DamageDelay = 0.18f },
     };
 
     // -- P5 Exaflares --
@@ -539,7 +731,128 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns), LongMagicVulnerabilityUp],
-        Timing = new() { DamageDelay = 0.57f },
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    // -- P5 Opening (Chain Ultima + Role Stacks) --
+
+    public static readonly EnemyAction ChainUltimaHit = new(UmadConstants.ActionId.ChainUltimaHit)
+    {
+        Cast = new() { AnimationLock = 0.6f, FaceTarget = false },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction MagicStrikeTank = new(UmadConstants.ActionId.MagicStrikeTank)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns with { TankInvulnerabilityCoversVulnerability = true }), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction MagicStrikeHealer = new(UmadConstants.ActionId.MagicStrikeHealer)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, split: Stack(2)), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction MagicStrikeDps = new(UmadConstants.ActionId.MagicStrikeDps)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, split: Stack(4)), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    // -- P5 Maddening Orchestra --
+
+    public static readonly EnemyAction OrchestraFlare = new(UmadConstants.ActionId.OrchestraFlare)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, TankBuster), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction ChaoticFlare = new(UmadConstants.ActionId.ChaoticFlare)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns with { TankInvulnerabilityCoversVulnerability = true }, TankBuster), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction OrchestraHoly = new(UmadConstants.ActionId.OrchestraHoly)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns), ApplyStatus(UmadConstants.StatusId.MagicVulnerabilityUp, 3.96f)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction FlareSpread = new(UmadConstants.ActionId.FlareSpread)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns with { TankInvulnerabilityCoversVulnerability = true }), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction ChaoticHoly = new(UmadConstants.ActionId.ChaoticHoly)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns with { TankInvulnerabilityCoversVulnerability = true }), MagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    // -- P5 Forsaken Null --
+
+    public static readonly EnemyAction ForsakenP5Cast = new(UmadConstants.ActionId.ForsakenP5Cast)
+    {
+        Cast = new() { AnimationLock = 3.1f },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 0.80f },
+    };
+
+    public static readonly EnemyAction ForsakenP5Pulse = new(UmadConstants.ActionId.ForsakenP5Pulse)
+    {
+        Cast = new() { AnimationLock = 1.1f },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction ForsakenGround = new(UmadConstants.ActionId.ForsakenGround)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction ForsakenQuadrant = new(UmadConstants.ActionId.ForsakenQuadrant)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction ForsakenBonds = new(UmadConstants.ActionId.ForsakenBonds)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, split: Stack(8))],
+        Timing = new() { DamageDelay = 0.62f },
+    };
+
+    public static readonly EnemyAction ForsakenTrap = new(UmadConstants.ActionId.ForsakenGround)
+    {
+        Cast = new() { AnimationLock = 0.6f, FaceTarget = false },
+        Area = new() { CastTypeOverride = CastType.SingleTarget },
+        Effects = [Damage(Lethal), ApplyStatus(UmadConstants.StatusId.ForsakenTrapStatus, 9999f)],
+        Timing = new() { DamageDelay = 0.10f },
+        DeathExplanation = "stepped into a Forsaken Ground trap zone",
+    };
+
+    public static readonly EnemyAction ForsakenNullEnrage = new(UmadConstants.ActionId.ForsakenNullEnrage)
+    {
+        Cast = new() { AnimationLock = 3.1f },
+        Effects = [Damage(Lethal)],
+        Timing = new() { DamageDelay = 0.80f },
+        DeathExplanation = "enrage (Forsaken Null)",
     };
 
     // -- P5 Flood --
@@ -548,6 +861,7 @@ public static class UmadActions
     {
         Cast = new() { AnimationLock = 1.1f },
         Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.62f },
     };
 
     public static readonly EnemyAction ChaoticFlood = new(UmadConstants.ActionId.ChaoticFlood)
@@ -556,6 +870,20 @@ public static class UmadActions
         Effects = [Damage(MagicVulns, split: Stack(8))],
         Timing = new() { DamageDelay = 0.64f },
     };
+
+    private sealed class ConsumeWindEffect : IEnemyActionEffect
+    {
+        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
+        {
+            foreach (var target in hits)
+            {
+                if (ctx.IsKilled(target) || !target.IsAlive()) continue;
+                if (ClassifyWindFacing(ctx, target) is not (WindFacing.Correct or WindFacing.Opposite)) continue;
+                ctx.RemoveStatusAtImpact(target, UmadConstants.StatusId.Headwind);
+                ctx.RemoveStatusAtImpact(target, UmadConstants.StatusId.Tailwind);
+            }
+        }
+    }
 
     private sealed class NothingnessEffect : IEnemyActionEffect
     {
@@ -588,4 +916,119 @@ public static class UmadActions
             }
         }
     }
+
+    // -- P1 Graven Image 1 --
+
+    private static readonly IEnemyActionEffect TowerMagicVulnerabilityUp =
+        ApplyStatus(UmadConstants.StatusId.MagicVulnerabilityUp, 3.96f);
+
+    public static readonly EnemyAction ViciousDestruction1 = new(UmadConstants.ActionId.ViciousDestruction1)
+    {
+        Cast = new() { AnimationLock = 2.1f },
+        Area = new() { Size = MathF.PI / 3f },
+        Effects = [OnTarget(Damage(MagicVulns, TankBuster)), OnOthers(Damage(Lethal))],
+        Timing = new() { DamageDelay = 0.60f },
+        DeathExplanation = "clipped by Vicious Destruction",
+    };
+
+    public static readonly EnemyAction ViciousDestruction2 = new(UmadConstants.ActionId.ViciousDestruction2)
+    {
+        Cast = new() { AnimationLock = 1.1f },
+        Area = new() { Size = MathF.PI / 3f },
+        Effects = [OnTarget(Damage(MagicVulns, TankBuster)), OnOthers(Damage(Lethal))],
+        Timing = new() { DamageDelay = 0.60f },
+        DeathExplanation = "clipped by Vicious Destruction",
+    };
+
+    public static readonly EnemyAction WaveBullet = new(UmadConstants.ActionId.WaveBullet)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction WaveCannonLaser = new(UmadConstants.ActionId.WaveCannonLaser)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Area = new() { Size = 2.0f },
+        Effects = [Damage(MagicVulns), TowerMagicVulnerabilityUp],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction TowerExplosion = new(UmadConstants.ActionId.TowerExplosion)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction TowerBigBang = new(UmadConstants.ActionId.TowerBigBang)
+    {
+        Cast = new() { AnimationLock = 1.1f },
+        Effects = [Damage(), ApplyStatus(UmadConstants.StatusId.DamageDown, 180f)],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction Overdrive = new(UmadConstants.ActionId.Overdrive)
+    {
+        Cast = new() { AnimationLock = 1.1f },
+        Effects = [OnTarget(Damage(MagicVulns, TankBuster)), OnOthers(Damage(Lethal))],
+        Timing = new() { DamageDelay = 0.60f },
+        DeathExplanation = "clipped by Overdrive",
+    };
+
+    public static readonly EnemyAction BlizzardBlowoutRealTruth =
+        BlizzardBlowout(UmadConstants.ActionId.BlizzardIIIBlowout_Real);
+    public static readonly EnemyAction BlizzardBlowoutRealLie =
+        BlizzardBlowout(UmadConstants.ActionId.BlizzardIIIBlowout_FakeAnim);
+
+    private static EnemyAction BlizzardBlowout(uint actionId) => new(actionId)
+    {
+        Cast = new() { AnimationLock = 1.1f },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.92f },
+    };
+
+    public static readonly EnemyAction LightOfJudgmentP1 = new(UmadConstants.ActionId.LightOfJudgmentP1)
+    {
+        Cast = new() { AnimationLock = 3.1f },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 1.10f },
+    };
+
+    // -- P1 Graven Image 2 --
+
+    public static readonly EnemyAction GravityBullet = new(UmadConstants.ActionId.GravityBullet)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, split: Stack(2))],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction HeavyGravity = new(UmadConstants.ActionId.HeavyGravity)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, split: Stack(4))],
+        Timing = new() { DamageDelay = 0.25f },
+    };
+
+    public static readonly EnemyAction RockBullet = new(UmadConstants.ActionId.RockBullet)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns)],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction GravityWave = new(UmadConstants.ActionId.GravityWave)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.60f },
+    };
+
+    public static readonly EnemyAction CrushingAura = new(UmadConstants.ActionId.CrushingAura)
+    {
+        Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
+        Effects = [Damage(MagicVulns, Lethal)],
+        Timing = new() { DamageDelay = 0.60f },
+    };
 }

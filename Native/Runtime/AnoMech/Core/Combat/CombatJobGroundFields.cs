@@ -40,7 +40,18 @@ public sealed partial class CombatJobModelBridge
     private void RetireGroundField(GroundPlacement p)
     {
         dispatch(new{op="retireField",id,instance=p.Instance});
-        if(transport is ICombatGroundFieldTransport statuses)foreach(var key in fieldStatuses.Keys.Where(k=>k.Instance==p.Instance).ToArray()){statuses.RemoveGroundFieldStatus(source,key.Target,key.Status);fieldStatuses.Remove(key);}
+        if (transport is not ICombatGroundFieldTransport statuses) return;
+        foreach (var key in fieldStatuses.Keys.Where(k => k.Instance == p.Instance).ToArray())
+        {
+            try { statuses.RemoveGroundFieldStatus(source, key.Target, key.Status); }
+            catch (InvalidOperationException error) when (disposed)
+            {
+                // A disappearing recipient can lose readback during teardown.
+                // Continue releasing the other recipients, pet and job state.
+                DiagnosticLog.Warn($"[GroundField] Cleanup of status {key.Status} was unconfirmed. {error.Message}");
+            }
+            fieldStatuses.Remove(key);
+        }
     }
     private JsonElement FieldState(GroundPlacement p)
     {

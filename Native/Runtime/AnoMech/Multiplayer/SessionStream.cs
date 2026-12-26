@@ -59,7 +59,7 @@ internal sealed class SessionStream(Guid self, bool isHost, long epoch, Func<lon
     {
         if (message is IUnsequencedMessage) return new(message);
         var numbered = message with { Seq = ++Sent, Epoch = isHost ? 0 : epoch };
-        var json = RelayClient.Serialize(numbered);
+        var json = JsonSerializer.SerializeToUtf8Bytes(numbered);
         log.Enqueue((numbered.Seq, json));
         if (isHost) Trim();
         if (log.Count > MaxLogged)
@@ -128,7 +128,7 @@ internal sealed class SessionStream(Guid self, bool isHost, long epoch, Func<lon
     {
         if (!remotes.TryGetValue(peer, out var remote) || remote.Epoch != peerEpoch)
             remotes[peer] = remote = new Remote { Epoch = peerEpoch, Started = true, Acknowledged = Sent };
-        if (peerReceived >= 0) remote.Acknowledged = Math.Max(remote.Acknowledged, peerReceived);
+        if (peerReceived >= 0 && peerReceived <= Sent) remote.Acknowledged = Math.Max(remote.Acknowledged, peerReceived);
         Trim();
         return new StreamStateMessage(peer, peerEpoch, Sent, remote.Received);
     }
@@ -140,10 +140,10 @@ internal sealed class SessionStream(Guid self, bool isHost, long epoch, Func<lon
     // stream this host hasn't had the Hello of yet says nothing about the one it has.
     public MpMessage? Pong(Guid peer, long peerEpoch, long peerSent, long peerReceived)
     {
-        if (!remotes.TryGetValue(peer, out var remote)) return null;
-        remote.Acknowledged = Math.Max(remote.Acknowledged, peerReceived);
+        if (!remotes.TryGetValue(peer, out var remote) || peerEpoch != remote.Epoch) return null;
+        if (peerReceived <= Sent) remote.Acknowledged = Math.Max(remote.Acknowledged, peerReceived);
         Trim();
-        return peerEpoch == remote.Epoch && peerSent > remote.Received ? AskGap(peer, remote) : null;
+        return peerSent > remote.Received ? AskGap(peer, remote) : null;
     }
 
     // The peer left: nothing it hasn't taken is kept for it.
@@ -173,6 +173,9 @@ internal sealed class SessionStream(Guid self, bool isHost, long epoch, Func<lon
 
     // The other end no longer has what we asked for: we go on from `next`. The host only hears
     // this from a peer it asked, about the stream it has.
+    internal bool MissingFrom(Guid sender, long senderEpoch, long next) =>
+        remotes.TryGetValue(sender, out var remote) && remote.Epoch == senderEpoch && next > remote.Received + 1;
+
     public void Lost(Guid sender, long next, long senderEpoch = 0)
     {
         if (isHost && (!remotes.TryGetValue(sender, out var known) || known.Epoch != senderEpoch)) return;

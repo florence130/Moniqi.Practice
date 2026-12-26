@@ -8,6 +8,7 @@ internal sealed class Match(Guid owner,string alias,bool allowBot,Func<int,int>?
 {
     private readonly Guid[] people=[owner,Guid.Empty,Guid.Empty];
     private readonly string[] names=[alias,Round.Names[1],Round.Names[2]];
+    private readonly TableAvatar?[] avatars = new TableAvatar?[3];
     private readonly bool[] ready=new bool[3];
     private readonly int[] totals=new int[3];
     private int number=1;
@@ -25,13 +26,18 @@ internal sealed class Match(Guid owner,string alias,bool allowBot,Func<int,int>?
     internal bool Release(Guid peer)
     {
         int seat=Seat(peer);if(seat<1)return false;
-        people[seat]=Guid.Empty;ready[seat]=false;names[seat]=Round.Names[seat];return true;
+        avatars[seat]=null;people[seat]=Guid.Empty;ready[seat]=false;names[seat]=Round.Names[seat];return true;
     }
     internal TableView View(Guid who)
     {
         int seat=Seat(who);if(seat<0)throw new InvalidOperationException("Seat no longer present.");
-        var seats=Enumerable.Range(0,3).Select(i=>(seat+i)%3).Select(i=>new Player(names[i],people[i]!=Guid.Empty,ready[i],i==0)).ToArray();
+        var seats=Enumerable.Range(0,3).Select(i=>(seat+i)%3).Select(i=>new Player(names[i],people[i]!=Guid.Empty,ready[i],i==0,avatars[i])).ToArray();
         return new(seats,Game==null?null:SeatSnapshot.For(Game,number,totals,seat));
+    }
+    // A refresh or a new arrival receives held expressions, never a past one-shot.
+    internal void ForgetGestures()
+    {
+        for (int i = 0; i < avatars.Length; ++i) avatars[i] = avatars[i]?.Held();
     }
     private void Changed()
     {
@@ -42,6 +48,15 @@ internal sealed class Match(Guid owner,string alias,bool allowBot,Func<int,int>?
     internal bool Apply(Guid actor,Request command)
     {
         int seat=Seat(actor);if(seat<0)return false;
+        if(command.Action=="avatar")
+        {
+            if(command.Avatar is not { } avatar || !avatar.Valid())return false;
+            var previous=avatars[seat];
+            if(previous!=null && (avatar.GestureId < previous.GestureId ||
+                avatar.Motion.Gesture!=0 && avatar.GestureId==previous.GestureId))return false;
+            avatars[seat]=avatar;
+            return true;
+        }
         if(Game==null)
         {
             if(command.Action is "ready" or "away"){ready[seat]=command.Action=="ready";return true;}

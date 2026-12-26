@@ -21,12 +21,15 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
     public void Run(TopP5OmegaState s, SimWorld world) => Schedule(s, world, false);
 
     internal AiManager Schedule(TopP5OmegaState s, SimWorld world, bool continuous,
-        TopP5Strategy strategy = TopP5Strategy.Standard)
+        TopP5Strategy strategy = TopP5Strategy.Standard, bool moveParty = true)
     {
         state = s;
         mlm = continuous && strategy == TopP5Strategy.Mlm;
         helloWorld1 = solveHelloWorld1(world.Party);
         var ai = new AiManager(world);
+        ai.Automarker(28f, () => HelloWorldMarkers(helloWorld1?.List), owner: continuous ? state : null);
+        ai.Automarker(47f, () => HelloWorldMarkers(state.HelloWorld2), owner: continuous ? state : null);
+        if (!moveParty) return ai;
         ai.Move(0f, InitialPositions);
         // Weapons and cannon direction are visible by 15.48. Allow an
         // ongoing cast to finish but take the first safe spot before 23.01.
@@ -37,13 +40,11 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
                 useArrivalTime: member => member is not SimPlayer || !world.Party.IsBotDriven(member));
         else
             ai.Move(24f, Dodge(1), _ => continuous ? 28f : null, arrivalTime: 28f);
-        ai.Automarker(28f, () => HelloWorldMarkers(helloWorld1?.List), owner: continuous ? state : null);
         ai.Move(32f, HelloWorld1Pos, _ => continuous ? 41f : null, jitter: mlm ? .02f : .1f, arrivalTime: 41f, precise: mlm);
         // state.HelloWorld2 is resolved host-only by TopP5OmegaScenario (see its own doc
         // comment) and broadcast, not rolled here -- this Ai runs identically for the host's
         // bots and a peer's own replay, and a live status read + shuffle would let the two
         // diverge on who stands where.
-        ai.Automarker(47f, () => HelloWorldMarkers(state.HelloWorld2), owner: continuous ? state : null);
         ai.Move(48f, GatherMiddle, jitter: 0f);
         if (mlm)
             ai.Move(51.5f, HelloWorld2Pos, _ => 57f, jitter: .1f, arrivalTime: 57f, precise: true);
@@ -96,10 +97,13 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
     private IAiMove HelloWorld1Pos()
     {
         if (mlm)
+        {
+            var monitorNorth = state.MonitorSide == MonitorSide.Left ? Direction.W : Direction.E;
             return AiMove.Create(
-                new(17, -5.8f), new(2.6f, -8.8f), new(-9, -9), new(-9, 9),
-                new(2.6f, -18.6f), new(2.6f, 18.6f), new(11.6f, 2.7f), new(17.6f, 4.6f)
-            ).Assignments(helloWorld1?.List).ApplyPositions(move => move.Multiply(state.MonitorSide.Mul));
+                new(-5.8f, 17), new(-8.8f, 2.6f), new(-9, -9), new(9, -9),
+                new(-18.6f, 2.6f), new(18.6f, 2.6f), new(2.7f, 11.6f), new(4.6f, 17.6f)
+            ).Assignments(helloWorld1?.List).ApplyPositions(monitorNorth.Apply);
+        }
         return AiMove.Create(
             new(10f, 0),
             new(.2f,-10),

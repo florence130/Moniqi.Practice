@@ -6,7 +6,8 @@ namespace AnoMech.Core.Combat;
 
 internal static class CombatCastMovement
 {
-    internal static bool Enabled => Plugin.Config?.CasterAiMobileCast != false;
+    internal static bool Enabled => Plugin.Multiplayer is { InSession: true, Session.MobileCast: { } shared }
+        ? shared : Plugin.Config?.CasterAiMobileCast != false;
 
     internal static bool IsCasterJob(uint classJob) => classJob is 24 or 28 or 33 or 40 or 25 or 27 or 35 or 42;
 

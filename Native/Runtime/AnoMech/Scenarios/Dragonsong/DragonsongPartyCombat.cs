@@ -159,14 +159,13 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         CancelUnavailable(world);
         var fight = DragonsongFight.Of(world);
         if (fight != null) fight.SourceOwnsActions = resolver.OwnsRequiredActions;
+        if (fight != null && Plugin.Multiplayer is not { InSession: true, IsHost: false })
+            fight.UpdateAutoStop(world);
         if (swiftRaise != null && (fight is not { SourceOwnsActions: true, OpeningPrecast: false } || !swiftRaise.Current(world)))
             swiftRaise = null;
         var pressed = fight?.PressDue(world, bot => !pending.ContainsKey(bot) && swiftRaise?.Spell.Caster != bot, resolver.OwnsRequiredActions
             ? (bot, move, enemy, target) => TryBeginRequired(world, fight, bot, move, enemy, target)
             : null, RefusalOf) ?? [];
-        if (fight?.MeteorStrategy is { } meteors && world.Party.GetByJobSeat(PartyRole.PhysRangedDps) is SimPartyNpc { AiEnabled: true } ranged &&
-            !pressed.Contains(ranged) && !pending.ContainsKey(ranged) && readyAt.GetValueOrDefault(ranged) <= now &&
-            meteors.TryLimitBreak(world, ranged, resolver.CanQueryOrdinaryActions(ranged))) pressed.Add(ranged);
         if (fight?.FinalLimitBreakUser(world) is SimPartyNpc { AiEnabled: true } melee && !pressed.Contains(melee) &&
             !pending.ContainsKey(melee) && readyAt.GetValueOrDefault(melee) <= now && resolver.CanQueryOrdinaryActions(melee) &&
             Target(world, melee) is { BNpcBaseId: DragonsongConstants.BNpcBaseId.DragonKingThordan } king &&
@@ -176,7 +175,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
         bool Available(SimPartyNpc source) => !pressed.Contains(source) && world.Party.IsBotDriven(source) && source.AiEnabled &&
             !source.Dead && !source.ActionsLocked && (!source.Casting.IsBusy || CanDecideAfterConfirmedCast(fight, source)) && !world.Party.IsUsingLimitBreak(source) &&
             !pending.ContainsKey(source) && readyAt.GetValueOrDefault(source) <= now;
-        if (OrdinaryTarget != null && world.Party.LimitBreakEncounter is { } encounter)
+        if ((OrdinaryTarget != null || fight?.MeteorStrategy != null) && world.Party.LimitBreakEncounter is { } encounter)
             foreach (var member in members)
             {
                 if (!Available(member) || encounter.AssignedLimitBreak(member) is not { } aim) continue;
@@ -272,6 +271,7 @@ public sealed partial class DragonsongPartyCombat(IDsrNpcCombatResolver resolver
             }
             var boss = OrdinaryTarget != null ? OrdinaryTarget(source) : Target(world, source, resolver.RequiresMeleeTarget(source));
             if (boss == null) { lastWhy[source] = "no boss this source may damage"; continue; }
+            if (world.Party.AutoStop.HeldBoss(world) == boss) continue;
             if (!resolver.TryPrepare(world, source, boss, preset, out plan))
             {
                 stats.Declined++;

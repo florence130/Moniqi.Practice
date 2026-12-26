@@ -27,7 +27,7 @@ public sealed partial class ClientCombatRuntime
                 return game.ActiveScenario is Multiplayer.IRoomCombatScenario && DebugBotControl.Enabled &&
                     Plugin.Multiplayer is { IsRunning: true, DebugBotControlled: true };
             if (game.Mode == SessionMode.Peer)
-                return (EdenRoomPeer || RoomCombatPeer) && PeerDelegated && PeerCombatModelOwned() &&
+                return (Level100RoomPeer || RoomCombatPeer) && PeerDelegated && PeerCombatModelOwned() &&
                     Plugin.Multiplayer is { IsRunning: true, IsConnected: true, IsReconnecting: false, IsHostStale: false,
                         DebugBotControlled: true, OwnAiConfirmed: true } &&
                     (ZoneControl.Current?.IsContained == true || Natives.Zone?.IsActive == true) && !game.Paused;
@@ -37,10 +37,12 @@ public sealed partial class ClientCombatRuntime
     private bool previousPlayerBotControl;
     private bool ownsPlayerBotControl;
     private CombatAutomaticInput playerAiInput = new();
+    private readonly Scenarios.PartyHealerRaise.PlayerRescue playerRescue = new();
     private (uint Action, ulong Target, ushort Sequence)? lastPlayerAiRequest;
     public string PlayerAiStatus => !PlayerAiEnabled ? "已关闭" :
         playerAiInput.Failure ?? playerModelFailure ?? (game.ActiveScenario == null ? "等待开始" :
         game.Paused ? "已暂停" : IsP1Preparing ? "开场准备：仙女与全队护盾" : DragonsongPartyCombat.CeaseFire(game.World) ? "托尔丹投降，停手" :
+        game.PartyCombat is LiveCombatParty100 ? "绝妖星 · 自动走位与职业战斗" :
         EdenParty is { DragoonAiActive: true } drg ? drg.DragoonInputs.Failure ?? $"伊甸龙骑 · 已接受 {drg.DragoonInputs.Accepted} 次主控请求" :
         EdenParty is { } party && game.Player is { } alternate && Scenarios.Fru.Encounter.FruPartyCombat.UsesAlternateRotation(alternate)
             ? $"伊甸{CombatJobCatalog.Find(alternate.Proxy.ClassJob)?.Key} · 已接受 {party.AcceptedPlayerRequests} 次主控请求" :
@@ -65,7 +67,7 @@ public sealed partial class ClientCombatRuntime
         game.Opening?.Parameters.Scenario is ICombatEncounter90 opening && opening.Sync.IsSynchronized();
     public bool CanEnablePlayerAi => game.Mode == SessionMode.Local && Natives.BattleCharas.LocalPlayer is { Exists: true } &&
         (LocalEncounterAi && (ZoneControl.Current?.IsContained == true || Natives.UserActions is not Core.UserActions.UserActions && Natives.Zone.IsActive) ||
-         (game.Zone == DragonsongZone.Instance || game.Zone == Scenarios.Fru.FruZone.Instance || BossModTrainingSelected) &&
+         (game.Zone == DragonsongZone.Instance || game.Zone == Scenarios.Fru.FruZone.Instance || game.Zone == Scenarios.Umad.UmadZone.Instance || BossModTrainingSelected) &&
          ZoneControl.Current?.IsContained == true && game.ActiveScenario == null);
 
     public void ConfigurePlayerAi(bool enabled)
@@ -167,7 +169,7 @@ public sealed partial class ClientCombatRuntime
             game.Player is not { Dead: false, ActionsLocked: false, ResurrectionActionLocked: false } player ||
             player.Casting.IsBusy || player.HasStatus(50) || game.World.Party.IsUsingLimitBreak(player) ||
             game.PartyCombat?.HasQueuedPlayerInput == true) return false;
-        var model = EdenRoomPeer ? game.PartyCombat?.Model(player) : playerModel;
+        var model = Level100RoomPeer ? game.PartyCombat?.Model(player) : playerModel;
         if (model is not { Faulted: false } || model.AwaitingInputResponse ||
             !model.Actions(3).Any(a => a.ActionId == 3 && a.Ready)) return false;
         if (Natives.UserActions is not Core.UserActions.UserActions)
@@ -195,7 +197,7 @@ public sealed partial class ClientCombatRuntime
     {
         UpdatePlayerPlannedSupport();
         UpdatePlayerP1Support();
-        if (!PlayerAiEnabled || DragonsongPartyCombat.CeaseFire(game.World)) return;
+        if (!PlayerAiEnabled || DragonsongPartyCombat.CeaseFire(game.World)) { playerRescue.Clear(); return; }
         if ((!PlayerDragonsong && !BossModTrainingActive && LocalEncounter90 == null) || game.LastRun is not { Ended: false, Paused: false })
         { game.Player?.StopMoving(); playerAiLastAccepted = float.NegativeInfinity; return; }
         if (RoomCombatPeer && AwaitingSeatRelease) return;
@@ -342,10 +344,12 @@ public sealed partial class ClientCombatRuntime
         input = null;
         // Dedicated native LB handler owns this action; the ordinary source job clock keeps advancing.
         if (!PlayerLimitBreakEnabled) return false;
-        if (LocalEncounter90 != null && playerModelActor is { } local && game.World.Party.LimitBreakEncounter is { } encounter)
+        var fight = Scenarios.Dragonsong.DragonsongFight.Of(game.World);
+        if (playerModelActor is { } local && (LocalEncounter90 != null || fight is { MeteorStrategy: not null } or { RoomMeteors: not null }))
         {
             if (game.World.Party.IsUsingLimitBreak(local)) return true;
-            if (encounter.AssignedLimitBreak(local) is not { } request) return false;
+            var assignment = game.World.Party.LimitBreakEncounter?.AssignedLimitBreak(local) ?? fight?.RoomMeteorLimitBreak(game.World, local);
+            if (assignment is not { } request) return false;
             if (local.Casting.IsBusy || PlayerMustTravel(local) || AwaitingSeatRelease ||
                 playerModel is not { AwaitingInputResponse: false } || game.PartyCombat?.HasQueuedPlayerInput == true) return true;
             if (ModelAiInput)
@@ -353,7 +357,9 @@ public sealed partial class ClientCombatRuntime
                 game.World.Party.TryAssignedLimitBreak(local, request);
                 return true;
             }
-            if (game.World.Party.LimitBreak.FilledBars != request.Level) return false;
+            // A guest receives the gauge on its HUD. The host's assignment
+            // supplies the tier and the host validates it again on release.
+            if (fight?.RoomMeteors == null && game.World.Party.LimitBreak.FilledBars != request.Level) return false;
             var id = Core.UserActions.LimitBreakHandler.ActionId(playerModelJob, request.Level);
             var target = request.Ground.HasValue ? CombatPlannedNativeInput.GroundTarget :
                 request.Enemy?.GameObjectId.Id ?? local.GameObjectId.Id;
@@ -370,16 +376,6 @@ public sealed partial class ClientCombatRuntime
             return true;
         }
         if (ModelAiInput) return false;
-        if (playerModelActor is { } ranged && Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P5" } meteors &&
-            meteors.WantsMeteorLimitBreak(game.World, ranged, out var aim))
-        {
-            if (aim != null && !PlayerMustTravel(ranged))
-            {
-                var rangedLb = Core.UserActions.LimitBreakHandler.ActionId(playerModelJob, game.World.Party.LimitBreak.FilledBars);
-                input = SubmitLimitBreak(rangedLb, aim);
-            }
-            return true;
-        }
         if (playerModelActor is not { } player || playerModel?.Snapshot.GetProperty("level").GetInt32() != 90 ||
             Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.FinalLimitBreakUser(game.World) != player ||
             DragonsongPartyCombat.Target(game.World, player) is not { BNpcBaseId: Scenarios.Dragonsong.DragonsongConstants.BNpcBaseId.DragonKingThordan } enemy) return false;
@@ -638,15 +634,15 @@ public sealed partial class ClientCombatRuntime
         return recast->IsActive ? Math.Max(0, recast->Total - recast->Elapsed) : 0;
     }
 
-    private unsafe bool SubmitEdenPlayerField(uint action, SimPlayer player, System.Numerics.Vector3 point, float cast)
+    private unsafe bool SubmitLevel100PlayerField(uint action, SimPlayer player, System.Numerics.Vector3 point, float cast)
     {
         if (!ReferenceEquals(game.Player, player) || player.ActionsLocked || !player.IsAlive() ||
             Plugin.ObjectTable.LocalPlayer is not { Level: 100 } local || local.EntityId != player.EntityId ||
             local.GameObjectId != player.GameObjectId.Id || Natives.Data.Action(action) is not { TargetArea: true } ||
             CombatJobCatalog.Find(local.ClassJob.RowId) is not { } job ||
             !CombatPlannedNativeInput.GroundInRange(local.Position, point,
-                (job.Key == "PCT" && action == 34675 && EdenParty?.PlayerGear?.Job == 42 ||
-                 job.Key == "BLM" && action is (CombatDsrLeyLinesRules.Action or CombatDsrLeyLinesRules.Retrace) && EdenParty?.PlayerGear?.Job == 25) ? 0 :
+                (job.Key == "PCT" && action == 34675 && game.PartyCombat?.PlayerGear?.Job == 42 ||
+                 job.Key == "BLM" && action is (CombatDsrLeyLinesRules.Action or CombatDsrLeyLinesRules.Retrace) && game.PartyCombat?.PlayerGear?.Job == 25) ? 0 :
                     CombatGroundEffectRules.Embedded.Placement(job.Key, action, 100)?.PlacementRange ?? -1)) return false;
         return SubmitPlayerFieldInput(action, point) is { Accepted: true };
     }
@@ -679,14 +675,14 @@ public sealed partial class ClientCombatRuntime
         var id = partner.GameObjectId.Id;
         if (manager == null || target == null || target->EntityId != partner.EntityId || target->GetGameObjectId().Id != id ||
             target->DrawObject == null) return null;
-        bool edenHostile = EdenParty != null && partner is SimEnemy;
-        if (action == 7549 && edenHostile && source is SimPlayer player && EdenParty is { DragoonAiActive: true, OwnsPlayerJobState: true } &&
+        bool level100Hostile = game.PartyCombat != null && partner is SimEnemy;
+        if (action == 7549 && level100Hostile && source is SimPlayer player && EdenParty is { DragoonAiActive: true, OwnsPlayerJobState: true } &&
             (!CombatAutomaticInput.ControlsReady(player.Casting.IsBusy, manager->ActionQueued, manager->AnimationLock,
                 manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed, manager->AreaTargetingActionId != 0) ||
              manager->LastUsedActionSequence != manager->LastHandledActionSequence)) return null;
         // Even checking an unavailable attack below can turn the local player towards its target.
         if (!ReferenceEquals(source, partner) && source is SimPlayer { HoldingAiFacing: true }) return null;
-        if (edenHostile && !source.MovementLocked && ActionManager.Addresses.AutoFaceTargetPosition.Value != 0 && !PlayerMustTravel(source))
+        if (level100Hostile && !source.MovementLocked && ActionManager.Addresses.AutoFaceTargetPosition.Value != 0 && !PlayerMustTravel(source))
         {
             System.Numerics.Vector3 position = target->Position;
             manager->AutoFaceTargetPosition(&position);
@@ -696,11 +692,11 @@ public sealed partial class ClientCombatRuntime
         var range = ActionManager.GetActionInRangeOrLoS(action, (GameObject*)local.Address, (GameObject*)target);
         // A moving ranged attacker can face the enemy between steering updates. Recheck
         // the native range after the turn, and keep the mechanic-facing hold above.
-        if (edenHostile && (source.Proxy?.ClassJob is 23 or 25 or 27 or 31 or 35 or 42 ||
+        if (level100Hostile && (source.Proxy?.ClassJob is 23 or 25 or 27 or 31 or 35 or 42 ||
             source is SimPlayer { Proxy.ClassJob: 38, MovementLocked: false, IsForcedMoving: false } &&
             PlayerAiEnabled && game.World.Party.IsBotDriven(source)) && status == 0 && allowed && range != 0 &&
             PlayerMustTravel(source) && ActionManager.Addresses.AutoFaceTargetPosition.Value != 0 &&
-            EdenParty?.Metadata(source, action) is { CanTargetHostile: true, EffectiveRange: > 0 } row &&
+            game.PartyCombat?.Metadata(source, action) is { CanTargetHostile: true, EffectiveRange: > 0 } row &&
             CombatAttackTarget.InRange(source, (SimEnemy)partner, row.EffectiveRange))
         {
             System.Numerics.Vector3 position = target->Position;
@@ -709,7 +705,7 @@ public sealed partial class ClientCombatRuntime
         }
         if (status != 0 || !allowed || range != 0)
         {
-            if (edenHostile && Environment.TickCount64 >= nextEdenGateLog)
+            if (level100Hostile && Environment.TickCount64 >= nextEdenGateLog)
             {
                 nextEdenGateLog = Environment.TickCount64 + 3000;
                 float elapsed = manager->GetRecastTimeElapsed(ActionType.Action, action);
@@ -767,6 +763,31 @@ public sealed partial class ClientCombatRuntime
         }
         if (!precasting && SubmitObservedP1Interrupt() is { } interrupt) return interrupt;
         if (!precasting && TrySubmitPlayerKnockbackResistance(out var resisted)) return resisted;
+        if (!precasting && (LocalEncounter90 != null || RoomCombatPeer || opening is { SourceOwnsActions: true, P2Preparing: false }) &&
+            playerModelActor is { } rescuer && playerModel is { } rescueModel &&
+            Scenarios.PartyHealerRaise.RaiseId(playerModelJob) != 0 && game.World.Party.AllMembers().Any(m => m.Dead))
+        {
+            // Finish a reserved instant raise. Before starting a new one, let a
+            // healer address a lethal cast or an injured living seat first.
+            if (CombatHealerJobs.Find(playerModelJob) != null && !playerRescue.Reserved(game.World, rescuer) &&
+                SubmitPlayerRecovery(rescuer, rescueModel, beforeRaise: true) is { } urgent) return urgent;
+            if (playerRescue.Select(game.World, rescuer, rescueModel, ModelActionMetadata) is { } rescue &&
+                playerSourceActions.TryGetValue(rescue.Action.ActionId, out var rescueKey) && rescueKey == rescue.Action.Key &&
+                SubmitPlayerPartyAbility(rescue.Action.ActionId, rescuer, rescue.Target) is { } response)
+            {
+                if (response.Accepted) playerRescue.Submitted(game.World, rescuer, rescue.Action, rescue.Target);
+                return response;
+            }
+            if (playerRescue.Reserved(game.World, rescuer)) { playerAiGate = "reserved instant raise"; return null; }
+        }
+        // A delegated seat can join an active plan without ever seeing the
+        // preparatory GCD. Restore its missing pet before the next scheduled
+        // damage spell consumes every available GCD. Raises and critical HP win.
+        if (!precasting && PlayerDragonsong && playerModelJob is 27 or 28 &&
+            playerModelActor is { IsForcedMoving: false } summoner && playerModel is { } summonModel &&
+            (CombatCastMovement.CanWalkDuringCast(summoner) || !summoner.IsMoving && !PlayerMustTravel(summoner)) &&
+            PrepareEncounterPet(summoner, summonModel) is { } missing &&
+            SubmitPlayerPartyAbility(missing.ActionId, summoner, summoner) is { } restored) return restored;
         if (!precasting && TrySubmitPlayerP1Support(out var p1Planned)) return p1Planned;
         if (!precasting && TrySubmitPlayerPlannedSupport(out var planned)) return planned;
         if (!precasting && TrySubmitPlayerLimitBreak(out var limitBreak)) return limitBreak;
@@ -780,11 +801,12 @@ public sealed partial class ClientCombatRuntime
         if (!precasting && playerModelJob == 33 && AstrologianEyeHeal(player, playerModel, ModelActionMetadata) is { } eyeHeal &&
             playerSourceActions.TryGetValue(eyeHeal.Action.ActionId, out var healKey) && healKey == eyeHeal.Action.Key &&
             SubmitPlayerPartyAbility(eyeHeal.Action.ActionId, player, eyeHeal.Target) is { } eyeRecovery) return eyeRecovery;
+        if (game.World.Party.AutoStop.Holding(game.World)) { playerAiGate = "waiting for final burn"; return null; }
         var mobileCast = CombatCastMovement.CanWalkDuringCast(player);
         var castMoving = !mobileCast && player.IsMoving;
         var castTravel = !mobileCast && PlayerMustTravel(player);
         // A checkpoint can start with no hostile target and an empty summon model in any phase.
-        if (!castMoving && !castTravel && PrepareEncounterPet(player, playerModel) is { } petSpell &&
+        if (LocalEncounter90 != null && !castMoving && !castTravel && PrepareEncounterPet(player, playerModel) is { } petSpell &&
             SubmitPlayerPartyAbility(petSpell.ActionId, player, player) is { } summonInput) return summonInput;
         if (playerModelJob == 27 && !castMoving && !castTravel &&
             CheckpointCarbuncle(opening, playerModelJob, playerModel) is { ActionId: 25798 } carbuncle &&

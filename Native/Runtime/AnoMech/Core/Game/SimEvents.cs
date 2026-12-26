@@ -95,8 +95,11 @@ public sealed class SimEvents
     internal PracticeDamageMeter Meter { get; } = new();
     internal PartyThreat Threat { get; } = new();
     internal void SetDamageContext(string phase, string? meterPhase = null)
+        => SetDamageContext(DamageContext.Generation + 1, phase, meterPhase);
+
+    internal void SetDamageContext(long generation, string phase, string? meterPhase = null)
     {
-        DamageContext = new(DamageContext.RunEpoch, DamageContext.Generation + 1, phase);
+        DamageContext = new(DamageContext.RunEpoch, generation, phase);
         Threat.BeginPhase(meterPhase ?? phase);
         if (phase.Length > 0) Meter.BeginPhase(meterPhase ?? phase);
     }

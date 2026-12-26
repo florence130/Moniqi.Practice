@@ -44,7 +44,8 @@ namespace Moniqi.Desktop
         {
             var id = Id(RoomScenario);
             var fru = id?.StartsWith("fru.", StringComparison.Ordinal) == true;
-            RoomTargets.Visibility = room?.host == true && OpenLobby(room) && (fru || id?.StartsWith("dragonsong.", StringComparison.Ordinal) == true)
+            RoomTargets.Visibility = room?.host == true && OpenLobby(room) && id?.StartsWith("fru.drill.", StringComparison.Ordinal) != true &&
+                (fru || id?.StartsWith("dragonsong.", StringComparison.Ordinal) == true)
                 ? Visibility.Visible : Visibility.Collapsed;
             if (RoomTargets.Visibility != Visibility.Visible) return;
             var rows = fru ? FruTargeting.Rows : DragonsongTargeting.Rows;
@@ -56,7 +57,10 @@ namespace Moniqi.Desktop
         private bool PrepareDragonsongTargets(ControlCommand command)
         {
             var host = command.action == "roomStart";
+            if (host && command.roomOptions?.scenario?.StartsWith("fru.drill.", StringComparison.Ordinal) == true) return true;
             var duty = host ? command.roomOptions?.scenario?.Split('.')[0] : command.dutyId;
+            if (!host && duty == "top" && command.action is "start" or "restart" or "jump")
+                command.rerollOnRetry = FixedSeedCheck.IsChecked != true;
             if (duty is not ("dragonsong" or "fru") || !host && command.action is not ("start" or "restart" or "jump")) return true;
             var fru = duty == "fru";
             if (!host) command.rerollOnRetry = FixedSeedCheck.IsChecked != true;

@@ -248,6 +248,11 @@ public sealed partial class DragonsongFight
     // Allow another damage cast in the gaps while HoTs and the fairy are working.
     private float[]? finalImpacts;
     private float[]? finalTowerCasts;
+    // The Scholar needs a stack going into the cast. A refill coming off cooldown
+    // during the train may not get a weave until after the field request expires.
+    internal bool ReserveLastTowerFlow(SimWorld world, double refillIn) =>
+        finalTowerCasts is { Length: > 0 } && LogTime(world) is { } now && now + refillIn >= finalTowerCasts[^1];
+
     internal void SetFinalImpacts(P7DragonKing.DragonsongP7State state)
     {
         finalTowerCasts = state.Cycles.Select(cycle => cycle.AkhMornCastAt).ToArray();
@@ -347,6 +352,26 @@ public sealed partial class DragonsongFight
     }
 
     internal void SetFinalOutputDeadline(float deadline) => finalOutputDeadline = deadline;
+    internal void UpdateAutoStop(SimWorld world)
+    {
+        if (!CombatAutoStop.Enabled || !SourceOwnsActions || Progression is not { IsCurrent: true, Failed: false, Defeated: false } ||
+            MeteorStrategy != null || OpeningPrecast || P2Preparing)
+        {
+            world.Party.AutoStop.Clear();
+            return;
+        }
+        var (row, remaining) = phase switch
+        {
+            "P2" => (DragonsongConstants.BNpcBaseId.KingThordan, ThordanBurnRemaining(world)),
+            "P3" => (DragonsongConstants.BNpcBaseId.Nidhogg, NidhoggBurnRemaining(world)),
+            "P7" when finalOutputDeadline is { } end && LogTime(world) is { } now =>
+                (DragonsongConstants.BNpcBaseId.DragonKingThordan, (float?)(end - now)),
+            _ => (0u, (float?)null)
+        };
+        var target = row == 0 ? null : world.Children.OfType<SimEnemy>().FirstOrDefault(enemy =>
+            enemy.BNpcBaseId == row && DragonsongPhaseActors.Owns(world, enemy) && CombatAttackTarget.Available(enemy));
+        world.Party.AutoStop.Update(world, target, remaining);
+    }
 
     // At most four percent of Thordan remains. Leave two seconds for applications and
     // budget only half a percent per second from the other seven surviving party members.

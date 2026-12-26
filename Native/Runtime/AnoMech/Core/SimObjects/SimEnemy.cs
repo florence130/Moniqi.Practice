@@ -529,10 +529,16 @@ public sealed class SimEnemy : SimNpc
 
     // Interrupts the cast still on its bar: neither its effect nor its mechanics go out.
     public void CancelCast(CastCancelReason reason) => actions.CancelCast(reason);
+    internal void InterruptCurrentCast() => actions.InterruptCurrentCast();
 
     public override bool AnimationLock => Casting.IsBusy || actions.AwaitingRelease;
 
     // Stays turned toward the target, holding still while casting or animation-locked; null releases it.
+    internal void FollowAtRange(SimCharacter target, float distance, float slack)
+    {
+        if (!MovementLocked) motion.FollowAtRange(target, distance, slack);
+    }
+
     public void KeepFacing(SimCharacter? target) => motion.KeepFacing(target);
 
     public const float DefaultCorpseFadeDelay = 8f;

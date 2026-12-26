@@ -9,6 +9,41 @@ namespace AnoMech.Control;
 public sealed partial class GameRuntimeControlAdapter
 {
     private uint? topJob;
+    private PracticeOpening? retryEquipment;
+
+    // A local wipe retires the old override, then seats a new party without a
+    // desktop start command. Confirm the remembered equipment while seated.
+    private void RememberRetryEquipment()
+    {
+        retryEquipment = null;
+        if (Busy || game.Mode != SessionMode.Local || practiceJob.Active ||
+            game.Opening is not { } opening || Natives.UserActions is not Core.UserActions.UserActions) return;
+        if (topJob.HasValue && opening.Parameters.Scenario is TopRun && duties.Active is TopControlDuty { Numerical: true } ||
+            teaJob.HasValue && duties.Active is Scenarios.Tea.TeaControlDuty)
+            retryEquipment = opening;
+    }
+
+    private void PrepareRetryEquipment()
+    {
+        if (retryEquipment is not { } opening) return;
+        if (opening != game.Opening || opening.Requested || practiceJob.Active || Busy)
+        {
+            retryEquipment = null;
+            return;
+        }
+        if (!EquippedOpeningReady() || !NativePetRetirementState.Capture().Clear) return;
+        retryEquipment = null;
+        void Completed(ControlOutcome outcome)
+        {
+            if (!outcome.Succeeded) Core.DiagnosticLog.Warn($"[Practice] Retry equipment failed: {outcome.Message}");
+        }
+        try
+        {
+            if (opening.Parameters.Scenario is TopRun) PrepareTopEquipment(Completed, () => { });
+            else PrepareTeaEquipment(Completed, () => { });
+        }
+        catch (InvalidOperationException error) { Completed(new(false, error.Message)); }
+    }
 
     private void RetireTopEquipment(ScenarioSession ending)
     {

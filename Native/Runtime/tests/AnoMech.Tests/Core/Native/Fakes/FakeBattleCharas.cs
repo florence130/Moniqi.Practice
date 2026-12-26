@@ -11,12 +11,11 @@ namespace AnoMech.Tests;
 
 // CharacterManager's slots and the local player, with BattleCharas' spawn recipes reduced to the
 // fields the sim reads back.
-internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICombatPetRetirement, ICombatPetCommandContext
+internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICombatPetRetirement, ICombatPetCommandContext, IRoomEmotes
 {
     private const int SlotCount = 100;
     private const uint DoppelEntityIdBase = 0x10FFFE00u;
     private const uint PacketSpawnEntityIdBase = 0x4000FE00u;
-    private const uint DoppelMaxHealth = 100_000;
     private const uint EnemyMaxHealth = 1_000_000;
     private const float DoppelHitboxRadius = 0.5f;
     private const uint DemihumanSkeletonIdBase = 10000;
@@ -27,6 +26,32 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     private readonly HashSet<int> reserved = [];
     internal List<(uint Source, uint Target, uint Action, uint Amount, byte Flags)> DirectDamageText { get; } = [];
     internal List<(uint Source,ActionEffectData Effect)> ActionEffects {get;}=[];
+    internal PartyAppearance? Look { get; set; }
+    internal RoomEmoteSample Emotes { get; set; }
+    internal bool BlockEmotes { get; set; }
+    internal Dictionary<uint, RoomEmotes> ActiveEmotes { get; } = [];
+    internal List<(uint Actor, RoomEmotes Previous, RoomEmotes State, ulong Target)> ShownEmotes { get; } = [];
+    public bool TryReadLocalEmotes(out RoomEmoteSample sample) { sample = Emotes; return true; }
+    public bool SupportsEmotes(RoomEmotes state) => state.Loop is 0 or 52 or 101 &&
+        state.Expression is 0 or 69 && state.Gesture is 0 or 5 or 7 && state.Pose is 0 or 91 or 97;
+    public bool TryShowEmotes(int slot, uint entity, RoomEmotes previous, RoomEmotes state, ulong target)
+    {
+        if (BlockEmotes || (uint)slot >= SlotCount || entity != DoppelEntityIdBase + (uint)slot ||
+            ActorAt(slot)?.EntityId != entity || !SupportsEmotes(state)) return false;
+        if (state.Gesture == 0 && ActiveEmotes.GetValueOrDefault(entity) == state) return true;
+        ActiveEmotes[entity] = state.Held;
+        ShownEmotes.Add((entity, previous, state, target));
+        return true;
+    }
+    internal Dictionary<uint, PartyMemberPreset> Outfits { get; } = [];
+    internal int FailDoppels { get; set; }
+    internal HashSet<uint> Muted { get; } = [];
+    public PartyAppearance? ReadPartyAppearance() => Look;
+    public void UpdateDoppelVoice(int slot, uint entityId, bool mute, ref ushort? original)
+    {
+        if (mute) { original ??= 1; Muted.Add(entityId); }
+        else { original = null; Muted.Remove(entityId); }
+    }
     private readonly List<(int Slot, FakeCharacter Actor, int Frames)> arriving = [];
     private readonly Random arrivals = new(17);
 
@@ -37,6 +62,7 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     // How many frames a spawn packet's actor takes to arrive, as the engine's handler takes; none
     // by default.
     public (int Min, int Max) PacketSpawnFrames { get; set; }
+    internal int FailNextPacketSpawns { get; set; }
     // A preloaded actor can be drawn on its first frame. Other models stay under test control.
     internal HashSet<uint> PreloadedActors { get; } = [];
 
@@ -68,6 +94,7 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
 
     internal void Free(int slot)
     {
+        if (slots[slot] is { } actor) ActiveEmotes.Remove(actor.EntityId);
         slots[slot] = null;
         reserved.Remove(slot);
         arriving.RemoveAll(a => a.Slot == slot);
@@ -89,6 +116,7 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
     {
         entityId = 0;
+        if (FailNextPacketSpawns > 0) { --FailNextPacketSpawns; return null; }
         if (!config.HasValidHealth) return null;
         if (Natives.Data.BNpcBase(config.BNpcBaseId) is not { } bnpc) return null;
         if (Natives.Data.ModelChara(config.ModelCharaId != 0 ? config.ModelCharaId : bnpc.ModelChara) is not { } modelChara) return null;
@@ -164,9 +192,15 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     public IBattleCharaProxy? SpawnDoppel(PartyMemberPreset preset, byte level, Placement placement, out uint entityId)
     {
         entityId = 0;
-        var slot = FindFreeSlot();
+        if (FailDoppels > 0) { --FailDoppels; return null; }
+        var restore = preset.Restore;
+        var slot = restore is { } prior && (uint)prior.Slot < slots.Length &&
+            slots[prior.Slot] == null && !reserved.Contains(prior.Slot)
+            ? prior.Slot : restore is { RequireSlot: true } ? -1 : FindFreeSlot();
         if (slot < 0) return null;
         entityId = DoppelEntityIdBase + (uint)slot;
+        Outfits[entityId] = preset;
+        Muted.Remove(entityId);
         Timeline.Add("spawn_doppel", entityId, preset.Name, preset.ClassJob.ToString(), "ClassJob", position: placement.Position,
             rotation: placement.Rotation);
         Place(slot, new FakeCharacter(entityId, preset.Name)
@@ -176,10 +210,13 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
             Position = placement.Position,
             Rotation = placement.Rotation,
             HitboxRadius = DoppelHitboxRadius,
-            MaxHealth = preset.EncounterMaximumHealth ?? DoppelMaxHealth,
-            Health = preset.EncounterMaximumHealth ?? DoppelMaxHealth,
+            MaxHealth = restore?.Maximum ?? preset.EncounterMaximumHealth ?? PartyMemberPreset.DefaultMaximumHealth,
+            Health = restore?.Health ?? preset.EncounterMaximumHealth ?? PartyMemberPreset.DefaultMaximumHealth,
             MaxMana = 10000,
-            Mana = 10000,
+            Mana = restore?.Mana ?? 10000,
+            CharacterMode = restore is { Dead: true }
+                ? FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Dead
+                : FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes.Normal,
             TargetableStatus = IsTargetable,
         });
         return new FakeBattleChara(this, slot);

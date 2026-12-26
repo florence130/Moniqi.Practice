@@ -17,7 +17,19 @@ public sealed partial class MultiplayerManager
 {
     // ---- Host: what the run sends besides its packets -----------------------
 
-    private MpMessage ForcedMoveMessage(SimWorld world, PartyRole role, ForcedMove move)
+    private readonly Dictionary<PartyRole, long> moveRevisions = [];
+    private readonly Dictionary<PartyRole, long> teleports = [];
+
+    private RoomMoveMessage ForcedMoveMessage(SimWorld world, PartyRole role, ForcedMove move)
+    {
+        var command = BuildForcedMove(world, role, move);
+        if (!IsLan || !hostScenarioStarted || Session.PullId == Guid.Empty || world.Party.Get(role) is not { } member) return command;
+        var revision = moveRevisions[role] = moveRevisions.GetValueOrDefault(role) + 1;
+        if (move is ForcedMove.Teleport) teleports[role] = revision;
+        return command with { MovePull = Session.PullId, MoveLife = member.LifeRevision, MoveRevision = revision };
+    }
+
+    private RoomMoveMessage BuildForcedMove(SimWorld world, PartyRole role, ForcedMove move)
     {
         switch (move)
         {
@@ -79,7 +91,7 @@ public sealed partial class MultiplayerManager
             forcedSeatFollows.Remove(bot.Role);
         if (move is ForcedMove.PushAway away)
             move = away.Along(MathF.Atan2(bot.Position.X - away.From.X, bot.Position.Z - away.From.Z));
-        if (roomBatchMs > 0 || move is ForcedMove.Teleport && OwnerCombat(owner)) FlushPackets(force: true);
+        if (IsLan || roomBatchMs > 0 || move is ForcedMove.Teleport && OwnerCombat(owner)) FlushPackets(force: true);
         _ = Send(ForcedMoveMessage(world, bot.Role, move));
     }
 
@@ -92,8 +104,16 @@ public sealed partial class MultiplayerManager
     // Backpressure-gated like SelfPose, and sent when any seat in it changes.
     private Task? pendingRolesSend;
     private List<RoleState>? lastRoles;
+    private RoomLimitBreakState lastLimitBreak;
     private long lastRolesMs;
     private long rolesFrame;
+    private long rolesGroup;
+    private uint lastHeldBoss;
+    private long lastHeldGeneration;
+    private long? lastEncounterGeneration;
+    private RoomLiveWindow? lastLiveWindow;
+    private uint lastVictoryZone;
+    private bool lastVictoryConfirmed;
     private DragonsongRoomPlan? lastDragonsongPlan;
 
     private static SeatNavigation? NavigationFor(SimCharacter member, float now)
@@ -125,30 +145,69 @@ public sealed partial class MultiplayerManager
                 {
                     SimNetworkPuppet puppet => (puppet.PoseVelocity, puppet.PoseJumping),
                     SimPlayer => (ownVelocity, Natives.PlayerInput.IsJumping),
-                    SimPartyNpc bot => (bot.SimulatedWalk?.WalkVelocity ?? default, false),
+                    SimPartyNpc bot => (bot.SimulatedWalk?.ReportedVelocity ?? default, bot.SimulatedWalk?.ReportedJump == true),
                     _ => (default, false),
                 };
                 roles.Add(new RoleState(role, member.Position.X, member.Position.Y, member.Position.Z, member.Rotation, velocity.X, velocity.Z, jumping)
                 {
+                    Life = member.LifeRevision,
+                    Teleport = teleports.GetValueOrDefault(role),
                     SeatRevision = seatRevisions.GetValueOrDefault(Session.ClaimedBy.GetValueOrDefault(role)),
                     Navigation = NavigationFor(member, Plugin.Game.World.Events.Elapsed),
                 });
             }
         var world = Plugin.Game.World;
+        long? generation = currentRoomRun is IRoomScaledEncounter or RoomTrainingScenario or Scenarios.Umad.UmadRun ? world.DamageContext.Generation : null;
+        var roomPhase = currentRoomRun is Scenarios.Umad.UmadRun umad ? umad.CurrentPhaseName : currentRoomRun?.Phase.Name;
+        if (generation != null && roomPhase != null && roomPhase != Session.RoomPhase)
+        {
+            Session.RoomPhase = roomPhase;
+            BroadcastLobbyState();
+        }
+        var victoryZone = world.Victory?.Territory ?? 0;
+        var confirmed = world.Victory is { Preview: false } && Plugin.Game.LastRun?.Status == SessionStatus.Succeeded;
+        RoomLiveWindow? live = currentRoomRun is Scenarios.Umad.UmadRun run
+            ? run.RoomWindow(id => recorder?.EnemyGeneration(id) ?? 0) : null;
         var plan = currentRoomRun is RoomDragonsongCombatRun && ownerCombatPeers.Count != 0
             ? DragonsongFight.Of(world)?.RoomPlan(world) : null;
-        if (lastRoles != null && NowMs - lastRolesMs < PoseRefreshMs &&
+        var raise = SelectDelegatedRaise(world);
+        var heldBoss = party.AutoStop.HeldBoss(world)?.EntityId ?? 0;
+        var heldGeneration = heldBoss == 0 ? 0 : recorder?.EnemyGeneration(heldBoss) ?? 0;
+        var now = NowMs;
+        bool continuous = false;
+        var gauge = party.LimitBreak;
+        var limitBreak = new RoomLimitBreakState(gauge.AvailableBars, gauge.CurrentUnits, gauge.Locked, gauge.BotUsageDisabled);
+        if (lastRoles != null && lastLimitBreak == limitBreak && now - lastRolesMs < PoseRefreshMs && roomRaise == raise && heldBoss == lastHeldBoss &&
+            heldGeneration == lastHeldGeneration && generation == lastEncounterGeneration && live == lastLiveWindow && victoryZone == lastVictoryZone && confirmed == lastVictoryConfirmed &&
             (plan == null ? lastDragonsongPlan == null : plan.SameAs(lastDragonsongPlan)))
         {
             if (roles.SequenceEqual(lastRoles)) return;
             // Only replace continuous poses. Stops, jumps and AI assignments
             // must reach the seat without waiting for the next sample.
-            if (roomBatchMs > 0 && NowMs - lastRolesMs < roomBatchMs && ContinuousPoses(lastRoles, roles)) return;
+            if (IsLan)
+            {
+                continuous = LanMotion.Continuous(lastRoles, roles);
+                if (continuous && now - lastRolesMs < LanMotion.IntervalMs) return;
+            }
+            else if (roomBatchMs > 0 && now - lastRolesMs < roomBatchMs && ContinuousPoses(lastRoles, roles)) return;
         }
         lastDragonsongPlan = plan;
+        roomRaise = raise;
+        lastHeldBoss = heldBoss;
+        lastHeldGeneration = heldGeneration;
+        lastEncounterGeneration = generation;
+        lastLiveWindow = live;
+        lastVictoryZone = victoryZone;
+        lastVictoryConfirmed = confirmed;
         lastRoles = roles;
-        lastRolesMs = NowMs;
-        pendingRolesSend = Send(new RolesSnapshotMessage(roles, Session.PullId) { Frame = ++rolesFrame, Dragonsong = plan });
+        lastLimitBreak = limitBreak;
+        lastRolesMs = now;
+        if (IsLan && !continuous) rolesGroup = rolesFrame + 1;
+        pendingRolesSend = Send(new RolesSnapshotMessage(roles, Session.PullId)
+            { Frame = ++rolesFrame, SampleMs = lastRolesMs, Dragonsong = plan, Raise = raise, LimitBreak = limitBreak,
+                EncounterGeneration = generation, EncounterPhase = generation.HasValue ? world.DamageContext.Phase : null, Live = live,
+                VictoryZone = victoryZone, StagePreview = world.Victory?.Preview == true, VictoryConfirmed = confirmed,
+                HeldBoss = heldBoss, HeldGeneration = heldGeneration, MotionGroup = IsLan ? rolesGroup : 0 });
     }
 
     private static bool ContinuousPoses(List<RoleState> previous, List<RoleState> current)
@@ -158,7 +217,7 @@ public sealed partial class MultiplayerManager
         {
             var a = previous[i];
             var b = current[i];
-            if (a.Role != b.Role || a.Jumping != b.Jumping || a.SeatRevision != b.SeatRevision || a.Navigation != b.Navigation ||
+            if (a.Role != b.Role || a.Life != b.Life || a.Teleport != b.Teleport || a.Jumping != b.Jumping || a.SeatRevision != b.SeatRevision || a.Navigation != b.Navigation ||
                 (a.VX == 0 && a.VZ == 0) != (b.VX == 0 && b.VZ == 0)) return false;
         }
         return true;
@@ -175,7 +234,10 @@ public sealed partial class MultiplayerManager
     }
 
     private void OnPartyMemberKilledHost(PartyRole role, string cause, uint? actionId, ushort? statusId)
-        => _ = Send(new RoleKilledMessage(role, cause));
+        => _ = Send(new RoleKilledMessage(role, cause)
+        {
+            Pull = Session.PullId, Death = Plugin.Game.World.Party.Get(role)?.LifeRevision ?? 0
+        });
 
     // The host reads its own bookkeeping; a peer reads what the host relayed (PeerStatusMessage).
     public bool IsPeerStale(Guid peerId) => IsHost
@@ -226,6 +288,11 @@ public sealed partial class MultiplayerManager
 
     private void CheckPeerLiveness()
     {
+        // A crashed client cannot announce a leave. Keep its place for automatic
+        // recovery, then release the stale lobby seat once the socket is gone.
+        if (!running && relay is LanRoomConnection lan)
+            foreach (var id in Session.Names.Keys.ToArray())
+                if (id != MyPeerId && IsPeerStale(id) && !lan.HasLink(id)) RemovePeer(id);
         foreach (var (role, peerId) in Session.ClaimedBy)
         {
             if (peerId == MyPeerId) continue;

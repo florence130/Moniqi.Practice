@@ -1,10 +1,298 @@
 # Room combat ownership
 
-2026-12-19 JST · Working tree. The current release scope is described below. Earlier slices record historical behavior and their original checks.
+2026-12-26 JST · Working tree. Earlier slices record historical behavior and their original checks.
 
 ## Current ownership
 
+**Healer shields, 2026-12-26 JST.** The host applies the shared [healer shield rules](Combat/SOURCE-CONFIRMED-SHIELD-FEEDBACK.md) to remote grants. If a conflicting grant loses to a shield already present, the next balance explicitly withdraws the losing prediction by source, recipient, status and original execution. An invalid seat or mismatched life does not authorize a withdrawal. A guest processes withdrawals before the current balances. Pepsis uses the existing owner withdrawal and healing paths. Replacing or converting a shield sends no damage-break receipt. The wire format is unchanged. Simultaneous casts and delayed delivery still need live two-client verification.
+
+**Seat status lifetime, 2026-12-26 JST.** A guest records an ordinary grant,
+refresh or removal as sent only after it can enqueue the change for the same
+actor on the ordered room stream. A missing seat or spawn mapping leaves the
+change pending. A withdrawal from an earlier source or target life cannot
+remove a grant after revival. Exact barriers, maximum HP and resurrection
+retain their dedicated transports. Enqueueing alone does not confirm delivery.
+
+The host stamps LAN party status lists and checkpoints with the recipient's
+life. Replay drops older lives and invalid slot layouts before replacing the
+last complete list. A redrawn party seat resolves its current source entity.
+Network and presentation delay consume finite durations. Refreshing one half
+of the native list ages the other against the same combat clock. A permanent
+status has no expiry. [REMOVED] Reapplying the original remaining duration
+whenever the other half changes. The host identifies the visible slot holding
+other timers during Lv.80 stasis. Guests observe that slot passively and pause
+the other status timers while the hold itself runs down.
+
+Lv.80 i475, Lv.90 i605/i635 and Lv.100 i735 select the same level for both
+ends of the room's shared effects. Lv.80 now participates in source death and
+revival handling. A tank stance can return only if death removed it and the
+job model still owns it. A failed engine request during death retirement stops
+that model and logs the operation while the actor finishes its other cleanup.
+The next room preparation waits up to five seconds for native input to settle.
+It rechecks the room, pull and selected scenario before switching jobs.
+
+**Room controls, 2026-12-26 JST.** Each guest controls protection for their own
+seat. The host switch covers the host and unclaimed AI seats. Delegation leaves
+the human owner's setting intact. The host validates the sender and seat, then
+publishes the protection settings in the lobby state. [REMOVED] The independent
+whole-party switch could override another participant's choice. Both direct
+damage and scripted deaths now consult the recipient's protection. The room
+discards personal protection on departure.
+Raise immunity and practice protection cover delayed damage and knockback
+separately from tank invulnerability. A confirmed death from the host still
+applies. Scripted sacrifices and some forced scenario movement remain distinct.
+
+**Shared limit break, 2026-12-26 JST.** A seated guest can request a preset,
+lock or AI reservation through the reliable claim envelope for the current
+pull. The host validates the seat, build and request shape before applying it.
+The existing role snapshot carries capacity, units, lock and reservation.
+A gauge change forces a fresh sample even when all seats stand still. Guests
+follow the current pull and frame and skip unchanged gauge writes. The usual
+party teardown restores the saved native gauge. A snapshot never casts an LB.
+
+The host can reopen setup without disbanding. Both panels offer duty and
+opening selection for Dragonsong, Eden, TOP, TEA and Lv.80/90/100 training.
+Changing zones retires the old encounter. Changing training level in place
+rebuilds the party at the selected level. Local save continuation and Action
+Lab remain local. TEA P1, P2 and P4 have no encounter simulation. Eden
+mechanics drills retain their local scope. The host publishes the damage
+generation for scaled encounters and training. A guest result must match
+the active pull, actor life, enemy spawn and damage generation. An interrupt
+also has to identify the same interruptible cast. The host resolves dispels
+against the shared target's currently visible eligible effects.
+
+**LAN practice rooms, 2026-12-25 JST.** The host enters one IPv4 address shown by
+the selected virtual-LAN provider. The listener binds only that address and
+uses an OS-assigned TCP port. The host privately shares a key containing the
+endpoint and join credentials. Up to seven guests connect over separate
+TLS connections. Everyone must already have a route over the
+same LAN, UU room or Radmin network. Each machine has its own virtual IP. The
+card table uses the same `LanRoomConnection` transport with a separate
+application protocol and controller. `127.0.0.1` supports multiple local
+clients. Each practice client derives its seat identity from its own in-memory
+secret and the room certificate fingerprint. A shared configuration file
+cannot cause two running instances to claim the same connection on reconnect.
+[REMOVED] Adapter selection, suggested addresses and manual port input.
+
+**Room and table isolation, 2026-12-25 JST.** `MQL2-` carries the practice
+endpoint and `MQH2-` carries the card-table endpoint. Each 84-character key
+uses a type discriminator and a checksum to catch paste errors. It includes
+the host certificate fingerprint and a fresh join credential. Keep both out of
+reports and logs. Practice negotiates `moniqi-practice/1` and Dou Dizhu negotiates
+`starlit.ddz.3` as of 2026-12-26 JST. [DEPRECATED] `starlit.ddz.2` did not
+project player models or emotes. All three peers must run the same updated
+plugin. The table accepts two guests. Each connection receives the
+public board and only that seat's hand. A reconnect requests the current board
+with the same seat identity and sequence. It cannot deal another hand.
+Public model and floor updates are bound to that seat. They do not advance the
+round, reveal selected cards or transfer game character names or account IDs.
+[DEPRECATED] Both parsers retain their separate v1 wire formats.
+[REMOVED] The public six-digit card join flow. The closed Action Lab entry
+has no multiplayer transport.
+
+**Preparation and changes, 2026-12-25 JST.** A seated guest can request a
+return to the selected opening during countdown or combat. The host ends the
+current pull, preserves the room and seats, then starts a new readiness barrier
+with a new pull ID. `roomSetup` ends the pull and stays in the room lobby in
+the current instance. Job, alias, seat, targeting and entry edits use the
+existing lobby admission checks. Launching a different duty can change zones.
+An explicit departure remains a separate operation.
+
+**Opening actors and guest effects, 2026-12-25 JST.** The host records the staged
+actors before the countdown. A LAN guest skips the local enemy preview and waits
+for the host's opening list, native party members and loaded targetable enemies.
+Each visible target needs the expected generation, a draw object, a ready model
+and the targetable bit. [REMOVED] Blocking entry on the local camera visibility
+flag. The same flag can be clear for both a working target and an offscreen one.
+The same local copy backs selection, presentation and action routing across the
+countdown. Its identity is the pull, host actor ID and spawn generation. Distinct
+host actors can share a BNpcBase. Legacy replay can still retire a matching preview.
+A LAN guest echoes the target's spawn generation in settled enemy damage,
+healing and status changes. The host checks this identity before consuming an
+execution receipt. Reusing a native slot in the same phase cannot redirect an
+old result. A held boss also has to match the generation on the guest.
+A LAN mechanics-only seat keeps its existing action handler. A mitigation
+report includes its pull, source life and one enemy spawn or target life
+per recipient. Mismatched lists fail before any recipient is updated. The
+host skips a stale recipient even when others in that cast are still current.
+A fairy summoned by the host while seated travels with the opening actors.
+An admitted guest can publish a confirmed persistent companion before the pull.
+The job and level determine which companion and friendly fields the owner can
+show. A presentation message never executes a helper, hits a target or grants a
+status. [DEPRECATED] The earlier opening accepted only companion changes.
+In Dragonsong the delegated player's own job model can recover a missed
+Scholar summon or a guest Summoner's Carbuncle before the next planned damage
+spell. A raise reservation or critical patient takes priority. Switching back
+to manual control keeps the same confirmed companion. A missing native pet
+retires only its recorded owner and spawn generation. On an observer, replacing
+the owner's party slot also rebinds that pet. Never delete an unrelated occupant
+that has taken over either slot.
+
+**Preparation actions, 2026-12-25 JST.** A seated player owns one job model
+before and during the countdown. Input reports the start and interruption of
+a cast. Only the model's confirmed release can show a successful action on
+the host and observers. The caster does not receive a second animation. The
+ordered stream identifies the pull, source and target lives and preparation
+revision. A seat's first combat acknowledgement closes its preparation window
+for this pull, even if the seat later needs to reconnect.
+
+**Shared button handling, 2026-12-25 JST.** Preparation and combat spend
+elapsed player time once before checking a button. A nested ground request
+shares the original admission. A later cursor click checks again. The seat
+can resolve a native replacement that was absent from its initial catalog.
+The issued ID and sequence still address the response. A queued request
+retains its selected skill and target. A declined request restores the
+current display when no cast is pending. It cannot trigger a second cast
+on the host. Standalone and mechanics-only sessions retain their owners.
+
+The host accepts separate messages for status changes, exact barriers and
+effective healing. [DEPRECATED] The guest restriction that kept raises, death
+protection and maximum HP changes out of preparation was specific to the earlier
+build. In the 2026-12-25 source, these effects retain their dedicated messages
+and host validation during preparation. The host checks the pull, seat, life,
+preparation revision and the job's rule. A raise still requires the recipient's
+choice. Only an actual host hit can trigger a subsequent protection state.
+Preparation grants no encounter damage or meter credit. A late preparation heal
+cannot recover a combat hit. The host confirms remaining shield HP by the
+original application and recipient. Resynchronization and Deployment Tactics
+preserve the age of Galvanize even while the encounter clock is zero. Once
+all seats are ready, the two-second scene checkpoint includes party status
+and HP. Earlier checkpoints omit provisional party vitals.
+
+**Target signs, 2026-12-25 JST.** Read native marker changes before consuming
+the incoming stream. A guest sends the changed slot, intended assignment or
+clear and a party seat or enemy generation. The host orders edits and returns
+the accepted state. An assignment followed immediately by a clear remains
+two edits even before the first acknowledgement. Replayed signs never become
+new input. Field waymarks have their own layout and editing path. The room
+diagnostics report a native sign bit mask per actor and the party's confirmed
+shield HP, displayed shield percentage and native status IDs. A missing read
+is distinct from a successful read with no signs, shield or statuses.
+
+**Recovery, 2026-12-25 JST.** After the ordered events, the host sends a scene
+checkpoint on entry, start, reconnection and every two seconds. Guests reconcile
+actor identities, statuses, health, targetability, resting map states and active
+ground fields. A failed native allocation holds dependent events for bounded
+retry. Four consecutive checkpoints with a missing draw object or unloaded
+model permit one replacement of a loaded host target until it loads again. Explicit warps
+and invisible helpers are excluded. Checkpoints never execute an action, restart
+a mechanic timeline or settle a hit. The numbered stream owns those events.
+
+Periodic healing and damage text follows the host's `0x17` presentation
+event. Replay accepts only the two locally emitted variants and a bounded
+positive amount. The presentation has no HP writer. Reconciliation cannot
+replay a tick or show a second copy of its number. Native text rendering
+still needs a live client check.
+
+A disconnected guest keeps its job, input revision and seat during the eight-second
+recovery window. An explicit leave frees the seat immediately. After the window,
+the lobby removes stale entries when their sockets are gone. During a pull the
+listener accepts only previously registered identities with the same stream
+epoch. A fresh process must wait for the lobby. A recovering seat rebinds the
+combat callbacks and reports readiness. A missing job remains reserved and is
+reported to the room. A gap that cannot be filled ends the affected run. On
+teardown discard the scene registry, pending effects and local practice leases.
+See [transport checks](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/LanRoomTests.cs)
+and [scene checks](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/LanSceneTests.cs).
+
+**Seat recovery and motion, 2026-12-25 JST.** The entry barrier checks all
+eight slots, including empty slots after failed allocations. A replacement uses
+the last complete HP, MP, life and outfit sample from this pull. A host holds
+its encounter clock while restoring the same slot and native identity. If that
+identity cannot return in four seconds, the room prepares a fresh opening.
+The guest can replace a lost mirror. Scene checkpoints reconcile same-life
+statuses and motionless unclaimed bots. A checkpoint alone cannot revive a
+character. A replacement cannot delete the new occupant of a reused slot.
+Each batch of asynchronously created native seats gets its own ownership pass
+before replay. The first native copy of each human seat starts at the same
+entrance as its owner, including delegated seats and retries. Only unclaimed
+bots take the host's resting formation. Players can walk during preparation.
+Adoption preserves their last position. Lv.90 i605 party copies use the eight
+selected jobs for starting HP.
+
+**Encounter progress, 2026-12-25 JST.** The host publishes a numbered clock
+hold while repairing its party. Both sides keep processing network and recovery
+events during the hold. The guest takes the accepted encounter phase and the
+presentation clock from the host stream. Movement prediction does not advance
+the panel, a cast or a phase. Subtract time spent in the incoming batch and
+any subsequent wait for the local actor once. An expired cast cannot delay
+the following hit. Reconnect restores the current phase and retry keeps the
+selected opening. See [progress checks](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/RoomProgressTests.cs).
+
+The host and observers present remote players using sender timestamp deltas,
+up to 32 samples, a 75 ms display delay and up to 120 ms of prediction.
+Encounter checks read the latest accepted position immediately. Forced moves
+carry pull, role, life and a move revision. A guest defers a move for a future
+life until that life exists, drops stale moves and echoes the last consumed
+revision in its pose. The host rejects earlier poses. Explicit teleports
+reset interpolation. Repeated samples cannot extend prediction.
+After 1.2 seconds at rest, a discrepancy above 0.25 yalms or 0.1 radians
+restarts interpolation from the remote model's actual transform. This check
+skips casts, jumps and movement locks and never changes the encounter pose.
+
+**LAN emotes, 2026-12-25 JST.** The owner samples the local emote controller
+and timeline slots. A guest sends `PeerEmotesMessage` and the host relays an
+accepted `SeatEmotesMessage` to observers. Pull, seat, owner, life and revision
+scope each update. An optional target uses a seat and life, never a native ID.
+Only rows mapped by the installed Emote sheet and a weapon stance are accepted.
+The receiver uses the other-player controller on its own guarded party copy.
+Pending one-shots expire after 850 ms at the receiver and do not enter the
+reconnection history. A held loop, pose, expression or drawn weapon refreshes
+every two seconds and expires after six. Refresh checks the active rows before
+playing anything. No room input executes a local player command or grants an
+unlock. Use the typed `SetPose` overload when the installed SDK provides it.
+The Blue SDK uses `PlayEmote` for a supported pose and the local pose list's
+base timeline for reset. The network never selects a raw timeline.
+See [CN row checks](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/RoomEmoteTests.cs).
+
+**Independent LAN writers, 2026-12-25 JST.** Continuous motion uses a minimum
+25 ms send interval. A stop, reversal, jump, teleport, life change, input
+handoff, new navigation target, encounter plan, raise assignment or offense
+hold starts a new motion group immediately. Each socket writer and the
+receiver can collapse adjacent, unnumbered samples of the same group in the
+same pull. A numbered event breaks the group of queued samples. A slow
+reader no longer changes the other players' event cadence. The bounded
+writer retains its disconnect and replay behavior for a sustained backlog.
+See [motion checks](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/LanMotionTests.cs).
+
+**Appearance and privacy, 2026-12-25 JST.** The selected alias persists locally.
+A verified participant can send the visible customization bytes, ten equipment
+slots with dyes, two weapon models and job. The lobby publishes appearances
+only for occupied seats and freezes them for a pull. World, account, actual
+character name and inventory are excluded. A job change uses weapons valid
+for the practice job. Missing or incompatible models use the local fallback.
+AI outfit and voice choices are local. A changed model is adopted at the next
+seating, including a return to the opening. A delegated player keeps the
+human participant's appearance and voice.
+
+The host applies a guest's confirmed Arm's Length or Surecast to that guest's
+current life for resistible knockbacks. The immunity ends on status loss, expiry
+or a change of life. Piercing effects still resolve. The replay action catalog
+includes scenario `EnemyAction[]` fields, including all four outer Heavy Impact
+rings after the initial Dragonsong hit.
+
 **Host AI settings, 2026-12-23 JST.** Room creation copies the host's saved damage and healing percentages. A host edit publishes a full `LobbyStateMessage`, including during play. Late joins, retries and reconnects use the same snapshot. Explicit zeroes survive serialization. A missing, incomplete or invalid pair clears the session override and disables the adjustment for that guest. A guest never writes the pair to personal configuration. Leaving discards the session. The host settles unclaimed AI teammates and any seats it actually drives. A guest who owns a delegated model scales the original action locally. The host credits the resulting delta without scaling the replay. [RoomAiBonusTests](../Native/Runtime/tests/AnoMech.Tests/Multiplayer/RoomAiBonusTests.cs) exercises the host and guest consoles, transport, reconnection and a delegated Lv.100 combat seat.
+
+**AI settings extension, 2026-12-25 JST.** Healing priority and automatic
+offense pauses follow the same host snapshot. The currently running mode
+selects the source, so a pending room cannot override a local session. The
+host sends a held boss ID and a life-bound rescue assignment on role updates.
+The guest maps the ID to its current mirror and expires an unrefreshed hold
+after 1.5 simulation seconds. The job owner handles mana, casts, healing and
+raise execution. A human accepts a raise on the receiving client. See the
+[healing policy](Combat/NPC-HEALING-POLICY.md).
+
+**Offense windows, 2026-12-25 JST.** Automatic stopping is opt-in. The
+single-target predictor estimates time to kill from confirmed damage and
+the current targetable window. It requires eight living members, at most
+4% remaining HP above the floor and enough time to resume with a margin.
+It releases the hold if anyone dies. Dragonsong uses the final windows
+of P2, P3 and P7. Eden uses P1 and P5 enrage windows and can hold at the
+confirmed P2 and P3 checks. Alexander uses the last Prime window in P3.
+Omega uses its existing P1–P3 forecasts and the P6 enrage clock. Mandatory
+phase checks, surrender rules, manual actions, incoming heals and damage
+already in flight retain their own rules. This estimate cannot guarantee
+an exact kill time.
 
 | Seat | Job state and decisions | Shared effects |
 | --- | --- | --- |
@@ -35,13 +323,17 @@ and barrier execution. Only that source may react to a break. A HUD percentage c
 an amount. `RoomCombatFeedbackMessage` returns confirmed hits and actions to the receiving
 jobs' existing reaction and party-resource code. These receipts do not apply HP again.
 
-**Shared recovery and protection, 2026-12-19 JST.** The host identifies the original
+**Shared recovery and protection, 2026-12-25 JST.** The host identifies the original
 recipient and life before applying an owner's release. Healing modifiers retain the
 provider's job, life, stacks and remaining time. In Dragonsong's rescue, the guest binds
 the actual ally and spear penalty to the current encounter window. Changing that window
 invalidates an older heal. The player who casts a raise spends the resource locally.
 The host validates the offer against the same death and preserves the recipient's choice.
 Acceptance projects the shared raise, penalty and remaining immunity on that life.
+Queued actions, delayed impacts and status recipients retain their original life.
+A new life cannot inherit an old cast or regenerate its expired status. The lethal
+impact can still play once. Raise immunity blocks knockback in both the simulation
+and local packet playback. A scripted teleport or attraction keeps its own rules.
 
 An owner keeps its tank protection timer and job transitions. The host applies the
 confirmed protection to shared hits, including the cost of Superbolide and a lethal hit
@@ -58,7 +350,7 @@ Only a validated queued placement can keep its point when the caster moves. Use 
 client builds for the new room messages. For a slow model, `PacketReplay` holds presentation separately from settlement.
 An outstanding summon waits for its original owner and life and is discarded on replacement.
 
-**Guest fields and summons, 2026-12-19 JST.** `CombatRoomPresentation` reads started
+**Guest fields and summons, 2026-12-25 JST.** `CombatRoomPresentation` reads started
 placements and confirmed native summons from the owner's existing model. A change
 publishes `RoomSeatViews` on the ordered status stream. Each update carries the
 owner's life, an increasing revision, the active placement identities and the current
@@ -67,6 +359,17 @@ release carries its reviewed action and target immediately. `MultiplayerManager.
 resolves the job's local asset definitions, mirrors the view and feeds the existing host
 recorder with `ShownBy` set to the owner. A helper has no damage entry, job input or
 resource write on the host. The original player does not replay their own summon.
+An idle LAN pet with no fields refreshes every two seconds. The opening uses a
+monotonic clock and combat uses the encounter clock. A lost host copy retires
+only its own recorded generation. An observer rebinds a companion if the same
+owner returns in a new local slot. A reused pet slot must still match the
+expected entity, owner, model and subkind before it can be released.
+Each Scholar's model owns its fairy, control orders and automatic healing timer.
+[REMOVED] The extra local bar in the 2026-12-25 Lan-Controls package.
+Native pet commands address the confirmed practice actor. Place binds to
+the selected pet until native ground confirmation or cancellation.
+Only the owner chooses a patient. The host validates the resulting shared changes
+and observers display the pet without running another healing decision.
 On teardown the retiring model can withdraw its field effects on party members after
 input has closed. Their final HP, MP and shield display remain intact.
 

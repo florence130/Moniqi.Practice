@@ -16,6 +16,7 @@ public sealed partial class DutyRegistry
         var registry = new DutyRegistry();
         registry.Register(new DragonsongControlDuty(game));
         registry.Register(new FruControlDuty(game));
+        registry.Register(new Scenarios.Umad.UmadControlDuty(game));
         registry.Register(new TrainingControlDuty(game));
         registry.Register(new TopControlDuty(game, TopRun.BeetleHealth));
         registry.Register(new ActionLabDuty(game));

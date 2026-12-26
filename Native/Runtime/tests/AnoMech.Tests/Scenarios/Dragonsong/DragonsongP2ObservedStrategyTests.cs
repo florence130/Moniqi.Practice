@@ -135,13 +135,14 @@ public sealed class DragonsongP2ObservedStrategyTests
     }
 
     [Test]
-    public void HiddenRollsAndHistoricalTimestampsNeverMoveAnUnmarkedParty()
+    public void HiddenRollsAndHistoricalTimestampsNeverMoveAnUnmarkedPartyPastLineup()
     {
         Step(30);
-        Assert.That(Bot.Position, Is.EqualTo(Vector3.Zero));
+        var home = DragonsongP2SanctityMeteorsMoguAi.LineupSpot(PartyRole.OffTank);
+        Assert.That(Vector3.Distance(Bot.Position, home), Is.LessThan(.1f));
         hidden = new(new Rng(9001));
         Step(3);
-        Assert.That(Bot.Position, Is.EqualTo(Vector3.Zero));
+        Assert.That(Vector3.Distance(Bot.Position, home), Is.LessThan(.1f));
     }
 
     [Test]
@@ -149,12 +150,13 @@ public sealed class DragonsongP2ObservedStrategyTests
     {
         Mark(true);
         Step(3);
-        Assert.That(Bot.Position, Is.EqualTo(Vector3.Zero));
+        Assert.That(Vector3.Distance(Bot.Position, DragonsongP2SanctityMeteorsMoguAi.LineupSpot(PartyRole.OffTank)), Is.LessThan(.1f));
     }
 
     [Test]
     public void RemovingAnUnresolvedPreyAssignmentRetiresItsMovement()
     {
+        Step(5.7f);
         Mark();
         Step(.1f);
         Assert.That(Bot.MoveDestination, Is.Not.Null);
@@ -200,7 +202,7 @@ public sealed class DragonsongP2ObservedStrategyTests
     {
         Step(delay);
         Mark();
-        Step(3);
+        Step(6.5f);
         Assert.That(Vector3.Distance(Bot.Position, Bearing(180, 11.5f)), Is.LessThan(.1f));
         Assert.That(Vector3.Distance(game.World.Party.Get(PartyRole.MainTank)!.Position, Bearing(0, 11.5f)), Is.LessThan(.1f));
     }
@@ -209,7 +211,7 @@ public sealed class DragonsongP2ObservedStrategyTests
     public void BothObservedTowerPopulationsAreSoakedFromActualBarsAfterTheStorm(bool threeInner)
     {
         Mark();
-        Step(3);
+        Step(6.5f);
         var towers = threeInner ? Towers([0, 90, 180, 240, 270], [45, 135, 315])
             : Towers([30, 90, 180, 270, 300, 330], [135, 315]);
         // Only after seeing the southern cardinal tower may ST take a lead.

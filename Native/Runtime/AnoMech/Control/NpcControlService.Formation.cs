@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Scenarios.Fru;
@@ -14,11 +15,12 @@ public sealed partial class NpcControlService
 {
     private sealed record Formation(Dictionary<int, byte> Replacements, int Partner);
     private readonly Dictionary<string, Formation> formations = new(StringComparer.Ordinal);
-    private bool Eden => game.Zone == FruZone.Instance;
+    private bool Umad => game.Zone == Scenarios.Umad.UmadZone.Instance;
+    private bool Eden => game.Zone == FruZone.Instance || Umad;
     private bool Omega => game.Zone == Scenarios.Top.TopZone.Instance && game.Mode == Core.Game.SessionMode.Local;
     private bool Alexander => game.Zone == Scenarios.Tea.TeaZone.Instance && game.Mode == Core.Game.SessionMode.Local;
     private bool UsesFixedParty => Omega || Alexander;
-    private string FormationDuty => Eden ? "fru" : Omega ? "top" : Alexander ? "tea" :
+    private string FormationDuty => Umad ? "umad" : Eden ? "fru" : Omega ? "top" : Alexander ? "tea" :
         game.Zone == Scenarios.Dragonsong.DragonsongZone.Instance ? "dragonsong" : "";
     internal bool SupportsPartySetup => FormationDuty.Length != 0;
     internal int ConfiguredDancePartner => formations.TryGetValue(FormationDuty, out var plan) ? plan.Partner : -1;
@@ -62,7 +64,9 @@ public sealed partial class NpcControlService
         return new($"已更新{(Alexander ? "绝亚" : "绝欧")}队伍配置，下一次准备开场时使用。");
     }
 
-    private FruRecordedParty EdenRoster() => FruRecordedParty.Create(EdenRangedPartner, SelectedSeat);
+    private static CombatJobSync Equipment100(string duty) => duty == "umad"
+        ? Scenarios.Umad.UmadRun.Equipment : CombatJobSync.Level100Item735V1;
+    private FruRecordedParty EdenRoster() => new(EdenRangedPartner, SelectedSeat, Equipment100(FormationDuty));
     internal IPartyProvider CreateEncounterParty() => ConfigureRun(EdenRoster(), eden: true);
 
     private IPartyProvider ConfigureRun(IPartyProvider source, bool eden, bool previewDsr = false)
@@ -88,14 +92,14 @@ public sealed partial class NpcControlService
         public byte? ActionLevelCap => source.ActionLevelCap;
         public IReadOnlyList<PartySlot?> Roster(uint playerJob)
         {
-            var eden = duty == "fru";
+            var eden = duty is "fru" or "umad";
             var slots = source.Roster(playerJob);
             var replacements = plan?.Replacements;
             if (replacements == null)
             {
                 var seats = slots.Select((slot, i) => slot is BotSlot bot ? new PracticePartySeat
                 {
-                    job = bot.Preset.ClassJob, choices = Choices(eden, JobSeat(i, slots), bot.Preset.ClassJob)
+                    job = bot.Preset.ClassJob, choices = Choices(duty == "fru", JobSeat(i, slots), bot.Preset.ClassJob)
                 } : new PracticePartySeat { job = (int)playerJob, player = true, choices = [(int)playerJob] }).ToArray();
                 var recommendation = FormationRecommendation.ForDuty(duty)!;
                 if (!recommendation.TryFill(seats, out var jobs, out _)) return slots;
@@ -105,7 +109,7 @@ public sealed partial class NpcControlService
                         replacements[JobSeat(i, slots)] = (byte)jobs[i];
             }
             return slots.Select((slot, i) => slot is BotSlot && replacements.TryGetValue(JobSeat(i, slots), out var job)
-                ? new BotSlot(eden ? FruRecordedParty.RecordedMember(job) : Presets.Single(p => p.ClassJob == job)) : slot).ToArray();
+                ? new BotSlot(eden ? FruRecordedParty.RecordedMember(job, Equipment100(duty)) : Presets.Single(p => p.ClassJob == job)) : slot).ToArray();
         }
     }
 
@@ -134,7 +138,7 @@ public sealed partial class NpcControlService
         var roster = ConfigureRun(source, Eden, previewDsr: true).Roster(job);
         return baseline.Select((slot, i) => slot is BotSlot bot && roster[i] is BotSlot selectedBot ? new PracticePartySeat
         {
-            job = selectedBot.Preset.ClassJob, choices = Choices(Eden, JobSeat(i, baseline), bot.Preset.ClassJob)
+            job = selectedBot.Preset.ClassJob, choices = Choices(Eden && !Umad, JobSeat(i, baseline), bot.Preset.ClassJob)
         } : new PracticePartySeat { job = job, player = true, choices = [job] }).ToArray();
     }
 
@@ -149,7 +153,7 @@ public sealed partial class NpcControlService
         for (int i = 0; i < slots.Count; i++)
         {
             var home = JobSeat(i, slots);
-            if (slots[i] is BotSlot bot && Choices(Eden, home, bot.Preset.ClassJob).Contains(jobs[i]))
+            if (slots[i] is BotSlot bot && Choices(Eden && !Umad, home, bot.Preset.ClassJob).Contains(jobs[i]))
             {
                 if (jobs[i] != bot.Preset.ClassJob) replacements.Add(home, (byte)jobs[i]);
             }

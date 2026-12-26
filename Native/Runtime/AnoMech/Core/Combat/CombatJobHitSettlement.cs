@@ -54,7 +54,14 @@ public sealed partial class CombatJobModelBridge
             node["attributeTimeline"]=JsonSerializer.SerializeToNode(new{contract=CombatAttributeTimeline.Contract,frames=timeline.SourceFrames()});
             node["stats"]!["piety"]=timeline.Frames[0].Attributes.Attributes[6];
         }
-        return dispatch(node);
+        try { return dispatch(node); }
+        catch when (awaitingNpcBinding)
+        {
+            // The engine registers the id before producing its initial snapshot.
+            // Release a partial creation so normal admission can still use the id.
+            Dispose();
+            throw;
+        }
     }
 
     // releaseTarget removes a retired number from all in-flight potencies. If

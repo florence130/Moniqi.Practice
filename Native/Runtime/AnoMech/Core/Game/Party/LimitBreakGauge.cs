@@ -239,6 +239,29 @@ public sealed class LimitBreakGauge
 
     public void SetBotUsageDisabled(bool disabled) => BotUsageDisabled = disabled;
 
+    internal void ApplyControl(int? targetUnits, bool? locked, bool? reserve)
+    {
+        if (targetUnits.HasValue) SetManualUnits(targetUnits.Value);
+        if (locked.HasValue) SetLocked(locked.Value);
+        if (reserve.HasValue) SetBotUsageDisabled(reserve.Value);
+    }
+
+    internal void FollowHost(byte available, ushort current, bool locked, bool reserve)
+    {
+        if (available is < 1 or > 3 || current > available * UnitsPerBar) return;
+        Locked = locked;
+        BotUsageDisabled = reserve;
+        pendingManualUnits = pendingManualBars = null;
+        PassiveGenerationEnabled = false;
+        GenerationScope = "Room host";
+        if (bars == available && units == current) return;
+        saved ??= Natives.LimitBreak.Read();
+        bars = available;
+        units = current;
+        Revision++;
+        player()?.SetLimitBreakGauge(bars, units, UnitsPerBar);
+    }
+
     internal void Spend()
     {
         pendingManualUnits = null;

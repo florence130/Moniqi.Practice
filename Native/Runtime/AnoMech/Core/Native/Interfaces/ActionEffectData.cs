@@ -39,7 +39,7 @@ public readonly record struct ActionEffectEntry(byte Type, byte Param0, byte Par
     private const byte DodgeType = 0x01;
     private const byte DamageType = 0x03;
     private const byte StatusGainType = 0x0E;
-    private const byte KnockbackType = 0x1F;
+    internal const byte KnockbackType = 0x1F;
     internal const byte ActionMarkerType = 0x1B;
     private const byte UnaspectedElement = 7;
     // Param4 bit: Param3 carries bits 16-23 of the amount.

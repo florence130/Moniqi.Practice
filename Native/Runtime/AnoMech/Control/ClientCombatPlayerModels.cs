@@ -71,9 +71,18 @@ public sealed partial class ClientCombatRuntime
     private readonly HashSet<string> playerModelCommitted=[];
     private readonly Queue<object> playerSourceConfirmations=[];
     private (IBattleCharaProxy Actor, uint Entity, uint Original, uint Encounter)? dragonsongPlayerHealth;
-    private bool OwnsDsrPlayerModel=>playerModel!=null&&ReferenceEquals(playerModelActor,game.Player)&&owner is{Ended:false}&&ReferenceEquals(owner,game.LastRun);
+    private bool OwnsDsrPlayerModel=>playerModel!=null&&ReferenceEquals(playerModelActor,game.Player)&&owner is{Ended:false}&&ReferenceEquals(owner,game.CombatSession);
     public bool OwnsJobState=>game.PartyCombat?.OwnsPlayerJobState == true || OwnsDsrPlayerModel;
-    public bool OwnsAction(PlayerAction action)=>game.PartyCombat?.OwnsPlayerAction(action) == true || OwnsDsrPlayerModel&&action.ActionType==ActionType.Action&&playerSourceActions.ContainsKey(action.ActionId);
+    public bool OwnsAction(PlayerAction action)
+    {
+        if (game.PartyCombat is { } party) return party.OwnsPlayerAction(action);
+        if (!OwnsDsrPlayerModel || action.ActionType != ActionType.Action) return false;
+        // The initial catalog serves AI planning. A current native variant can
+        // also belong to this job without appearing as a separate catalog row.
+        if (playerSourceActions.ContainsKey(action.ActionId)) return true;
+        return SharedPlayerRun && playerModel is { SharedLocalInput: true, Faulted: false } model &&
+            (manualQueue.MatchesIssued(action) || model.OwnsManualButton(action.ActionId));
+    }
 
     internal static NpcCombatPreset? DragonsongPlayerPreset(NpcCombatPreset baseline,
         IReadOnlyList<uint>? confirmedJobs, IReadOnlyList<uint> visibleJobs)
@@ -120,7 +129,7 @@ public sealed partial class ClientCombatRuntime
         playerModel=CreatePlayerModel(token!,identity,preset,numeric,actual,mnk100,selectedDsr90,selectedEncounter);
         if (transport.UsesLevel100Rules)
             playerEffects = new(game.World, transport, actor => ManualEnemies(game.World, actor),
-                (_, action, reason) => Core.DiagnosticLog.Warn($"[PlayerCombat] Lv100/i735 action {action}: {reason}"), Retain)
+                (_, action, reason) => Core.DiagnosticLog.Warn($"[PlayerCombat] {transport.JobSync} action {action}: {reason}"), Retain)
                 { RecoveryOrigin = game.World.Events.Elapsed };
         playerModelActor=player;playerModelJob=job;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelFailure=null;
         playerModelClock = actual != null && mnk100 == null
@@ -245,7 +254,7 @@ public sealed partial class ClientCombatRuntime
                 var model = playerModel;
                 var owner = playerModelActor!;
                 var world = game.World;
-                var candidates = world.Party.AllMembers().Concat(LocalEncounter90 == null
+                var candidates = world.Party.AllMembers().Concat(LocalEncounter90 == null || game.Opening != null
                     ? world.Children.OfType<SimEnemy>() : ManualEnemies(world, owner));
                 var manual = manualQueue.Prepare(world, transport!, owner, model, action, retry, ModelActionMetadata, candidates,
                     _ => ManualEnemies(world, owner, area: true), null, (next, release) =>
@@ -260,6 +269,7 @@ public sealed partial class ClientCombatRuntime
                     {
                         declinedHostileInputs.TryAdd(action.SourceSequence, (action.ActionId, action.TargetId));
                         playerInputFailureContext = new { action.ActionId, action.SourceSequence, action.TargetId, Reason = failure };
+                        RestoreDeclinedPlayerInput(synchronize);
                     }
                     return true;
                 }
@@ -282,7 +292,8 @@ public sealed partial class ClientCombatRuntime
                     ClockProfile=playerModelClock?.Profile,Availability=selected.Availability.Clone(),playerModel.UnsupportedActionReason};
                 var availability = selected.Availability.ToString();
                 Core.DiagnosticLog.Info($"[PlayerInputDeclined] action={action.ActionId} key={selected.Key} availability={availability[..Math.Min(240, availability.Length)]} sequence={action.SourceSequence} declined by source availability ({playerModel.UnsupportedActionReason ?? "not ready"}).");
-                synchronize();
+                if (shared) RestoreDeclinedPlayerInput(synchronize);
+                else synchronize();
                 return true;
             }
             admission = null;
@@ -296,9 +307,16 @@ public sealed partial class ClientCombatRuntime
             declinedHostileInputs.TryAdd(action.SourceSequence, (action.ActionId, action.TargetId));
             playerInputFailureContext = new { action.ActionId, action.SourceSequence, action.TargetId, error.Message };
             Core.DiagnosticLog.Info($"[PlayerInputDeclined] action={action.ActionId} sequence={action.SourceSequence} {error.Message}");
+            RestoreDeclinedPlayerInput(synchronize);
         }
         catch(Exception error){playerModelFailure=error.Message;}
         return true;
+    }
+    private void RestoreDeclinedPlayerInput(Action synchronize)
+    {
+        if (playerModel is not { Faulted: false, AwaitingInputResponse: false }) return;
+        try { synchronize(); }
+        catch (Exception error) { Core.DiagnosticLog.Warn($"[PlayerInput] Could not restore the current job display. {error.Message}"); }
     }
     private IPreparedPlayerActionResponse PreparePlayerModel(PlayerAction action)
         => new PreparedModelResponse(() => CompletePlayerModelInput(action, SynchronizePlayerModel));
@@ -338,7 +356,7 @@ public sealed partial class ClientCombatRuntime
                 playerEffects?.OnReleased(player, input.Recipient, playerModel, input.Sequence, input.ResolvedAction);
                 ConfirmEncounterAbility(player, input.Recipient, playerModel, input.Sequence, input.ResolvedAction);
                 Core.UserActions.SprintHandler.ApplyConfirmed(player, action, playerModel, input.Sequence);
-                if (RoomCombatPeer) Plugin.Multiplayer?.ReportPeerOwnedAction(action with { ActionId = input.ResolvedAction });
+                if (RoomCombatPeer) Plugin.Multiplayer?.ReportPeerOwnedAction(action with { ActionId = input.ResolvedAction }, input.Recipient);
                 if (input.StrengthSlot is { } at && AnoMech.Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P2" } fight &&
                     fight.PhaseGeneration == input.PhaseGeneration) fight.ConfirmGroupHealSlot(player, fight.Phase, input.ResolvedAction, at);
                 if (playerModelJob is 19 or 21 or 32 or 37)
@@ -373,12 +391,14 @@ public sealed partial class ClientCombatRuntime
         var selected100 = DefaultSelectedTraining100 && transport?.JobSync == CombatJobSync.Level100Item735V1;
         var profile = selected100 ? playerModel.LocalGaugeProfile : null;
         var (returnPet, hasOwnedSummon) = SourceJobGaugeMirror.SummonerState(playerModel, playerModelJob, selected90 || selected100);
+        var previousGaugeFailure = playerGaugeFailure;
+        var previousRecastFailure = playerRecastFailure;
         string? gaugeReason = null, recastReason = null;
         try
         {
             playerGaugeFailure=SourceJobGaugeMirror.TryApply(playerModelActor.EntityId,playerModelJob,playerModel.Snapshot,out gaugeReason,dragoon90Profile:playerModel.DsrDragoonNativeStatusProfile,
                 samuraiFollowUps:playerModelJob == 34 && selected90, returnPet:returnPet, localGaugeProfile:profile, hasOwnedArenaSummon:hasOwnedSummon,
-                scholarPet: playerModel.LocalScholarPet)?null:gaugeReason;
+                commandPet: playerModel.LocalCommandPet?.ReadyCommandPet)?null:gaugeReason;
         }
         catch (Exception error) when (RoomCombatPeer) { playerGaugeFailure = error.Message; gaugeReason = error.Message; }
         try
@@ -386,6 +406,10 @@ public sealed partial class ClientCombatRuntime
             playerRecastFailure=playerRecasts.TryApply(playerModelActor.EntityId,playerModelJob,playerModel.Snapshot,()=>playerModel.Actions(),out recastReason, selectedProfile:profile)?null:recastReason;
         }
         catch (Exception error) when (RoomCombatPeer) { playerRecastFailure = error.Message; recastReason = error.Message; }
+        if (playerGaugeFailure != null && previousGaugeFailure != playerGaugeFailure)
+            Core.DiagnosticLog.Warn($"[JobGauge] job={playerModelJob} {playerGaugeFailure}");
+        if (playerRecastFailure != null && previousRecastFailure != playerRecastFailure)
+            Core.DiagnosticLog.Warn($"[JobRecast] job={playerModelJob} {playerRecastFailure}");
         playerRecastStatus=recastReason;
         if(playerModel.Snapshot.GetProperty("level").GetInt32()==100&&(playerGaugeFailure!=null||playerRecastFailure!=null)&&!DefaultSelectedTraining100)
             playerModelFailure="MNK100 native projection stopped: "+(playerGaugeFailure??playerRecastFailure);
@@ -401,7 +425,7 @@ public sealed partial class ClientCombatRuntime
         SourceJobGaugeMirror.RestoreSummonerBuddyPet();
         playerModel?.Dispose();playerModel=null;playerModelActor=null;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelCommitted.Clear();playerModelFailure=null;
         // The Eden party owns its player until Game.RetireCombat disposes it.
-        if (!EdenRoomPeer || game.PartyCombat == null) Plugin.Multiplayer?.SetPeerLocalCombat(false);
+        if (!Level100RoomPeer || game.PartyCombat == null) Plugin.Multiplayer?.SetPeerLocalCombat(false);
         if (dragonsongPlayerHealth is { } savedHp)
         {
             if (savedHp.Actor.Exists && savedHp.Actor.EntityId == savedHp.Entity && savedHp.Actor.MaxHealth == savedHp.Encounter)

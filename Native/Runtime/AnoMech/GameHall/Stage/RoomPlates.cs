@@ -29,7 +29,7 @@ internal sealed class RoomPlates : IDisposable
         foreach(var plate in plates)
         {
             var id=plate.GameObjectId;
-            if (id==self && AtTable || id==left || id==right)
+            if (id==self && AtTable || id!=0 && (id==left || id==right))
             {
                 // NamePlateObjectIntArrayData.VisibilityFlags: name 1, gauge 2, timeline 4.
                 plate.VisibilityFlags &= AtTable ? ~3 : ~2;

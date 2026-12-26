@@ -34,12 +34,17 @@ public static class TopActions
 
     internal static readonly EnemyAction FirstFlame = new(ActionId.FlameThrower_7B0D)
     {
+        Cast = new() { OmenDelay = P1.TopPantokrator.Interval },
         Area = new() { Size = MathF.PI / 6 },
         Effects = [Damage(Lethal)],
         DeathExplanation = "进入了火炎放射的扇形范围。",
     };
 
-    internal static readonly EnemyAction RotatingFlame = FirstFlame with { ActionId = ActionId.FlameThrower };
+    // Later helper casts overlap. Reveal the next pair only as the preceding pair fires.
+    internal static readonly EnemyAction RotatingFlame = FirstFlame with
+    {
+        ActionId = ActionId.FlameThrower
+    };
 
     internal static readonly EnemyAction BallisticImpact = new(ActionId.BallisticImpact)
     {
@@ -126,6 +131,7 @@ public static class TopActions
 
     internal static readonly EnemyAction SagittariusArrow = new(ActionId.SagittariusArrow)
     {
+        Cast = new() { OmenDelay = P2PartySynergy.TopP2Limitless.ArrowOmenDelay },
         Effects = [Damage(Lethal)],
         DeathExplanation = "未避开欧米茄射手天箭的直线。",
     };

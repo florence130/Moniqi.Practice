@@ -612,6 +612,61 @@ public sealed partial class TopPlayerCombatTests
         Assert.That(session.Game.World.Party.AllMembers().All(m => m.IsAlive()), Is.True);
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void MonitorSnapshotRespectsControlAfterALastFrameTurnTowardTheBoss(bool delegated)
+    {
+        // MT, BRD and RPR have right monitors. The second holder must face west.
+        using var session = new Session(39, TopRun.BeetleHealth, TopControlDuty.Monitors, 975, countdown: true);
+        var player = session.Game.Player!;
+        var monitors = session.Run.Monitors!;
+        Assert.That(player.Role, Is.EqualTo(PartyRole.MeleeDpsB));
+        Assert.That(monitors.State.Loading.Keys, Is.EqualTo(new[] { PartyRole.MainTank, PartyRole.PhysRangedDps, player.Role }));
+        Assert.That(monitors.State.Loading.Values, Is.All.EqualTo(TopConstants.StatusId.PlayerMonitorRight));
+        session.Frames(195);
+        Assert.That(monitors.Elapsed, Is.InRange(9.7f, TopMonitors.FireAt - .05f));
+        Assert.That(player.Rotation, Is.EqualTo(-MathF.PI / 2).Within(.02f));
+        if (!delegated) session.Runtime.ConfigurePlayerAi(false);
+        var toBoss = session.Run.Boss!.Position - player.Position;
+        var facing = MathF.Atan2(toBoss.X, toBoss.Z);
+        for (var frame = 0; frame < 10 && monitors.Targets.Count == 0; ++frame)
+        {
+            session.Fake.BattleCharas.Player.Rotation = facing;
+            session.Frames(1);
+        }
+        Assert.That(monitors.Targets, Has.Count.EqualTo(8));
+        if (delegated)
+        {
+            Assert.That(monitors.Targets, Is.EquivalentTo(Enum.GetValues<PartyRole>()));
+            Assert.That(monitors.Targets.TakeLast(2), Is.EquivalentTo(new[] { PartyRole.MainTank, PartyRole.RegenHealer }));
+        }
+        else
+        {
+            Assert.That(player.Rotation, Is.EqualTo(facing).Within(.02f));
+            Assert.That(monitors.Targets.Distinct().Count(), Is.LessThan(8));
+        }
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OnlyADelegatedScholarPreparesTheFirstWaveCannonShieldDuringReboot(bool delegated)
+    {
+        using var session = new Session(28, TopRun.BeetleHealth, TopControlDuty.Monitors,
+            countdown: true, delegatePlayer: delegated);
+        var scholar = session.Game.Player!;
+        var party = session.Game.World.Party;
+        var effects = session.Fake.BattleCharas.ActionEffects;
+        var first = effects.Count;
+        session.Run.Boss!.ApplyDamage(uint.MaxValue, 75, source: party.Get(PartyRole.MainTank));
+        session.Frames(138);
+        Assert.That(session.Run.Phase, Is.SameAs(TopZone.P4));
+        Assert.That(session.Run.Boss.Targetable, Is.False);
+        Assert.That(effects.Skip(first).Count(e => e.Source == scholar.EntityId && e.Effect.ActionId == 186),
+            Is.EqualTo(delegated ? 1 : 0));
+        Assert.That(party.ActiveMembers().Count(m => m.FindStatus(297, scholar.GameObjectId) is { RemainingTime: > 16 }),
+            Is.EqualTo(delegated ? 8 : 0));
+    }
+
     [Test, Explicit("The isolated Program Loop exercise ends with the fourth round.")]
     public void DefaultPartyCanFinishLoopWithoutInjectedDamage()
     {

@@ -155,8 +155,18 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         _ => Ring(role, new Vector3(0, 0, 6), 2f),
     };
 
-    internal static Vector3 MortalVowSpreadSpot(PartyRole role, bool sourceMeleeUptime)
-        => DragonsongConstants.Bearing((int)role * 45f + (sourceMeleeUptime ? 22.5f : 0f), 8f);
+    internal static Vector3 MortalVowSpreadSpot(PartyRole role) => role switch
+    {
+        PartyRole.MainTank => new(-1.5f, 0, -1.5f),
+        PartyRole.OffTank => new(1.5f, 0, -1.5f),
+        PartyRole.RegenHealer => new(-1.5f, 0, 1.5f),
+        PartyRole.ShieldHealer => new(1.5f, 0, 1.5f),
+        PartyRole.MeleeDpsA => new(-8, 0, 9),
+        PartyRole.MeleeDpsB => new(10, 0, 16),
+        PartyRole.PhysRangedDps => new(-12, 0, 16),
+        PartyRole.CasterDps => new(0, 0, 9),
+        _ => throw new ArgumentOutOfRangeException(nameof(role)),
+    };
 
     internal static Vector3 AkhAfahSpot(PartyRole role, bool selected, PartyRole? jobSeat = null, bool second = false)
     {
@@ -173,7 +183,9 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
     private void PlanWyrmsbreath()
     {
         world.Teaching.Explain(Breaths1At + .3f - offset, VowApplyAt - Breaths1At - .3f,
-            "双龙 · 首毒", "随机点名一位 DPS。", _ => "八人分散，避开首毒目标 5 米范围。");
+            "双龙 · 首毒", "随机点名一位 DPS。", role => role.IsDps()
+                ? "去场地下半区分散，和所有队友保持 5 米以上距离。"
+                : "坦奶在场中附近分开站，给下半场 DPS 留出空间。", role => MortalVowSpreadSpot(role));
         world.Teaching.Explain(VowApplyAt - offset, 4f, $"首毒 · {SeatNames[(int)state.VowFirst]}",
             "首毒 DPS → MT → ST → 两名近战。", role => role == state.VowFirst ? "你带首毒，第一次远近死刑后到场中传给 MT。" : "留意持毒者，交接时避开传毒范围。");
         world.Teaching.Explain(Tethers1At - offset, Breaths1At - Tethers1At, "双龙 · 第一次冰火线",
@@ -185,7 +197,7 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
             arrivalTime: Breaths1At - 2f - offset, jitter: 0, precise: true,
             useArrivalTime: member => !(SourceMeleeUptime && member is SimPlayer));
         ai.Move(MathF.Max(0f, Breaths1At + 0.3f - offset),
-            () => ByRole(role => MortalVowSpreadSpot(role, SourceMeleeUptime)),
+            () => ByRole(role => MortalVowSpreadSpot(role)), jitter: 0, precise: true,
             arrivalTime: VowApplyAt - 0.8f - offset, useArrivalTime: _ => !SourceMeleeUptime);
         bool EarlyScholar(PartyRole role) => SourceMeleeUptime && role == PartyRole.ShieldHealer &&
             world.Party.Get(role) is SimPartyNpc { ClassJob: 28 } scholar && world.Party.IsBotDriven(scholar);
@@ -425,6 +437,26 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         return new(path, departures, FlamesSpots(state, local, emptySide), firstCross, approach);
     }
 
+    internal static void MarkFlames(SimWorld world, DragonsongP6State state, object owner)
+    {
+        var side = -Math.Sign(state.Orbs[1][0].Z);
+        var local = DragonsongFight.Of(world) is { SourceOwnsActions: true, SourceOwnsP6Healing: true }
+            ? world.Party.PlayerRole : (PartyRole?)null;
+        var spots = FlamesSpots(state, local, side);
+        void Mark(IEnumerable<PartyRole> roles, Sign first, int direction)
+        {
+            var index = 0;
+            foreach (var role in roles.OrderBy(r => direction * side * spots[r].X))
+            {
+                var sign = first + index++;
+                if (world.Party.Get(role) is { } member) world.Party.TryMarkUnassigned(sign, member, owner);
+            }
+        }
+        Mark(state.Spreading, Sign.Attack1, 1);
+        Mark(state.Entangled, Sign.Bind1, -1);
+        Mark(All.Where(state.Unmarked), Sign.Ignore1, -1);
+    }
+
     private static Dictionary<PartyRole, Vector3> FlamesSpots(DragonsongP6State state, PartyRole? local, int emptySide)
     {
         var spots = new Dictionary<PartyRole, Vector3>();
@@ -512,6 +544,10 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
             }, role => Wyrmsbreath2Spot(role));
         Move(Tethers2At + 0.2f, role => Wyrmsbreath2Spot(role), arrival: Breaths2At - 2f, sprint: true, jitter: 0, precise: true);
         float reveal = BothTakeOffAt + TakeOffShows;
+        world.Teaching.Explain(reveal - offset, CauterizeBothCastAt + CauterizeLands - reveal,
+            "双龙 · 俯冲分组", "按冰火分列，坦克在队首。", role => !role.IsTank() ? "跟随对应队列，避开队首。"
+                : P7DragonKing.DragonsongP7MoguAi.SaveDiveInvulnerability(world, role)
+                    ? "开减伤接俯冲，为龙王后塔保留无敌。" : "队首开无敌接俯冲。", role => LaneSpot(role));
         Move(Breaths2At + .3f, role => role is PartyRole.MainTank or PartyRole.OffTank
             ? LaneSpot(role) : LaneSpot(role) with { X = 0 }, arrival: reveal - .2f);
         Move(reveal + .1f, role => role is PartyRole.MainTank or PartyRole.OffTank ? null : LaneSpot(role),

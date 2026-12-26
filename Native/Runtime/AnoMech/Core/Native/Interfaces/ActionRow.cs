@@ -21,6 +21,7 @@ public sealed record ActionRow(
     byte ClassJobLevel = 0)
 {
     public uint Icon { get; init; }
+    internal (ushort Id, string Key)? ReleaseTimeline { get; init; }
     public bool IsPvP { get; init; }
     public bool CanTargetHostile { get; init; }
     public int Range { get; init; }

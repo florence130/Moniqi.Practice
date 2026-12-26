@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="Program.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs"/>
+    <Compile Include="../../Native/Shared/ControlProtocol/RoomLan.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeFault.cs"/>
     <Compile Include="../../Native/Shared/ControlProtocol/ControlClient.cs"/>

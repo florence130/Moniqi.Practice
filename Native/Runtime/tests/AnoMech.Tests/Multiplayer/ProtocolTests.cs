@@ -10,7 +10,7 @@ namespace AnoMech.Tests;
 public class ProtocolTests
 {
     // The peer types a relay passes from peers to the host; the rest are the host's alone.
-    private static readonly string[] PeerTypes = ["hello", "claim", "release", "pose", "pong", "startCheckResponse", "startAbort", "entered",
+    private static readonly string[] PeerTypes = ["hello", "claim", "release", "pose", "peerEmotes", "pong", "startCheckResponse", "startAbort", "entered",
         "sessionEnded", "resetRequest", "leaveRequest", "peerAppliedEnemyStatus", "peerAppliedRoleStatus", "streamGap", "streamLost",
         "acted", "peerCombatResult", "peerCombatOwnership", "peerStatusResult", "seatChoices", "signRequest", "waymarkRequest"];
 

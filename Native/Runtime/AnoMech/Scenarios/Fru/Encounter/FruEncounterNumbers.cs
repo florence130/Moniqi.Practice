@@ -61,20 +61,14 @@ internal sealed class FruEncounterNumbers(SimWorld? world = null) : IDutyNumbers
         var own = caster.ActiveStatusSnapshot.Select(s => s.StatusId);
         if (world != null && world.DamageContext == raidwideContext && ReferenceEquals(caster, raidwideHelper) &&
             raidwideOwner is { IsActive: true } owner && world.Children.Contains(owner))
-            return own.Concat(owner.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id is 1193 or 1195 or 1203)).Distinct();
+            return own.Concat(owner.ActiveStatusSnapshot.Select(s => s.StatusId).Where(IncomingDamage.IsOutgoingDebuff)).Distinct();
         if (world == null || world.DamageContext != openingContext || fatebreaker is not { IsCurrent: true } source ||
             caster is not SimEnemy { BNpcBaseId: FruConstants.BNpcBaseId.Helper or 17820 } helper || !world.Children.Contains(helper)) return own;
-        // Feint and Reprisal are applied to Fatebreaker. Both affect his helpers' Cyclonic hits.
-        return own.Concat(source.Actor.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id is 1193 or 1195)).Distinct();
+        // Preserve the Cyclonic hit's existing role-debuff selection.
+        return own.Concat(source.Actor.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id is 860 or 1193 or 1195)).Distinct();
     }
 
-    public float? PartyDamageReduction(ushort status) => world?.PrepareEnemyDamageAbsorption == null ? null : status switch
-    {
-        1826 or 1934 or 1951 => CombatPartyMitigationRules.Embedded.ByStatus(status)!.ReductionAt(100) / 100f,
-        1179 => CombatMnkEarthRules.Rule.ReductionPercent / 100f,
-        1176 => .15f, // Recipient of Passage of Arms.
-        _ => null
-    };
+    public float? PartyDamageReduction(ushort status) => ConfirmsIncomingDamage ? IncomingDamage.Level100PartyReduction(status) : null;
 
     public bool TracksLethalDamageForLimitBreak => ConfirmsIncomingDamage;
     public bool ConfirmsIncomingDamage => world?.PrepareEnemyDamageAbsorption != null;

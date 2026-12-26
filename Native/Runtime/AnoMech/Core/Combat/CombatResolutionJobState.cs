@@ -56,11 +56,11 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
 
     internal void SynchronizeVisibleJobState(CombatActorToken source, string job, JsonElement state, CombatJobNativeData data,
         IReadOnlyDictionary<int,CombatActorToken> enemies, IReadOnlyDictionary<string,IReadOnlyList<CombatActorToken>> friendlyEffects,
-        bool[]? hiddenResources, bool[]? hiddenDebuffs)
+        bool[]? hiddenResources, bool[]? hiddenDebuffs, Func<string?, CombatActorToken, bool>? currentLife = null)
     {
         if(!TryRead(source,out var owner,out _)||owner is not {Alive:true})return;
         var wanted=new HashSet<(CombatActorToken Source,CombatActorToken Target,string Key)>();
-        var now=world.Events.Elapsed;
+        var now=world.Events.CombatElapsed;
         void Keep(string key,CombatActorToken target,decimal value,double remaining,bool untimed=false,ushort? selectedStatus=null,string? grant=null,
             ushort? parameter=null)
         {
@@ -74,16 +74,23 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
                     r.Kind == "periodic" && r.Job == job && (r.Resource == key || r.PeriodicResource == key)) ||
                 CombatComboHealingRules.Embedded.Owns(job, key) || CombatConditionalHealingRules.Embedded.Owns(job, key) ||
                 CombatLayeredBarrierRules.Embedded.Owns(job, key) || CombatPercentBarrierRules.Embedded.OwnsResource(job, key) ||
-                !TryRead(target, out var actor, out _) || actor is not { Alive: true }) return;
+                !TryRead(target, out var actor, out _) || actor == null) return;
             var identity=(source,target,key);wanted.Add(identity);
+            // A dead recipient is still accounted for until this exact grant
+            // ends. Dropping the entry here would reapply it on resurrection.
+            if (!actor.Alive) return;
             // Fuka is present for forty seconds with a zero status parameter. Its resource value
             // is one while active, but that value is not a stack on the character.
             bool fuka = job == "SAM" && key == "FUKA" && status == 1299;
             ushort stacks = parameter ?? (fuka || untimed && status is 79 or 91 or 743 or 1833
                 ? (ushort)0 : (ushort)Math.Clamp(value, 1, ushort.MaxValue));
             var expires=untimed?double.MaxValue:now+remaining;
-            // A new application can replace a dispelled status even while its old source timer is running.
-            if (grant != null && modelStatuses.TryGetValue(identity, out var old) && old.Grant != grant && !old.Status.IsActive)
+            // A new application can replace a dispelled status. Only an active
+            // stance retained by the job model can survive its own death cleanup.
+            if (modelStatuses.TryGetValue(identity, out var old) && !old.Status.IsActive &&
+                (grant != null && old.Grant != grant ||
+                 untimed && target == source && status is 79 or 91 or 743 or 1833 &&
+                 old.Status.LastLossReason == Game.StatusLossReason.Died))
             {
                 modelStatuses.Remove(identity);
                 removedModelStatuses.Remove(identity);
@@ -125,9 +132,13 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
             var untimed = timer.ValueKind == JsonValueKind.Null && SupportsUntimed(job, resource, data);
             if (!untimed && timer.ValueKind != JsonValueKind.Number || !resource.GetProperty("enabled").GetBoolean()) continue;
             var key = resource.GetProperty("key").GetString()!;
+            var application = resource.TryGetProperty("grant", out var granted) && granted.ValueKind == JsonValueKind.Object &&
+                granted.TryGetProperty("sequence", out var sequence) && sequence.ValueKind == JsonValueKind.String
+                ? sequence.GetString() : null;
             var targets=friendlyEffects.TryGetValue(key,out var roster)?roster:new[]{source};
             foreach (var target in targets)
             {
+                if (!untimed && currentLife?.Invoke(application, target) == false) continue;
                 var value = resource.GetProperty("value").GetDecimal();
                 var remaining = untimed ? 0 : timer.GetDouble();
                 if (job == "NIN" && data.Status(job, "MUDRA") == 496 &&
@@ -145,22 +156,22 @@ public sealed partial class OwnedWorldCombatTransport : ICombatJobStateTransport
                         break;
                     }
                     if (signs.HasValue && (key == "TEN_CHI_JIN" || signs > 0))
-                        Keep(key, target, value, remaining, parameter: signs);
+                        Keep(key, target, value, remaining, grant: application, parameter: signs);
                 }
                 else if (key == "TINCTURE" && data.MedicineParameter is { } medicine)
-                    Keep(key, target, value, remaining, parameter: medicine);
+                    Keep(key, target, value, remaining, grant: application, parameter: medicine);
                 else if (job == "PLD" && key == "INTERVENTION" && target != source)
                 {
-                    Keep(key, target, value, remaining, selectedStatus: 1174);
-                    Keep("INTERVENTION_RESOLVE", target, value, remaining - 4, selectedStatus: 2675);
+                    Keep(key, target, value, remaining, selectedStatus: 1174, grant: application);
+                    Keep("INTERVENTION_RESOLVE", target, value, remaining - 4, selectedStatus: 2675, grant: application);
                 }
                 else if (job == "PCT" && key == "AETHERHUES" && data.Status(job,"AETHERHUES_II") != null)
                 {
-                    if (value is 1 or 2) Keep(value == 1 ? key : "AETHERHUES_II", target, 1, remaining);
+                    if (value is 1 or 2) Keep(value == 1 ? key : "AETHERHUES_II", target, 1, remaining, grant: application);
                 }
                 else if (job == "SAM" && key == "TSUBAME_GAESHI_READY" && resource.TryGetProperty("grant", out var grant))
-                    Keep(CombatJobNativeData.GrantedStatusKey(job, key, grant), target, value, remaining);
-                else Keep(key, target, value, remaining, untimed);
+                    Keep(CombatJobNativeData.GrantedStatusKey(job, key, grant), target, value, remaining, grant: application);
+                else Keep(key, target, value, remaining, untimed, grant: application);
             }
         }
         var debuffIndex = -1;

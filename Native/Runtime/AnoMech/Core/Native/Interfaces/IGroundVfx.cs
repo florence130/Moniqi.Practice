@@ -8,4 +8,10 @@ namespace AnoMech.Core.Native.Interfaces;
 public interface IGroundVfx
 {
     IDisposable? Place(uint vfxRow, Vector3 worldPosition);
+    ICircleOmen? PlaceCircleOmen(string name, Vector3 worldPosition, float radius);
+}
+
+public interface ICircleOmen : IDisposable
+{
+    void SetRadius(float radius);
 }

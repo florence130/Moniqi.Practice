@@ -16,7 +16,8 @@ public sealed partial class MultiplayerManager
 {
     private readonly List<RoomGroundView> localFields = [];
     private RoomSeatViews? publishedViews;
-    private double nextPetPose;
+    private double lastPetSample;
+    private bool publishedOpeningPet;
     private readonly Dictionary<PartyRole, SeatPresentation> seatViews = [];
 
     private void ReportPeerPetAction(CombatActorToken owner, Guid summon, ActionEffectData effect)
@@ -40,34 +41,82 @@ public sealed partial class MultiplayerManager
         ReportPeerViews(summon, effect.ActionId, replay.HostActorOfObject(target?.Id ?? 0), shadows);
     }
 
-    // Send a new view only on a lifetime change, a real helper release or
-    // visible pet movement. Nothing here can spend a resource or apply HP.
+    // Send changes and real helper releases. The LAN heartbeat below only
+    // repeats an idle pet's pose, never an action or ground effect.
     internal void ReportPeerViews(Guid emitter = default, uint action = 0, uint target = 0, RoomShadowTarget[]? shadows = null)
     {
-        if (!PeerOwnsLocalCombat || !peerRunStarted || Session.PullId == Guid.Empty ||
+        var opening = !peerRunStarted;
+        if (opening && (!CanReportPreparation || shadows != null)) return;
+        if (!PeerOwnsLocalCombat || Session.PullId == Guid.Empty ||
             peerNatives?.Combat is not { Ready: true } transport || Plugin.Game.Player is not { } player ||
             player.Role != MyClaimedRole) return;
         var model = Plugin.Game.PartyCombat?.ExistingPlayerModel(player) ?? PeerCombatRuntime?.RoomPlayerModel;
         if (model == null || model.SourceActor.EntityId != player.EntityId) return;
         localFields.Clear();
         model.CollectRoomFields(localFields);
+        if (opening && localFields.Count != 0 && player.Proxy is { } proxy && CombatJobCatalog.Find(proxy.ClassJob) is { } job)
+            localFields.RemoveAll(field => !OpeningField(job.Key, proxy.Level, field));
         var pet = transport.RoomSummon(model.SourceActor);
         if (action != 0 && shadows == null && (pet == null || pet.Value.Instance != emitter)) return;
-        var now = Plugin.Game.World.Events.Elapsed;
+        if (opening && (player.Proxy is not { Exists: true } caster ||
+            !OpeningCompanion(caster.ClassJob, caster.Level, pet, action, target))) return;
+        // The encounter clock stands still during preparation. Refresh a stable
+        // pet at checkpoint cadence so a late native owner can still acquire it.
+        var now = opening ? NowMs / 1000d : Plugin.Game.World.Events.Elapsed;
         var last = publishedViews;
         if (last == null && pet == null && localFields.Count == 0 && shadows == null) return;
-        if (action == 0 && last != null && last.Life == player.LifeRevision && last.Fields.SequenceEqual(localFields) &&
-            (last.Summon == pet || last.Summon?.Instance == pet?.Instance && now < nextPetPose)) return;
-        nextPetPose = now + .1;
+        var refreshPet = IsLan && pet != null && localFields.Count == 0 && now - lastPetSample >= 2;
+        if (action == 0 && last != null && publishedOpeningPet == opening && last.Life == player.LifeRevision &&
+            last.Fields.SequenceEqual(localFields) && last.Summon?.Instance == pet?.Instance &&
+            (now - lastPetSample < .1 || last.Summon == pet && !refreshPet)) return;
+        lastPetSample = now;
+        publishedOpeningPet = opening;
         publishedViews = new((last?.Revision ?? 0) + 1, player.LifeRevision, [.. localFields], pet, action, target)
             { ShadowTargets = shadows };
-        _ = Send(new PeerStatusResultMessage(MyPeerId, Session.PullId, []) { Views = publishedViews });
+        _ = Send(new PeerStatusResultMessage(MyPeerId, Session.PullId, [])
+            { Views = publishedViews, PreparationRevision = opening ? ++preparationRevision : 0 });
+    }
+
+    private static bool OpeningField(string job, byte level, RoomGroundView field)
+        => CombatJobModelBridge.RoomGroundRule(job, field.Action, level) is
+            { Kind: "bell" or "star" or "periodic" or "ley" or "landscape" or "return" };
+
+    private static bool OpeningCompanion(uint job, byte level, RoomSummonView? summon, uint action, uint target)
+    {
+        if (summon is not { } pet) return action == 0 && target == 0;
+        if (!(job == 28 && level >= 80 && pet.PetRow == 15) &&
+            !CombatPersistentPetRules.Embedded.Rules.Any(rule =>
+                rule.JobId == job && rule.PetRow == pet.PetRow && level >= rule.MinimumLevel)) return false;
+        if (action == 0) return target == 0;
+        if (job != 28 || pet.PetRow is not (6 or 15)) return false;
+        // Self-centred area helpers target the fairy itself, which has no host seat.
+        if (target == PacketActor.None)
+            return action is not (OwnedWorldCombatTransport.EmbraceActionId or OwnedWorldCombatTransport.SeraphicVeilActionId)
+                && Natives.Data.Action(action) is { CastType: CastType.Circle };
+        return PacketActor.IsSeat(target, out var role) && Plugin.Game.World.Party.Get(role)?.IsAlive() == true;
+    }
+
+    // ApplyPeerViews checks the helper against this exact pet. This envelope
+    // is presentation only. Healing and barriers have separate receipts.
+    private void ReceiveOpeningViews(PeerStatusResultMessage message)
+    {
+        if (Session.RoleOf(message.PeerId) is not { } role || !CurrentOpeningOwner(message.PeerId, role) ||
+            message is not { Changes.Count: 0, ShieldRevision: 0, ShieldChanges: null,
+                Views: { Fields.Length: <= 8, ShadowTargets: null } view } ||
+            Plugin.Game.World.Party.Get(role)?.Proxy is not { Exists: true } source ||
+            CombatJobCatalog.Find(source.ClassJob) is not { } job ||
+            !CurrentLanReporter(role, message.Pull, view.Life) ||
+            view.Fields.Any(field => !OpeningField(job.Key, source.Level, field)) ||
+            !OpeningCompanion(source.ClassJob, source.Level, view.Summon, view.PetAction, view.Target)) return;
+        // Older clients publish the companion alone with its own view revision.
+        if (message.PreparationRevision != 0 && !AdmitPreparation(message.PeerId, message.PreparationRevision)) return;
+        ApplyPeerViews(role, view);
     }
 
     private void ApplyPeerViews(PartyRole role, RoomSeatViews packet)
     {
         if (recorder == null || packet.Revision <= 0 || packet.Fields is not { Length: <= 8 } ||
-            Plugin.Game.World.Party.Get(role) is not { Proxy: { Exists: true, Level: 90 or 100 } proxy } source ||
+            Plugin.Game.World.Party.Get(role) is not { Proxy: { Exists: true, Level: 80 or 90 or 100 } proxy } source ||
             !source.IsAlive() || !RemoteCombatSeat(source) || source.LifeRevision != packet.Life ||
             CombatJobCatalog.Find(proxy.ClassJob) is not { } job) return;
         var fields = new Dictionary<Guid, (CombatGroundEffectRule Rule, Vector3 Point, ushort Detonation)>();
@@ -139,7 +188,8 @@ public sealed partial class MultiplayerManager
         seatViews.Clear();
         publishedViews = null;
         localFields.Clear();
-        nextPetPose = 0;
+        lastPetSample = 0;
+        publishedOpeningPet = false;
     }
 
     // These actors are presentation only. The owning client already has its
@@ -150,6 +200,7 @@ public sealed partial class MultiplayerManager
         private readonly Dictionary<Guid, GroundPresentation> fields = [];
         private readonly Queue<(uint Action, SimCharacter? Target, long Life)> pending = [];
         private long revision;
+        private long pawnGeneration;
         private RoomSummonView? lastPet;
         private SimEnemy? pawn;
 
@@ -177,7 +228,7 @@ public sealed partial class MultiplayerManager
                     if (entry.Detonation != 0)
                         view.Detonate(entry.Detonation == GroundPresentation.StellarExplosionActionId);
                 }
-                if (lastPet?.Instance != packet.Summon?.Instance) RetirePet();
+                if (lastPet?.Instance != packet.Summon?.Instance || LostPet()) RetirePet();
                 if (shadowHits != null)
                 {
                     // One native cue per owner emission. Damage arrives in the existing result receipts.
@@ -188,12 +239,14 @@ public sealed partial class MultiplayerManager
                 }
                 if (packet.Summon is not { } pet || summon == null) return;
                 var placement = world.Coordinates.ToLocal(new Placement(new(pet.X, pet.Y, pet.Z), pet.Rotation));
-                if (lastPet == null)
+                if (lastPet == null || pawn is not { IsActive: true, PacketSpawnFailed: false })
                 {
                     pawn = world.SpawnEnemy(new(summon.BNpcBaseId, NameId: summon.NameId, Level: level, Targetable: false,
                         EnemyList: EnemyListMode.Never, Placement: placement, ModelCharaId: summon.ModelCharaId, IsHostile: false,
                         MaxHealth: owner.MaxHealth, InitialHealth: owner.MaxHealth, PetOwnership: new(owner.EntityId, summon.PetRow)));
                     pawn?.AllowReplaySpawnFrames(300);
+                    if (pawn == null) return;
+                    pawnGeneration = recording.EnemyGeneration(pawn.ExpectedPacketEntityId);
                 }
                 else if (lastPet.Value.PetRow != pet.PetRow) return;
                 else if (lastPet != pet && pawn is { IsActive: true }) pawn.SetPosition(placement);
@@ -207,6 +260,7 @@ public sealed partial class MultiplayerManager
 
         internal void Tick()
         {
+            if (LostPet()) recording.ShownBy(role, RetirePet);
             if (fields.Count != 0)
                 recording.ShownBy(role, () =>
                 {
@@ -226,17 +280,24 @@ public sealed partial class MultiplayerManager
             });
         }
 
+        private bool LostPet() => pawn is { PacketSpawnPending: false } actor &&
+            (!actor.IsActive || actor.PacketSpawnFailed || actor.EntityId != actor.ExpectedPacketEntityId ||
+                actor.SpawnConfig.PetOwnership?.OwnerEntityId != owner.EntityId ||
+                actor.Proxy is { IsModelReady: true } && !PacketActor.OwnsPet(actor));
+
         private void RetirePet()
         {
             pending.Clear();
             lastPet = null;
-            if (pawn is not { IsActive: true } actor) return;
+            if (pawn is not { } actor) return;
             pawn = null;
-            if (actor.PacketSpawnPending || actor.Proxy is ICombatPetReadback read &&
-                read.ReadPetIdentity() is { SubKind: 2 } identity && identity.OwnerEntityId == owner.EntityId &&
-                identity.EntityId == actor.ExpectedPacketEntityId && identity.ModelCharaId == actor.SpawnConfig.ModelCharaId)
-                actor.RetirePacketSafely();
-            else actor.AbandonNativeOwnership(false);
+            if (actor.PacketSpawnPending || PacketActor.OwnsPet(actor)) actor.RetirePacketSafely();
+            else
+            {
+                recording.ForgetMissingPet(role, actor.ExpectedPacketEntityId, pawnGeneration);
+                actor.AbandonNativeOwnership(false);
+            }
+            pawnGeneration = 0;
         }
 
         public void Dispose() => recording.ShownBy(role, () =>

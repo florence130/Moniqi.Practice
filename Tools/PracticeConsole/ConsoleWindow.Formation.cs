@@ -137,74 +137,118 @@ namespace Moniqi.Desktop
                 formationKey = null;
             }
 
-            RenderAiBonuses(view, edenCombat);
+            RenderAiBonuses(view);
             RenderLiveParty(view);
         }
 
-        private void RenderAiBonuses(ControlClientView view, bool edenCombat)
+        private void RenderAiBonuses(ControlClientView view)
         {
             var saved = current?.aiBonuses;
             bool room = RoomDisplay.InRoom(current);
-            bool visible = saved?.IsValid() == true && (room || current.dutyId == Id(Duty) &&
-                (edenCombat || current.dutyId == "dragonsong" || current.dutyId == "top" || current.dutyId == "tea"));
+            bool visible = saved?.IsValid() == true;
             AiBonusCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             if (!visible)
             {
                 savedBonuses = null;
                 return;
             }
-            var slot = room ? RoomAiBonusSlot : LocalAiBonusSlot;
+            var onRoomPage = RoomsPage.Visibility == Visibility.Visible;
+            var slot = onRoomPage ? RoomAiBonusSlot : LocalAiBonusSlot;
             if (slot.Child != AiBonusCard)
             {
-                (room ? LocalAiBonusSlot : RoomAiBonusSlot).Child = null;
+                (onRoomPage ? LocalAiBonusSlot : RoomAiBonusSlot).Child = null;
                 slot.Child = AiBonusCard;
             }
             bool guest = room && !current.room.host;
+            bool advanced = current.capabilities.Contains(ControlContract.AiSettingsFeature);
+            AiAdvanced.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
             var scope = current.runtimeId + (guest ? "/guest" : room ? "/host" : "/local");
-            // Polling keeps a pending draft, but changing ownership must discard it.
-            if (bonusRuntime != scope || savedBonuses?.damagePercent != saved.damagePercent ||
-                savedBonuses.healingPercent != saved.healingPercent)
+            // Keep an unsaved local outfit or voice choice when the host edits combat settings.
+            bool changedScope = bonusRuntime != scope || savedBonuses == null;
+            bool combatChanged = changedScope || savedBonuses.damagePercent != saved.damagePercent ||
+                savedBonuses.healingPercent != saved.healingPercent || savedBonuses.healingPriority != saved.healingPriority ||
+                savedBonuses.autoStop != saved.autoStop;
+            bool appearanceChanged = changedScope || savedBonuses.muteVoices != saved.muteVoices || savedBonuses.model != saved.model;
+            if (combatChanged || appearanceChanged)
             {
                 bonusRuntime = scope;
                 savedBonuses = saved.Copy();
+            }
+            if (combatChanged)
+            {
                 AiDamageBonus.Value = saved.damagePercent;
                 AiHealingBonus.Value = saved.healingPercent;
+                AiHealingPriority.Value = saved.healingPriority;
+                AiAutoStop.IsChecked = saved.autoStop;
             }
-            AiBonusHint.Text = guest ? "由房主统一设置，对 AI 队友和托管中的玩家生效。离开房间后恢复个人设置。"
-                : room ? "保存后全队同步，对 AI 队友和托管中的玩家生效。此设置也会保存到本地。"
-                : "本地副本共用，适用于 AI 队友和托管中的主控。设为 0% 可关闭对应增益。";
-            SaveAiBonusButton.Visibility = ResetAiBonusButton.Visibility = guest ? Visibility.Collapsed : Visibility.Visible;
-            AiDamageBonus.IsEnabled = AiHealingBonus.IsEnabled = !guest && view.Can("setAiBonuses");
+            if (appearanceChanged)
+            {
+                AiMuteVoices.IsChecked = saved.muteVoices;
+                AiModel.SelectedIndex = AiBonusSettings.IsNpc(saved.model) ? AiBonusSettings.NpcLookup : saved.model;
+                AiNpcQuery.Text = AiBonusSettings.IsNpc(saved.model) ? saved.model.ToString() : "";
+            }
+            AiBonusHint.Text = !advanced ? (guest ? "伤害和治疗提升跟随房主。" : "当前插件支持调整伤害和治疗提升。")
+                : guest ? "战斗设置跟随房主。语音和模型可单独调整，仅对本机生效。"
+                : room ? "战斗设置同步全队。语音和模型仅对本机生效。"
+                : "进本前可保存。0 档沿用原治疗策略，档位越高越早治疗。";
+            SaveAiBonusButton.Visibility = ResetAiBonusButton.Visibility = guest && !advanced ? Visibility.Collapsed : Visibility.Visible;
+            AiDamageBonus.IsEnabled = AiHealingBonus.IsEnabled = AiHealingPriority.IsEnabled = AiAutoStop.IsEnabled =
+                !guest && view.Can("setAiBonuses");
+            AiNpcQuery.IsEnabled = AiModel.IsEnabled = AiMuteVoices.IsEnabled = advanced && (guest ? view.Can("setAiPresentation") : AiDamageBonus.IsEnabled);
             UpdateAiBonusButtons();
         }
 
         private void AiBonusChanged(object sender, RoutedPropertyChangedEventArgs<double> args) => UpdateAiBonusButtons();
+        private void AiOptionChanged(object sender, RoutedEventArgs args) => UpdateAiBonusButtons();
+        private void AiModelChanged(object sender, SelectionChangedEventArgs args) => UpdateAiBonusButtons();
+        private void AiNpcChanged(object sender, TextChangedEventArgs args) => UpdateAiBonusButtons();
 
         private void UpdateAiBonusButtons()
         {
             if (savedBonuses == null) return;
+            var npc = AiModel.SelectedIndex == AiBonusSettings.NpcLookup;
+            AiNpcFields.Visibility = npc ? Visibility.Visible : Visibility.Collapsed;
+            var modelChanged = npc ? AiNpcQuery.Text.Trim() != savedBonuses.model.ToString() : AiModel.SelectedIndex != savedBonuses.model;
             SaveAiBonusButton.IsEnabled = AiDamageBonus.IsEnabled && (AiDamageBonus.Value != savedBonuses.damagePercent ||
-                AiHealingBonus.Value != savedBonuses.healingPercent);
+                AiHealingBonus.Value != savedBonuses.healingPercent || AiHealingPriority.Value != savedBonuses.healingPriority ||
+                AiAutoStop.IsChecked != savedBonuses.autoStop) || AiModel.IsEnabled &&
+                (modelChanged || AiMuteVoices.IsChecked != savedBonuses.muteVoices);
+            if (npc && string.IsNullOrWhiteSpace(AiNpcQuery.Text)) SaveAiBonusButton.IsEnabled = false;
             ResetAiBonusButton.IsEnabled = AiDamageBonus.IsEnabled && (AiDamageBonus.Value != AiBonusSettings.DefaultDamage ||
-                AiHealingBonus.Value != AiBonusSettings.DefaultHealing);
+                AiHealingBonus.Value != AiBonusSettings.DefaultHealing || AiHealingPriority.Value != 0 || AiAutoStop.IsChecked == true) ||
+                AiModel.IsEnabled && (AiModel.SelectedIndex != 0 || AiMuteVoices.IsChecked == true);
         }
 
         private void ResetAiBonuses(object sender, RoutedEventArgs e)
         {
-            AiDamageBonus.Value = AiBonusSettings.DefaultDamage;
-            AiHealingBonus.Value = AiBonusSettings.DefaultHealing;
+            if (AiDamageBonus.IsEnabled)
+            {
+                AiDamageBonus.Value = AiBonusSettings.DefaultDamage;
+                AiHealingBonus.Value = AiBonusSettings.DefaultHealing;
+                AiHealingPriority.Value = 0;
+                AiAutoStop.IsChecked = false;
+            }
+            AiMuteVoices.IsChecked = false;
+            AiModel.SelectedIndex = 0;
+            UpdateAiBonusButtons();
         }
 
         private void SaveAiBonuses(object sender, RoutedEventArgs e)
         {
-            if (savedBonuses == null || !AiDamageBonus.IsEnabled || !client.View.Can("setAiBonuses")) return;
+            var action = AiDamageBonus.IsEnabled ? "setAiBonuses" : "setAiPresentation";
+            if (savedBonuses == null || !client.View.Can(action) || current.runtimeId != client.View.Snapshot.runtimeId) return;
             var settings = new AiBonusSettings
             {
                 damagePercent = (int)Math.Round(AiDamageBonus.Value),
-                healingPercent = (int)Math.Round(AiHealingBonus.Value)
+                healingPercent = (int)Math.Round(AiHealingBonus.Value),
+                healingPriority = (int)Math.Round(AiHealingPriority.Value),
+                autoStop = AiAutoStop.IsChecked == true,
+                muteVoices = AiMuteVoices.IsChecked == true,
+                model = AiModel.SelectedIndex,
+                npc = AiModel.SelectedIndex == AiBonusSettings.NpcLookup ? AiNpcQuery.Text.Trim() : null
             };
-            if (client.Submit(new ControlCommand { action = "setAiBonuses", dutyId = current.dutyId, aiBonuses = settings }) == null)
-                Notice.Text = "小队状态已变化，请重新保存增益。";
+            if (!settings.IsValid() || client.Submit(new ControlCommand { action = action, dutyId = current.dutyId, aiBonuses = settings }) == null)
+                Notice.Text = "小队状态已变化，请重新保存 AI 设置。";
             Refresh();
         }
 

@@ -10,6 +10,7 @@ internal sealed partial class FruPartyCombat
     private readonly CombatInputDecisionClock raiseClock = new();
     private (string Key, PartyHealerRaise Spell)? playerRaise;
     private PartyHealerRaise.SwiftWindow? swiftRaise;
+    private readonly PartyHealerRaise.PlayerRescue delegatedRescue = new();
 
     private void RefreshSwiftRaise()
     {
@@ -32,11 +33,26 @@ internal sealed partial class FruPartyCombat
             TryHealer(held.Caster.Role, held.Target, false);
             return;
         }
+        if (world.Party.Player is { } local && AutomaticPartyInput(local) && !usedSeats.Contains(local.Role) &&
+            !HasQueuedPlayerInput && PartyHealerRaise.RaiseId(local.Proxy?.ClassJob ?? 0) != 0 &&
+            world.Party.AllMembers().Any(m => m.Dead) && Model(local) is { Faulted: false } owned)
+        {
+            AdvanceModel(local, owned, now);
+            if (delegatedRescue.Select(world, local, owned, id => Metadata(local, id)) is { } choice &&
+                RequestPlayerInput?.Invoke(choice.Action.ActionId, local, choice.Target, choice.Action.CastSeconds) == true)
+            {
+                delegatedRescue.Submitted(world, local, choice.Action, choice.Target);
+                AcceptedPlayerRequests++;
+                usedSeats.Add(local.Role);
+                return;
+            }
+        }
         foreach (var target in PartyHealerRaise.Candidates(world))
         {
+            if (Plugin.Multiplayer?.ReservedForDelegatedRaise(target) == true) continue;
             var rescuers = world.Party.ActiveMembers().OfType<SimPartyNpc>()
                 .Where(caster => PartyHealerRaise.RaiseId(caster) != 0)
-                .OrderBy(caster => caster.ClassJob is 24 or 28 ? 0 : 1).ToArray();
+                .OrderBy(caster => CombatHealerJobs.Find(caster.ClassJob) != null ? 0 : 1).ToArray();
             foreach (var hardcast in new[] { false, true })
                 foreach (var caster in rescuers)
                     if (TryHealer(caster.Role, target, hardcast)) return;

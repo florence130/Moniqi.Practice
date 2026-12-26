@@ -192,8 +192,11 @@ public sealed partial class ClientCombatRuntime
         if (actionId == 185 && model.Resource("RECITATION") <= 0 || actionId == 3585 &&
             (transport == null || !transport.HasConfirmedShield(model.SourceActor, model.SourceActor, 1918, 0) ||
              !transport.HasConfirmedShield(model.SourceActor, model.SourceActor, 297, 0))) return null;
-        if (attempts?.Any(attempt => attempt.Action == actionId) == true ||
-            !petReady && (model.Summons.Count != 0 || model.Resource(pet.Resource) > 0) ||
+        // MissingPersistentPetSpell owns the single retry after a confirmed
+        // cast failed to register. Other opening actions remain one-shot.
+        if (attempts?.Any(attempt => attempt.Action == actionId) == true &&
+                (petReady || model.Summons is not [{ State: "unsupported" }]) ||
+            !petReady && model.MissingPersistentPetSpell()?.ActionId != actionId ||
             metadata(actionId) is not { } row || !P1PreparationPartyCurrent(source, row)) return null;
         return model.Actions(actionId).FirstOrDefault(action => OriginalP1PreparationSpell(action) &&
             model.Resource("MANA") >= action.ManaCost);

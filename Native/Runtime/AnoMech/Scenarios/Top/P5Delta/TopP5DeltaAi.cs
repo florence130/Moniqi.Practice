@@ -79,13 +79,14 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
 
     private bool continuous;
     internal AiManager Schedule(TopP5DeltaState s, SimWorld world, bool continuous,
-        TopP5Strategy strategy = TopP5Strategy.Standard)
+        TopP5Strategy strategy = TopP5Strategy.Standard, bool moveParty = true)
     {
         this.continuous = continuous;
         mlm = continuous && strategy == TopP5Strategy.Mlm;
         state = s;
         var ai = new AiManager(world);
         if (continuous) MarkWorlds(world);
+        if (!moveParty) return ai;
         ai.Move(0.5f, InitialPositions);
         ai.Move(continuous ? 10.55f : 13f, TetherPrePosition);
         ai.Move(continuous ? 19.35f : 21f, FistResolveSlots, precise: true);

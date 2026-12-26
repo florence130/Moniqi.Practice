@@ -17,6 +17,7 @@ public sealed partial class OwnedWorldCombatTransport
     private bool PartyMitigationRecipientAvailable(CombatActorToken source,CombatActorToken target,uint status)
     {
         if(CombatPartyMitigationRules.Embedded.ByStatus((ushort)status) is not{} rule)return true;
+        if (JobSync.IsSynchronized()) Get(target).Actor.FlushPendingStatuses();
         if(Get(target).Proxy is not ICombatStatusReadback reader||reader.ReadCombatStatuses() is not{} native)
         {PartyEffectReason="Party mitigation recipient native status readback is unavailable: "+target.EntityId;return false;}
         var logicalConflict=Get(target).Actor.ActiveStatuses.Any(s=>s.IsActive&&CombatPartyMitigationRules.Embedded.ByStatus(s.StatusId) is{} existing&&

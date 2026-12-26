@@ -21,13 +21,14 @@ public sealed partial class OwnedWorldCombatTransport:ICombatDispelTransport
         reason="Dispel native status readback or owned recipient is unavailable.";
         if(!rules.Rules.Any(r=>r.ActionId==actionId)||!IsFrameworkThread||!Ready||!TryRead(source,out var caster,out _)||caster is not{Alive:true}||!TryRead(target,out var actor,out _)||actor is not{Alive:true}||caster.Hostile!=actor.Hostile)return null;
         var binding=Get(target);if(binding.Proxy is not ICombatStatusReadback read||read.ReadCombatStatuses() is not{} rows)return null;
-        if(rows.Any(s=>!rules.Known(s.StatusId))){reason="Unknown native status eligibility is preserved.";return null;}
         var native=rows.Where(s=>rules.Eligible(s.StatusId)).ToArray();var logical=binding.Actor.ActiveStatuses.Where(s=>!s.Hidden&&rules.Eligible(s.StatusId)).ToArray();
         if(native.Length==0&&logical.Length==0){reason="No reviewed removable detrimental effect is present.";return null;}
-        if(native.Length>1||logical.Length>1){reason="Multiple removable effects are preserved: native selection priority is unreviewed.";return null;}
-        if(native.Length!=1||logical.Length!=1){reason="Logical/native removable status identity is not confirmed.";return null;}
-        var selected=logical[0];var provider=(selected.ShownSource??selected.SourceObject).ObjectId;
-        if(native[0].StatusId!=selected.StatusId||native[0].SourceEntityId!=provider||native[0].Param!=selected.Stacks||!float.IsFinite(native[0].RemainingTime)||!float.IsFinite(selected.RemainingTime))
+        // Select one exact native slot. An unrelated unknown row is never a candidate.
+        var selected=CombatReleasedUtility.FirstRemovable(binding.Actor);
+        if(selected==null){reason="No matching owned removable status.";return null;}
+        var provider=(selected.ShownSource??selected.SourceObject).ObjectId;
+        var matches=native.Where(s=>s.StatusId==selected.StatusId&&s.SourceEntityId==provider).ToArray();
+        if(matches.Length!=1||matches[0].Param!=selected.Stacks||!float.IsFinite(matches[0].RemainingTime)||!float.IsFinite(selected.RemainingTime))
         {reason="Removable status provider, parameter or timer observation differs between logical and native state.";return null;}
         var plan=new CombatDispelPlan(Guid.NewGuid(),source,target,actionId,selected.StatusId,selected.SourceObject.Id,selected.Revision);
         pendingDispels.Add(plan.ExecutionId,new(plan,selected,rows.ToArray(),binding.Proxy.Health,binding.Proxy.Mana,(binding.Proxy as ICombatShieldReadback)?.ReadCombatShieldPercent()));

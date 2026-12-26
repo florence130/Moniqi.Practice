@@ -29,22 +29,12 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
     public IReadOnlyList<IScenarioAi> AiStrats => [new DragonsongP2SanctityMeteorsMoguAi()];
 
     private const float VoidzoneRadius = 7f;
-    private const float TowerSize = 3f;
     private const float CometLink = 5f;
 
-    // Standing in a lingering fire or ice zone.
-    private static readonly EnemyAction FireZone = new(ActionId.HeavensStakeAoe)
-    {
-        Area = new() { CastTypeOverride = CastType.SingleTarget },
-        Effects = [Damage(Lethal)],
-        DeathExplanation = "stood in a Heavens' Stake fire zone",
-    };
-    private static readonly EnemyAction IceZone = new(ActionId.HiemalStormAoe)
-    {
-        Area = new() { CastTypeOverride = CastType.SingleTarget },
-        Effects = [Damage(Lethal)],
-        DeathExplanation = "stood in a Hiemal Storm ice zone",
-    };
+    // In the public clears a player was still within 7y of a storm origin at +2.136s.
+    // The video shows both fields earlier. Fire uses the same estimated contact delay.
+    private const float ZoneVisualDelay = .7f;
+    private const float ZoneContactDelay = 2.25f;
     private static readonly EnemyAction EmptyTower = new(ActionId.EternalConviction)
     {
         Effects = [Damage(Lethal)],
@@ -55,14 +45,11 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
     private DragonsongP2SanctityMeteorsState state = null!;
     private readonly DragonsongHelpers helpers = new();
     private readonly DragonsongChoreography.Stage stage = new();
-    private readonly DragonsongGroundEffects zoneEffects = new();
-    private readonly List<Vector3> fire = [];
-    private readonly List<Vector3> ice = [];
+    private readonly DragonsongGroundHazards zones = new();
     private readonly List<CircleObstacle> obstacles = [];
     private readonly List<Vector3> comets = [];
     private readonly Dictionary<(int Drop, PartyRole Role), SimEnemy> cometActors = [];
-    private readonly HashSet<SimCharacter> burnt = [];
-    private bool zonesUp;
+    private readonly HashSet<(uint Action, SimCharacter Caster)> soakedTowers = [];
     private DragonsongP2SanctityMeteorsMoguAi? selectedStrategy;
 
     public static IEnumerable<Vector3> FirstTowerSpots(DragonsongP2SanctityMeteorsState s)
@@ -73,9 +60,11 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
     {
         world = worldParam;
         state = new DragonsongP2SanctityMeteorsState(world.Rng, DragonsongTargets.For(world));
-        fire.Clear(); ice.Clear(); comets.Clear(); burnt.Clear(); zonesUp = false;
+        comets.Clear();
+        soakedTowers.Clear();
+        ClearObstacles();
         ClearComets();
-        zoneEffects.Clear();
+        zones.Reset();
         selectedStrategy?.End();
         selectedStrategy = selectedAi is 0 ? new DragonsongP2SanctityMeteorsMoguAi() : null;
         selectedStrategy?.Run(state, world);
@@ -92,25 +81,18 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
             .Play(world, DragonsongChoreography.P2, offset: 120.03f, from: 121f, to: 150f, layouts: DragonsongChoreography.P2Layouts);
         DragonsongFight.Clock(world, 120.03f);
         world.Events.Add(PreyAt, MarkPrey);
-        world.Events.Add(FirstTowersAt - 12f, () => { foreach (var at in FirstTowerSpots(state)) helpers.At(at)?.Cast(Actions.ConvictionMeteorAoe); });
+        ScheduleTowers(FirstTowersAt, 12f, FirstTowerSpots(state), Actions.ConvictionMeteorAoe);
         world.Events.Add(StakeAt - 7.5f, Stake);
         world.Events.Add(StormAt, Storms);
         world.Events.Add(FirstTowersAt, () => ReserveUltimateEndSoil(world));
-        world.Events.Add(FirstTowersAt + 0.05f, () => SoakCheck(FirstTowerSpots(state)));
         for (var drop = 0; drop < CometDrops; drop++)
         {
             var d = drop;
             world.Events.Add(CometAt(d) - CometPlaceLead, () => Comets(d));
         }
-        world.Events.Add(LastTowersAt - 11f, () => { foreach (var at in LastTowerSpots()) helpers.At(at)?.Cast(Actions.ConvictionFinalAoe); });
+        ScheduleTowers(LastTowersAt, 11f, LastTowerSpots(), Actions.ConvictionFinalAoe);
         world.Events.Add(KnockbackAt - 4f, () => stage.Actor(BNpcBaseId.SerGrinnaux)?.Cast(Actions.FaithUnmoving));
-        world.Events.Add(VoidzonesEndAt, () => { zonesUp = false; ClearObstacles(); zoneEffects.Clear(); });
-        world.Events.Add(LastTowersAt + 0.05f, () =>
-        {
-            if (SoakCheck(LastTowerSpots()) && !zonesUp && DragonsongFight.Of(world) is
-                { SourceOwnsActions: true, SourceOwnsP1Support: true, Progression.IsCurrent: true })
-                selectedStrategy?.FinishFinalTowers();
-        });
+        world.Events.Add(VoidzonesEndAt, () => { ClearObstacles(); zones.ClearPools(); });
     }
 
     internal static void ReserveUltimateEndSoil(SimWorld world)
@@ -136,7 +118,6 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         for (var i = 0; i < 4; i++)
         {
             var at = Bearing(45f + i * 90f, StakeRadius);
-            fire.Add(at);
             helpers.At(at)?.Cast(Actions.HeavensStakeAoe);
         }
         helpers.At(Vector3.Zero)?.Cast(Actions.HeavensStakeDonut);
@@ -147,23 +128,27 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
         foreach (var member in world.Party.ActiveMembers().Where(m => m.IsAlive() && m is ISimPartyMember p && state.StormTarget(p.Role)))
         {
             var at = DragonsongHelpers.Flat(member.Position);
-            ice.Add(at);
             helpers.At(at)?.Cast(Actions.HiemalStormAoe, member);
         }
-        // UNVERIFIED delay: the logs show every pair walking off its storm spot, so the zones form after.
-        foreach (var at in fire) zoneEffects.Add(world, DragonsongConstants.EObjId.Fire, at, 1.6f);
-        foreach (var at in ice) zoneEffects.Add(world, DragonsongConstants.EObjId.Ice, at, 1.6f);
-        foreach (var at in fire.Concat(ice))
-            obstacles.Add(world.Obstacles.Add(new CircleObstacle(new Vector2(at.X, at.Z), VoidzoneRadius + .15f)));
-        world.Events.Add(1.6f, () => zonesUp = true);
     }
 
-    private bool SoakCheck(IEnumerable<Vector3> towers)
+    private void ScheduleTowers(float at, float duration, IEnumerable<Vector3> towers, EnemyAction action)
     {
-        var alive = world.Party.ActiveMembers().Where(m => m.IsAlive()).ToList();
-        if (towers.All(t => alive.Any(m => Vector3.Distance(DragonsongHelpers.Flat(m.Position), t) <= TowerSize))) return true;
-        helpers.At(Vector3.Zero)?.Cast(EmptyTower);
-        return false;
+        world.Events.Add(at - duration, () =>
+        {
+            foreach (var tower in towers) helpers.At(tower)?.Cast(action);
+            world.Events.Add(duration + .05f, () =>
+            {
+                if (soakedTowers.Count(t => t.Action == action.ActionId) != 8)
+                {
+                    helpers.At(Vector3.Zero)?.Cast(EmptyTower);
+                    return;
+                }
+                if (action == Actions.ConvictionFinalAoe && obstacles.Count == 0 && DragonsongFight.Of(world) is
+                    { SourceOwnsActions: true, SourceOwnsP1Support: true, Progression.IsCurrent: true })
+                    selectedStrategy?.FinishFinalTowers();
+            });
+        });
     }
 
     private void PrepareComets()
@@ -221,27 +206,37 @@ public sealed class DragonsongP2SanctityMeteorsScenario : IScenario
     public void Tick(float delta, float elapsed)
     {
         selectedStrategy?.Tick(state, world, delta);
-        if (!zonesUp) return;
-        foreach (var member in world.Party.ActiveMembers())
-        {
-            if (!member.IsAlive() || burnt.Contains(member)) continue;
-            var p = DragonsongHelpers.Flat(member.Position);
-            var zone = fire.Any(f => Vector3.Distance(p, f) < VoidzoneRadius) ? FireZone
-                : ice.Any(i => Vector3.Distance(p, i) < VoidzoneRadius) ? IceZone : null;
-            if (zone is null) continue;
-            burnt.Add(member);
-            helpers.At(p)?.Cast(zone, member);
-        }
+        zones.Tick(world);
     }
 
-    public void OnActionResolved(ActionResolved resolved) => selectedStrategy?.Observe(resolved);
-    public void OnActionReleased(ActionReleased released) => selectedStrategy?.Observe(released);
+    public void OnActionResolved(ActionResolved resolved)
+    {
+        // The cast snapshot precedes the visible effect. A later entry or departure cannot change the soak.
+        if (resolved.Action.ActionId is ActionId.ConvictionMeteorAoe or ActionId.ConvictionFinalAoe &&
+            resolved.Caster is SimEnemy { BNpcBaseId: BNpcBaseId.Helper } && resolved.Hits.Count > 0)
+            soakedTowers.Add((resolved.Action.ActionId, resolved.Caster));
+        selectedStrategy?.Observe(resolved);
+        if (resolved.Action == Actions.HeavensStakeAoe || resolved.Action == Actions.HiemalStormAoe)
+            zones.Snapshot(resolved);
+    }
+
+    public void OnActionReleased(ActionReleased released)
+    {
+        selectedStrategy?.Observe(released);
+        var fire = released.Action == Actions.HeavensStakeAoe;
+        if (!fire && released.Action != Actions.HiemalStormAoe) return;
+        if (zones.Release(world, released, fire ? EObjId.Fire : EObjId.Ice, VoidzoneRadius,
+            ZoneVisualDelay, ZoneContactDelay, fire ? StatusId.Burns : StatusId.Frostbite,
+            fire ? "踩到圣杖留下的火圈" : "踩到冰风留下的冰圈") is { } at)
+            obstacles.Add(world.Obstacles.Add(new CircleObstacle(new Vector2(at.X, at.Z), VoidzoneRadius + .15f)));
+    }
 
     public void OnRunEnd(SimWorld world)
     {
         selectedStrategy?.End();
         selectedStrategy = null;
-        zoneEffects.Clear();
+        soakedTowers.Clear();
+        zones.Reset();
         ClearObstacles();
         ClearComets();
         helpers.Clear();

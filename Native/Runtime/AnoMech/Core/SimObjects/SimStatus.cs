@@ -59,6 +59,11 @@ public sealed class SimStatus : ISimObject
     internal void Reveal()
     {
         if (!Hidden) return;
+        if (IsActive && target is ISimPartyMember && Combat.CombatReleasedUtility.ConsumePaean(target, StatusId))
+        {
+            Despawn();
+            return;
+        }
         Hidden = false;
         if (IsActive && Slot >= 0) target.StatusListChanged();
     }

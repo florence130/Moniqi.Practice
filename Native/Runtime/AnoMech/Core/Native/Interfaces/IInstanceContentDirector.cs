@@ -28,5 +28,5 @@ public interface IInstanceContentDirector
 internal interface IEncounterPresentationRecorder
 {
     void RecordVoice(uint speaker, uint row);
-    void LinkedTimelines(uint requiredModel, float start, float latestStart, System.Action submit);
+    void LinkedTimelines(uint requiredModel, float start, float latestStart, System.Action submit, bool requireAllModels);
 }

@@ -16,7 +16,7 @@ public sealed partial class CombatJobModelBridge
     private readonly Dictionary<string,HealingPayloadInput> healingPayloadInputs=[];
     private readonly HashSet<string> retiredHealingPayloads=[];
     private readonly Dictionary<(CombatActorToken Target,ushort Status),string> healingPayloadStatuses=[];
-    private readonly HashSet<(string Instance,ushort Status)> refusedHealingPayloadStatuses=[];
+    private readonly HashSet<(string Instance,CombatActorToken Target,ushort Status)> refusedHealingPayloadStatuses=[];
     public string? HealingPayloadReason{get;private set;}
     public IReadOnlyList<CombatHealingPayloadRule> HealingPayloadRules=>healingPayloadRules;
     private void InitializeHealingPayloadBindings()=>healingPayloadRules.AddRange(new CombatHealingPayloadRules(dispatch(new{op="healingPayloadCatalog",edenSheltronProfile=SheltronProfile100,dsrShakeProfile=DsrShakeProfile,divineVeil90Profile=DivineVeil90Profile})).Rules.Where(r=>r.Job==job&&profile.Level>=r.MinimumLevel));
@@ -41,6 +41,7 @@ public sealed partial class CombatJobModelBridge
             p.GetProperty("healingPayload").GetProperty("target").GetString()!=input.Target.InstanceId.ToString("N"))
             throw new InvalidOperationException("A recovery application lost its frozen source version or selected recipient.");
         if(cancelledInputs.Contains(origin)||retiredHealingPayloads.Contains(input.Instance))return false;
+        if (!SameRecipientLife(origin,input.Target)) { RetireHealingPayload(input.Instance); return false; }
         if(!confirmedInputs.Contains(origin)&&!releasedSequences.Contains(origin)&&!ReleaseStatusInput(origin,input.Rule.ActionId,input.Target))return false;
         if(transport is not ICombatHealingPayloadTransport native)throw new InvalidOperationException("Native recovery status projection is unavailable.");
         AttachHealingPayloadStatuses(p.GetProperty("healingPayload"),input,native);return !Faulted;
@@ -55,8 +56,8 @@ public sealed partial class CombatJobModelBridge
     private void ValidateHealingPayloadTargets()
     {
         var alive=transport.TryRead(source,out var owner,out _)&&owner is{Alive:true};
-        foreach(var input in healingPayloadInputs.Values)
-            if(!alive||!transport.TryRead(input.Target,out var target,out _)||target is not{Alive:true,Hostile:false})RetireHealingPayload(input.Instance);
+        foreach(var (origin,input) in healingPayloadInputs)
+            if(!alive||!SameRecipientLife(origin,input.Target)||!transport.TryRead(input.Target,out var target,out _)||target is not{Alive:true,Hostile:false})RetireHealingPayload(input.Instance);
         ValidateAreaHealingTargets();
     }
     private void SynchronizeHealingPayloadStatuses()
@@ -67,7 +68,7 @@ public sealed partial class CombatJobModelBridge
             if(row.TryGetProperty("area",out var area)&&area.GetBoolean()){SynchronizeAreaHealingStatuses(row);continue;}
             var instance=row.GetProperty("instance").GetString()!;var origin=row.GetProperty("origin").GetString()!;
             if(!healingPayloadInputs.TryGetValue(origin,out var input)||input.Instance!=instance)throw new InvalidOperationException("Recovery state references another source lifetime.");
-            if(row.GetProperty("retired").GetBoolean()) {RetireHealingPayload(instance);continue;}
+            if(row.GetProperty("retired").GetBoolean()||!SameRecipientLife(origin,input.Target)) {RetireHealingPayload(instance);continue;}
             if(!row.GetProperty("applied").GetBoolean()||pendingInputs.Contains(origin)||!confirmedInputs.Contains(origin)||retiredHealingPayloads.Contains(instance))continue;
             AttachHealingPayloadStatuses(row,input,native);
         }
@@ -85,13 +86,28 @@ public sealed partial class CombatJobModelBridge
                     throw new InvalidOperationException("Recovery status identity or duration differs from its reviewed version profile.");
                 if(remaining<=0||status.GetProperty("value").GetDecimal()<=0)
                 {if(healingPayloadStatuses.TryGetValue(identity,out var old)&&old==instance){native.RemovePeriodicStatus(source,input.Target,id);healingPayloadStatuses.Remove(identity);}continue;}
-                if(refusedHealingPayloadStatuses.Contains((instance,id)))continue;
+                var recipientStatus = (instance, input.Target, id);
+                if(refusedHealingPayloadStatuses.Contains(recipientStatus))continue;
                 if(healingPayloadStatuses.TryGetValue(identity,out var current)&&current==instance)
-                {if(native.PeriodicStatusState(source,input.Target,id)!=CombatPeriodicStatusState.Active)RetireHealingPayload(instance);continue;}
+                {
+                    if (native.PeriodicStatusState(source,input.Target,id) == CombatPeriodicStatusState.Active) continue;
+                    if (input.Rule.Target != "party-area") { RetireHealingPayload(instance); return; }
+                    // The source instance is shared by the party. Losing a single
+                    // companion status must neither remove nor refresh another seat.
+                    healingPayloadStatuses.Remove(identity);
+                    refusedHealingPayloadStatuses.Add(recipientStatus);
+                    continue;
+                }
                 var conflicts=companion?.ConflictingStatuses??[];
                 if(!native.CanAttachPayloadStatus(source,input.Target,id,conflicts,out var reason))
-                {refusedHealingPayloadStatuses.Add((instance,id));HealingPayloadReason=reason;continue;}
-                if(!native.AddPeriodicStatus(source,input.Target,id,(float)remaining))throw new InvalidOperationException("Recovery status application was not readable.");
+                {refusedHealingPayloadStatuses.Add(recipientStatus);HealingPayloadReason=reason;continue;}
+                if(!native.AddPeriodicStatus(source,input.Target,id,(float)remaining))
+                {
+                    if (input.Rule.Target != "party-area") throw new InvalidOperationException("Recovery status application was not readable.");
+                    refusedHealingPayloadStatuses.Add(recipientStatus);
+                    HealingPayloadReason = "The area recovery status was not readable on this recipient.";
+                    continue;
+                }
                 healingPayloadStatuses[identity]=instance;HealingPayloadReason="The original recovery application attached its actual recipient status.";
         }
     }

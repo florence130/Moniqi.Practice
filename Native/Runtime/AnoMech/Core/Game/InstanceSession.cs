@@ -18,12 +18,14 @@ public sealed class InstanceSession
 
     private readonly SimWorld world;
     private readonly Vector3 playerSpawnLocal;
+    internal Vector3 PlayerSpawnLocal => playerSpawnLocal;
     private IEventObjectProxy? entranceBarrier;
     private float entranceBarrierOpenIn = -1f;
     private bool phaseApplied;
     private bool playerPlaced;
     private SimEnemy? entranceEnemy;
     internal SimEnemy? EntranceEnemy => entranceEnemy;
+    internal bool ExpectsPlayerJob { get; set; }
 
     public IZone Zone { get; }
 

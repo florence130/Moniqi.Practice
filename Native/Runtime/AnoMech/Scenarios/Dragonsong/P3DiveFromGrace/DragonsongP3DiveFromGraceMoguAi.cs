@@ -44,6 +44,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     }
 
     private readonly Dictionary<PartyRole, Assignment> assignments = [];
+    private DragonsongP3DiveFromGraceState lineup = null!;
     private readonly HashSet<PartyRole> jumped = [];
     private readonly List<Tower> towers = [];
     private sealed record ObservedRay(long Life, long Revision, Guid? Execution)
@@ -74,6 +75,7 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
     {
         if (active) End();
         this.world = world;
+        lineup = state;
         world.Teaching.Explain(OrdersAt, DirectionsAt - OrdersAt, "堕天 · 跳跃顺序", "一、二或三号。", role => $"你是 {state.Order[role]} 号，等待方向标记。");
         world.Teaching.Explain(DirectionsAt, TowersAt[2] - DirectionsAt, "堕天 · 方向与踩塔", "原地跳、前跳或后跳。", role => JumpInstruction(state, role));
         context = world.DamageContext;
@@ -532,6 +534,12 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
             return Bearing(90, 8.5f);
         }
         var assignment = assignments.GetValueOrDefault(role);
+        if (jumpWave == 0 && assignment is { Order: > 0, Kind: null } && !comboReleased)
+        {
+            var column = lineup.Column(role);
+            var offset = assignment.Order switch { 1 => 0, 2 => 3, _ => 5 };
+            return new Vector3((offset + column - 3.5f) * 1.8f, 0, -6.5f);
+        }
         if (assignment is { Order: 1 or 3 } && jumped.Contains(role) && lastStackWave < assignment.Order)
             return Bearing(Letter(role), assignment.Order == 1 ? 7.5f : 7.3f);
         var ownTower = towers.LastOrDefault(t => t.Wave < 4 && !t.Cancelled && !t.RayResolved && Soaks(role, t));
@@ -576,18 +584,9 @@ public sealed class DragonsongP3DiveFromGraceMoguAi : IScenarioAi<DragonsongP3Di
         return ReferenceEquals(tower, towers.Where(t => t.Wave == tower.Wave && !t.Cancelled).MinBy(t => Vector3.Distance(t.Position, target.Value)));
     }
 
-    private float Letter(PartyRole role)
-    {
-        var assignment = assignments[role];
-        var group = assignments.Where(a => a.Value.Order == assignment.Order).OrderBy(a => a.Key).ToArray();
-        return MoguJumpPositions.Letter(assignment.Kind, group.Any(a => a.Value.Kind is JumpKind.Forward or JumpKind.Backward),
-            Array.FindIndex(group, a => a.Key == role));
-    }
+    private float Letter(PartyRole role) => lineup.Letter(role);
 
-    private bool SecondLeft(PartyRole role)
-    {
-        return MoguJumpPositions.SecondLeft(assignments[role].Kind, !assignments.Any(a => a.Value.Order == 2 && a.Key < role));
-    }
+    private bool SecondLeft(PartyRole role) => lineup.SecondLeft(role);
 
     private Vector3 WheelSafe(Vector3 desired)
     {

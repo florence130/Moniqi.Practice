@@ -24,9 +24,9 @@ public static class CombatJobActionPolicy
             _ => null
         };
 
-    // ActionCombo includes routes gated by a job tracker instead of a potency bonus.
-    // These are the accepted replacements, never the original hotbar button.
-    internal static bool IsManualCombo(string job, CombatJobModelAction skill) => job switch
+    // Acknowledge these direct attacks at release. Combo routes include replacements
+    // gated by a tracker. Machinist tools and shots also have a delayed impact.
+    internal static bool NeedsManualAttackRelease(string job, CombatJobModelAction skill) => job switch
     {
         "PLD" => skill.HasCombo || skill.ActionId is 9 or 7381 or 16459 or 25748 or 25749 or 25750 or 16460 or 36918 or 36919,
         "DRK" => skill.HasCombo || skill.ActionId is 3617 or 3621 or 36928 or 36929 or 36930,
@@ -38,7 +38,7 @@ public static class CombatJobActionPolicy
         "SAM" => skill.HasCombo || skill.ActionId is 7477 or 7483 or 25780 or 36963,
         "RPR" => skill.HasCombo || skill.ActionId is 24373 or 24376,
         "VPR" => skill.ActionId is >= 34606 and <= 34625,
-        "MCH" => skill.HasCombo || skill.ActionId is 2866 or 7411,
+        "MCH" => skill.Kind is "weaponskill" or "ability",
         "DNC" => skill.HasCombo || skill.ActionId is 15989 or 15993,
         "RDM" => skill.ActionId is 7504 or 7512 or 7516 or 7527 or 7528 or 7529 or 7530 or 37002 or 37003
             or 45960 or 45961 or 45962,
@@ -497,9 +497,8 @@ public static class CombatJobActionPolicy
         var finalBlackMageCast = blackMage100 && enrageReleaseIn > GcdRemaining(model) + DefaultAbilityLock;
         var machinist = gcdAware && model.JobRotationProfile == Machinist100;
         if (machinist) order = ["EXCAVATOR", "FULL_METAL_FIELD", "QUEEN_OVERDRIVE", ..order];
-        // Overdrive converts the remaining punches into the real Queen's two finishers.
-        // Her next punch can be 1.56s away and the second finisher follows 2s later.
-        bool finishQueen = machinist && enrageReleaseIn is > 0 and <= 4 && model.Resource("QUEEN_PUNCHES") > 0;
+        // Overdrive starts Pile Bunker on the next tick, including the gap after the third punch.
+        bool finishQueen = machinist && enrageReleaseIn is > 0 and <= 4 && model.Resource("QUEEN_FINISHERS") == 2;
         bool finalWildfire = machinist && targetLifetime is > 0 and <= 1.5 && model.Resource("WILDFIRE_HITS") > 0;
         if (finalWildfire) order = ["DETONATOR", ..order];
         var pct100 = gcdAware && model.JobRotationProfile == Pictomancer100;
@@ -1042,6 +1041,13 @@ public static class CombatJobActionPolicy
         // dummy but produces the large opener and burst drift seen in the DSR party traces.
         if (gcdRemaining <= GcdReadyEpsilon)
         {
+            // Highlighted generators and their follow-ups can otherwise delay the first
+            // mark until the entire opener has landed. Never break an earned sequence.
+            if (maintainReaperMark && level == 90 && model.Resource("SOUL_REAVER") == 0 &&
+                model.Resource("ENSHROUDED") == 0 && targetLifetime is not (< 9) &&
+                model.BossModWindow is not { DowntimeIn: < 9 } &&
+                actions.FirstOrDefault(a => a.Key == "SHADOW_OF_DEATH" && Accepted(a)) is { } mark)
+                return mark;
             // A primal filtered by the end-of-phase or movement rules cannot fill a
             // burst hold. Decide only after every candidate passed the same admission.
             if (summoner100 && activeDemiLeft <= 0 &&

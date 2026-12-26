@@ -78,19 +78,19 @@ namespace Moniqi.Control.Protocol
         public static readonly PracticeFault Unsupported = new("U107", "当前游戏暂无匹配的练习包", "请确认选中了正确的国服客户端，等待对应版本适配。");
         public static readonly PracticeFault DownloadTimeout = new("U108", "等待在线组件超时", "请检查网络连接和更新源，稍后重试或使用完整 Windows 包。");
 
-        public static readonly PracticeFault Host = new("R101", "创建房间失败", "请确认上一个房间已关闭，稍后重试。使用直连时请检查高级选项。");
-        public static readonly PracticeFault Listen = new("R102", "无法监听房间端口", "请更换未被占用的本机 TCP 端口。使用手动映射时也要修改转发规则。");
-        public static readonly PracticeFault Invite = new("R103", "无法识别房间邀请码", "请向房主索取最新的 6 位邀请码或完整直连邀请码。");
-        public static readonly PracticeFault Join4 = new("R104", "连接 IPv4 房主超时", "请确认房间仍开放，检查 TCP 入站与公网映射。异地也可使用 IPv6 或互通的虚拟局域网。");
+        public static readonly PracticeFault Host = new("R101", "创建房间失败", "请确认上一个房间已关闭，并检查房主填写的 IP。");
+        public static readonly PracticeFault Listen = new("R102", "无法在指定 IP 上建房", "请检查网络连接，重新复制房主自己的 IP。同机双开请填 127.0.0.1。");
+        public static readonly PracticeFault Invite = new("R103", "无法识别小队密钥", "请粘贴房主在模拟器里复制的完整小队密钥。UU 房间 ID 只在 UU 中使用。");
+        public static readonly PracticeFault Join4 = new("R104", "连接房主超时", "请确认全队处于同一局域网、UU 房间或 Radmin 网络，使用最新密钥并检查防火墙是否允许游戏联网。");
         public static readonly PracticeFault Join6 = new("R105", "连接 IPv6 房主超时", "确认双方 IPv6 可达，房主的路由器与电脑允许 TCP 入站。地址变化后需重新建房。");
-        public static readonly PracticeFault HostSilent = new("R106", "已连到房间服务器，房主未应答", "请房主确认仍在线，然后重新分享当前邀请码。");
+        public static readonly PracticeFault HostSilent = new("R106", "已建立连接，房主未应答", "请房主确认仍在线，然后重新分享当前小队密钥。");
         public static readonly PracticeFault Mapping = new("R107", "未能建立 UPnP 映射", "检查路由器 UPnP、宽带公网 IPv4 和端口占用。也可改用手动映射或 IPv6 直连。");
         public static readonly PracticeFault Renewal = new("R108", "公网映射续租失败", "旧邀请码可能已失效。已连接的队员可继续练习，本轮结束后请重新建房。");
         public static readonly PracticeFault Cleanup = new("R109", "未能确认临时映射已移除", "请在路由器中检查并关闭本房间遗留的 Moniqi 规则。");
         public static readonly PracticeFault Address6 = new("R110", "所选 IPv6 地址不可用", "请重新检测本机地址。地址变更时，请在本轮结束后重新建房。");
         public static readonly PracticeFault RoomStart = new("R111", "房间开场检查未通过", "核对插件版本和站位，确认所有队员均在旅馆且已就绪。");
-        public static readonly PracticeFault Disconnect = new("R112", "房间连接中断", "请检查房主状态和网络，等待自动重连。房间已关闭时请使用新邀请码。");
-        public static readonly PracticeFault Refused = new("R113", "房间服务器拒绝了连接", "请确认房间仍开放、有空位且允许加入，再向房主索取当前邀请码。");
+        public static readonly PracticeFault Disconnect = new("R112", "房间连接中断", "请检查房主状态和网络，等待自动重连。房间已关闭时请使用新密钥。");
+        public static readonly PracticeFault Refused = new("R113", "房间拒绝了连接", "请确认房间仍开放、有空位且允许加入，再向房主索取当前小队密钥。");
         public static readonly PracticeFault Relay = new("R114", "暂时连不上房间服务", "请检查网络并稍后重试，或请房主在高级选项中使用直连。");
 
         public static PracticeFault? Find(string? code) =>

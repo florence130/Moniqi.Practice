@@ -52,9 +52,11 @@ public sealed partial class MultiplayerManager
         {
             Interlocked.Decrement(ref pendingMessageCount);
             if (!ReferenceEquals(entry.Session, Session)) continue;
-            if (entry.Message is RolesSnapshotMessage pose && pendingMessages.TryPeek(out var next) &&
+            if (entry.Message is RolesSnapshotMessage or SelfPoseMessage && pendingMessages.TryPeek(out var next) &&
                 ReferenceEquals(next.Session, Session) && next.SenderPeerId == entry.SenderPeerId &&
-                next.Message is RolesSnapshotMessage newer && newer.Pull == pose.Pull && newer.Frame >= pose.Frame)
+                (IsLan ? entry.SenderId == next.SenderId && LanMotion.Of(entry.Message).SupersededBy(LanMotion.Of(next.Message))
+                    : entry.Message is RolesSnapshotMessage pose && next.Message is RolesSnapshotMessage newer &&
+                      newer.Pull == pose.Pull && newer.Frame >= pose.Frame))
                 continue;
             if (!TakeFromStream(entry.Message, entry.SenderPeerId)) continue;
             Dispatch(entry.Message, entry.IsFromHost, entry.SenderId, entry.SenderPeerId);
@@ -66,55 +68,72 @@ public sealed partial class MultiplayerManager
 
     // The ReferenceEquals guard drops events from superseded clients, and a manual Leave
     // (which nulls `relay` first) never gets past it.
-    private void OnDisconnectedOffThread(IRelayConnection source, Exception? failure)
-        => Plugin.Framework.Run(() =>
+    private void HandleDisconnect(IRelayConnection source, Exception? failure)
+    {
+        if (!ReferenceEquals(relay, source)) return;
+        source.Dispose();
+        relay = null;
+        // A LAN guest keeps its current prompt and any pending choice through
+        // the short reconnect window. Leaving or changing pulls still clears it.
+        if (!IsLan || IsHost || !PeerInRun) ClearResurrectionOffers();
+        Interlocked.Exchange(ref helloSentMs, 0);
+        if (IsLan && IsHost)
         {
-            if (!ReferenceEquals(relay, source)) return;
-            source.Dispose();
-            relay = null;
-            ClearResurrectionOffers();
-            Interlocked.Exchange(ref helloSentMs, 0);
-            if (IsHost && SessionCode == null && hostFallbacks.TryDequeue(out var next))
-            {
-                DiagnosticLog.Warn($"[Multiplayer] Couldn't host at {RelayUrl} ({failure?.Message}) -- trying {next}.");
-                HostSessionCore(next);
-                return;
-            }
-            if (!IsHost && !everHeardFromHost && !directRoomGuest && !projectRelayRoom && !joinRedirected && SessionCode != null
-                && failure is RelaySessionRejectedException { MovedTo: { } movedTo } && RelayGroup.IsRelayAddress(movedTo))
-            {
-                DiagnosticLog.Info("[Multiplayer] Joining redirected session.");
-                JoinSessionCore(movedTo, SessionCode, redirected: true);
-                return;
-            }
-            if (IsHost && SessionCode == null && (Embedded.IsRunning || projectRelayRoom))
-            {
-                if (RelayHostExpired) { ExpireRelayHost(); return; }
-                if (projectRelayRoom && RetryRelayHost(failure)) return;
-                var reason = projectRelayRoom ? "暂时连不上房间服务，请稍后重试，或在高级选项中使用直连。" : "本机房间连接已中断，请重新创建房间。";
-                LeaveSessionInternal(notifyOthers: false);
-                ConnectionError = PracticeFault.Host.WithDetail(reason);
-                LobbyChanged?.Invoke();
-                return;
-            }
-            if (projectRelayRoom && !IsHost && !everHeardFromHost && !RelayClient.IsTransientConnectFailure(failure))
-            {
-                EndFailedRoomConnection(failure);
-                return;
-            }
-            disconnectedSinceMs ??= NowMs;
-            if (failure != null)
-            {
-                DiagnosticLog.Warn($"[Multiplayer] Disconnected: {failure.Message}");
-                ConnectionError = directRoomGuest || projectRelayRoom || Embedded.IsRunning ? PracticeFault.Disconnect.Message : failure.Message;
-            }
-            else
-            {
-                DiagnosticLog.Info("[Multiplayer] Disconnected (no failure reported -- socket just closed).");
-            }
+            if (running && Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
+            LeaveSessionInternal(notifyOthers: false);
+            ConnectionError = PracticeFault.Listen.WithDetail(failure is System.Net.Sockets.SocketException
+                { SocketErrorCode: System.Net.Sockets.SocketError.AddressNotAvailable } ? RoomGuide.Unavailable :
+                "无法在指定 IP 上创建房间，请确认网络已连接且允许游戏联网。");
+            DiagnosticLog.Warn($"[LAN] Listener stopped ({failure?.GetType().Name}).");
             LobbyChanged?.Invoke();
-            BeginReconnect();
-        });
+            return;
+        }
+        if (IsLan && failure is RelaySessionRejectedException)
+        {
+            EndFailedRoomConnection(failure);
+            return;
+        }
+        if (IsHost && SessionCode == null && hostFallbacks.TryDequeue(out var next))
+        {
+            DiagnosticLog.Warn($"[Multiplayer] Couldn't host at {RelayUrl} ({failure?.Message}) -- trying {next}.");
+            HostSessionCore(next);
+            return;
+        }
+        if (!IsHost && !everHeardFromHost && !directRoomGuest && !projectRelayRoom && !joinRedirected && SessionCode != null
+            && failure is RelaySessionRejectedException { MovedTo: { } movedTo } && RelayGroup.IsRelayAddress(movedTo))
+        {
+            DiagnosticLog.Info("[Multiplayer] Joining redirected session.");
+            JoinSessionCore(movedTo, SessionCode, redirected: true);
+            return;
+        }
+        if (IsHost && SessionCode == null && (Embedded.IsRunning || projectRelayRoom))
+        {
+            if (RelayHostExpired) { ExpireRelayHost(); return; }
+            if (projectRelayRoom && RetryRelayHost(failure)) return;
+            var reason = projectRelayRoom ? "暂时连不上房间服务，请稍后重试，或在高级选项中使用直连。" : "本机房间连接已中断，请重新创建房间。";
+            LeaveSessionInternal(notifyOthers: false);
+            ConnectionError = PracticeFault.Host.WithDetail(reason);
+            LobbyChanged?.Invoke();
+            return;
+        }
+        if (projectRelayRoom && !IsHost && !everHeardFromHost && !RelayClient.IsTransientConnectFailure(failure))
+        {
+            EndFailedRoomConnection(failure);
+            return;
+        }
+        disconnectedSinceMs ??= NowMs;
+        if (failure != null)
+        {
+            DiagnosticLog.Warn($"[Multiplayer] Disconnected: {(IsLan ? failure.GetType().Name : failure.Message)}");
+            ConnectionError = directRoomGuest || projectRelayRoom || Embedded.IsRunning ? PracticeFault.Disconnect.Message : failure.Message;
+        }
+        else
+        {
+            DiagnosticLog.Info("[Multiplayer] Disconnected (no failure reported -- socket just closed).");
+        }
+        LobbyChanged?.Invoke();
+        BeginReconnect();
+    }
 
     // Others the relay removed alongside a ban (same address). They leave without a
     // SessionEnded, so without this the host would keep them seated. Queued with the messages,
@@ -145,6 +164,10 @@ public sealed partial class MultiplayerManager
     // act on the real inn.
     private bool PeerInRun => !IsHost && running && peerEnteredInstance && Plugin.Game.World.Map.IsInInstance;
 
+    private bool CurrentLanReporter(PartyRole role, Guid pull, long life) =>
+        running && pull != Guid.Empty && pull == Session.PullId &&
+        Plugin.Game.World.Party.Get(role) is { } actor && actor.IsAlive() && actor.LifeRevision == life;
+
     private void DispatchCore(MpMessage message, bool isFromHost, uint senderId, Guid senderPeerId)
     {
         if (message is RelayRemovedPeers notice)
@@ -174,7 +197,9 @@ public sealed partial class MultiplayerManager
             }
             if (peerConnectionIds.TryGetValue(claimedId, out var bound) && bound != senderId)
             {
-                DropResurrectionOffer(claimedId);
+                // A running LAN room admits only the original peer and stream.
+                // Replacing its socket does not mean the player declined a raise.
+                if (!IsLan) DropResurrectionOffer(claimedId);
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(claimedId)} reconnected on connection #{senderId} (was #{bound}).");
             }
             peerConnectionIds[claimedId] = senderId;
@@ -192,8 +217,9 @@ public sealed partial class MultiplayerManager
         if (!IsHost && isFromHost)
         {
             lastHostMessageMs = NowMs;
-            if (!projectRelayRoom) everHeardFromHost = true;
+            if (!projectRelayRoom && !IsLan) everHeardFromHost = true;
         }
+
 
         switch (message)
         {
@@ -225,18 +251,37 @@ public sealed partial class MultiplayerManager
                     if (verified && hello.LocalCombat) localCombatClients.Add(id);
                     else localCombatClients.Remove(id);
                     Session.Jobs[id] = job;
+                    if (IsLan && verified && hello.Appearance is { Valid: true } look) Session.Appearances[id] = look;
+                    else Session.Appearances.Remove(id);
                     if (!verified && Session.RoleOf(id) is { } seat) Session.ClaimedBy.Remove(seat);
                     SetDebugBot(id, debugBot);
                 }
                 DiagnosticLog.Info($"[Multiplayer] Hello from {hello.PeerId} ({Session.NameOf(hello.PeerId)}), build {build.Version} ({build.ShortChecksum}), mismatch={IsVersionMismatched(hello.PeerId)}, debug bot={Session.DebugBots.Contains(id)}.");
                 // Before the lobby state, which a fresh join takes as its first message.
                 if (stream != null) Transmit(stream.Hello(hello.PeerId, hello.StreamEpoch, hello.StreamReceived));
+                if (IsLan && hello.StreamReceived >= 0 && hello.StreamReceived < stream?.Sent)
+                    ResendToPeer(id, hello.StreamReceived + 1);
                 BroadcastLobbyState();
+                if (IsLan && running && Session.RoleOf(id) != null) RefreshLanState();
                 lastRoles = null;
                 break;
             }
             case ResurrectionOfferMessage offer when !IsHost && senderPeerId == Session.HostId:
                 ReceiveResurrectionOffer(offer);
+                break;
+            case ClaimRoleMessage request when request.LimitBreak is { } lb:
+                if (IsHost && !isFromHost && senderPeerId == request.PeerId && request.Pull == Session.PullId &&
+                    CanAdjustLimitBreak && !IsVersionMismatched(request.PeerId) && Session.RoleOf(request.PeerId) == request.Role &&
+                    request.SeatAi == null && request.SeatAiRequest == Guid.Empty && request.PersonalProtection == null &&
+                    request.ResurrectionId == Guid.Empty && request.AcceptResurrection == null &&
+                    lb.Units is not (< 0 or > 30000) && (lb.Units != null || lb.Locked != null || lb.Reserve != null))
+                    Plugin.Game.World.Party.LimitBreak.ApplyControl(lb.Units, lb.Locked, lb.Reserve);
+                break;
+            case ClaimRoleMessage protection when protection.PersonalProtection is { } enabled:
+                if (IsHost && !isFromHost && senderPeerId == protection.PeerId && protection.Pull == Session.PullId &&
+                    protection.SeatAi == null && protection.SeatAiRequest == Guid.Empty &&
+                    protection.ResurrectionId == Guid.Empty && protection.AcceptResurrection == null)
+                    SetSeatProtection(protection.PeerId, protection.Role, enabled);
                 break;
             case ClaimRoleMessage reply when reply.ResurrectionId != Guid.Empty || reply.AcceptResurrection != null:
                 if (IsHost && !isFromHost) ReceiveResurrectionReply(reply);
@@ -261,6 +306,13 @@ public sealed partial class MultiplayerManager
                 peerLastSeenMs[pose.PeerId] = NowMs;
                 OnSelfPoseReceived(pose);
                 break;
+            case PeerEmotesMessage emotes when IsHost && IsLan && Session.RoleOf(emotes.PeerId) is { } role &&
+                pendingEntered?.Contains(emotes.PeerId) != true:
+                ReceiveRoomEmotes(emotes.Pull, role, emotes.Frame);
+                break;
+            case SeatEmotesMessage emotes when IsLan && PeerInRun && isFromHost:
+                ReceiveRoomEmotes(emotes.Pull, emotes.Role, emotes.Frame);
+                break;
             case PongMessage pong when IsHost:
                 peerLastSeenMs[pong.PeerId] = NowMs;
                 peerLatencyMs[pong.PeerId] = PingClockMs() - pong.SentAtMs;
@@ -268,13 +320,19 @@ public sealed partial class MultiplayerManager
                 if (stream?.Pong(pong.PeerId, pong.StreamEpoch, pong.StreamSent, pong.StreamReceived) is { } askPeer) Transmit(askPeer);
                 break;
             case StreamGapMessage gap when IsHost:
-                if (stream != null) Transmit(stream.Resend(gap.PeerId, gap.From));
+                ResendToPeer(gap.PeerId, gap.From);
                 break;
             case StreamGapMessage gap when gap.PeerId == MyPeerId:
                 if (stream != null) Transmit(stream.Resend(senderPeerId, gap.From));
                 break;
             case StreamLostMessage lost when IsHost:
                 DiagnosticLog.Warn($"[Multiplayer] {Session.NameOf(lost.PeerId)} no longer has the messages this host missed -- going on from #{lost.Next}.");
+                if (IsLan && running && Session.RoleOf(lost.PeerId) != null &&
+                    stream?.MissingFrom(lost.PeerId, lost.Epoch, lost.Next) == true)
+                {
+                    if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
+                    BroadcastRunEnded(true, $"{Session.NameOf(lost.PeerId)} 的战斗记录已无法补齐，请重新准备。");
+                }
                 stream?.Lost(lost.PeerId, lost.Next, lost.Epoch);
                 break;
             case StreamLostMessage lost when lost.PeerId == MyPeerId:
@@ -320,6 +378,9 @@ public sealed partial class MultiplayerManager
                 var who = Session.NameOf(applied.PeerId);
                 if (OwnerCombat(applied.PeerId) || DelegatedSeat(applied.PeerId) || Session.RoleOf(applied.PeerId) is not { } reporter ||
                     Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
+                if (IsLan && (!CurrentLanReporter(reporter, applied.Pull, applied.Life) ||
+                    applied.Enemies is not { Count: > 0 and <= NetGuard.MaxReportedEnemies } ||
+                    applied.Spawns?.Length != applied.Enemies.Count)) break;
                 if (!AnoMech.Core.UserActions.Mitigation.ByStatusId.ContainsKey(applied.StatusId))
                 {
                     DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported enemy status {applied.StatusId}, which is no known mitigation -- dropping.");
@@ -327,8 +388,11 @@ public sealed partial class MultiplayerManager
                 }
                 var duration = NetGuard.Clamp(applied.Duration, 0f, NetGuard.MaxMitigationSeconds);
                 var enemies = Plugin.Game.World.Children.OfType<SimEnemy>().Where(e => e.IsActive).ToList();
-                foreach (var entityId in NetGuard.Cap(applied.Enemies, NetGuard.MaxReportedEnemies))
+                var ids = NetGuard.Cap(applied.Enemies, NetGuard.MaxReportedEnemies);
+                for (var i = 0; i < ids.Count; i++)
                 {
+                    var entityId = ids[i];
+                    if (IsLan && !CurrentEnemySpawn(entityId, applied.Spawns![i])) continue;
                     if (enemies.FirstOrDefault(e => e.EntityId == entityId) is not { } enemy)
                     {
                         DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported status {applied.StatusId} on unknown enemy 0x{entityId:X} -- dropping.");
@@ -347,6 +411,8 @@ public sealed partial class MultiplayerManager
                 if ((OwnerCombat(applied.PeerId) ? !sprint : DelegatedSeat(applied.PeerId)) ||
                     Session.RoleOf(applied.PeerId) is not { } reporter ||
                     Plugin.Game.World.Party.Get(reporter)?.ResurrectionActionLocked == true) break;
+                if (IsLan && (!CurrentLanReporter(reporter, applied.Pull, applied.Life) ||
+                    applied.Roles is not { Count: > 0 and <= 8 } || applied.TargetLives?.Length != applied.Roles.Count)) break;
                 if (OwnerCombat(applied.PeerId) && (applied.Pull != Session.PullId || applied.Roles is not [var only] ||
                     only != reporter || Plugin.Game.World.Party.Get(reporter) is not { } source ||
                     !source.IsAlive() || source.LifeRevision != applied.Life || source.HasStatus(50) ||
@@ -357,8 +423,11 @@ public sealed partial class MultiplayerManager
                     break;
                 }
                 var duration = NetGuard.Clamp(applied.Duration, 0f, NetGuard.MaxMitigationSeconds);
-                foreach (var role in NetGuard.Cap(applied.Roles, 8).Where(Enum.IsDefined))
+                var roles = NetGuard.Cap(applied.Roles, 8);
+                for (var i = 0; i < roles.Count; ++i)
                 {
+                    var role = roles[i];
+                    if (!Enum.IsDefined(role)) continue;
                     // Sprint is only ever a player's own.
                     if (sprint && role != reporter) continue;
                     if (Plugin.Game.World.Party.Get(role) is not { } member)
@@ -366,6 +435,7 @@ public sealed partial class MultiplayerManager
                         DiagnosticLog.Warn($"[Multiplayer] Host: {who} reported status {applied.StatusId} on role {role}, but that slot is empty -- dropping.");
                         continue;
                     }
+                    if (IsLan && (!member.IsAlive() || member.LifeRevision != applied.TargetLives![i])) continue;
                     if (sprint) SprintHandler.Apply(member, duration);
                     else
                     {
@@ -384,8 +454,14 @@ public sealed partial class MultiplayerManager
                 if (hostChecking && !lobby.Checking) startCheckReplyWaited = null;
                 hostChecking = lobby.Checking && !lobby.Started;
                 var previousPull = Session.PullId;
+                var wasProtected = Session.Invincible;
+                var wasPersonallyProtected = MySeatProtected;
                 if (!lobby.Started || previousPull != lobby.PullId) ClearResurrectionOffers(endPull: true);
                 Session.ApplyLobbyState(lobby);
+                if (!wasProtected && Session.Invincible && Plugin.Game.Mode == SessionMode.Peer)
+                    Plugin.Game.ApplyPracticeProtection();
+                if (!wasPersonallyProtected && MySeatProtected && Plugin.Game.Mode == SessionMode.Peer)
+                    Plugin.Game.Player?.ReleasePracticeControl();
                 if (Session.Names.ContainsKey(MyPeerId)) everHeardFromHost = true;
                 ObserveLiveSeatAi(lobby, previousPull);
                 ObserveOpening(lobby);
@@ -394,6 +470,9 @@ public sealed partial class MultiplayerManager
                 TagBotSeats();
                 NoteHelloAcknowledged();
                 ApplyHostScenarioSettings();
+                if (IsLan && !running && !lobby.Started && Plugin.Game.Mode == SessionMode.Peer &&
+                    Plugin.Game.Zone is { } currentZone && TryResolveScenario() is { } selected &&
+                    currentZone != selected.Phase.Zone) LeavePeerStay();
                 LobbyChanged?.Invoke();
                 // A StartMessage lost on the way still starts a peer that has entered;
                 // OnStartReceived is idempotent.
@@ -440,31 +519,8 @@ public sealed partial class MultiplayerManager
             case RoleKilledMessage killed when !IsHost:
                 OnRoleKilledReceived(killed);
                 break;
-            case AttractMessage attract when !IsHost:
-                if (PeerInRun && NetGuard.TryPosition(attract.X, attract.Y, attract.Z, out var destination) && attract.Speed is > 0 and <= 500)
-                    OwnMember(attract.Role, "Attract")?.ApplyAttract(destination, attract.Speed);
-                break;
-            case KnockbackMessage kb when !IsHost:
-                OnKnockbackReceived(kb);
-                break;
-            case SkillMoveMessage skillMove when !IsHost:
-                OnSkillMoveReceived(skillMove);
-                break;
-            case TeleportMessage teleport when !IsHost:
-                OnTeleportReceived(teleport);
-                break;
-            case IceSlideMessage slide when !IsHost:
-                if (PeerInRun && NetGuard.TryPosition(slide.X, slide.Y, slide.Z, out var slideEnd) && slide.DurationSeconds is > 0 and <= 60)
-                    OwnMember(slide.Role, "IceSlide")?.IceSlideTo(slideEnd, slide.DurationSeconds);
-                break;
-            case PushMessage push when !IsHost:
-                OnPushReceived(push);
-                break;
-            case CarryMessage carry when !IsHost:
-                OnCarryReceived(carry);
-                break;
-            case FollowMessage follow when !IsHost:
-                OnFollowReceived(follow);
+            case RoomMoveMessage move when !IsHost:
+                ReceiveRoomMove(move);
                 break;
             case BriefingMessage brief when !IsHost:
                 ReceiveBriefing(brief);
@@ -511,9 +567,10 @@ public sealed partial class MultiplayerManager
                 var desktop = projectRelayRoom || directRoomGuest;
                 DiagnosticLog.Info($"[Multiplayer] Host {who} left -- session ending for the whole group.");
                 // IsInInstance, not running: a Reset clears running while staying in-instance.
-                if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
+                if (IsLan && peerEnteredInstance) LeavePeerStay();
+                else if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
                 LeaveSessionInternal(notifyOthers: false);
-                SessionEndReason = desktop ? "房主已解散房间。请使用新邀请码加入。" : $"{who} left -- session ended.";
+                SessionEndReason = desktop ? "房主已解散房间。请使用新密钥加入。" : $"{who} left -- session ended.";
                 LobbyChanged?.Invoke();
                 break;
             }
@@ -523,7 +580,7 @@ public sealed partial class MultiplayerManager
                 // A leave sent on the way out can still be in flight when the same peer comes
                 // back. Right after a Hello it is held until the peer's silence confirms it.
                 var sinceHello = NowMs - peerLastHelloMs.GetValueOrDefault(ended.PeerId, long.MinValue / 2);
-                if (sinceHello < RejoinGraceMs)
+                if (!IsLan && sinceHello < RejoinGraceMs)
                 {
                     DiagnosticLog.Info($"[Multiplayer] Holding a leave from {Session.NameOf(ended.PeerId)} -- they registered {sinceHello}ms ago, so it may have crossed their rejoin.");
                     deferredLeaveMs[ended.PeerId] = NowMs;
@@ -540,17 +597,17 @@ public sealed partial class MultiplayerManager
             // Everyone else learns of it from the lobby state broadcast alongside.
             case KickMessage kick when !IsHost && kick.PeerId == MyPeerId:
                 DiagnosticLog.Info($"[Multiplayer] {(kick.Banned ? "Banned" : "Removed")} from the session by the host.");
-                if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
+                if (IsLan && peerEnteredInstance) LeavePeerStay();
+                else if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
                 LeaveSessionInternal(notifyOthers: false);
-                SessionEndReason = kick.Banned
-                    ? "You were banned from the session by the host."
-                    : "You were removed from the session by the host.";
+                SessionEndReason = kick.Banned ? "房主已禁止你加入本房间。" : "房主已将你移出房间。";
                 LobbyChanged?.Invoke();
                 break;
             // Only a seated peer can end the run for everyone.
             case ResetRequestMessage req when IsHost && MatchesPull(req.Pull) && Session.RoleOf(req.PeerId) != null:
                 DiagnosticLog.Info($"[Multiplayer] {Session.NameOf(req.PeerId)} requested a reset.");
-                Plugin.Game.Reset();
+                if (Plugin.Game.ManualPulls) ReturnToRoomOpening();
+                else Plugin.Game.Reset();
                 break;
             // IsInInstance, not running: Leave must still work after a Reset.
             case LeaveRequestMessage req when IsHost && Session.RoleOf(req.PeerId) != null:
@@ -572,6 +629,39 @@ public sealed partial class MultiplayerManager
             case MpMessage midRunUpdate when !IsHost && midRunUpdate is IScenarioMidRunUpdateMessage:
                 if (debugShadowStateGeneric != null && TryResolveScenario() is IMultiplayerReplayable replayable)
                     replayable.ApplyMidRunUpdate(debugShadowStateGeneric, midRunUpdate);
+                break;
+        }
+    }
+
+    private void ApplyRoomMove(RoomMoveMessage message)
+    {
+        switch (message)
+        {
+            case AttractMessage attract:
+                if (PeerInRun && NetGuard.TryPosition(attract.X, attract.Y, attract.Z, out var destination) && attract.Speed is > 0 and <= 500)
+                    OwnMember(attract.Role, "Attract")?.ApplyAttract(destination, attract.Speed);
+                break;
+            case KnockbackMessage kb:
+                OnKnockbackReceived(kb);
+                break;
+            case SkillMoveMessage skillMove:
+                OnSkillMoveReceived(skillMove);
+                break;
+            case TeleportMessage teleport:
+                OnTeleportReceived(teleport);
+                break;
+            case IceSlideMessage slide:
+                if (PeerInRun && NetGuard.TryPosition(slide.X, slide.Y, slide.Z, out var slideEnd) && slide.DurationSeconds is > 0 and <= 60)
+                    OwnMember(slide.Role, "IceSlide")?.IceSlideTo(slideEnd, slide.DurationSeconds);
+                break;
+            case PushMessage push:
+                OnPushReceived(push);
+                break;
+            case CarryMessage carry:
+                OnCarryReceived(carry);
+                break;
+            case FollowMessage follow:
+                OnFollowReceived(follow);
                 break;
         }
     }

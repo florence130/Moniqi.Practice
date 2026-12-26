@@ -55,6 +55,18 @@ function transform(file,input){
    'rscType: "SURECAST",\n        duration: (state) => (state as any).nativeRoleResistance?.Duration ?? 6.5,\n\t\tapplicationDelay: 0,','role-owned-surecast90-CN-six-seconds');
  }
  if(file.endsWith('/Game/GameState.ts')){
+  // Empty caster areas still run confirmation, payment, recast and friendly effects.
+  // Their bookkeeping target cannot engage autos or create a first-hit combat event.
+  edit('this.refreshAutoBasedOnSkill(skill, capturedCastTime, true);',
+   'if (!(node as any).nativeNoHostileContact) this.refreshAutoBasedOnSkill(skill, capturedCastTime, true);','bridge-empty-area-spell-autos');
+  edit('skill.startsAuto || (skill.startsAuto !== false && potency && potencyNumber > 0);',
+   '!(node as any).nativeNoHostileContact && (skill.startsAuto || (skill.startsAuto !== false && potency && potencyNumber > 0));','bridge-empty-area-ability-autos');
+  const combatAnchor='if (potency && !this.hasResourceAvailable("IN_COMBAT")) {';
+  if(text.split(combatAnchor).length-1!==2)throw Error('bridge-empty-area-combat: pinned callback count changed');
+  text=text.split(combatAnchor).join('if (potency && !(node as any).nativeNoHostileContact && !this.hasResourceAvailable("IN_COMBAT")) {');
+  applied.push('bridge-empty-area-combat');
+  edit('controller.resolvePotency(potency);\n\t\t\t\t\t\tif (!this.hasResourceAvailable("IN_COMBAT")) {',
+   'controller.resolvePotency(potency);\n\t\t\t\t\t\tif (!(node as any).nativeNoHostileContact && !this.hasResourceAvailable("IN_COMBAT")) {','bridge-empty-area-spell-combat');
   edit('this.cooldowns.tick(timeToTick);',
    'if (!(this as any).nativeHoldJobTimers) this.cooldowns.tick(timeToTick);', 'owned80-hold-job-recasts-during-stasis');
   // One Iron Jaws node owns both bites. End only the effect that was replaced or expired.
@@ -149,6 +161,36 @@ function transform(file,input){
  }
  if(file.endsWith('/Data/Jobs/BRD.ts')){
   edit('WIDE_VOLLEY: { id: 111,','WIDE_VOLLEY: { id: 36974,','BRD-wide-volley-uses-current-action-id');
+ }
+ if(file.endsWith('/Game/Data/Jobs/MCH.ts')){
+  const punch='\tARM_PUNCH: { id: 16504,';
+  edit(punch,'\tROLLER_DASH: { id: 17206, name: "Roller Dash", label: { zh: "滚轮冲" } },\n'+punch,'MCH-CN-roller-dash');
+  const statuses='export const MCH_STATUSES = ensureRecord<ResourceData>()({';
+  edit(statuses,statuses+'\n\tDISMANTLE: { id: 860, name: "Dismantle", label: { zh: "武装解除" }, specialDebuff: true },','MCH-CN-dismantle-status');
+ }
+ if(file.endsWith('/Game/Jobs/MCH.ts')){
+  // The pinned ability already owns the 120s recast and 0.62s application event.
+  const tactician='makeMCHResource("TACTICIAN", 1, { timeout: 15 });';
+  edit(tactician,tactician+'\nmakeMCHResource("DISMANTLE", 1, { timeout: 10 });','MCH-dismantle-duration');
+  const dismantle='makeAbility_MCH("DISMANTLE", 62, "cd_DISMANTLE", {';
+  edit(dismantle,dismantle+`
+	onApplication: (state, node) => {
+		if (state.nativePartyOwned && [80, 90, 100].includes(state.config.level) && node.targetList.length === 1)
+			state.gainDebuff("DISMANTLE", [node.targetList[0]]);
+	},`,'MCH-owned-dismantle-target');
+  const emptyWildfire='if (!this.hasResourceAvailable("WILDFIRE_HITS")) {';
+  edit(emptyWildfire,emptyWildfire+`
+			if (this.nativePartyOwned) {
+				this.tryConsumeResource("WILDFIRE_SELF");
+				this.tryConsumeResource("WILDFIRE");
+			}`,'MCH-owned-empty-wildfire-expiry');
+  const start='\t\t\t// note that queen is summoned, and grant the requisite number of punches and finishers';
+  edit(start,`			if (state.nativeQueen) return state.nativeQueen.deploy(node);
+`+start,'MCH-owned-queen-deployment');
+  edit('validateAttempt: (state) => state.hasResourceAvailable("QUEEN_PUNCHES"),',
+       'validateAttempt: (state) => state.nativeQueen ? state.nativeQueen.canOverdrive() : state.hasResourceAvailable("QUEEN_PUNCHES"),','MCH-owned-overdrive-window');
+  edit('state.tryConsumeResource("QUEEN_PUNCHES", true);',
+       'if (state.nativeQueen) return state.nativeQueen.overdrive();\n\t\t\tstate.tryConsumeResource("QUEEN_PUNCHES", true);','MCH-owned-overdrive');
  }
  if(file.endsWith('/Game/Jobs/DRK.ts')){
   // Only a currently active Grit can be released. Keep standalone source validation unchanged.
@@ -321,13 +363,28 @@ function transform(file,input){
    'const succorConfirm: EffectFn<SCHState> = (state) => {\n    state.tryConsumeResource("RECITATION");','SCH-group-shield-consumes-recitation');
  }
  if(file.endsWith('/SGE.ts')){
+  // Keep the source potency, tincture, cooldown and application clock. The owned
+  // transport supplies the exact party layers and confirms each withdrawal.
+  const pepsisStart='\t\tif (state.hasResourceAvailable("EUKRASIAN_DIAGNOSIS")) {\n\t\t\tstate.addPepsisPotency("EUKRASIAN_DIAGNOSIS", node);';
+  edit(pepsisStart,`        if ((node as any).nativePepsis) {
+            state.addPepsisPotency("EUKRASIAN_DIAGNOSIS", node);
+            state.addPepsisPotency("EUKRASIAN_PROGNOSIS", node);
+            return;
+        }
+${pepsisStart}`,'SGE-owned-pepsis-confirmed-layers');
+  const pepsisTincture='pepsisPotency.addModifiers(Modifiers.Tincture);\n\t\t}';
+  edit(pepsisTincture,pepsisTincture+`
+        if ((node as any).nativePepsis) {
+            controller.capturePepsis(node, consumedShield, pepsisPotency);
+            return;
+        }`,'SGE-owned-pepsis-direct-recipient-potency');
   // tryConsumeResource removes the timer on the final charge. This timer is
   // the recurring generation event, not an expiration of the last charge.
   edit('this.tryConsumeResource("ADDERSGALL");',
    `if ((this as any).nativeAddersgallClock) {
             const gauge = this.resources.get("ADDERSGALL");
             if (gauge.available(1)) gauge.consume(1);
-        } else this.tryConsumeResource("ADDERSGALL");`, 'SGE-owned80-preserve-recurring-addersgall');
+        } else this.tryConsumeResource("ADDERSGALL");`, 'SGE-owned-preserve-recurring-addersgall');
   edit('\t\tif (!this.hasTraitUnlocked("ENHANCED_PHYSIS_II")) {\n\t\t\tconst autoPhysisInfo = getAllResources(this.job).get("AUTOPHYSIS") as ResourceInfo;\n\t\t\tautoPhysisInfo.maxTimeout = 10;\n\t\t\tgetAllResources(this.job).set("AUTOPHYSIS", autoPhysisInfo);\n\t\t}\n',
    '','SGE-physis-does-not-mutate-shared-definitions');
   edit('state.gainStatus("AUTOPHYSIS");',

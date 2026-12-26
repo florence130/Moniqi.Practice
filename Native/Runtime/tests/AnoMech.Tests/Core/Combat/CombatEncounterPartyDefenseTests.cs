@@ -74,7 +74,10 @@ public sealed class CombatEncounterPartyDefenseTests
         Confirm();
         Assert.That(friend.FindStatus(2711, caster.GameObjectId), Is.Not.Null);
         Assert.That(caster.FindStatus(2711, caster.GameObjectId), Is.Not.Null);
-        Assert.That(friend.FindStatus(2712, caster.GameObjectId), Is.Not.Null);
+        Assert.That(friend.FindStatus(2712, caster.GameObjectId)?.Stacks, Is.EqualTo(30));
+        Assert.That(caster.FindStatus(2712, caster.GameObjectId)?.Stacks, Is.EqualTo(30));
+        Assert.That(friend.FindStatus(2711, caster.GameObjectId)?.Stacks, Is.EqualTo(1));
+        Assert.That(model!.ConfirmedGrants().Single(g => g.StatusId == 2712).Stacks, Is.EqualTo(1));
         Assert.That(distant.FindStatus(2711, caster.GameObjectId), Is.Null);
         model!.Advance(10); Sync();
         Assert.That(friend.FindStatus(2712, caster.GameObjectId), Is.Null);

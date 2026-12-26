@@ -10,19 +10,15 @@ namespace AnoMech.Core.Game.Motion;
 // position. Orders are dropped; forced moves are queued for the owner to apply to their character,
 // and this copy shows them the way retail relays another player: an ActorMove aimed where they are
 // now, walked at their own pace.
-internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates coordinates) : CharacterMotion
+internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates coordinates, ModelSync? presentation = null) : CharacterMotion
 {
-    // Anything beyond SnapThreshold (spawn, lag spike, teleport) snaps instead of walking, and
-    // extrapolation only feeds the walk.
-    private const float SnapThreshold = 15f;
+    private const float NetworkWalkInterval = .06f;
     private const float AngularCatchUpSpeed = MathF.PI * 20f;
-    private const float MaxPoseExtrapolationSeconds = 1f;
-    // Faster than any run: a forced move or a teleport, which carrying on would overshoot.
-    private const float FastestRun = 10f;
     // An ActorMove's speed byte holds tenths of a y/s, up to this.
     private const float MaxWalkSpeed = 25.5f;
 
-    private readonly ModelSync model = new(proxy, coordinates, turnSpeed: null);
+    private readonly ModelSync model = presentation ?? new(proxy, coordinates, turnSpeed: null);
+    private readonly RemotePoseTrack track = new();
 
     // Where the client has this copy, if its ground controller walks as ModelSync says: to the last
     // ActorMove's spot at that packet's speed.
@@ -48,8 +44,8 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
 
     private Vector3? targetPosition;
     private float targetRotation;
-    private Vector3 poseVelocity;
-    private float timeSinceLastPose;
+    private float settledSeconds;
+    private bool reconcileStop;
 
     private readonly List<ForcedMove> outbox = [];
 
@@ -58,23 +54,24 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
     private (SimCharacter? Target, float Speed) lastFollow;
 
     public override Vector3 Position => targetPosition ?? modelPosition;
-    public override float Rotation => rotation;
+    public override float Rotation => targetPosition == null ? rotation : targetRotation;
     public override bool IsMoving => false;
 
     // As the owner's client reported it.
-    public Vector3 PoseVelocity => poseVelocity;
+    public Vector3 PoseVelocity => track.Velocity;
     public bool PoseJumping => poseJumping;
 
     // The model walks toward the pose in Tick. Only a new spot or velocity starts the
     // extrapolation over: a repeat, or a turn on its own, says nothing new about where they are.
-    public void ApplyPose(Vector3 position, float poseRotation, Vector3 velocity, bool jumping)
+    public void ApplyPose(Vector3 position, float poseRotation, Vector3 velocity, bool jumping, long stamp = 0,
+        bool reconcile = false)
     {
+        reconcileStop = reconcile && !jumping && velocity == Vector3.Zero;
+        if (!reconcileStop || targetPosition != position || targetRotation != poseRotation) settledSeconds = 0;
         targetRotation = poseRotation;
         TrackJump(position.Y, jumping);
-        if (position == targetPosition && velocity == poseVelocity) return;
+        track.Push(position, velocity, stamp);
         targetPosition = position;
-        poseVelocity = velocity;
-        timeSinceLastPose = 0f;
     }
 
     // Takes off from the last pose's height and peaks where the poses start coming down.
@@ -111,12 +108,14 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
 
     public override void SetPosition(Vector3 position)
     {
+        ResetPose();
         Place(position);
         model.SetPos(position);
     }
 
     public override void SetPlacement(Placement placement)
     {
+        ResetPose();
         Place(placement.Position);
         rotation = placement.Rotation;
         model.SetPos(placement.Position, placement.Rotation);
@@ -124,6 +123,7 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
 
     public override void Seed(Placement placement)
     {
+        ResetPose();
         Place(placement.Position);
         rotation = placement.Rotation;
         model.Assume(placement.Position, placement.Rotation);
@@ -131,8 +131,17 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
 
     public override void ResendTransform()
     {
-        Place(modelPosition);
-        model.SetPos(modelPosition);
+        SetPlacement(new(Position, Rotation));
+    }
+
+    private void ResetPose()
+    {
+        reconcileStop = false;
+        settledSeconds = 0;
+        targetPosition = null;
+        poseJumping = poseFalling = false;
+        jumpStages.Clear();
+        track.Clear();
     }
 
     // The model stands there, with no walk under way.
@@ -185,8 +194,6 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
             // This copy snaps too, so mechanics read the new spot until the owner's next pose.
             case ForcedMove.Teleport teleport:
                 SetPlacement(teleport.To);
-                if (targetPosition != null) targetPosition = teleport.To.Position;
-                poseVelocity = Vector3.Zero;
                 break;
         }
         outbox.Add(move);
@@ -196,6 +203,9 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
     {
         outbox.Clear();
         lastFollow = default;
+        Place(Position);
+        rotation = Rotation;
+        ResetPose();
     }
 
     public override void Tick(float deltaSeconds, MotionGates gates)
@@ -208,10 +218,39 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
         }
 
         // A jump the copy died in is over.
-        if (!gates.Alive) jumpStages.Clear();
-        if (gates.Alive && targetPosition is { } pose) FollowPose(deltaSeconds, pose);
-        if (model.Flush(deltaSeconds)) (walkTarget, walkSpeed, walkInAir) = (aim, aimSpeed, aimInAir);
+        if (!gates.Alive && targetPosition != null) SetPlacement(new(Position, Rotation));
+        if (gates.Alive && targetPosition != null)
+        {
+            ReconcileRestingCopy(deltaSeconds, gates);
+            FollowPose(deltaSeconds);
+        }
+        if (model.Flush(deltaSeconds, NetworkWalkInterval)) (walkTarget, walkSpeed, walkInAir) = (aim, aimSpeed, aimInAir);
         Walk(deltaSeconds);
+    }
+
+    // A spawn or animation can consume the last ActorMove without moving the
+    // model. Re-seed only the display cursor after a sustained, stationary
+    // disagreement. Never feed a native position back into encounter decisions.
+    private void ReconcileRestingCopy(float deltaSeconds, MotionGates gates)
+    {
+        if (!reconcileStop || gates.MovementLocked || gates.AnimationLocked || jumpStages.Count != 0 ||
+            Vector3.DistanceSquared(Position, modelPosition) > .01f)
+        {
+            settledSeconds = 0;
+            return;
+        }
+        if ((settledSeconds += deltaSeconds) < 1.2f) return;
+        settledSeconds = 0;
+        if (proxy() is not { Exists: true, Slot: >= 0, IsCasting: false } native) return;
+        var actual = coordinates.ToLocal(native.Position);
+        if (!float.IsFinite(actual.LengthSquared()) || !float.IsFinite(native.Rotation)) return;
+        var delta = Position - actual;
+        if (delta.X * delta.X + delta.Z * delta.Z <= .0625f &&
+            MathF.Abs(MathUtil.NormalizeRotation(targetRotation - native.Rotation)) <= .10f) return;
+        Place(actual);
+        rotation = native.Rotation;
+        model.CancelGlide();
+        model.Assume(actual, rotation);
     }
 
     // The client's own walk, which runs after the packets of its frame.
@@ -225,15 +264,14 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
         if (walkInAir) modelPosition.Y = walkTarget.Y;
     }
 
-    private void FollowPose(float deltaSeconds, Vector3 pose)
+    private void FollowPose(float deltaSeconds)
     {
-        timeSinceLastPose += deltaSeconds;
-        var velocity = poseVelocity.Length() <= FastestRun ? poseVelocity : Vector3.Zero;
-        var target = pose + velocity * MathF.Min(timeSinceLastPose, MaxPoseExtrapolationSeconds);
+        var target = track.Advance(deltaSeconds, NetworkWalkInterval);
         rotation = MathUtil.StepRotation(rotation, targetRotation, AngularCatchUpSpeed * deltaSeconds);
-        if (Vector3.Distance(target, modelPosition) > SnapThreshold)
+        if (Vector3.Distance(target, modelPosition) > RemotePoseTrack.SnapDistance)
         {
-            SetPlacement(new Placement(target, rotation));
+            Place(Position);
+            model.SetPos(modelPosition, rotation);
             return;
         }
         var stage = jumpStages.TryDequeue(out var next);
@@ -241,7 +279,7 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
             : !poseJumping ? ActorMoveFlags.None
             : poseFalling ? ActorMoveFlags.InAir | ActorMoveFlags.Falling
             : ActorMoveFlags.InAir;
-        aim = target + velocity * ModelSync.LeadSeconds;
+        aim = target;
         if (stage) aim.Y = next.Y;
         aimInAir = flags != ActorMoveFlags.None;
         // The player's own pace while the copy keeps up with them, slow enough that it's still
@@ -249,8 +287,10 @@ internal sealed class RemoteMotion(Func<IBattleCharaProxy?> proxy, Coordinates c
         // interval. In the byte's tenths, rounded down for the same reason.
         var away = aim - modelPosition;
         if (aimInAir) away.Y = 0f;
-        var walkSeconds = ModelSync.SendInterval + deltaSeconds;
-        aimSpeed = MathF.Floor(MathF.Min(away.Length() / walkSeconds, MaxWalkSpeed) * 10f) / 10f;
+        var walkSeconds = NetworkWalkInterval + Math.Min(deltaSeconds, NetworkWalkInterval);
+        var distance = away.Length();
+        var maxSpeed = distance < 2 ? 11f : MaxWalkSpeed;
+        aimSpeed = distance < .001f ? 0 : MathF.Max(.1f, MathF.Floor(MathF.Min(distance / walkSeconds, maxSpeed) * 10f) / 10f);
         model.Face(rotation);
         model.Glide(aim, flags, aimSpeed, now: stage);
     }

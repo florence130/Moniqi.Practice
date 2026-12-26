@@ -161,19 +161,17 @@ public sealed class CombatAllJobsManualInputTests
             var release = input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
             var response = sync ? runtime.CompletePlayerModelInput(release, () => { }) : runtime.Prepare(release)?.Commit();
             Assert.That(response, Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{label} {model.Failure}");
-            // Keep this expectation independent of the production combo classifier.
-            // These starters, form actions and continuations acknowledge the request
-            // at release. Their damage and hit flags arrive later on the actual victim.
-            var earlyCombo = hits > 0 && (combo || action is
+            // Independently enumerate the buttons expected to release before impact.
+            var earlyAttack = hits > 0 && (combo || action is
                 9 or 7381 or 31 or 41 or 3617 or 3621 or 16137 or 16141 or
                 53 or 54 or 56 or 36945 or 36946 or 36947 or 25767 or 16473 or 70 or
                 75 or 86 or 2240 or 2254 or 7477 or 36963 or 25780 or 24373 or 24376 or
-                34606 or 34614 or 7411 or 15989 or 15993);
-            var nativeHit = !heal && hits > 0 && !earlyCombo;
-            if (earlyCombo)
+                34606 or 34614 or 7411 or 16498 or 16500 or 25786 or 15989 or 15993);
+            var nativeHit = !heal && hits > 0 && !earlyAttack;
+            if (earlyAttack)
             {
                 var released = Packets();
-                Assert.That(released, Has.Length.EqualTo(1), $"{label} immediate combo response");
+                Assert.That(released, Has.Length.EqualTo(1), $"{label} immediate attack response");
                 Assert.That(released[0].Targets!.Single().Effects, Is.EqualTo(new[] { ActionEffectEntry.ActionMarker(action, combo) }),
                     $"{label} marker only at release");
                 Assert.That(Receipts(), Is.Empty, $"{label} no premature damage");
@@ -488,6 +486,10 @@ public sealed class CombatAllJobsManualInputTests
                 Press(16500);
                 Resource("REASSEMBLED", 0);
                 Resource("BATTERY_GAUGE", 30);
+                Press(16498);
+                Press(2887, hits: 0, enemy: true);
+                Assert.That(dummy.FindStatus(860, player.GameObjectId), Is.Not.Null);
+                Status(860, false);
                 break;
             case "DNC":
                 Press(15989);

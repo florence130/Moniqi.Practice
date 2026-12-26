@@ -49,6 +49,8 @@ internal sealed class Navigator(INavigated walker)
 
     private SimCharacter? followTarget;
     private bool followForced;
+    private float followRange;
+    private float followSlack = FollowArrivalSlack;
     private bool followWalking;
     private float followCooldown;
 
@@ -78,7 +80,7 @@ internal sealed class Navigator(INavigated walker)
 
     // forced: the mechanic itself is taking control (UMAD P1's Confusion), as opposed to a
     // strat walking a bot to its spot. A null or dead target releases the follow.
-    public void Follow(SimCharacter? target, float sp, bool forced)
+    public void Follow(SimCharacter? target, float sp, bool forced, float extraRange = 0f, float chaseSlack = FollowArrivalSlack)
     {
         if (!target.IsAlive())
         {
@@ -88,6 +90,8 @@ internal sealed class Navigator(INavigated walker)
             return;
         }
         followTarget = target;
+        followRange = extraRange;
+        followSlack = chaseSlack;
         followForced = forced;
         followCooldown = 0f;
         interceptTether = null;
@@ -280,8 +284,8 @@ internal sealed class Navigator(INavigated walker)
 
         var position = walker.Position;
         var target = followTarget.Position;
-        var stopDist = walker.HitboxRadius + followTarget.HitboxRadius;
-        var reach = stopDist + FollowArrivalSlack;
+        var stopDist = walker.HitboxRadius + followTarget.HitboxRadius + followRange;
+        var reach = stopDist + (followWalking ? FollowArrivalSlack : followSlack);
         var away = new Vector2(position.X - target.X, position.Z - target.Z);
         if (away.LengthSquared() <= reach * reach)
         {

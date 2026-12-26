@@ -67,8 +67,9 @@ internal sealed class RunController
     public void Reset()
     {
         startWait.Cancel();
-        if (!multiplayer.RequestReset())
-            game.Reset();
+        if (multiplayer.RequestReset()) return;
+        if (multiplayer.InSession && game.ManualPulls) multiplayer.ReturnToRoomOpening();
+        else game.Reset();
     }
 
     public void Leave()

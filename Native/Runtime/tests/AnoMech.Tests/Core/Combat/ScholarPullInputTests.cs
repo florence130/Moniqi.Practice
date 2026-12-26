@@ -13,9 +13,11 @@ namespace AnoMech.Tests;
 [NonParallelizable]
 public sealed class ScholarPullInputTests
 {
-    [TestCase(false)]
-    [TestCase(true)]
-    public void RecitationAdloquiumAndDeploymentKeepTheStagedBossSelected(bool crossPull)
+    [TestCase(false, false)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(true, true)]
+    public void RecitationAdloquiumAndDeploymentKeepTheStagedBossSelected(bool crossPull, bool immediate)
     {
         var fake = FakeGame.Install();
         var native = fake.BattleCharas.Player;
@@ -55,7 +57,11 @@ public sealed class ScholarPullInputTests
             if (cast > 0) Advance(cast + .1);
             Assert.That(driver.ReleasePlayer(input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 }),
                 Is.EqualTo(PlayerActionResponseDisposition.Owned), $"Release {button} {model.Failure}");
-            Advance(1.2);
+            if (immediate && button == 185)
+            {
+                for (var i = 0; i < 20 && model.SelectManualAction(3585, allowQueue: false) == null; i++) Advance(.05);
+            }
+            else Advance(1.2);
         }
         if (crossPull) Advance(scenario.CountdownRemaining!.Value - 2);
         Submit(16542);
@@ -63,12 +69,14 @@ public sealed class ScholarPullInputTests
         Assert.That(scenario.PartyPreparation, Is.True);
         Submit(185);
         Assert.That(model.Resource("RECITATION"), Is.Zero);
+        Assert.That(model.Resource("MANA"), Is.EqualTo(10000));
+        Assert.That(player.FindStatus(297, player.GameObjectId) == null, Is.EqualTo(immediate),
+            "The early press must precede Galvanize application. The delayed press must follow it.");
+        tank.SetPosition(player.Position);
+        Submit(3585);
         Assert.That(player.FindStatus(297, player.GameObjectId), Is.Not.Null, model.BarrierReason);
         Assert.That(player.FindStatus(1918, player.GameObjectId), Is.Not.Null, model.BarrierReason);
         Assert.That(player.ConfirmedShieldHp, Is.Positive);
-        Assert.That(model.Resource("MANA"), Is.EqualTo(10000));
-        tank.SetPosition(player.Position);
-        Submit(3585);
         Assert.That(tank.FindStatus(297, player.GameObjectId), Is.Not.Null, model.BarrierReason);
         Assert.That(tank.FindStatus(1918, player.GameObjectId), Is.Null);
         if (!crossPull)
@@ -83,6 +91,64 @@ public sealed class ScholarPullInputTests
         Assert.That(model.Resource("AETHERFLOW"), Is.EqualTo(3));
         Assert.That(model.SelectManualAction(166, allowQueue: false), Is.Null);
         Assert.That(model.Faulted, Is.False, model.Failure);
+    }
+
+    [Test]
+    public void Scholar90CanDeployTheReleasedShieldBeforeTheHealArrives()
+    {
+        var fake = FakeGame.Install();
+        var native = fake.BattleCharas.Player;
+        native.ClassJob = 28;
+        native.Level = 90;
+        native.Health = native.MaxHealth = 150000;
+        native.Mana = native.MaxMana = 10000;
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        using var runtime = new ClientCombatRuntime(game);
+        game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
+        fake.Frame(.05f, game.Tick);
+        game.StartScenario(new(new TrainingScenario(1, 90) { UsesSelectedProfile = true },
+            new LocalPartyProvider { RoleOverride = PartyRole.ShieldHealer }, null, 0, 7));
+        for (var i = 0; i < 10; ++i) fake.Frame(.05f, game.Tick);
+        var player = game.Player!;
+        var tank = game.World.Party.Get(PartyRole.MainTank)!;
+        tank.SetPosition(player.Position);
+        var model = CombatAllJobsManualInputTests.BindPreset(runtime, player, 28, out var advance);
+        void Wait(double seconds)
+        {
+            for (; seconds > .00001; seconds -= .05)
+            {
+                fake.Frame(.05f, game.Tick);
+                advance(game.Events.Elapsed);
+            }
+        }
+        ushort seq = 0;
+        void Press(uint id)
+        {
+            var skill = model.SelectManualAction(id, allowQueue: false);
+            Assert.That(skill, Is.Not.Null, $"Unavailable {id} {model.Failure}");
+            var cast = skill!.CastSeconds;
+            var request = new PlayerAction(cast > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
+                ActionType.Action, id, player.GameObjectId.Id, cast, ++seq);
+            Assert.That(runtime.BeginPlayerModelInput(request, false, () => { }), Is.True);
+            Wait(cast);
+            Assert.That(runtime.CompletePlayerModelInput(request with { Step = PlayerActionStep.Resolved, CastSeconds = 0 }, () => { }),
+                Is.EqualTo(PlayerActionResponseDisposition.Owned), model.Failure);
+        }
+        Press(16542);
+        Wait(1.2);
+        Press(185);
+        for (var i = 0; i < 20 && model.SelectManualAction(3585, allowQueue: false) == null; i++) Wait(.05);
+        Assert.That(player.FindStatus(297, player.GameObjectId), Is.Null);
+        Press(3585);
+        Wait(1.2);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        Assert.That(player.FindStatus(1918, player.GameObjectId), Is.Not.Null, model.BarrierReason);
+        Assert.That(tank.FindStatus(297, player.GameObjectId), Is.Not.Null, model.BarrierReason);
+        Assert.That(tank.FindStatus(1918, player.GameObjectId), Is.Null);
+        Assert.That(tank.ConfirmedShieldHp, Is.Positive);
     }
 
     [Test]

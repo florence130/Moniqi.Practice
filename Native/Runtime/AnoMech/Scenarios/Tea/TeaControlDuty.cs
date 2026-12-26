@@ -30,15 +30,17 @@ public sealed class TeaControlDuty(Game game) : IControlDuty
         name = "绝亚历山大",
         available = true,
         validation = "Lv.80 / i475。P1、P2、P4 仅开放阶段入口，P3 提供 NAUR 与 CN 鱼子酱完整路线。",
-        phases =
+        phases = Entries()
+    };
+
+    internal static PhaseInfo[] Entries() =>
         [
             Entry(P1, "P1 有生命活水 · 阶段入口"),
             Entry(P2, "P2 残暴正义号 / 巡航驱逐者 · 阶段入口"),
             Entry(P3Na, "P3 至尊亚历山大 · NAUR", "NAUR"),
             Entry(P3Cn, "P3 至尊亚历山大 · CN 鱼子酱", "CN 鱼子酱"),
             Entry(P4, "P4 完美亚历山大 · 阶段入口"),
-        ]
-    };
+        ];
 
     public void Enter(Action<ControlOutcome> completed) => Enter(P1, completed);
 
@@ -51,7 +53,8 @@ public sealed class TeaControlDuty(Game game) : IControlDuty
             completed(new(true, "已进入绝亚历山大场地。"));
             return;
         }
-        game.EnterPractice(scenario.PreparationPhase, error => completed(new(error == null, error ?? "已进入绝亚历山大场地。")));
+        game.EnterPractice(scenario.PreparationPhase, error => completed(new(error == null, error ?? "已进入绝亚历山大场地。")),
+            expectsPlayerJob: scenario is ICombatEncounter90 { Sync: not CombatJobSync.Standalone });
     }
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
@@ -111,7 +114,7 @@ public sealed class TeaControlDuty(Game game) : IControlDuty
         _ => scenario.GetType().Name,
     };
 
-    private static IScenario? CreateScenario(string id) => id switch
+    internal static IScenario? CreateScenario(string id) => id switch
     {
         P1 => new TeaP1OpeningScenario(),
         P2 => new TeaP2OpeningScenario(),

@@ -191,16 +191,6 @@ namespace Moniqi.Desktop
             await support.EnsureDotNetRuntime(progress, requirePortable: false).ConfigureAwait(false);
         }
 
-        private sealed class SoilFeed { public List<SoilAsset> Assets { get; set; } }
-        private sealed class SoilAsset
-        {
-            public string Type { get; set; }
-            public string Version { get; set; }
-            public string SHA256 { get; set; }
-            public string FileName { get; set; }
-            public string PackageId { get; set; }
-        }
-
         private static string SoilReleaseName(string text)
         {
             var name = text?.Trim() ?? "";
@@ -214,7 +204,7 @@ namespace Moniqi.Desktop
         private static SoilTarget ValidateSoilDistribution(string releaseText, byte[] fileList, string launcherFeed)
         {
             var name = SoilReleaseName(releaseText);
-            var feed = new JavaScriptSerializer { MaxJsonLength = 1048576 }.Deserialize<SoilFeed>(launcherFeed);
+            var feed = new JavaScriptSerializer { MaxJsonLength = 1048576 }.Deserialize<LauncherFeed>(launcherFeed);
             var full = feed?.Assets?.Where(x => x?.Type == "Full").ToList();
             var newest = full?.OrderByDescending(x => LauncherRelease.Number(x.Version)).FirstOrDefault();
             if (newest == null || full.Count(x => x.Version == newest.Version) != 1 ||

@@ -35,9 +35,10 @@ public class DragonsongTankingTests
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => false;
     }
 
-    internal static (FakeGame Fake, Game Game, DragonsongPartyCombat Combat) Start(IScenario scenario, PartyRole player = PartyRole.MeleeDpsA)
+    internal static (FakeGame Fake, Game Game, DragonsongPartyCombat Combat) Start(IScenario scenario, PartyRole player = PartyRole.MeleeDpsA, byte? playerJob = null)
     {
         var fake = FakeGame.Install();
+        if (playerJob.HasValue) fake.BattleCharas.Player.ClassJob = playerJob.Value;
         fake.BattleCharas.PreloadedActors.Add(DragonsongConstants.BNpcBaseId.DragonKingThordan);
         var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
@@ -121,6 +122,39 @@ public class DragonsongTankingTests
             Provoke();
         }
         Assert.That(fight.Holder(king), Is.SameAs(mt));
+    }
+
+    [TestCase(24.8f)]
+    [TestCase(25.2f)]
+    public void ManualProvokeAroundAkhMornSurvivesTheNextScriptedTankHit(float at)
+    {
+        var block = new DragonsongP7Scenario();
+        var (fake, game, combat) = Start(new DragonsongRun([block]), PartyRole.OffTank, 19);
+        using var _ = game;
+        RunTo(fake, game, combat, at);
+        var world = game.World;
+        var king = world.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == BNpcBaseId.DragonKingThordan);
+        var main = world.Party.Get(PartyRole.MainTank)!;
+        var off = game.Player!;
+        var fight = DragonsongFight.Of(world)!;
+        Assert.That(world.Party.IsBotDriven(off), Is.False);
+        main.StopMoving();
+        king.ApplyDamage(5000, 31, source: main);
+        off.AddStatus(79, 0, sourceObject: off.GameObjectId);
+        king.ApplyDamage(100, 9, source: off);
+        Assert.That(world.SimEvents.Threat.Amount(king, off), Is.Positive);
+        Assert.That(fight.Holder(king), Is.SameAs(main));
+        fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 7533, king.GameObjectId.Id));
+        RunTo(fake, game, combat, at + .1f);
+        Assert.That(fight.Holder(king), Is.SameAs(off));
+        king.ApplyDamage(7000, 31, source: main);
+        RunTo(fake, game, combat, 27f);
+        Assert.That(block.FirstTank, Is.EqualTo(PartyRole.OffTank));
+        Assert.That(PartyEnmity.Seats(world, king).Take(2), Is.EqualTo(new byte[] { 1, 0 }));
+        Assert.That(DragonsongP7Scenario.TrinityTargets(world, king, fight.Holder(king)).Ranks, Is.EqualTo(new[] { off, main }));
+        Assert.That(fake.BattleCharas.ActionEffects.Any(p => p.Effect.ActionId == 7533 && p.Source == main.EntityId), Is.False);
+        RunTo(fake, game, combat, 52f);
+        Assert.That(fight.Holder(king), Is.SameAs(main), "The next Gigaflare should still request the other tank's Provoke.");
     }
 
     [Test]

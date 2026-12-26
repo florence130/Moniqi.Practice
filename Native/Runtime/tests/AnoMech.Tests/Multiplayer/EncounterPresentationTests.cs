@@ -13,6 +13,66 @@ namespace AnoMech.Tests;
 
 public sealed class EncounterPresentationTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public void OpeningSpawnAndStartInEitherOrderKeepOneAddressableBoss(bool spawnFirst)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var natives = PeerNatives.Install();
+        var replay = new PacketReplay(natives, game.World, PartyRole.MainTank);
+        var packet = HiddenBoss with { Visibility = SpawnVisibility.Visible, Targetable = true, Engaged = false };
+        try
+        {
+            for (var pull = 0; pull < 2; pull++)
+            {
+                PeerNatives.StageOpening(game.World, new(packet.BNpcBaseId, packet.NameId, packet.Level, Targetable: true));
+                if (!spawnFirst) game.World.ClearStagedEnemies();
+                replay.Apply(packet);
+                game.World.ClearStagedEnemies();
+                replay.Tick();
+                var boss = replay.Enemies[(int)Actor];
+                Assert.That(fake.BattleCharas.Live, Is.EqualTo(1));
+                Assert.That(boss.IsActive && boss.Targetable, Is.True);
+                Assert.That(replay.HostActorOfObject(boss.GameObjectId.Id), Is.EqualTo(Actor));
+                replay.Apply(packet with { Actor = Actor + 1 });
+                Assert.That(fake.BattleCharas.Live, Is.EqualTo(2), "A separate host life can share a BNpcBase.");
+                replay.Clear();
+                Assert.That(fake.BattleCharas.Live, Is.Zero);
+            }
+        }
+        finally { replay.Clear(); natives.Uninstall(); }
+    }
+
+    [Test]
+    public void DragonsongHeavyImpactReplaysTheCentreAndAllFourOuterRings()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var natives = PeerNatives.Install();
+        var replay = new PacketReplay(natives, game.World, PartyRole.MainTank);
+        try
+        {
+            replay.Apply(HiddenBoss with { Visibility = SpawnVisibility.InvisibleHelper });
+            var ids = DragonsongActions.HeavyImpactRings.Prepend(DragonsongActions.HeavyImpactFirst).Select(a => a.ActionId).ToArray();
+            foreach (var id in ids)
+            {
+                Assert.That(SimAssets.IsKnown(SimAssetKind.Action, id), Is.True, $"Action {id}");
+                replay.Apply(new EffectPacket(Actor, id, id, ActionType.Action, .6f, (ushort)id, 0, 0, 0, 0, 0, 0,
+                    Actor, [], 0));
+            }
+            replay.Tick();
+            Assert.That(fake.BattleCharas.ActionEffects.Select(a => a.Effect.ActionId), Is.EqualTo(ids));
+        }
+        finally { replay.Clear(); natives.Uninstall(); }
+    }
+
     [Test]
     public void LegacyBunshinDotsDoNotStartASecondDisplayOrQueueWork()
     {
@@ -65,6 +125,36 @@ public sealed class EncounterPresentationTests
 
     private static CastPacket BossCast => new(Actor, DragonsongConstants.ActionId.AkhMornsEdge, ActionType.Action,
         4, 1, false, 0, 0, 0, 0, Actor, 0) { RequiresModel = true };
+
+    [Test]
+    public void LateCollapseStartsAtItsCurrentRadiusAndClearsWithTheActor()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var natives = PeerNatives.Install();
+        var replay = new PacketReplay(natives, game.World, PartyRole.MainTank);
+        try
+        {
+            replay.Apply(HiddenBoss with { BNpcBaseId = DragonsongConstants.BNpcBaseId.Helper, Visibility = SpawnVisibility.InvisibleHelper });
+            replay.Apply(BossCast with
+            {
+                ActionId = DragonsongConstants.ActionId.DimensionalCollapseAoe, CastTime = 4.35f,
+                X = 109, Z = 100, OmenDelay = 0, RequiresModel = false
+            });
+            var omen = fake.GroundVfx.Omens.Single();
+            Assert.That(omen.Position, Is.EqualTo(new Vector3(109, 0, 100)));
+            for (var frame = 0; frame < 30; frame++) fake.Frame(1f / 60, game.World.Tick);
+            Assert.That(omen.Radii, Is.EqualTo(new float[] { 6 }));
+            for (var frame = 0; frame < 30; frame++) fake.Frame(1f / 60, game.World.Tick);
+            Assert.That(omen.Radii, Is.EqualTo(new float[] { 6, 7 }));
+            replay.Apply(new DespawnPacket(Actor));
+            Assert.That(omen.Releases, Is.EqualTo(1));
+        }
+        finally { replay.Clear(); natives.Uninstall(); }
+    }
 
     [Test]
     public void LateOrbModelReceivesOnlyItsLatestGrowthAndNeverScalesASeat()

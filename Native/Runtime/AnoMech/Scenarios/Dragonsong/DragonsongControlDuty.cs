@@ -72,7 +72,8 @@ public sealed class DragonsongControlDuty : IControlDuty
         if (phaseId == ResumeId && progress.Saved is { } saved) phaseId = SavedOpening(saved, scenarios);
         var preview = scenarios.FirstOrDefault(s => Id(s) == phaseId);
         game.EnterPractice(preview?.PreparationPhase ?? DragonsongZone.Knights,
-            error => completed(new(error == null, error ?? "Entered Dragonsong")));
+            error => completed(new(error == null, error ?? "Entered Dragonsong")),
+            expectsPlayerJob: Plugin.Config?.DragonsongRealDamage == true);
     }
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, null, completed);

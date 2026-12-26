@@ -100,7 +100,7 @@ public sealed unsafe class UserActions : IUserActions
 
     internal int AdjustCastMilliseconds(uint action, int native)
     {
-        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.LastRun is not { Ended: false } ||
+        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.CombatSession is not { Ended: false } ||
             Plugin.Game.Player is not { Proxy: { ClassJob: 33 } } player ||
             Plugin.ObjectTable.LocalPlayer?.EntityId != player.EntityId) return native;
         var runtime = Plugin.Game.Mode == Game.SessionMode.Peer
@@ -111,7 +111,7 @@ public sealed unsafe class UserActions : IUserActions
 
     internal bool HasActiveEarthlyStar()
     {
-        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.LastRun is not { Ended: false } ||
+        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.CombatSession is not { Ended: false } ||
             Plugin.Game.Player is not { Dead: false, Proxy: { Exists: true, ClassJob: 33 } } player ||
             Plugin.ObjectTable.LocalPlayer?.EntityId != player.EntityId) return false;
         var runtime = Plugin.Game.Mode == Game.SessionMode.Peer
@@ -121,7 +121,7 @@ public sealed unsafe class UserActions : IUserActions
 
     private byte DesiredPersonalHaste(uint owner)
     {
-        if (Plugin.Game.LastRun is not { Ended: false } || !ModelOwnsJob ||
+        if (Plugin.Game.CombatSession is not { Ended: false } || !ModelOwnsJob ||
             Plugin.Game.Player is not { Dead: false, Proxy: { Exists: true, Level: 90 or 100 } proxy } player ||
             player.EntityId != owner) return 100;
         return OwnedPersonalHaste(player, proxy.ClassJob);
@@ -191,7 +191,31 @@ public sealed unsafe class UserActions : IUserActions
         }
         PresentOwnedJob(player.EntityId, job.JobId, snapshot, profile, returnPet, hasOwnedSummon, buttons,
             dragoon90Profile: level == 90 && job.Key == "DRG" ? Combat.CombatDsrDragoonNativeRules.Profile90 : null,
-            samuraiFollowUps: level == 90 && job.Key == "SAM");
+            samuraiFollowUps: level == 90 && job.Key == "SAM",
+            commandPet: job.JobId == 31 && !player.Dead ? PeerQueen(player.EntityId, snapshot,
+                Plugin.Game.World.Children.OfType<SimObjects.SimEnemy>()) : null);
+    }
+
+    // The private job feed owns the command window. Only the matching local
+    // copy from the room's actor stream can supply a native Buddy identity.
+    internal static Combat.CombatCommandPet? PeerQueen(uint owner, System.Text.Json.JsonElement snapshot,
+        IEnumerable<SimObjects.SimEnemy> actors)
+    {
+        if (!snapshot.TryGetProperty("queenCanOverdrive", out var command) ||
+            command.ValueKind != System.Text.Json.JsonValueKind.True) return null;
+        Combat.CombatCommandPet? result = null;
+        foreach (var actor in actors)
+        {
+            var config = actor.SpawnConfig;
+            if (!actor.IsActive || actor.Dead || config.PetOwnership is not { PetRowId: 18 } pet ||
+                pet.OwnerEntityId != owner) continue;
+            if (result != null || actor.PacketSpawnPending || actor.PacketSpawnFailed ||
+                actor.Proxy is not { Exists: true, IsModelReady: true } proxy || proxy.EntityId != actor.ExpectedPacketEntityId ||
+                !Combat.CombatJobModelBridge.MatchesSummon(pet.PetRowId, config.BNpcBaseId, config.ModelCharaId, config.NameId, 31) ||
+                !Multiplayer.PacketActor.OwnsPet(actor)) return null;
+            result = new("QUEEN", pet.PetRowId, config.ModelCharaId, proxy.EntityId);
+        }
+        return result;
     }
 
     public void PresentJobGauge(Combat.CombatJobModelBridge model)
@@ -208,16 +232,16 @@ public sealed unsafe class UserActions : IUserActions
             !ReferenceEquals(Plugin.Game.PartyCombat?.ExistingPlayerModel(player), model)) return;
         var (returnPet, hasOwnedSummon) = SourceJobGaugeMirror.SummonerState(model, job.JobId, ownsSummons: true);
         PresentOwnedJob(model.SourceActor.EntityId, job.JobId, model.Snapshot, model.LocalGaugeProfile, returnPet, hasOwnedSummon,
-            () => model.Actions(), scholarPet: model.LocalScholarPet);
+            () => model.Actions(), commandPet: model.LocalCommandPet?.ReadyCommandPet);
     }
 
     // The owner supplies a local or replayed snapshot. The same mirror writes the gauge, haste and charge timers.
     private void PresentOwnedJob(uint owner, uint job, System.Text.Json.JsonElement snapshot, string? profile,
         byte? returnPet, bool hasOwnedSummon, Func<IReadOnlyList<Combat.CombatJobModelAction>>? buttons,
-        string? dragoon90Profile = null, bool samuraiFollowUps = false, Combat.CombatSummonView? scholarPet = null)
+        string? dragoon90Profile = null, bool samuraiFollowUps = false, Combat.CombatCommandPet? commandPet = null)
     {
         if (SourceJobGaugeMirror.TryApply(owner, job, snapshot, out var reason, dragoon90Profile, samuraiFollowUps,
-            returnPet, profile, hasOwnedSummon, scholarPet))
+            returnPet, profile, hasOwnedSummon, commandPet))
         {
             gaugeIssue = null;
             SyncPersonalHaste(owner);
@@ -274,8 +298,7 @@ public sealed unsafe class UserActions : IUserActions
         Enabled = false;
     }
 
-    // Called by Game at scenario start.
-    public void OnScenarioStart()
+    private void ResetScenarioState()
     {
         RestoreFuka();
         SourceJobGaugeMirror.RestoreSummonerBuddyPet();
@@ -288,6 +311,24 @@ public sealed unsafe class UserActions : IUserActions
         kitServer.Reset();
         if (!SimActive) return;
         foreach (var handler in handlers) if (Runs(handler)) handler.OnScenarioStart();
+    }
+
+    // Called before an interactive opening is shown. This is the reset boundary
+    // for a pull whose countdown may contain real player preparation actions.
+    public void PrepareScenarioStart() => ResetScenarioState();
+
+    // Called by Game at scenario start. Interactive openings have already reset
+    // at PrepareScenarioStart, so their pre-pull state survives this boundary.
+    public void OnScenarioStart(bool preservePreparationState = false)
+    {
+        if (!preservePreparationState) ResetScenarioState();
+        else
+        {
+            // Keep the native cast and job state. Only clear stale diagnostics
+            // from the prior run.
+            recastIssue = null;
+            gaugeIssue = null;
+        }
     }
 
     // Called by Game when the sim zone first loads (a true session start, not a restart within
@@ -309,8 +350,10 @@ public sealed unsafe class UserActions : IUserActions
         localRecasts.Reset();
         recastIssue = null;
         CancelPendingForPracticeJob();
-        PracticeJobOverride.Current?.Restore();
-        if (gaugeSnapshot is { } snapshot) JobGaugeEdit.Restore(snapshot);
+        var practice = PracticeJobOverride.Current;
+        var handledGauge = practice?.Active == true;
+        practice?.Restore(gaugeSnapshot);
+        if (!handledGauge && gaugeSnapshot is { } snapshot) JobGaugeEdit.Restore(snapshot);
         gaugeSnapshot = null;
         gaugeIssue = null;
     }
@@ -346,6 +389,7 @@ public sealed unsafe class UserActions : IUserActions
         var seq = am->LastUsedActionSequence;
         if (seq == processedSeq) return; // queued press / re-entrant fire — already handled
         if (ResurrectionInputLocked) { processedSeq = seq; return; }
+        if (Enabled && Plugin.Game.Opening is { PlayerModelReady: false }) Plugin.Game.PreparePlayerInput();
         var inputAction = actionId;
         var adjusted = actionType == ActionType.Action
             ? (hooks as LocalPlayerInputHooks)?.IssuedAction(seq, actionId) ?? am->GetAdjustedActionId(actionId) : actionId;
@@ -370,6 +414,8 @@ public sealed unsafe class UserActions : IUserActions
         var bc = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
         bool hardCast = bc != null && bc->CastInfo.IsCasting && bc->CastInfo.TotalCastTime > 0.1f
                         && (bc->CastInfo.ActionId == actionId || bc->CastInfo.ActionId == inputAction);
+        if (Enabled && actionType == ActionType.Action && actionId is 17215 or 25798 && Plugin.Game?.CombatSession is { Ended: false })
+            DiagnosticLog.Info($"[PracticePet] accepted={actionId} sequence={seq} cast={hardCast} opening={Plugin.Game.Opening != null} owned={ModelOwnsJob}");
         if (pendingResolve && pendingSourceSequence != seq) ResolvePendingCast(newCast: hardCast);
         if (Enabled && actionType == ActionType.Action && Plugin.Game is { } game &&
             (game.Opening != null || game.LastRun?.AttackPull != null) &&
@@ -439,7 +485,11 @@ public sealed unsafe class UserActions : IUserActions
         }
 
         // Cast ended: apply only if it reached the slidecast window, which an interrupt never does.
-        if (!locked && !castMovement.Interrupted && pendingMax >= pendingTotal - Plugin.Config.CastInterruptThreshold)
+        var completed = !locked && !castMovement.Interrupted && pendingMax >= pendingTotal - Plugin.Config.CastInterruptThreshold;
+        if (Enabled && pendingType == ActionType.Action && pendingAction is 17215 or 25798 && Plugin.Game?.CombatSession is { Ended: false })
+            DiagnosticLog.Info($"[PracticePet] cast={pendingAction} sequence={pendingSourceSequence} completed={completed} " +
+                $"elapsed={pendingMax:F3}/{pendingTotal:F3} movement={castMovement.Interrupted} locked={locked}");
+        if (completed)
         {
             DispatchResolved(new PlayerAction(PlayerActionStep.Resolved, pendingType, pendingAction, pendingTarget, SourceSequence: pendingSourceSequence, GroundPosition: pendingGroundPosition));
         }

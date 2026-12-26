@@ -21,9 +21,11 @@ public sealed partial class CombatJobModelBridge
         var contract=payload.GetProperty("dispel");
         if(payload.GetProperty("skill").GetString()!=input.Rule.ActionKey||payload.GetProperty("actionId").GetUInt32()!=input.Rule.ActionId||contract.GetProperty("profile").GetString()!=CombatDispelRules.Profile||contract.GetProperty("maximumRemovals").GetInt32()!=1||!inputActions.TryGetValue(origin,out var key)||key!=input.Rule.ActionKey)
             throw new InvalidOperationException("Dispel event differs from its versioned frozen input.");
-        if(!transport.TryRead(source,out var caster,out _)||caster is not{Alive:true}||metadata(input.Rule.ActionId) is not{} action||!AbsoluteRecipientAllowed(action,caster,input.Target)||!transport.TryRead(input.Target,out var recipient,out _)||recipient==null||
+        if(!SameRecipientLife(origin,input.Target)||!transport.TryRead(source,out var caster,out _)||caster is not{Alive:true}||metadata(input.Rule.ActionId) is not{} action||!AbsoluteRecipientAllowed(action,caster,input.Target)||!transport.TryRead(input.Target,out var recipient,out _)||recipient==null||
             Vector3.Distance(caster.Position,recipient.Position)>action.EffectiveRange+caster.HitboxRadius+recipient.HitboxRadius)
         {DispelReason="The frozen dispel recipient expired, died or lost eligibility before application.";CancelledTargets++;return false;}
+        if (transport is OwnedWorldCombatTransport && Plugin.Game?.Mode == Game.SessionMode.Peer)
+            return ReleaseStatusInput(origin,input.Rule.ActionId,input.Target);
         string reason="Owned dispel native confirmation is unavailable.";CombatDispelPlan? plan=null;var nativeTransport=transport as ICombatDispelTransport;
         if(nativeTransport!=null)plan=nativeTransport.PrepareDispel(source,input.Target,input.Rule.ActionId,CombatDispelRules.Embedded,out reason);
         DispelReason=nativeTransport==null?"Owned dispel native confirmation is unavailable.":reason;

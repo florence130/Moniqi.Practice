@@ -7,7 +7,7 @@ namespace Starlit.World;
 // Nothing on the HUD knows the point value or suit. A navy substrate covers the reverse.
 internal static class CardArt
 {
-    internal const uint Navy=0x152d50, Ivory=0xfff3d8, Amber=0xffc458;
+    internal const uint Navy=0x152d50, Ivory=0xfffae9, Amber=0xffc458;
     private const uint Black=0x101a2c, Red=0xb10822;
     private const uint Foil=0xd1ab64;
     internal static void Reverse(SceneFrame frame,string key,Face face,float depth,bool behind)

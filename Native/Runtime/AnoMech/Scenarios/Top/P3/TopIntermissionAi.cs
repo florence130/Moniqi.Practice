@@ -28,11 +28,14 @@ internal sealed class TopIntermissionAi : IScenarioAi<TopIntermissionState>
         return result;
     }
 
-    public void Run(TopIntermissionState state, SimWorld world)
+    public void Run(TopIntermissionState state, SimWorld world) => Schedule(state, world, true);
+
+    internal void Schedule(TopIntermissionState state, SimWorld world, bool moveParty)
     {
         var ai = new AiManager(world);
         var marks = Signs(state);
-        ai.Automarker(TopIntermission.AssignAt + .05f, () => marks);
+        ai.Automarker(TopIntermission.AssignAt + .05f, () => marks, owner: state);
+        if (!moveParty) return;
         // Pass through the band that has just resolved. The last inwards
         // movement clears the second triple of fists and sets the two pairs.
         ai.Move(TopIntermission.AssignAt + .1f, () => Spots(marks, 14, false), jitter: 0, precise: true);

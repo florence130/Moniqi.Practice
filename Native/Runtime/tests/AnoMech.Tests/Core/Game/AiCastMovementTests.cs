@@ -56,6 +56,30 @@ public sealed class AiCastMovementTests
     }
 
     [Test]
+    public void ExpedienceChangesPlayerSteeringOnlyDuringItsOwnWindow()
+    {
+        var player = game.Player!;
+        var scholar = game.World.Party.Get(PartyRole.ShieldHealer)!;
+        var previous = DebugBotControl.Enabled;
+        try
+        {
+            DebugBotControl.Enabled = true;
+            player.MovePreciselyTo(player.Position + new Vector3(15, 0, 0), AiManager.RunSpeed);
+            player.AddStatus(2711, 20, sourceObject: scholar.GameObjectId);
+            Step(.1f, .02f);
+            Assert.That(fake.PlayerInput.SteerSpeed, Is.EqualTo(AiManager.RunSpeed));
+            player.AddStatus(2712, .3f, 30, sourceObject: scholar.GameObjectId);
+            Step(.1f, .02f);
+            Assert.That(fake.PlayerInput.SteerSpeed, Is.EqualTo(AiManager.SprintSpeed));
+            Step(.3f, .02f);
+            Assert.That(fake.PlayerInput.SteerSpeed, Is.EqualTo(AiManager.RunSpeed));
+            Assert.That(player.FindStatus(2711, scholar.GameObjectId), Is.Not.Null);
+            Assert.That(player.HasStatusFromAnySource(50), Is.False);
+        }
+        finally { player.StopMoving(); DebugBotControl.Enabled = previous; }
+    }
+
+    [Test]
     public void ExpedienceAffectsAnExistingRunOnlyWhileTheMovementStatusIsActive()
     {
         var scholar = game.World.Party.Get(PartyRole.ShieldHealer)!;

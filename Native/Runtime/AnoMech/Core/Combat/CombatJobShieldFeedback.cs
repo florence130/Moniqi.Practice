@@ -29,7 +29,8 @@ public sealed partial class CombatJobModelBridge
     {
             var instance=execution.ToString("N")+":"+target.InstanceId.ToString("N")+":"+status;
             var reply=dispatch(new{op="registerConfirmedShield",id,instance,origin,target=target.InstanceId.ToString("N"),
-                statusId=status,self=target==source,amount,duration,payloadInstance});
+                statusId=status,self=target==source,amount,duration,payloadInstance,
+                replaceEukrasian=CombatHealerShieldPolicy.Eukrasian(status) && transport is OwnedWorldCombatTransport owned && owned.JobSync.IsSynchronized()});
             if(!reply.GetProperty("registered").GetBoolean())throw new InvalidOperationException("A confirmed native barrier was not registered with its source model.");
             sourceShields.Add((execution,target,status),new(execution,target,status,instance,amount));
             ReadState(reply.GetProperty("state"));

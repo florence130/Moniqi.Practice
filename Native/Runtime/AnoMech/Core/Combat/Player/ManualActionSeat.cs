@@ -15,6 +15,7 @@ internal sealed class ManualActionSeat
     private readonly Queue<ushort> order = new();
     private readonly Dictionary<ushort, PlayerAction> issued = [];
     internal bool HasPending => queue.HasPending;
+    internal bool HasCommittedRelease(uint action, ulong target, bool selfOnly) => queue.HasCommittedRelease(action, target, selfOnly);
     internal bool Contains(ushort sequence) => queue.Contains(sequence);
     internal bool Matches(PlayerAction action) => queue.Matches(action);
     internal bool Reserved(ushort sequence) => issued.ContainsKey(sequence) || queue.Contains(sequence);
@@ -78,7 +79,7 @@ internal sealed class ManualActionSeat
             var resolved = action.ActionId == CombatJobModelBridge.SeraphismTactics &&
                 action.TargetId is not (0 or CombatPlannedNativeInput.GroundTarget) && !ReferenceEquals(actor, requested)
                 ? null : ManualCombatInput.ResolveTarget(model, actor, skill, row, requested,
-                action.TargetId is 0 or CombatPlannedNativeInput.GroundTarget, action.GroundPosition, precast, retry);
+                PlayerTargeting.MissingSelection(action.TargetId), action.GroundPosition, precast, retry);
             if (resolved is not { } target)
                 failure = "invalid target or ground position";
             else if (retry is { } held && !ReferenceEquals(held.Target, target.Actor))
@@ -102,6 +103,7 @@ internal sealed class ManualActionSeat
 
     internal bool TryCommit(PlayerAction action) => queue.TryCommit(action);
     internal void Cancel(PlayerAction action) => queue.Cancel(action);
+    internal void EnterEncounter() => queue.EnterEncounter();
     internal void Clear()
     {
         queue.Clear();

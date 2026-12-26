@@ -15,6 +15,7 @@ public sealed partial class MultiplayerManager
     private void EndHostRunLocally()
     {
         running = false;
+        if (relay is LanRoomConnection lan) lan.LimitToPull(null);
         ClearResurrectionOffers(endPull: true);
         ResetLiveSeatAi();
         feeds.Clear();
@@ -123,11 +124,25 @@ public sealed partial class MultiplayerManager
     private const float PacketSendInterval = 1f / 60f;
     private float sincePacketSend = PacketSendInterval;
     private int roomBatchMs;
+    private long nextSceneAt;
+
+    private void PublishLanScene(bool opening)
+    {
+        if (recorder is not { Recording: true } source || Session.PullId == Guid.Empty) return;
+        nextSceneAt = NowMs + 2000;
+        FlushPackets(force: true);
+        var world = Plugin.Game.World;
+        if (source.CaptureScene(world, opening, includeOpeningSeats: opening && pendingEntered == null &&
+            Plugin.Game.Opening is { Ready: true } prepared && ReferenceEquals(prepared.Parameters, hostRunParams)) is { } scene)
+            _ = Send(new GamePacketsMessage([scene]) { Pull = Session.PullId, HostTime = world.Events.Elapsed });
+    }
 
     private void RefreshRoomBatchInterval()
     {
         roomBatchMs = 0;
-        if (!Session.Started || Plugin.Game.ActiveScenario is not IRoomCombatScenario) return;
+        // LAN writers shed obsolete motion independently. A slow guest must
+        // not increase the event interval on all seven connections.
+        if (IsLan || !Session.Started || Plugin.Game.ActiveScenario is not IRoomCombatScenario) return;
         foreach (var peer in Session.ClaimedBy.Values)
         {
             if (peer == MyPeerId) continue;
@@ -180,13 +195,16 @@ public sealed partial class MultiplayerManager
     {
         if (!running || hostRunParams is not { } p || pendingEntered is not { } pending) return;
         enterTimer += deltaSeconds;
-        if (pending.Count > 0)
+        var missingHostSeats = IsLan && hostStageSetFor != null && !Plugin.Game.World.Party.RoomSeatsPresent;
+        if (pending.Count > 0 || missingHostSeats)
         {
             if (enterTimer < EnterTimeoutSeconds) return;
-            var names = string.Join(", ", pending.Select(Session.NameOf));
+            var names = missingHostSeats ? "房主" : string.Join(", ", pending.Select(Session.NameOf));
             DiagnosticLog.Warn($"[Multiplayer] {names} didn't enter the zone within {EnterTimeoutSeconds:F0}s -- calling the run off.");
             if (Plugin.Game.World.Map.IsInInstance) Plugin.Game.Leave();
-            BroadcastRunEnded(returnedToInn: true, $"{names} didn't make it into the zone");
+            BroadcastRunEnded(returnedToInn: true, IsLan
+                ? $"{names} 的场景或角色在 {EnterTimeoutSeconds:F0} 秒内未就绪，请确认队友已进场并重新准备。"
+                : $"{names} didn't make it into the zone");
             return;
         }
         if (hostStageSetFor is not { } settled) return;
@@ -196,6 +214,7 @@ public sealed partial class MultiplayerManager
         hostStageSetFor = null;
         if (Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters, p))
         {
+            if (IsLan) recorder?.RecordOpeningBotPositions(Plugin.Game.World);
             opening.Ready = true;
             FlushPackets(force: true);
             LobbyChanged?.Invoke();
@@ -216,6 +235,7 @@ public sealed partial class MultiplayerManager
         StampEventClock();
         SubscribeGameEventsOnce();
         if (ExpirePendingJoin()) return;
+        if (IsLan && running) ObserveRoomSigns();
         DrainPendingMessages();
         TickRoomMapping();
         TickResurrectionOffers();
@@ -244,18 +264,80 @@ public sealed partial class MultiplayerManager
         {
             if (Plugin.Game.World.Map.IsInInstance) LeavePeerStay();
             LeaveSessionInternal(notifyOthers: false);
-            SessionEndReason = Moniqi.Control.Protocol.PracticeFault.Disconnect.WithDetail("已与房主断开连接。请确认房间仍然开放，再粘贴邀请码重连。");
+            SessionEndReason = Moniqi.Control.Protocol.PracticeFault.Disconnect.WithDetail("已与房主断开连接。请确认房间仍然开放，再粘贴小队密钥重连。");
             LobbyChanged?.Invoke();
             return;
         }
+        // A virtual adapter can lose its route without closing the TCP socket.
+        // Retry while the host still holds our seat, including a one-way loss.
+        if (IsLan && !IsHost && everHeardFromHost && peerRunStarted && !peerRunStartPending &&
+            relay is LanRoomConnection { IsConnected: true } stalled &&
+            (SecondsSinceHostMessage > 3 || peerStatuses.GetValueOrDefault(MyPeerId)?.SecondsSinceLastSeen > 3))
+        {
+            peerStatuses.Remove(MyPeerId);
+            HandleDisconnect(stalled, new TimeoutException("LAN heartbeat interrupted."));
+        }
         if (relay is { IsConnected: true } && !TickLink(deltaSeconds)) return;
         TickRun(deltaSeconds);
+        if (IsLan && running) TickRoomEmotes();
+        if (IsLan && running && (IsHost ? hostStageSetFor != null || hostScenarioStarted ||
+            Plugin.Game.Opening != null : peerEnteredInstance))
+            Plugin.Game.World.Party.RememberRoomSeats(Session.PullId, IsHost);
     }
+
+    private Guid restoringPull;
+    private float restoringTime;
+
+    // A seat can take several seconds to return. Order both edges with the
+    // encounter packets so reconnects cannot miss a resume or reorder a hold.
+    private void SetRoomClockHold(bool held)
+    {
+        var game = Plugin.Game;
+        if (game.RoomClockHeld == held) return;
+        game.RoomClockHeld = held;
+        FlushPackets(force: true);
+        _ = Send(new GamePacketsMessage([]) { Pull = Session.PullId, HostTime = game.Events.Elapsed, ClockHeld = held });
+    }
+
+    private void BindReadyRoomSeats()
+    {
+        var party = Plugin.Game.World.Party;
+        if (!IsLan || !party.TakeReadyRoomBindings(Session.PullId)) return;
+        if (IsHost) recorder?.TagSeats(party, Session.ClaimedBy);
+        else peerNatives?.TagSeats(party, RemoteSeats());
+    }
+
+    // A missing native slot cannot safely settle damage. Hold the host's combat
+    // clock while restoring that seat, without freezing the transport or zone.
+    internal bool HostSeatsReady(float elapsed)
+    {
+        if (!IsLan || !IsHost || !running || !hostScenarioStarted || !Plugin.Game.ManualPulls) return true;
+        if (restoringPull != Session.PullId)
+        {
+            restoringPull = Session.PullId;
+            restoringTime = 0;
+        }
+        if (Plugin.Game.World.Party.ResumeHostSeats(Session.PullId, elapsed))
+        {
+            BindReadyRoomSeats();
+            SetRoomClockHold(false);
+            restoringTime = 0;
+            return true;
+        }
+        SetRoomClockHold(true);
+        restoringTime += elapsed;
+        if (restoringTime >= 4 && ReturnToRoomOpening())
+            AnnounceRunEnded("房主的队员模型未能恢复，已保留房间并返回开局。");
+        return false;
+    }
+
+    private float? announcedCountdownDue;
 
     // What needs the link up: the Hello until it's answered, the ping cycle and the liveness it
     // checks, the lobby's start check. False once the session is over.
     private bool TickLink(float deltaSeconds)
     {
+        RefreshLocalAppearance(deltaSeconds);
         AnnounceOwnJobIfChanged();
         ResendHelloUntilAcknowledged(deltaSeconds);
 
@@ -263,8 +345,13 @@ public sealed partial class MultiplayerManager
         {
             RefreshRoomBatchInterval();
             pingTimer += deltaSeconds;
-            if (pingTimer >= (Session.Started && Plugin.Game.ActiveScenario is IRoomCombatScenario ? .5f : PingIntervalSeconds))
+            // A host attack can end the countdown between heartbeats. Send the
+            // revised deadline before the first combat packets leave this frame.
+            var due = Plugin.Game.LastRun?.OpeningCountdownDue;
+            if (IsLan && running && hostScenarioStarted && due != announcedCountdownDue ||
+                pingTimer >= (Session.Started && Plugin.Game.ActiveScenario is IRoomCombatScenario ? .5f : PingIntervalSeconds))
             {
+                announcedCountdownDue = due;
                 pingTimer = 0f;
                 SendPingAndRefreshStatuses();
             }
@@ -287,7 +374,7 @@ public sealed partial class MultiplayerManager
         else if (IsSessionNotFound)
         {
             DiagnosticLog.Warn($"[Multiplayer] No host responded within {NoHostFoundTimeoutMs / 1000}s of joining.");
-            var reason = projectRelayRoom || directRoomGuest ? "房主没有应答，请确认房间仍然开放，再用最新邀请码加入。" :
+            var reason = projectRelayRoom || directRoomGuest ? "房主没有应答，请确认房间仍然开放，再用最新密钥加入。" :
                          $"Reached the server, but no host answered in session {SessionCode}. "
                          + "Check the code, or ask the host whether their session is still up.";
             LeaveSession();
@@ -328,17 +415,34 @@ public sealed partial class MultiplayerManager
         if (IsHost)
         {
             if (Plugin.Game.ReturnDue && ReturnToRoomOpening()) return;
+            if (hostScenarioStarted && restoringPull == Session.PullId && restoringTime > 0) return;
+            if (IsLan && !hostScenarioStarted && hostRunParams != null && Plugin.Game.Opening is { } stage &&
+                ReferenceEquals(stage.Parameters, hostRunParams) &&
+                Plugin.Game.World.Party.RepairRoomSeats(Session.PullId, true, deltaSeconds))
+            {
+                recorder?.TagSeats(Plugin.Game.World.Party, Session.ClaimedBy);
+                TagBotSeats();
+            }
+            BindReadyRoomSeats();
             TickHostEntry(deltaSeconds);
             if (Plugin.Game.ActiveScenario != null)
             {
                 if (!hostScenarioStarted)
                 {
                     hostScenarioStarted = true;
+                    if (IsLan)
+                        foreach (var owner in ownerCombatPeers) waitingForCombat.TryAdd(owner, NowMs);
                     AnnounceStart();
                 }
             }
             else if (!hostScenarioStarted)
             {
+                if (IsLan)
+                {
+                    TickRoomShields();
+                    TickSeatViews();
+                }
+                if (IsLan && NowMs >= nextSceneAt) PublishLanScene(opening: true);
                 if (Plugin.Game.Opening is { Ready: true } opening && ReferenceEquals(opening.Parameters, hostRunParams))
                 {
                     FlushPackets();
@@ -361,6 +465,7 @@ public sealed partial class MultiplayerManager
             recorder?.RecordAfflictions(Plugin.Game.World.Party);
             FlushPackets();
             FlushRoomFeedback();
+            if (IsLan && NowMs >= nextSceneAt) PublishLanScene(opening: false);
             if (!aiReplayStateSent) TrySendAiReplayState();
             SendMidRunUpdate();
             SendForcedMoves();
@@ -376,10 +481,20 @@ public sealed partial class MultiplayerManager
                 StopDebugBotReplay();
                 return;
             }
+            if (IsLan && peerEnteredInstance && Plugin.Game.World.Party.RepairRoomSeats(Session.PullId, !peerRunStarted, deltaSeconds))
+            {
+                peerNatives?.TagSeats(Plugin.Game.World.Party, RemoteSeats());
+                TagBotSeats();
+            }
+            BindReadyRoomSeats();
             replay?.Tick();
+            DrainRoomMoves();
+            ConfirmLanEntry();
+            if (CanReportPreparation) PeerCombatRuntime?.ReportPeerStatusChanges();
             TickDebugBotReplay(deltaSeconds);
             SyncClockToHost();
             CatchUpClockToHost();
+            CheckLanCombatSeat();
             TickRoomShields();
             TickRoomFeedback();
             RetrySeatAiRequest();

@@ -23,6 +23,7 @@ public sealed partial class DragonsongPartyCombat
             swiftRaise != null && swiftRaise.Spell.Caster != source) return false;
         foreach (var target in PartyHealerRaise.Candidates(world))
         {
+            if (swiftRaise == null && Plugin.Multiplayer?.ReservedForDelegatedRaise(target) == true) continue;
             if (swiftRaise != null && swiftRaise.Spell.Target != target) continue;
             if (runtime.PrepareDragonsongRaise(world, source, preset, target, swiftRaise) is not { } prepared) continue;
             if (prepared.Plan.ActionId is PartyHealerRaise.Swiftcast or PartyHealerRaise.Vercure)

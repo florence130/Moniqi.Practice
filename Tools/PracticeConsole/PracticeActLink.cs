@@ -82,7 +82,7 @@ namespace Moniqi.Desktop
                 {
                     practiceZone = s?.state is "entering" or "ready" or "running" or "paused" && !s.dutyComplete ? s.dutyId switch
                     {
-                        "tea" => 887u, "top" => 1122u, "dragonsong" or "dsr" => 968u, "fru" => 1238u,
+                        "tea" => 887u, "top" => 1122u, "dragonsong" or "dsr" => 968u, "fru" => 1238u, "umad" => 1363u,
                         _ => live ? s.raidboss?.zone ?? (uint)Math.Max(0, s.actHits?.zone ?? 0) : 0u
                     } : 0u,
                     version = 1, client = client, page = preview ? null : s?.actHits, live = live, preview = preview, paused = clock?.paused == true,

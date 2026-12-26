@@ -16,9 +16,11 @@ internal sealed class FakeEventObjects(SimTimeline timeline) : IEventObjects
     public int SlotOffset { get; set; }
 
     internal int Live => slots.Count(o => o is { Exists: true });
+    internal int FailNextSpawns { get; set; }
 
     public IEventObjectProxy? Spawn(EventObjectSpawnConfig config, Placement placement)
     {
+        if (FailNextSpawns > 0) { --FailNextSpawns; return null; }
         var slot = FindFreeSlot();
         if (slot < 0) return null;
         var entityId = config.EntityId != 0 ? config.EntityId : EntityIdBase + (uint)slot;

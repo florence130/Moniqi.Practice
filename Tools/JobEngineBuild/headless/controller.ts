@@ -10,6 +10,7 @@ import { nativeConfirm } from "./native-effects";
 import { partyBuffs } from "./party-effects";
 import { captureGrants } from "./native-grants";
 import { shieldHealingGroups } from "./shield-healing";
+import { capturePepsis } from "./shield-reactions";
 import { groundEffectAlias,groundTargetCount,tagGroundHealing,tagGroundInputHealing } from "./ground-effects";
 import { deferConditionalHealing,captureConditionalApplication } from "./conditional-healing";
 import { applyVital,vitalReady,vitalApplicationAllowed } from "./vital-states";
@@ -58,13 +59,17 @@ function resolveCurrent(p: any, kind: string) {
     if (!p) throw new Error("Missing emitted potency");
     if(p.nativeOrigin&&!p.nativeOverTime&&controller.session.nodes.get(p.nativeOrigin)?.nativeCancelled)return;
     p.resolve(controller.game.getDisplayTime());
+    if ((kind === "damage" || kind === "dot") && p.nativeOrigin &&
+        controller.session.nodes.get(p.nativeOrigin)?.nativeNoHostileContact) return;
     if(!auraPotencyAllowed(p))return;
     if(p.nativePetPlaceholder||p.nativeGroundSuppressed||p.nativeHealingPlaceholder||!healingPayloadActive(p)||!layeredHealingAllowed(controller.session,p)||!resolveFriendlyLinkHealing(controller.session,p))return;
     petBarrierRemaining(controller.game,p);
     if(kind==="healing"||kind==="hot")captureReceivedHealing(controller.session,p);
     if((kind==="healing"||kind==="hot")&&!tagFieldPotency(controller.session,p))return;
     snapshotAttributeConfig(controller.session,p);
-    const amounts=p.getNativeTargetAmounts(kind==="damage"||kind==="dot").filter((t:any)=>(!p.nativeFieldRecipients||p.nativeFieldRecipients.includes(t.target))&&(!p.nativeAura||t.target===p.nativeAura.index));
+    const amounts=p.getNativeTargetAmounts(kind==="damage"||kind==="dot").filter((t:any)=>
+        (!p.nativePepsisTargets||p.nativePepsisTargets.includes(t.target))&&
+        (!p.nativeFieldRecipients||p.nativeFieldRecipients.includes(t.target))&&(!p.nativeAura||t.target===p.nativeAura.index));
     const node = kind === "damage" && p.nativeOrigin ? controller.session.nodes.get(p.nativeOrigin) : undefined;
     const color = node?.nativeDsrColor && node.getInitialPotency() === p;
     if (color) node.nativeColorReported = true;
@@ -96,6 +101,7 @@ function captureSelectedTankConfirmation(session:any,game:any,node:any,confirm:(
     try{confirm();}finally{game.addEvent=add;}
 }
 export const controller: any = {
+    capturePepsis,
     nativeAttributeSnapshot:(p:any)=>{snapshotAttributeConfig(controller.session,p);captureEncounterEffects(controller.session,p);},
     nativeNumericTargets:(p:any,own:any[],targets:Map<number,any[]>|undefined,party:boolean)=>numericTargets(controller.session,p,own,targets,party,markers),
     nativeBrotherhoodApplication:(game:any)=>brotherhoodApplication(controller.session,game),

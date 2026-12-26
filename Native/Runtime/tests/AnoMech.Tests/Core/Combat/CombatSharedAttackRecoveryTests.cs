@@ -459,6 +459,32 @@ public sealed partial class CombatJobModelBridgeTests
     }
 
     [Test]
+    public void Reaper90MarksBeforeTheOpenerAndOnlySowsDuringSufficientDowntime()
+    {
+        var model = PlayerPolicyModel("RPR", new ObserveTransport(transport), level: 90);
+        game.Player!.SetPosition(enemy.Position);
+        CombatJobModelAction? Pick(double seconds) => CombatJobActionPolicy.Select("RPR", model, target,
+            model.NativeMetadata, a => a.Kind == "ability", gcdAware: true, targetLifetime: seconds);
+        Assert.That(Pick(5)?.Key, Is.Not.EqualTo("SHADOW_OF_DEATH"));
+        var mark = Pick(90);
+        Assert.That(mark?.ActionId, Is.EqualTo(24378u));
+        AcceptPlayerPolicyAction(model, mark!, 20);
+        model.Advance(2.6, false);
+        Assert.That(model.HostileEffectRemaining("DEATHS_DESIGN", target), Is.GreaterThan(25));
+        Assert.That(Pick(90)?.Key, Is.Not.EqualTo("SHADOW_OF_DEATH"));
+        Assert.That(CombatReaperActionPolicy.PrepareSoulsow90(model, 7), Is.Null);
+        AcceptPlayerPolicyAction(model, model.Actions(24388).Single(a => a.Ready), 21);
+        model.Advance(2.6, false);
+        Assert.That(CombatReaperActionPolicy.PrepareSoulsow90(model, 4), Is.Null);
+        var sow = CombatReaperActionPolicy.PrepareSoulsow90(model, 7);
+        Assert.That(sow?.ActionId, Is.EqualTo(24387u));
+        AcceptPlayerPolicyAction(model, sow!, 22);
+        model.Advance(5.5, false);
+        Assert.That(model.Resource("SOULSOW"), Is.EqualTo(1));
+        Assert.That(CombatReaperActionPolicy.PrepareSoulsow90(model, 7), Is.Null);
+    }
+
+    [Test]
     public void ReaperRefreshChecksTheChosenEnemyAfterTargetSwitches()
     {
         var model = PlayerPolicyModel("RPR", new ObserveTransport(transport), level: 100,

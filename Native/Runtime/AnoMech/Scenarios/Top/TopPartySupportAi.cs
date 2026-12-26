@@ -55,7 +55,8 @@ internal partial class TopRun
     }
 
     private bool WaitingForRegroup(SimCharacter source, uint action) =>
-        currentWorld != null && Twins is { Elapsed: >= 60.8f and < 64.2f } && action is 3583 or 16534 &&
+        currentWorld != null && (Twins is { Elapsed: >= 60.8f and < 64.2f } && action is 3583 or 16534 ||
+            action == 16534 && P4 is { } wave && wave.Elapsed >= TopP4.BaitAt(1) && wave.Elapsed < TopP4.StackAt(1) - 2.5f) &&
         Natives.Data.Action(action) is { EffectRange: > 0 } row &&
         currentWorld.Party.ActiveMembers().Any(m => m.Health < m.MaxHealth * .75f &&
             Vector3.Distance(source.Position, m.Position) > row.EffectRange);
@@ -404,6 +405,9 @@ internal partial class TopRun
                     encounter.ForecastRaidwide(cast.CastActionId) != 0))
                 yield return new(36962, WeaveOnly: true);
         }
+        if (Phase == TopZone.P4 && P4 == null && actor.ClassJob == 28 &&
+            ((ICombatEncounter90)this).TargetReturnsIn is >= 3 and <= 6)
+            yield return new(186);
         if (P4 is { } waveCannons)
         {
             var clock = waveCannons.Elapsed;
@@ -428,7 +432,8 @@ internal partial class TopRun
                         yield return new(133);
                     if (clock is >= 12 and < 14.6f or >= 33 and < 36) yield return new(3569, south);
                     if (clock is >= 25 and < 28) yield return new(7433);
-                    if (clock is >= 16 and < 19 or >= 26 and < 29 or >= 36 and < 39 or >= 41 and < 44)
+                    if (clock is >= 16 and < 19 or >= 36 and < 39 or >= 41 and < 44 ||
+                        clock is >= 26 and < 29 && !WaitingForRegroup(source, 16534))
                         yield return new(16534);
                     if (clock is >= 36.5f and < 38.3f &&
                         currentWorld.Party.ActiveMembers().Count(p => p.Health + p.ConfirmedShieldHp < p.MaxHealth * .75f) >= 2)

@@ -149,9 +149,12 @@ public sealed class RoomIPv6Tests
             host.Do(() =>
             {
                 control = new GameRuntimeControlAdapter(host.Game, new DutyRegistry(), startRoom: (_, _) => Assert.Fail("Unexpected start"));
-                control.Begin(new ControlCommand { action = "createRoom", playerAlias = host.Name,
+                Assert.Throws<InvalidOperationException>(() => control.Begin(new ControlCommand { action = "createRoom", playerAlias = host.Name,
                     roomOptions = new RoomOptions { address = suggested, port = port } },
-                    result => Assert.That(result.Succeeded, Is.True, result.Message));
+                    _ => Assert.Fail("The desktop must not open a legacy IPv6 room.")));
+                Assert.That(mp.InSession, Is.False);
+                // Exercise the retained legacy transport independently of the LAN-only desktop.
+                Assert.That(mp.CreateRoom(suggested, port), Is.Null);
             });
             await Until(() => mp.FullInvite != null);
             Assert.That(mp.Embedded.LocalUrl, Is.EqualTo($"ws://[::1]:{port}"));

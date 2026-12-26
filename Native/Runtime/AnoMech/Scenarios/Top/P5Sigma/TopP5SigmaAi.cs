@@ -21,7 +21,7 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
     public void Run(TopP5SigmaState s, SimWorld world) => Schedule(s, world, false);
 
     internal AiManager Schedule(TopP5SigmaState s, SimWorld world, bool continuous,
-        TopP5Strategy strategy = TopP5Strategy.Standard)
+        TopP5Strategy strategy = TopP5Strategy.Standard, bool moveParty = true)
     {
         state = s;
         mlm = continuous && strategy == TopP5Strategy.Mlm;
@@ -32,9 +32,11 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
         markingsOrder = new(world.Party, [handBait[0], hWJumpsOrder[0], handBait[1], hWJumpsOrder[1],
                         hWJumpsOrder[2], hWJumpsOrder[3], state.HelloWorldTargets[0], state.HelloWorldTargets[1]]);
 
+        ai.Automarker(mlm ? 43.9f : 43.5f, MarkerMapping, owner: continuous ? state : null);
+        if (mlm) new TopP5SigmaMlmAi(state).Schedule(ai, moveParty);
+        if (!moveParty) return ai;
         ai.Move(0.5f, InitialPositions);
-        if (mlm) new TopP5SigmaMlmAi(state).Schedule(ai);
-        else
+        if (!mlm)
         {
             ai.Move(14.1f, LineupNextToOmegaM);
             ai.Move(continuous ? 22.05f : 20f, WaveCannonSpread, _ => continuous ? 29f : null, arrivalTime: 29f);
@@ -42,7 +44,6 @@ public sealed class TopP5SigmaAi : IScenarioAi<TopP5SigmaState>
             ai.Move(36f, KnockbackPosition, _ => continuous ? 39.5f : null, jitter: 0.1f, arrivalTime: 39.5f);
             ai.Move(41.5f, TowerPositions, jitter: 0.1f);
         }
-        ai.Automarker(mlm ? 43.9f : 43.5f, MarkerMapping, owner: continuous ? state : null);
         ai.Move(44f, InitialPositions, jitter: 3f);
         // The rotation cue appears at 47.88. Take the lane as soon as it is known.
         ai.Move(continuous ? LaserLaneAt : 50f, RearLasersPrePosition, _ => continuous ? 56.5f : null, arrivalTime: 56.5f);

@@ -18,7 +18,7 @@ namespace AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
 // at everyone, Liquid Heaven's five drops and pools, Altar Flare's four puddles, the two Cauterize
 // dives at the green-marked player, Empty Dimension, then Ancient Quaga, Heavenly Heel and three
 // Ascalon's Mights. UNVERIFIED: the twisters' snapshot and arming (41.0s, 42.0s) and radius (2y),
-// Liquid Heaven's pools burning 2s after each drop until 58s and Altar Flare being lethal.
+// Liquid Heaven's exact contact and expiry times and Altar Flare being lethal.
 // The opening, from the three kills and the reference clears (video 2 477.75s = P5 0): the rewind ends
 // IntroLead before P5 0 on the arena with the three fallen dragons lying in it and King Thordan coming
 // down to the centre; he is targetable 0.13s before Incarnation, which tethers the dragons to him (165)
@@ -80,12 +80,11 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
     private readonly List<SimTether> tethers = [];
     private readonly List<Vector3> twisters = [];
     private readonly DragonsongGroundEffects twisterEffects = new();
-    private readonly DragonsongGroundEffects poolEffects = new();
-    private readonly List<(Vector3 At, bool Burning)> pools = [];
+    private readonly DragonsongGroundHazards pools = new();
+    private int liquidDrops;
     private readonly HashSet<SimCharacter> struck = [];
     private readonly HashSet<PartyRole> lightning = [];
     private bool twistersUp;
-    private bool poolsUp;
     private readonly Dictionary<SimCharacter, Guid> cleanDives = [];
     private readonly HashSet<SimCharacter> releasedDives = [];
 
@@ -99,9 +98,10 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         lightning.UnionWith(state.Thunderstruck);
         world.Teaching.Explain(TethersAt, SkywardLeapAt - TethersAt, "风枪 · 跳跃与双线", "跳跃、骑士连线或无点名。", role => role == state.LeapTarget
             ? "你有跳跃点名，远离队伍放圈。" : state.SpiralTargets.Contains(role) ? "你有冲锋连线，向外拉开。" : "无点名，躲跳跃和冲锋。");
-        tethers.Clear(); twisters.Clear(); pools.Clear(); struck.Clear();
-        twistersUp = poolsUp = false;
-        twisterEffects.Clear(); poolEffects.Clear();
+        tethers.Clear(); twisters.Clear(); pools.Reset(); struck.Clear();
+        twistersUp = false;
+        liquidDrops = 0;
+        twisterEffects.Clear();
         fallen.Clear(); edges.Clear();
 
         world.Events.Add(0f, SpawnOpening);
@@ -182,8 +182,8 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         world.Events.Add(ProteansAt, Proteans);
         world.Events.Add(ProteansAt, () => { twistersUp = false; twisters.Clear(); twisterEffects.Clear(); });
 
-        Chase(state.LiquidTarget, LiquidHeavenAt, "dsr-wrath-liquid", LiquidDrop);
-        world.Events.Add(LiquidPoolsEndAt, () => { poolsUp = false; pools.Clear(); poolEffects.Clear(); });
+        Chase(state.LiquidTarget, LiquidHeavenAt, "dsr-wrath-liquid", at => vedrfolnir?.Cast(Actions.LiquidHeaven, at));
+        world.Events.Add(LiquidPoolsEndAt, pools.ClearPools);
         world.Events.Add(AltarFlareCastAt[0], () => charibert?.Cast(Actions.AltarFlare));
         Chase(state.AltarTarget, AltarFlareCastAt, "dsr-wrath-altar",
             at => helpers.At(at)?.Cast(Actions.AltarFlareAoe));
@@ -357,28 +357,26 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
             });
     }
 
-    private void LiquidDrop(Vector3 at)
-    {
-        vedrfolnir?.Cast(Actions.LiquidHeaven, at);
-        var index = pools.Count;
-        pools.Add((at, false));
-        poolEffects.Add(world, DragonsongConstants.EObjId.LiquidHeaven, at, LiquidPoolDelay);
-        poolsUp = true;
-        world.Events.Add(LiquidPoolDelay, () => { if (index < pools.Count) pools[index] = (at, true); });
-    }
-
     // Both dragons turn to the green-marked player as the cast begins.
     private bool IsPairedDive(SimCharacter caster, uint action) =>
         caster == darkscale && action == ActionId.CauterizeDarkscale || caster == vidofnir && action == ActionId.CauterizeVidofnir;
 
     public void OnActionResolved(ActionResolved action)
     {
+        if (action.Caster == vedrfolnir && action.Action == Actions.LiquidHeaven) pools.Snapshot(action);
         if (IsPairedDive(action.Caster, action.Action.ActionId) && action.Hits.Count == 0 && action.ExecutionId is { } execution)
             cleanDives[action.Caster] = execution;
     }
 
     public void OnActionReleased(ActionReleased release)
     {
+        if (release.Caster == vedrfolnir && release.Action == Actions.LiquidHeaven)
+        {
+            var delay = liquidDrops++ == 0 ? FirstLiquidContactDelay : RepeatLiquidContactDelay;
+            pools.Release(world, release, EObjId.LiquidHeaven, PoolRadius, LiquidPoolVisualDelay, delay,
+                StatusId.Burns, "踩到液体天堂留下的火圈");
+            return;
+        }
         if (DragonsongFight.Of(world) is not { Phase: "P5", SourceOwnsActions: true, SourceOwnsP1Support: true } ||
             !IsPairedDive(release.Caster, release.Action.ActionId) || release.Sequence == 0 ||
             !cleanDives.TryGetValue(release.Caster, out var execution) || execution != release.ExecutionId ||
@@ -401,16 +399,15 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
 
     public void Tick(float delta, float elapsed)
     {
-        if (!twistersUp && !poolsUp) return;
+        pools.Tick(world);
+        if (!twistersUp) return;
         foreach (var member in world.Party.ActiveMembers())
         {
             if (!member.IsAlive() || struck.Contains(member)) continue;
             var p = DragonsongHelpers.Flat(member.Position);
-            var action = twistersUp && twisters.Any(t => Vector3.Distance(t, p) < TwisterRadius) ? Actions.TwisterTouched
-                : poolsUp && pools.Any(z => z.Burning && Vector3.Distance(z.At, p) < PoolRadius) ? Actions.LiquidHeavenPool : null;
-            if (action is null) continue;
+            if (!twisters.Any(t => Vector3.Distance(t, p) < TwisterRadius)) continue;
             struck.Add(member);
-            helpers.At(p)?.Cast(action, member);
+            helpers.At(p)?.Cast(Actions.TwisterTouched, member);
         }
     }
 
@@ -421,8 +418,8 @@ public sealed class DragonsongP5WrathOfTheHeavensScenario : IScenario
         foreach (var tether in tethers) tether.Despawn();
         tethers.Clear();
         twisters.Clear();
-        pools.Clear();
-        twisterEffects.Clear(); poolEffects.Clear();
+        pools.Reset();
+        twisterEffects.Clear();
         struck.Clear();
         foreach (var dragon in fallen) dragon.Despawn();
         fallen.Clear();

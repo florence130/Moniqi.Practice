@@ -175,8 +175,11 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
     internal static bool MatchesLevel80Party(CombatEquipment90? equipment, uint jobId,
         AnoMech.Core.Game.SessionMode? mode, Scenarios.IZone? zone)
     {
-        if (mode != AnoMech.Core.Game.SessionMode.Local ||
-            equipment is not CombatGear475 { ConfiguredPartyJobs: { } roster } || equipment.Practice.JobId != jobId) return false;
+        if (equipment is not CombatGear475 { ConfiguredPartyJobs: { } roster } || equipment.Practice.JobId != jobId) return false;
+        if (mode is AnoMech.Core.Game.SessionMode.Host or AnoMech.Core.Game.SessionMode.Peer)
+            return Plugin.Multiplayer?.TryResolveScenario() is Multiplayer.IRoomScaledEncounter { RequiredLevel: 80 } room &&
+                room.Phase.Zone == zone && roster.Count == 8 && roster.Contains(jobId);
+        if (mode != AnoMech.Core.Game.SessionMode.Local) return false;
         if (zone == Scenarios.Training.TrainingZone.Instance) return roster.Count == 1 && roster[0] == jobId;
         return zone == Scenarios.Tea.TeaZone.Instance && roster.Count == 8 && roster.Contains(jobId);
     }
@@ -251,7 +254,9 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         => !AnoMech.Core.Combat.CombatAutomaticInput.ControlsReady(casting, queued, animationLock, timedCast, groundTargeting) || usedSequence != handledSequence
             ? "Finish or cancel all native casts, animation lock, targeting and unconfirmed action input before changing the practice job." : null;
 
-    public void Restore()
+    public void Restore() => Restore(null);
+
+    internal void Restore(ActorGaugePacket? entryGauge)
     {
         CancelWeaponPreparation();
         SourceJobGaugeMirror.RestoreSummonerBuddyPet();
@@ -260,21 +265,32 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         if (!Plugin.Framework.IsInFrameworkUpdateThread || ZoneControl.Current?.IsContained != true)
             throw new InvalidOperationException("Practice job restoration requires the contained Framework thread.");
         var player = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
-        if (player == null || (nint)player != saved.Player || player->EntityId != saved.Entity)
+        var ui = UIState.Instance();
+        var am = ActionManager.Instance();
+        var manager = JobGaugeManager.Instance();
+        if (player == null || ui == null || am == null || manager == null ||
+            (nint)player != saved.Player || player->EntityId != saved.Entity || ui->PlayerState.EntityId != saved.Entity)
             throw new InvalidOperationException("The captured practice-job owner changed; restoration remains outstanding.");
+        // Session exit restores the pre-entry gauge. An in-place job change
+        // uses the snapshot taken when the override first acquired this actor.
+        if (entryGauge is { } baseline && baseline.ClassJobId == saved.ClassInfo.ClassJobId)
+        {
+            saved.Gauge = baseline;
+            saved.GaugeValues = new ReadOnlySpan<byte>(baseline.Values, ActorGaugePacket.ValuesLength).ToArray();
+        }
+        if (saved.Gauge.ClassJobId != saved.ClassInfo.ClassJobId)
+            throw new InvalidOperationException("The captured gauge does not belong to the original job.");
+        TraceGaugeRestore("before", saved, manager, am);
+        am->ActionQueued = false;
         weaponContext.Restore();
-        var state = &UIState.Instance()->PlayerState;
+        var state = &ui->PlayerState;
         var packet = saved.ClassInfo;
         PacketDispatcherPointers.HandleUpdateClassInfoPacket(0, &packet);
         SendCharacter(player, packet.ClassJobId, saved.CharacterLevel, saved.Health, saved.MaximumHealth, saved.Mana, saved.MaximumMana);
-        var gauge = saved.Gauge;
-        PacketDispatcherPointers.HandleActorGaugePacket(JobGaugeManager.Instance(), &gauge);
         saved.Levels.CopyTo(state->ClassJobLevels);
         saved.Experience.CopyTo(state->ClassJobExperience);
         var stats = saved.Stats;
         PacketDispatcherPointers.HandlePlayerStatsPacket(0, &stats);
-        var am = ActionManager.Instance();
-        if (am == null) throw new InvalidOperationException("ActionManager is unavailable during restoration.");
         for (var i = 0; i < saved.Recasts.Length; ++i)
         {
             var target = am->GetRecastGroupDetail(i);
@@ -284,6 +300,18 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
             if (!target->Equals(expected)) throw new InvalidOperationException("A restored recast did not read back.");
         }
         am->ActionQueued = false;
+        // The cross-job packet can switch the implementation before it accepts
+        // the saved fields. Only retry against the confirmed original gauge.
+        var gauge = saved.Gauge;
+        PacketDispatcherPointers.HandleActorGaugePacket(manager, &gauge);
+        if (manager->CurrentGauge != null && manager->ClassJobId == saved.ClassInfo.ClassJobId &&
+            player->ClassJob == manager->ClassJobId && state->CurrentClassJobId == manager->ClassJobId &&
+            !GaugePacketMatches(manager->ClassJobId, saved.GaugeValues, GaugeBytes(manager)))
+        {
+            TraceGaugeRestore("retry", saved, manager, am);
+            JobGaugeEdit.Restore(saved.Gauge);
+        }
+        TraceGaugeRestore("after", saved, manager, am);
         restoreIssued = true;
         if (VerifyRestore() is { } blocked) { failure = blocked; throw new InvalidOperationException(blocked); }
         failure = null;
@@ -293,6 +321,20 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         selectedLevel = 0;
         lastDsrMedicine = null;
         actualMnk100=null;actualMnk100Weapon=null;actualDsr=null;actualDsrCapture=null;actualDsrWeapon=null;actualDsrParty=null;
+    }
+
+    private static ReadOnlySpan<byte> GaugeBytes(JobGaugeManager* manager) =>
+        new((byte*)manager + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength);
+
+    private static void TraceGaugeRestore(string step, Snapshot original, JobGaugeManager* manager, ActionManager* am)
+    {
+        var expected = original.GaugeValues;
+        var job = original.ClassInfo.ClassJobId;
+        var actual = manager->CurrentGauge == null ? ReadOnlySpan<byte>.Empty : GaugeBytes(manager);
+        var mask = GaugePacketMask(job);
+        DiagnosticLog.Info($"[PracticeGauge] restore={step} originalJob={job} liveJob={manager->ClassJobId} " +
+            $"expected={Convert.ToHexString(expected)} actual={Convert.ToHexString(actual)} fields={Convert.ToHexString(mask)} " +
+            $"queued={am->ActionQueued} cast={am->CastActionId} pending={am->LastUsedActionSequence != am->LastHandledActionSequence}");
     }
 
     internal static RecastDetail RestoredRecast(RecastDetail original, float elapsed)
@@ -349,8 +391,7 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
             state->CurrentClassJobRow != saved.ClassRow ||
             !state->ClassJobLevels.SequenceEqual(saved.Levels) || !state->ClassJobExperience.SequenceEqual(saved.Experience))
             return "Original player-state/character job, level, experience or gauge identity has not read back.";
-        if (!GaugePacketMatches(saved.ClassInfo.ClassJobId, saved.GaugeValues,
-                new ReadOnlySpan<byte>((byte*)gauge + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength)))
+        if (!GaugePacketMatches(saved.ClassInfo.ClassJobId, saved.GaugeValues, GaugeBytes(gauge)))
             return "Original job-gauge packet values have not read back.";
         if (player->Health != saved.Health || player->MaxHealth != saved.MaximumHealth || player->Mana != saved.Mana || player->MaxMana != saved.MaximumMana)
             return "Original practice HP/MP and maxima have not read back.";
@@ -462,6 +503,8 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         if (!TryIndex(player->ClassJob, state->ClassJobLevels.Length, out var index) || state->ClassJobExperience[index] < 0)
             throw new InvalidOperationException("The original job experience entry is unavailable.");
         var gauge = JobGaugeEdit.Capture() ?? throw new InvalidOperationException("The original job gauge is unavailable.");
+        if (gauge.ClassJobId != player->ClassJob || gauge.ClassJobId != state->CurrentClassJobId)
+            throw new InvalidOperationException("The original job gauge changed before capture.");
         var stats = CaptureStats(state);
         var recasts = new RecastDetail[UpdateRecastTimesPacket.Capacity];
         var am = ActionManager.Instance();

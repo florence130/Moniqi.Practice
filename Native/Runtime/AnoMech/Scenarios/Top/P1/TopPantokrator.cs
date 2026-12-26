@@ -49,11 +49,15 @@ internal sealed class TopPantokrator(SimWorld world, SimEnemy boss, TopP1State s
         for (var i = 0; i < 4; ++i)
         {
             var wave = new TopMissileWave(i);
+            var markAt = i == 0 ? 5.05f : new TopMissileWave(i - 1).HitAt + .05f;
+            world.Events.Add(markAt, () => TopP1Ai.MarkWave(world, this, state.Missiles.Pair(wave.CannonNumber),
+                state.Missiles.Pair(wave.MissileNumber)));
             world.Teaching.Explain(wave.HitAt - 3.4f, 2.5f, "导弹和波动炮", "按序号出组",
                 role => state.Missiles.Number(role) == wave.MissileNumber ? "出去放导弹" :
                     state.Missiles.Number(role) == wave.CannonNumber ? "引导分摊炮" : "跟队分摊");
             world.Events.Add(wave.HitAt, () => Resolve(wave));
         }
+        world.Events.Add(new TopMissileWave(3).HitAt + .05f, () => world.Party.ClearOwnedMarks(this));
         world.Events.Add(38.5f, () => { Despawn(fans); Despawn(puddles); });
         world.Events.Add(FirstCannon - 5.1f, () => Mark(0));
         world.Events.Add(LastCannon - 5.1f, () => Mark(3));
@@ -175,6 +179,7 @@ internal sealed class TopPantokrator(SimWorld world, SimEnemy boss, TopP1State s
 
     internal void Retire()
     {
+        world.Party.ClearOwnedMarks(this);
         Despawn(puddles);
         Despawn(fans);
         Despawn(shots);

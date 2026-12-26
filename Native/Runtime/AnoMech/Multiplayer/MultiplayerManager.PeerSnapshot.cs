@@ -44,6 +44,7 @@ public sealed partial class MultiplayerManager
     private SelfPoseMessage? lastSelfPose;
     private long lastSelfPoseMs;
     private long sentPoseFrame;
+    private long selfPoseGroup;
     private readonly Dictionary<Guid, long> receivedPoseFrames = [];
 
     private uint LocalSwingTarget(SimPlayer player)
@@ -60,24 +61,37 @@ public sealed partial class MultiplayerManager
 
     private void SendSelfPose()
     {
-        if (liveSeatAi && !OwnAiConfirmed || DelegatedSeat(MyPeerId) && !PeerOwnsLocalCombat && manualSteering <= 0) return;
+        var preparing = !peerRunStarted && Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters, peerRunParams);
+        if (liveSeatAi && !OwnAiConfirmed || DelegatedSeat(MyPeerId) && !PeerOwnsLocalCombat && manualSteering <= 0 &&
+            !(IsLan && preparing && !waitingForLanScene)) return;
         if (pendingSelfPoseSend is not (null or { IsCompleted: true })) return;
         var player = Plugin.Game.World.Party.Player;
         if (player == null) return;
         var combat = currentRoomRun is IRoomCombatScenario && peerRunStarted;
-        var preparing = !peerRunStarted && Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters, peerRunParams);
         var pose = new SelfPoseMessage(MyPeerId, player.Position.X, player.Position.Y, player.Position.Z, player.Rotation,
-            ownVelocity.X, ownVelocity.Z, Natives.PlayerInput.IsJumping, combat || liveSeatAi || preparing ? Session.PullId : default,
+            ownVelocity.X, ownVelocity.Z, Natives.PlayerInput.IsJumping, IsLan || combat || liveSeatAi || preparing ? Session.PullId : default,
             combat ? (peerNatives?.LocalOwnsCombat == true ? 0u : LocalSwingTarget(player)) : 0)
         {
             Preparing = preparing,
+            AppliedMove = moveRevisions.GetValueOrDefault(player.Role),
             SteeringManually = manualSteering > 0, SeatRevision = ownSeatRevision,
-            Life = localSeatReserved || preparing ? player.LifeRevision : 0,
+            Acting = combat && player.IsActing,
+            Life = IsLan || localSeatReserved || preparing ? player.LifeRevision : 0,
         };
-        if (pose == lastSelfPose && NowMs - lastSelfPoseMs < PoseRefreshMs) return;
+        var now = NowMs;
+        if (pose == lastSelfPose && now - lastSelfPoseMs < PoseRefreshMs) return;
+        if (IsLan)
+        {
+            if (lastSelfPose != null && now - lastSelfPoseMs < PoseRefreshMs && LanMotion.Continuous(lastSelfPose, pose))
+            {
+                if (now - lastSelfPoseMs < LanMotion.IntervalMs) return;
+            }
+            else selfPoseGroup = sentPoseFrame + 1;
+        }
         lastSelfPose = pose;
-        lastSelfPoseMs = NowMs;
-        pendingSelfPoseSend = Send(preparing || combat && PeerOwnsLocalCombat ? pose with { Frame = ++sentPoseFrame } : pose);
+        lastSelfPoseMs = now;
+        pendingSelfPoseSend = Send(pose with { Frame = ++sentPoseFrame, SampleMs = lastSelfPoseMs,
+            MotionGroup = IsLan ? selfPoseGroup : 0 });
     }
 
     public void ReportAppliedEnemyStatus(IReadOnlyList<SimEnemy> enemies, ushort statusId, float duration, ushort param)
@@ -86,7 +100,12 @@ public sealed partial class MultiplayerManager
         var hostIds = enemies.Select(replay.HostActorOf).Where(id => id != PacketActor.None).ToList();
         if (hostIds.Count == 0) return;
         DiagnosticLog.Info($"[Multiplayer] Peer: reporting applied status {statusId} on the host's enemies [{string.Join(",", hostIds.Select(id => $"0x{id:X}"))}].");
-        _ = Send(new PeerAppliedEnemyStatusMessage(MyPeerId, hostIds, statusId, duration, param));
+        _ = Send(new PeerAppliedEnemyStatusMessage(MyPeerId, hostIds, statusId, duration, param)
+        {
+            Pull = IsLan ? Session.PullId : default,
+            Life = IsLan ? Plugin.Game.Player?.LifeRevision ?? 0 : 0,
+            Spawns = IsLan ? hostIds.Select(replay.GenerationOf).ToArray() : null
+        });
     }
 
     public void ReportAppliedRoleStatus(IReadOnlyList<PartyRole> roles, ushort statusId, float duration, ushort param)
@@ -98,6 +117,7 @@ public sealed partial class MultiplayerManager
         {
             Pull = Session.PullId,
             Life = Plugin.Game.Player?.LifeRevision ?? 0,
+            TargetLives = IsLan ? roles.Select(role => Plugin.Game.World.Party.Get(role)?.LifeRevision ?? -1).ToArray() : null
         });
     }
 
@@ -111,29 +131,32 @@ public sealed partial class MultiplayerManager
             DiagnosticLog.Debug($"[Multiplayer] SelfPose from {msg.PeerId} but they hold no claimed role -- dropping.");
             return;
         }
-        if (!NetGuard.TryPosition(msg.X, msg.Y, msg.Z, out var pose)) return;
-        // Before Start the local job model is deliberately inactive. A manual
-        // seat may still walk, but must not start swinging or override an AI seat.
+        if (!NetGuard.TryPosition(msg.X, msg.Y, msg.Z, out var pose) ||
+            IsLan && msg.AppliedMove != moveRevisions.GetValueOrDefault(role)) return;
+        // LAN delegation assigns encounter navigation after Start. Until then
+        // the real occupant can still walk, even with auto-play selected.
         if (msg.Preparing)
         {
             if (!running || hostScenarioStarted || msg.Pull == Guid.Empty || msg.Pull != Session.PullId ||
-                Plugin.Game.Opening is not { Ready: true } opening || !ReferenceEquals(opening.Parameters, hostRunParams) ||
-                DelegatedSeat(msg.PeerId) || msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) ||
+                Plugin.Game.Opening is not { } opening || !ReferenceEquals(opening.Parameters, hostRunParams) ||
+                (IsLan ? pendingEntered?.Contains(msg.PeerId) == true : !opening.Ready || DelegatedSeat(msg.PeerId)) ||
+                msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) ||
                 msg.Frame <= receivedPoseFrames.GetValueOrDefault(msg.PeerId) ||
                 Plugin.Game.World.Party.Get(role) is not { } member || !member.IsAlive() || member.LifeRevision != msg.Life ||
                 member.IsForcedMoving || member.MovementLocked || member.ActorControl.Confused || Plugin.Game.Paused) return;
             receivedPoseFrames[msg.PeerId] = msg.Frame;
             if (member is SimNetworkPuppet remote)
-                remote.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping);
-            else if (member is SimPartyNpc manual && IsManualRoomSeat(manual))
-                manual.SetPosition(new Placement(pose, NetGuard.Rotation(msg.Rotation)));
+                remote.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping, msg.SampleMs);
+            else if (member is SimPartyNpc manual && (IsManualRoomSeat(manual) || IsLan && IsPlayerRoomSeat(manual)))
+                manual.SimulatedWalk?.ApplyOwnerPose(new(pose, NetGuard.Rotation(msg.Rotation)),
+                    NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping, msg.SampleMs, reconcile: IsLan);
             return;
         }
-        if (OwnerCombat(msg.PeerId))
+        if (IsLan || OwnerCombat(msg.PeerId) || msg.Frame > 0 && msg.Pull != Guid.Empty)
         {
             if (!running || !hostScenarioStarted || msg.Pull != Session.PullId ||
                 msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) ||
-                Plugin.Game.World.Party.Get(role)?.LifeRevision != msg.Life ||
+                (IsLan || OwnerCombat(msg.PeerId) || msg.Life != 0) && Plugin.Game.World.Party.Get(role)?.LifeRevision != msg.Life ||
                 msg.Frame <= receivedPoseFrames.GetValueOrDefault(msg.PeerId)) return;
             receivedPoseFrames[msg.PeerId] = msg.Frame;
         }
@@ -147,15 +170,18 @@ public sealed partial class MultiplayerManager
             }
             else if (!OwnerCombat(msg.PeerId))
                 manualTargets[role] = (!bot.ResurrectionActionLocked && PacketActor.IsSpawned(msg.AutoTarget) ? msg.AutoTarget : 0, NowMs);
+            bot.OwnerActing = msg.Acting;
             if (!bot.IsForcedMoving && !ForcedSeatFollow(role) && !bot.MovementLocked && !bot.ActorControl.Confused && !Plugin.Game.Paused)
-                bot.SetPosition(new Placement(pose, NetGuard.Rotation(msg.Rotation)));
+                bot.SimulatedWalk?.ApplyOwnerPose(new(pose, NetGuard.Rotation(msg.Rotation)),
+                    NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping, msg.SampleMs, reconcile: IsLan);
             return;
         }
         if (Plugin.Game.World.Party.Get(role) is SimNetworkPuppet puppet)
         {
-            if (OwnerCombat(msg.PeerId) && (!running || !hostScenarioStarted || msg.Pull != Session.PullId ||
+            if ((IsLan || OwnerCombat(msg.PeerId)) && (!running || !hostScenarioStarted || msg.Pull != Session.PullId ||
                 msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) || !puppet.IsAlive())) return;
-            puppet.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping);
+            puppet.OwnerActing = msg.Acting;
+            puppet.ApplyNetworkPose(pose, NetGuard.Rotation(msg.Rotation), NetGuard.Velocity(msg.VX, msg.VZ), msg.Jumping, msg.SampleMs);
             if (hostScenarioStarted && msg.Pull == Session.PullId && msg.Pull != Guid.Empty && !OwnerCombat(msg.PeerId))
             {
                 var autoTarget = puppet.ResurrectionActionLocked ? 0u : msg.AutoTarget;
@@ -196,6 +222,7 @@ public sealed partial class MultiplayerManager
     private void OnEnterReceived(EnterMessage msg)
     {
         if (IsHost) return;
+        if (IsLan && running && msg.Pull == Session.PullId && (peerEntryQueued || peerEnteredInstance)) return;
         if (MyClaimedRole is not { } myRole)
         {
             DiagnosticLog.Warn("[Multiplayer] Host is entering the run, but I never claimed a role -- ignoring.");
@@ -231,10 +258,12 @@ public sealed partial class MultiplayerManager
         peerNatives ??= PeerNatives.Install();
         // The native hooks span the stay, but the local seat can change between pulls.
         replay?.Clear();
+        peerNatives.StatusClock = Plugin.Game.World.Events;
         peerNatives.LocalPlayer.ResetPullStatuses();
         replay = new PacketReplay(peerNatives, Plugin.Game.World, myRole);
         replay.Copied += (local, host) => ActorReplayed?.Invoke(local, host);
         earlyPackets.Clear();
+        waitingForLanScene = false;
         peerEnteredInstance = false;
         peerRunStarted = false;
         peerEntryQueued = true;
@@ -276,9 +305,24 @@ public sealed partial class MultiplayerManager
         TagBotSeats();
         peerEnteredInstance = true;
         lastSelfPose = null;
-        DiagnosticLog.Info("[Multiplayer] Peer is in the zone with the party seated -- telling the host.");
         foreach (var packet in earlyPackets) replay?.Apply(packet);
         earlyPackets.Clear();
+        if (IsLan)
+        {
+            waitingForLanScene = true;
+            ConfirmLanEntry();
+            return;
+        }
+        _ = Send(new EnteredMessage(MyPeerId, Session.PullId));
+    }
+
+    private bool waitingForLanScene;
+
+    private void ConfirmLanEntry()
+    {
+        if (!waitingForLanScene || !IsLan || !peerEnteredInstance || peerRunStarted ||
+            replay?.OpeningArrived != true || !Plugin.Game.World.Party.RoomSeatsPresent) return;
+        waitingForLanScene = false;
         _ = Send(new EnteredMessage(MyPeerId, Session.PullId));
     }
 
@@ -290,7 +334,8 @@ public sealed partial class MultiplayerManager
         if (IsHost || peerRunStarted || clock is null) return;
         if (!running || !peerEnteredInstance || peerRunParams is not { } p) return;
         peerBriefings.Begin(clock.RunId, MyClaimedRole);
-        localSeatReserved = PeerCombatRuntime != null && currentRoomRun is RoomDragonsongCombatRun or ICombatEncounter100;
+        localSeatReserved = PeerCombatRuntime != null && currentRoomRun is IRoomCombatScenario;
+        if (peerNatives != null) peerNatives.LocalCombatReserved = IsLan && localSeatReserved;
         peerRunStarted = true;
         peerRunStartPending = true;
         var receivedAt = Time.GetTimestamp();
@@ -311,6 +356,7 @@ public sealed partial class MultiplayerManager
             AbortStart(refusal);
             return;
         }
+        FollowEncounterContext(Session.PullId, clock.EncounterGeneration, clock.EncounterPhase);
         hostClockAtStart = clock;
         hostClockReceivedAt = receivedAt;
         eventClockSynced = false;
@@ -327,9 +373,20 @@ public sealed partial class MultiplayerManager
 
     private string? lastFollowedEdenPhase;
 
+    // Peers never run the Eden scenario. RoomPhase can also contain a music cue.
+    internal Scenarios.Fru.Encounter.EdenPhase DisplayedEdenPhase(Scenarios.Fru.Encounter.FruEncounterScenario scenario) =>
+        !IsHost && peerRunStarted && ReferenceEquals(scenario, currentRoomRun) && EdenPlan is { } plan
+            ? plan.Phase : scenario.CombatPhase;
+
     private void FollowRoomPhase()
     {
-        if (!Session.Started || Session.RoomPhase is not { } phase || Plugin.Game.Mode != SessionMode.Peer) return;
+        if (!Session.Started || Session.RoomPhase is not { } phase || Plugin.Game.Mode != SessionMode.Peer ||
+            Plugin.Game.World.Victory != null) return;
+        if (Plugin.Game.ActiveScenario is Scenarios.Top.TopRun top)
+        {
+            top.FollowRoomPhase(phase);
+            return;
+        }
         if (Plugin.Game.ActiveScenario is RoomDragonsongRun dragonsong)
         {
             if (dragonsong.FollowPhase(phase, Plugin.Game.World) && !Plugin.Config.SuppressBgm)
@@ -346,12 +403,13 @@ public sealed partial class MultiplayerManager
             {
                 case "Fatebreaker": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.Fatebreaker); break;
                 case "Usurper": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.Usurper); break;
-                case "Ice": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.Ice); break;
+                case "IceBgm": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.Ice); break;
+                case "IceJunction": world.FadeOutBgm(2f); break;
                 case "Oracle": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.Oracle); break;
                 case "Both": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.OracleAndUsurper); break;
                 case "BothFusion": world.FadeOutBgm(2.5f); break;
                 case "PandoraBgm": Scenarios.Fru.FruZone.PlayMusic(world, Scenarios.Fru.FruConstants.BgmId.Pandora); break;
-                case "Pandora" when prev == null: world.PlayPhaseBgm(Scenarios.Fru.FruConstants.BgmId.Pandora, Scenarios.Fru.Encounter.FruJointSequence.PandoraBgmOffset); break;
+                case "Pandora" when prev != "PandoraBgm": world.PlayPhaseBgm(Scenarios.Fru.FruConstants.BgmId.Pandora, Scenarios.Fru.Encounter.FruJointSequence.PandoraBgmOffset); break;
                 case "Clear": world.FadeOutBgm(2f); break;
             }
         }
@@ -368,7 +426,22 @@ public sealed partial class MultiplayerManager
             OnEndReceived(new EndMessage(ReturnedToInn: true, reason, Session.PullId));
             return;
         }
-        replay.ObserveHostTime(msg.HostTime);
+        var game = Plugin.Game;
+        float? presentationTime = null;
+        if (IsLan && peerRunStarted && !peerRunStartPending && msg.Pull != Guid.Empty && game.Mode == SessionMode.Peer)
+        {
+            SyncClockToHost();
+            if (msg.ClockHeld is { } held && game.RoomClockHeld != held)
+            {
+                game.RoomClockHeld = held;
+                game.PeerClockDelay = 0;
+                pingClock = null;
+                roomPingFilter.Reset();
+                if (!held) StampEventClock();
+            }
+            presentationTime = PeerEncounterTime;
+        }
+        var batchAge = replay.ObserveHostTime(msg.HostTime, presentationTime);
         var packets = NetGuard.Cap(msg.Packets, NetGuard.MaxPacketsPerMessage);
         if (!peerEnteredInstance)
         {
@@ -376,7 +449,7 @@ public sealed partial class MultiplayerManager
             return;
         }
         if (!Plugin.Game.World.Map.IsInInstance) return;
-        foreach (var packet in packets) replay.Apply(packet);
+        foreach (var packet in packets) replay.Apply(packet, batchAge);
         if (peerRunStarted && msg.Pull != Guid.Empty && msg.Pull == Session.PullId &&
             msg.Practice is { Hits.Length: > 0 and <= Moniqi.Control.Protocol.PracticeActPage.PageSize } practice)
         {
@@ -510,11 +583,51 @@ public sealed partial class MultiplayerManager
     }
 
     // Claimed seats follow the host. Only an opted-in owner follows their own current pull.
+    private (Guid Pull, long Generation, string Phase)? roomEncounter;
+    private void FollowEncounterContext(Guid pull, long? generation, string? phase)
+    {
+        if (!peerRunStarted || pull == Guid.Empty || pull != Session.PullId ||
+            currentRoomRun is not (IRoomScaledEncounter or RoomTrainingScenario or Scenarios.Umad.UmadRun) ||
+            generation is not (>= 0 and var next) || phase is not { Length: <= 128 }) return;
+        if (roomEncounter is { } prior && prior.Pull == pull && prior.Generation >= next)
+        {
+            next = prior.Generation;
+            phase = prior.Phase;
+        }
+        roomEncounter = (pull, next, phase);
+        var world = Plugin.Game.World;
+        if (peerRunStartPending || world.DamageContext.Phase == phase && world.DamageContext.Generation == next) return;
+        world.Teaching.Clear();
+        world.SimEvents.SetDamageContext(next, phase);
+    }
+
     private void OnRolesSnapshotReceived(RolesSnapshotMessage snap)
     {
-        if (!PeerInRun || snap.Pull != Guid.Empty && snap.Pull != Session.PullId ||
+        if (!PeerInRun || IsLan && (snap.Pull == Guid.Empty || snap.Frame <= 0) || snap.Pull != Guid.Empty && snap.Pull != Session.PullId ||
             snap.Frame > 0 && snap.Frame <= receivedRolesFrame) return;
         if (snap.Frame > 0) receivedRolesFrame = snap.Frame;
+        roomRaise = snap.Raise;
+        roomRaisePull = snap.Pull;
+        roomRaiseAt = NowMs;
+        var world = Plugin.Game.World;
+        if (snap.Pull != Guid.Empty && snap.Pull == Session.PullId && snap.LimitBreak is { } lb)
+            world.Party.LimitBreak.FollowHost(lb.Bars, lb.Units, lb.Locked, lb.Reserve);
+        FollowEncounterContext(snap.Pull, snap.EncounterGeneration, snap.EncounterPhase);
+        if (snap.Live is { } window && currentRoomRun is Scenarios.Umad.UmadRun umad &&
+            peerRunStarted && !peerRunStartPending && snap.Pull != Guid.Empty && snap.Pull == Session.PullId &&
+            snap.EncounterGeneration == world.DamageContext.Generation && snap.EncounterPhase == world.DamageContext.Phase)
+            umad.FollowWindow(world, snap.Pull, window);
+        if (snap.VictoryZone != 0 && snap.Pull != Guid.Empty && snap.Pull == Session.PullId &&
+            snap.Frame > 0 && peerRunStarted && !peerRunStartPending && currentRoomRun is IRoomCombatScenario &&
+            currentRoomRun.Phase.Zone.TerritoryId == snap.VictoryZone && Plugin.Game.Zone?.TerritoryId == snap.VictoryZone)
+        {
+            DutyVictory.Present(world, snap.VictoryZone, snap.StagePreview, announce: false);
+            if (world.Victory is { Preview: false } ending && ending.Territory == snap.VictoryZone && snap.VictoryConfirmed)
+                ending.HostConfirmedClear = true;
+        }
+        world.Party.AutoStop.Follow(world, peerRunStarted && snap.Pull == Session.PullId && PacketActor.IsSpawned(snap.HeldBoss) &&
+            (!IsLan || snap.HeldGeneration > 0 && replay?.GenerationOf(snap.HeldBoss) == snap.HeldGeneration)
+            ? replay?.MirrorOfHost(snap.HeldBoss) as SimEnemy : null);
         if (snap.Dragonsong is { } plan && currentRoomRun is RoomDragonsongCombatRun && PeerCombatRuntime != null &&
             peerRunStarted && snap.Pull != Guid.Empty && snap.Pull == Session.PullId && replay is { } actors)
         {
@@ -523,7 +636,8 @@ public sealed partial class MultiplayerManager
         }
         foreach (var r in NetGuard.Cap(snap.Roles, Enum.GetValues<PartyRole>().Length))
         {
-            if (!NetGuard.TryPosition(r.X, r.Y, r.Z, out var position)) continue;
+            if (!Enum.IsDefined(r.Role) || !NetGuard.TryPosition(r.X, r.Y, r.Z, out var position) ||
+                (IsLan || r.Life != 0) && Plugin.Game.World.Party.Get(r.Role)?.LifeRevision != r.Life) continue;
             if (r.Role == MyClaimedRole)
             {
                 if (peerRunStarted && debugBotControlled && OwnAiConfirmed && r.SeatRevision == ownSeatRevision &&
@@ -535,8 +649,62 @@ public sealed partial class MultiplayerManager
                     seatWalkAge = 0;
                 }
             }
-            else if (Plugin.Game.World.Party.Get(r.Role) is SimNetworkPuppet puppet)
-                puppet.ApplyNetworkPose(position, NetGuard.Rotation(r.Rotation), NetGuard.Velocity(r.VX, r.VZ), r.Jumping);
+            else if (Plugin.Game.World.Party.Get(r.Role) is SimNetworkPuppet { Dead: false } puppet)
+            {
+                if (r.Teleport > teleports.GetValueOrDefault(r.Role))
+                {
+                    teleports[r.Role] = r.Teleport;
+                    puppet.SetPosition(new Placement(position, NetGuard.Rotation(r.Rotation)));
+                }
+                puppet.ApplyNetworkPose(position, NetGuard.Rotation(r.Rotation), NetGuard.Velocity(r.VX, r.VZ), r.Jumping, snap.SampleMs);
+            }
+        }
+    }
+
+    internal SimEnemy? LiveBoss(RoomBossRef reference) =>
+        PacketActor.IsSpawned(reference.Actor) && (!IsLan || reference.Spawn > 0 &&
+            replay?.GenerationOf(reference.Actor) == reference.Spawn)
+            ? RoomEnemy(reference.Actor) : null;
+
+    private readonly Queue<RoomMoveMessage> pendingRoomMoves = new();
+
+    private void ReceiveRoomMove(RoomMoveMessage move)
+    {
+        if (!PeerInRun || !Enum.IsDefined(move.Role) || move.Role != MyClaimedRole) return;
+        if (move.MovePull == Guid.Empty)
+        {
+            if (move.MoveRevision == 0 && (!IsLan || !peerRunStarted)) ApplyRoomMove(move);
+            return;
+        }
+        if (move.MovePull != Session.PullId || move.MoveLife < 0 ||
+            move.MoveRevision <= (pendingRoomMoves.Count == 0 ? moveRevisions.GetValueOrDefault(move.Role) : pendingRoomMoves.Last().MoveRevision))
+            return;
+        if (pendingRoomMoves.Count >= 64)
+        {
+            AbortStart("位移与角色状态未能同步，请房主重新准备。");
+            return;
+        }
+        pendingRoomMoves.Enqueue(move);
+        DrainRoomMoves();
+    }
+
+    // A revive animation and HP can wait for the native actor even after its
+    // teleport reached the ordered stream. Echo only moves this life consumed.
+    private void DrainRoomMoves()
+    {
+        while (pendingRoomMoves.TryPeek(out var move))
+        {
+            if (!PeerInRun || move.MovePull != Session.PullId || move.Role != MyClaimedRole)
+            {
+                pendingRoomMoves.Dequeue();
+                continue;
+            }
+            var member = Plugin.Game.World.Party.Get(move.Role);
+            if (member == null || member.LifeRevision < move.MoveLife ||
+                member.LifeRevision == move.MoveLife && !member.Dead && member.Proxy is not { Exists: true }) return;
+            pendingRoomMoves.Dequeue();
+            if (!member.Dead && member.LifeRevision == move.MoveLife) ApplyRoomMove(move);
+            moveRevisions[move.Role] = move.MoveRevision;
         }
     }
 
@@ -601,11 +769,14 @@ public sealed partial class MultiplayerManager
 
     private void OnRoleKilledReceived(RoleKilledMessage msg)
     {
-        if (!PeerInRun) return;
+        if (!PeerInRun || !Enum.IsDefined(msg.Role) || msg.Pull != Guid.Empty && msg.Pull != Session.PullId) return;
         var cause = NetGuard.Clean(msg.Cause);
         DiagnosticLog.Info($"[Multiplayer] {msg.Role} killed: {cause}");
-        if (Plugin.Game.World.Party.Get(msg.Role) is ISimPartyMember member)
-            Plugin.Game.Kill(member, cause);
+        if (Plugin.Game.World.Party.Get(msg.Role) is { } actor && actor is ISimPartyMember member)
+        {
+            if (msg.Death != 0 && msg.Death != actor.LifeRevision + 1) return;
+            Plugin.Game.ApplyRoomDeath(member, cause);
+        }
         else
             DiagnosticLog.Debug($"[Multiplayer] RoleKilled for {msg.Role} but that slot isn't an ISimPartyMember locally -- dropping.");
     }

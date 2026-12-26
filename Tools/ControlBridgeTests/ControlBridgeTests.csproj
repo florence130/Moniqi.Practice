@@ -22,6 +22,7 @@
     <Compile Include="../../Native/Runtime/AnoMech/Control/DutyRegistry.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/LocalPipeSecurity.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/RoomLan.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/PracticeFault.cs" />
     <Compile Include="../../Native/Shared/ControlProtocol/DragonsongTargeting.cs" />

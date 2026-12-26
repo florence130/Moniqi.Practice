@@ -139,6 +139,7 @@ public sealed class FruPandoraAutoTests
         Assert.That(gauge.CurrentUnits - before, Is.EqualTo(units));
     }
 
+    [TestCase((ushort)860, .90)]
     [TestCase((ushort)1193, .90)]
     [TestCase((ushort)1195, .90)]
     [TestCase((ushort)1203, .95)]

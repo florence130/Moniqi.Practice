@@ -5,6 +5,11 @@ using FFXIVClientStructs.FFXIV.Client.Game.Object;
 
 namespace AnoMech.Core.Native.Interfaces;
 
+internal interface IRoomSeatMirror
+{
+    void RestorePresentation(bool dead);
+}
+
 // One BattleChara: a CharacterManager slot or the local player. The native object is looked up
 // again on every call, so while the slot is empty (not created yet, despawned) reads return
 // defaults and writes do nothing. Positions and rotations are world space.

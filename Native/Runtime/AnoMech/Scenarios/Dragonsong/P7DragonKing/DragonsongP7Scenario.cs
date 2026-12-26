@@ -45,6 +45,7 @@ public sealed class DragonsongP7Scenario : IScenario
     private SimCharacter? trackedTank;
     private float facingLockedUntil;
     private PartyRole mechanicsHolder;
+    private PartyRole? lastTrinityHolder;
     private bool firstSwordClean;
     private Dictionary<PartyRole, SimCharacter> assignedPlayers = [];
     private DragonsongP7MoguAi? strategy;
@@ -61,6 +62,7 @@ public sealed class DragonsongP7Scenario : IScenario
         trackedTank = null;
         facingLockedUntil = 0;
         mechanicsHolder = PartyRole.MainTank;
+        lastTrinityHolder = null;
         Array.Clear(swords);
         firstSwordMask = 0;
         swordCastReleased = false;
@@ -165,6 +167,8 @@ public sealed class DragonsongP7Scenario : IScenario
     private void SwapAfterCast()
     {
         if (strategy == null) return;
+        // A handoff after the last Trinity already put the other tank in front.
+        if (lastTrinityHolder is { } previous && previous != FirstTank) return;
         var next = OtherTank(FirstTank);
         if (DragonsongFight.Of(world) == null)
         {
@@ -452,8 +456,10 @@ public sealed class DragonsongP7Scenario : IScenario
             DragonsongFight.Plan(world, offset, role, move, king, on, patience);
         }
 
+        var soloRear = DragonsongP7MoguAi.SoloRear(world, cycleIndex);
         foreach (var role in new[] { PartyRole.MainTank, PartyRole.OffTank })
         {
+            if (role == soloRear) continue;
             if (DragonsongFight.AutomaticPartyMember(world, role) is not { } tank) continue;
             var job = tank is SimPartyNpc bot ? bot.ClassJob : tank.Proxy?.ClassJob ?? 0;
             if (job is 32 or 37) TryPlan(1.6f, role, DragonsongFight.Move.SecondaryDefense);
@@ -467,7 +473,6 @@ public sealed class DragonsongP7Scenario : IScenario
         // Hit 1 impact lands at offset ~+4.83s and Hit 7 (Cycle 2) lands at ~+12.07s, so 10s debuffs/mitigations go out at +3.0s (covering through +13.0s).
         if (cycleIndex == 0)
         {
-            // The first tower group has no tank invulnerabilities after Cauterize.
             // A central Asylum covers the inward regroup and is back for Gigaflare II.
             TryPlan(.1f, PartyRole.RegenHealer, DragonsongFight.Move.Asylum, patience: 4f);
             TryPlan(3.0f, reprisalTank, DragonsongFight.Move.Reprisal);
@@ -489,16 +494,26 @@ public sealed class DragonsongP7Scenario : IScenario
             TryPlan(3.0f, PartyRole.MeleeDpsA, DragonsongFight.Move.Feint);
         }
 
-        // Staggered 30% Major + 20% Rampart + 20% Bulwark rotation across all three cycles so neither Cycle 0 (when P6 Wyrmsbreath II's 120s Major
-        // can still be recharging) nor Cycle 1 (when both P6 Cauterize invulnerabilities are still recharging, ~193s < 240s Holmgang / 420s Hallowed)
-        // ever lacks heavy tank mitigation, and Paladin preserves 50 Oath Gauge for its own Holy Sheltron:
-        // - Cycle 0 (5 hits): Both tanks have 20% Rampart (from TrinityA 0); MainTank adds Thrill + Short + Equilibrium;
-        //                     OffTank has Bulwark, Short, Protraction and Benison. Split Aquaveil and Intervention.
-        // - Cycle 1 (6 hits): Both tanks use Major + Short. MT uses Rampart
-        //   and Equilibrium. ST saves Rampart for the last train and receives
-        //   Aquaveil, Protraction and Benison instead.
-        // - Cycle 2 (7 hits): MainTank uses returned Invulnerability (Holmgang 240s) + Nascent Flash (Move.TankCover) onto OffTank + post-hit Thrill/Equilibrium;
-        //                     OffTank stacks returned 20% Bulwark + Short + Aquaveil + Protraction + Benison (+ late-returning Rampart / Major if available).
+        if (soloRear is { } rear)
+        {
+            var front = rear == PartyRole.MainTank ? PartyRole.OffTank : PartyRole.MainTank;
+            TryPlan(2.65f, rear, DragonsongFight.Move.Invulnerability, patience: 1.45f);
+            TryPlan(4.2f, rear, DragonsongFight.Move.TankCover, front);
+            TryPlan(11.6f, rear, DragonsongFight.Move.ThrillOfBattle);
+            TryPlan(12.2f, rear, DragonsongFight.Move.Equilibrium);
+            TryPlan(.1f, front, DragonsongFight.Move.Rampart, patience: 5.5f);
+            TryPlan(.9f, front, DragonsongFight.Move.Major, patience: 3.5f);
+            TryPlan(1.7f, front, DragonsongFight.Move.ThrillOfBattle);
+            TryPlan(2.4f, front, DragonsongFight.Move.Bulwark);
+            TryPlan(3.5f, front, DragonsongFight.Move.Short);
+            TryPlan(6.2f, front, DragonsongFight.Move.Equilibrium);
+            TryPlan(.6f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, front, patience: 1.8f);
+            TryPlan(2.5f, PartyRole.ShieldHealer, DragonsongFight.Move.TankCooldown, front);
+            TryPlan(3.0f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, front);
+            return;
+        }
+
+        // Shared rear tower on the first train and on explicitly pinned 3/3/2 drills.
         if (cycleIndex == 0)
         {
             TryPlan(.2f, PartyRole.MainTank, DragonsongFight.Move.ThrillOfBattle);
@@ -696,7 +711,8 @@ public sealed class DragonsongP7Scenario : IScenario
             if (thordan is not { Targetable: true, Dead: false }) return;
             // Mogu 06:22. Take all three targets together. The nearest can also be
             // first or second in enmity if the assigned bait did not come in.
-            var (ranks, nearest) = TrinityTargets(world, thordan, Member(FirstTank));
+            lastTrinityHolder = FirstTank;
+            var (ranks, nearest) = TrinityTargets(world, thordan, Member(lastTrinityHolder.Value));
             if (ranks.Length > 0) helpers.At(Flat(ranks[0]))?.Cast(Actions.TrinityDark, ranks[0]);
             if (ranks.Length > 1) helpers.At(Flat(ranks[1]))?.Cast(Actions.TrinityLight, ranks[1]);
             if (nearest != null) helpers.At(Flat(nearest))?.Cast(Actions.TrinityBoth, nearest);

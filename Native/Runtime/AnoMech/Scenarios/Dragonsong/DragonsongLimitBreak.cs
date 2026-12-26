@@ -3,11 +3,18 @@ using System.Linq;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
+using AnoMech.Core.UserActions;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
 internal sealed class DragonsongLimitBreak(SimWorld world)
 {
+    // P5 Starstorm's first damage was 3.734–3.738s after release. The shared
+    // action handler applies a single impact time to the entire ground circle.
+    internal static float CasterDelay(uint action) => action == 204 ? 3.736f : SimParty.CasterLimitBreakDelay;
+    internal static uint Damage(uint action) =>
+        LimitBreakHandler.DamageAtMeleeReference(action, LimitBreakHandler.MeleeThreeDamage);
+
     private IPhase? previous;
     private bool checkpointResetScheduled;
 

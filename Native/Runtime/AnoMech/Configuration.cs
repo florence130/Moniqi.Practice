@@ -19,6 +19,7 @@ public class Configuration : IPluginConfiguration
     public bool OpenSimMenuOnSupportedInstanceSolo { get; set; } = false;
     public bool EnableEventLogging { get; set; } = false;
     public bool SuppressBgm { get; set; } = false;
+    public bool ReturnAfterVictory { get; set; }
     public int PracticeCountdownSeconds { get; set; } = Core.Game.PullCountdown.Seconds;
     public bool TopP5Mlm { get; set; }
     public bool EnableMechanicResultMarks { get; set; } = false;
@@ -106,6 +107,21 @@ public class Configuration : IPluginConfiguration
     public bool EnableTankMitigation { get; set; } = true;
 
     public bool CasterAiMobileCast { get; set; } = true;
+    public string SavedRoomAlias { get; set; } = "";
+    public string SavedTableAlias { get; set; } = "";
+    public bool AiAutoStop { get; set; }
+    public bool MuteAiVoices { get; set; }
+    private int aiHealingPriority, aiModel;
+    public int AiHealingPriority
+    {
+        get => aiHealingPriority;
+        set => aiHealingPriority = value is >= 0 and <= AiBonusSettings.MaxPriority ? value : 0;
+    }
+    public int AiModel
+    {
+        get => aiModel;
+        set => aiModel = value is >= 0 and <= AiBonusSettings.MaxModel || AiBonusSettings.IsNpc(value) ? value : 0;
+    }
 
     private int aiDamageBonusPercent = AiBonusSettings.DefaultDamage;
     private int aiHealingBonusPercent = AiBonusSettings.DefaultHealing;
@@ -122,21 +138,36 @@ public class Configuration : IPluginConfiguration
 
     internal AiBonusSettings ReadAiBonuses() => new()
     {
-        damagePercent = AiDamageBonusPercent, healingPercent = AiHealingBonusPercent
+        damagePercent = AiDamageBonusPercent, healingPercent = AiHealingBonusPercent,
+        healingPriority = AiHealingPriority, autoStop = AiAutoStop, model = AiModel, muteVoices = MuteAiVoices
     };
+
+    private void ApplyAiSettings(AiBonusSettings settings)
+    {
+        AiDamageBonusPercent = settings.damagePercent;
+        AiHealingBonusPercent = settings.healingPercent;
+        AiHealingPriority = settings.healingPriority;
+        AiAutoStop = settings.autoStop;
+        AiModel = settings.model;
+        MuteAiVoices = settings.muteVoices;
+    }
 
     internal void SaveAiBonuses(AiBonusSettings settings)
     {
         if (settings?.IsValid() != true)
-            throw new InvalidOperationException($"伤害和治疗量增益均须为 0% 到 {AiBonusSettings.Maximum}% 的整数。");
+            throw new InvalidOperationException($"AI 增益范围为 0% 到 {AiBonusSettings.Maximum}%，治疗优先级为 0 至 4 档，请检查模型选项。");
+        if (settings.model == AiBonusSettings.NpcLookup || AiBonusSettings.IsNpc(settings.model))
+        {
+            settings = settings.Copy();
+            settings.model = Core.Native.Implementations.PracticeNpcLook.Resolve(
+                settings.model == AiBonusSettings.NpcLookup ? settings.npc : settings.model.ToString());
+        }
         var previous = ReadAiBonuses();
-        AiDamageBonusPercent = settings.damagePercent;
-        AiHealingBonusPercent = settings.healingPercent;
+        ApplyAiSettings(settings);
         try { Save(); }
         catch
         {
-            AiDamageBonusPercent = previous.damagePercent;
-            AiHealingBonusPercent = previous.healingPercent;
+            ApplyAiSettings(previous);
             throw;
         }
     }

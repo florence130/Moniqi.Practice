@@ -66,13 +66,14 @@ internal static class Picking
            !project(face.At(.5f,-.5f),out var c)||!project(face.At(-.5f,-.5f),out var d)) return false;
         quad=new(a,b,c,d); return true;
     }
-    internal static Command Pick(SceneFrame frame,Project project,Vector2 cursor,HandSweep? capture=null)
+    internal static Command Pick(SceneFrame frame,Project project,Vector2 cursor,HandSweep? capture=null,
+        Func<Target,Face>? hitArea=null)
     {
         capture?.Clear();
         var best=float.MaxValue; Command command=default;
         foreach(var target in frame.Targets)
         {
-            if(!ProjectFace(target.Area,project,out var quad)) continue;
+            if(!ProjectFace(hitArea?.Invoke(target) ?? target.Area,project,out var quad)) continue;
             if(target.Command.Op!=Op.Deal && !quad.FacesPlayer)continue;
             if(target.Command.Op==Op.Card)capture?.Record(target.Command.Value,quad);
             if(!quad.Contains(cursor,target.Extra))continue;

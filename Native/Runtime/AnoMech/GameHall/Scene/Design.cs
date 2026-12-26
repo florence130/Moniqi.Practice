@@ -22,12 +22,15 @@ internal readonly record struct Face(Vector3 Center, Quaternion Rotation, float 
 }
 internal enum Ink { Onyx, Red, Blue, Gold, Light, Selected, Subtle }
 internal readonly record struct Marker(string Text, Vector3 Point, Ink Ink, int Size, float WorldWidth = 0, string? Anchor = null);
-internal readonly record struct Target(Command Command, Face Area, float Extra = 0);
+internal readonly record struct Target(Command Command, Face Area, float Extra = 0, string? Card = null);
 internal sealed class SceneFrame
 {
     public readonly List<Prop> Models = new(360);
     public readonly List<Marker> Marks = new(10);
     public readonly List<Target> Targets = new(30);
+    internal readonly List<CardGroup> Cards = new(33);
+    internal void Card(string key, Face face, int start, Row row, int index, int id = -1) =>
+        Cards.Add(new(key, face, start, Models.Count-start, row, index, id));
     public void Add(Prop model) => Models.Add(model);
     public void Mark(string text, Vector3 point, Ink ink = Ink.Light, int size = 18, float width = 0) => Marks.Add(new(text, point, ink, size, width));
 }
@@ -38,7 +41,7 @@ internal static class CardRoomDesign
     internal const float Radius = 1.365f;
     internal const float ChairDistance = 1.59f;
     internal const float PlayerDistance = 1.64f;
-    private const uint Indigo = 0x17283f, Gold = 0xe2b369, Jade = 0x12544c;
+    private const uint Indigo = 0x243b58, Gold = 0xffcf7a, Jade = 0x1a6b5d;
     internal static readonly RoomSpec Room = new("星灯牌室 · 斗地主", 662, new(280,-75.86f,360), new(0,0,3.95f),
         2002872, 6891157, 6891156, new(280.110f,-75.86f,341.058f), 0, SeatAt(0,"你"), SeatAt(-120,Round.Names[Round.Left]), SeatAt(120,Round.Names[Round.Right]));
     internal const float CushionHeight=.192f;
@@ -59,7 +62,7 @@ internal static class CardRoomDesign
         void Put(string key, int model, Vector3 pos, float yaw, Vector3 scale) => props.Add(new(key, model, new(pos, Yaw(yaw), scale)));
         Put("floor.rug",1312,new(0,.004f,0),MathF.PI/4,new(1.58f,1,1.58f));
         Put("table",402,new(0,.022f,0),0,new(Radius,1.64f,Radius));
-        props.Add(new("table.felt",1,new(new(0,.797f,0),Yaw(0),new(1.225f,.062f,1.225f)),0x174440));
+        props.Add(new("table.felt",1,new(new(0,.797f,0),Yaw(0),new(1.225f,.062f,1.225f)),0x24635a));
         foreach (var (tag, seat) in new[] { ("player",Room.Player), ("left",Room.Left), ("right",Room.Right) })
         {
             Put("chair."+tag,4,seat.Position,seat.Yaw,Vector3.One);
@@ -140,8 +143,11 @@ internal static class CardRoomDesign
         {
             int card=hand[i]; bool picked=(table.Selected & (1UL<<card))!=0;
             var plane=HandFace(i,hand.Length,picked,i==hover);
-            CardArt.Add(f,"hand."+card,plane,card,picked);
-            if(table.MyPlay)f.Targets.Add(new(new(Op.Card,i),plane,2));
+            var key="hand."+card;
+            int start=f.Models.Count;
+            CardArt.Add(f,key,plane,card,picked);
+            f.Card(key,plane,start,Row.Hand,i,card);
+            if(table.MyPlay)f.Targets.Add(new(new(Op.Card,i),plane,2,key));
         }
         foreach(var (seat,index) in new[]{(Room.Left,Round.Left),(Room.Right,Round.Right)})
         {
@@ -152,22 +158,35 @@ internal static class CardRoomDesign
             {
                 var offset=i-(visible-1)*.5f;
                 var point=outward*(1.14f+.01f*MathF.Abs(offset)) + tangent*offset*.058f + new Vector3(0,.919f+i*.003f,0);
-                Back(f,$"back.{index}.{i}",Plane(point,.103f,.145f,seat.Yaw+offset*.08f,-.36f));
+                var face=Plane(point,.103f,.145f,seat.Yaw+offset*.08f,-.36f);
+                string key=$"back.{index}.{i}";
+                int start=f.Models.Count;
+                Back(f,key,face);
+                f.Card(key,face,start,Row.Opponent,i);
             }
         }
         var bottom=Cards.Descending(r.Bottom).ToArray();
         for(int i=0;i<3;i++)
         {
             var face=Plane(KittyCenter+new Vector3((i-1)*.19f,0,0),.166f,.254f,0,-.72f);
-            if(bottom.Length==0) Back(f,"covered."+i,face);
-            else CardArt.Add(f,"kitty."+i,face,bottom[i],false);
+            int start=f.Models.Count;
+            var key=(bottom.Length==0?"covered.":"kitty.")+i;
+            if(bottom.Length==0) Back(f,key,face);
+            else CardArt.Add(f,key,face,bottom[i],false);
+            f.Card(key,face,start,Row.Kitty,i,bottom.Length==0?-1:bottom[i]);
         }
         if (!r.Lead.Empty)
         {
             // Long sets use two rows, never a compressed strip with illegible rank and suit.
             var cards=Cards.Descending(r.Lead.Bits).ToArray();
             for(int i=0;i<cards.Length;i++)
-                CardArt.Add(f,"play."+cards[i],PlayFace(i,cards.Length),cards[i],false);
+            {
+                int start=f.Models.Count;
+                var key="play."+cards[i];
+                var face=PlayFace(i,cards.Length);
+                CardArt.Add(f,key,face,cards[i],false);
+                f.Card(key,face,start,Row.Play,i,cards[i]);
+            }
         }
         Token(f,"view","回正",new(Op.View),-.571f,KittyCenter.Z,.306f,0x2c4856);
         if (table.Layer==Layer.ConfirmLeave)

@@ -16,6 +16,20 @@ public interface IEnemyActionEffect
     void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits);
 }
 
+// A scripted low-HP check ignores shields. Only the original, confirmed recipient can be set to 1.
+internal sealed class ReduceToOne : IEnemyActionEffect
+{
+    public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
+    {
+        foreach (var target in hits)
+        {
+            if (target.Health <= 1 || ctx.IsKilled(target)) continue;
+            ctx.ShowDamage(target, target.Health - 1, DamageKind.Unique);
+            ctx.ReduceToOne(target);
+        }
+    }
+}
+
 // Authoring helpers: `using static AnoMech.Core.EnemyActions.EnemyActionEffects;`.
 public static class EnemyActionEffects
 {
@@ -246,7 +260,7 @@ internal sealed class ApplyRuinEffect(RuinSpec ruin, ushort statusId, int times,
     }
 }
 
-internal sealed class GazeEffect(bool lookAway) : IEnemyActionEffect
+internal sealed class GazeEffect(bool lookAway, params IEnemyActionEffect[] onFailure) : IEnemyActionEffect
 {
     public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
     {
@@ -257,6 +271,11 @@ internal sealed class GazeEffect(bool lookAway) : IEnemyActionEffect
             var facing = target.Placement();
             if (lookAway ? facing.IsLookingAt(from) : facing.IsLookingAwayFrom(from))
             {
+                if (onFailure.Length != 0)
+                {
+                    foreach (var effect in onFailure) effect.Apply(ctx, [target]);
+                    continue;
+                }
                 ctx.ShowDamage(target, Severity.Lethal.FlyTextAmount(kills: true), kind);
                 ctx.Kill(target, lookAway ? "looked at the gaze" : "faced away from the gaze");
             }

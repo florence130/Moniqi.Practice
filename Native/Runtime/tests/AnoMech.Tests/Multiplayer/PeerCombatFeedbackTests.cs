@@ -13,6 +13,130 @@ namespace AnoMech.Tests;
 
 public sealed partial class PeerCombatFeedbackTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void InteractivePullKeepsOneFairyAndGuestDamageReachesTheSelectedBoss(bool eden)
+    {
+        using var scope = new TestClient.RoomScope();
+        var duty = ProjectRoomDuty.All.Single(d => d.Id == (eden ? "fru.full" : "dragonsong.combat90"));
+        var host = new PlayerSeat(eden ? PartyRole.ShieldHealer : PartyRole.MainTank, false);
+        var guest = new PlayerSeat(eden ? PartyRole.MainTank : PartyRole.ShieldHealer, false);
+        var room = new MultiplayerRun(633, host, [guest], TestRelay.Perfect, TestRelay.Perfect, manualPulls: true);
+        var h = room.Host;
+        var p = room.Peers.Single();
+        var scholar = eden ? h : p;
+        ClientCombatRuntime? runtime = null;
+        ClientCombatRuntime? hostRuntime = null;
+        foreach (var c in new[] { h, p })
+        {
+            c.Game.GodMode = true;
+            c.Fake.BattleCharas.Player.Level = eden ? (byte)100 : (byte)90;
+            c.Fake.BattleCharas.Player.ClassJob = c == scholar ? (byte)28 : (byte)21;
+            c.Fake.BattleCharas.Player.Mana = c.Fake.BattleCharas.Player.MaxMana = 10000;
+            c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
+        }
+        p.Do(() => runtime = new ClientCombatRuntime(p.Game));
+        if (eden) h.Do(() => hostRuntime = new ClientCombatRuntime(h.Game));
+        void Advance(int ticks)
+        {
+            for (var i = 0; i < ticks; ++i)
+            {
+                var until = room.Relay.Now + .1;
+                room.RunUntil(() => room.Relay.Now >= until, 1, "room frames");
+                p.Do(() => runtime!.Tick());
+            }
+        }
+        try
+        {
+            room.Lobby(host, [guest]);
+            if (!eden)
+            {
+                h.Do(() => h.Multiplayer.SelectRoomJob(21));
+                p.Do(() => p.Multiplayer.SelectRoomJob(28));
+                room.RunUntil(() => h.Multiplayer.Session.JobOf(p.PeerId) == 28, 5, "seat job");
+            }
+            h.Do(() => h.Multiplayer.SelectRoomScenario(duty.Id));
+            room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == duty.WireId && p.Multiplayer.OwnAiConfirmed, 5, "duty");
+            h.Do(() => h.Multiplayer.StartScenario(new(h.Multiplayer.RoomChoice(duty), 0, 0, 633, null)));
+            room.RunUntil(() => h.Game.Opening?.Ready == true && p.Game.Opening != null, 12, "party seated");
+            Advance(2);
+            var caster = (eden ? hostRuntime : runtime)!;
+            var cast = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 17215,
+                scholar.Game.Player!.GameObjectId.Id, 1.5f, 45);
+            scholar.Do(() => caster.ObserveAccepted(cast));
+            Advance(20);
+            scholar.Do(() => Assert.That(caster.Prepare(cast with { Step = PlayerActionStep.Resolved, CastSeconds = 0 })?.Commit(),
+                Is.EqualTo(PlayerActionResponseDisposition.Owned)));
+            Advance(6);
+            var original = scholar.Fake.BattleCharas.ReadOwnedPets(scholar.Game.Player!.EntityId)!.Single();
+            h.Do(() => Assert.That(h.Multiplayer.BeginCountdown(5), Is.True));
+            Advance(75);
+            foreach (var c in new[] { h, p })
+            {
+                c.Do(() =>
+                {
+                    var owner = c.Game.World.Party.Get(PartyRole.ShieldHealer)!;
+                    var pets = c.Fake.BattleCharas.ReadOwnedPets(owner.EntityId);
+                    Assert.That(pets, Has.Count.EqualTo(1), c == h ? "host" : "guest");
+                    if (c == scholar) Assert.That(pets!.Single().EntityId, Is.EqualTo(original!.EntityId));
+                });
+            }
+            var action = eden ? 31u : 17870u;
+            var boss = Boss(p);
+            var shared = h.Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.BNpcBaseId == boss.BNpcBaseId);
+            Assert.That(p.NameAt(boss.EntityId, room.Relay.Now), Is.EqualTo(h.NameAt(shared.EntityId, room.Relay.Now)));
+            p.Do(() => p.Game.Player!.SetPosition(boss.Position));
+            Advance(3);
+            p.Do(() => p.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, action, boss.GameObjectId.Id, 0, 46)));
+            Advance(24);
+            var hit = h.StreamTaken.Select(t => t.Message).OfType<PeerCombatResultMessage>()
+                .Single(m => m.Input == 46 && m.ActionId == action).Results.Single();
+            Assert.That(hit.Target, Is.EqualTo(shared.EntityId));
+            Assert.That(hit.AppliedDelta, Is.Positive);
+            Assert.That(h.Game.World.SimEvents.Meter.Act.Read(null, 0)!.hits
+                .Count(r => r.seat == (int)guest.Role && r.action == action && r.amount == hit.AppliedDelta), Is.EqualTo(1));
+            h.Do(() => h.Game.Reset());
+            room.RunUntil(() => !h.Multiplayer.IsRunning && !p.Multiplayer.IsRunning, 5, "reset");
+            Assert.That(room.Relay.Rejected, Is.Empty);
+        }
+        finally
+        {
+            h.Do(() => hostRuntime?.Dispose());
+            p.Do(() => runtime!.Dispose());
+            p.Do(p.Multiplayer.LeaveSession);
+            h.Do(h.Multiplayer.LeaveSession);
+        }
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void GuestRoleResistanceReachesOnlyItsOwnHostSeatAndExpires(bool eden)
+    {
+        const PartyRole tank = PartyRole.OffTank, healer = PartyRole.ShieldHealer;
+        static void Press(TestClient client, uint action) => client.Fake.UserActions.Act(
+            new(PlayerActionStep.Resolved, ActionType.Action, action, client.Game.Player!.GameObjectId.Id, 0, 83));
+        static void Check(TestClient host, bool active)
+        {
+            foreach (var (seat, id) in new[] { (tank, (ushort)1209), (healer, (ushort)160) })
+            {
+                var member = host.Game.World.Party.Get(seat)!;
+                Assert.That(member.FindStatus(id, member.GameObjectId) != null, Is.EqualTo(active), $"Status {id}");
+                Assert.That(member.HasConfirmedKnockbackImmunity, Is.EqualTo(active), $"Seat {seat}");
+            }
+            Assert.That(host.Game.Player!.HasConfirmedKnockbackImmunity, Is.False);
+        }
+        CheckRoom(eden, [(tank, 21), (healer, 28)],
+        [
+            (22.7, 0, c => Check(c, false)),
+            (23, 1, c => Press(c, 7548)),
+            (23, 2, c => Press(c, 7559)),
+            (25, 1, c => Assert.That(c.Game.Player!.HasConfirmedKnockbackImmunity, Is.True, LocalModel(c).Failure)),
+            (25, 2, c => Assert.That(c.Game.Player!.HasConfirmedKnockbackImmunity, Is.True, LocalModel(c).Failure)),
+            (25.3, 0, c => Check(c, true)),
+            (30.8, 0, c => Check(c, false))
+        ], end: 32);
+    }
+
     [Test]
     public void GuestScholarFairyHealsTheHostPartyAndBothActReadersAgree()
     {

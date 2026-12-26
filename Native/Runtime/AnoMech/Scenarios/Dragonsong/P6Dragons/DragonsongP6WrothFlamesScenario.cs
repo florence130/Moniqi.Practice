@@ -23,7 +23,7 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
 
     private const float PoolRadius = 6f;
     private readonly List<(Vector3 At, float ArmsAt)> pools = [];
-    private readonly List<SimStatus> poolBleeds = [];
+    private readonly DragonsongGroundDots poolBleeds = new();
     private (Guid Execution, Vector3 Center)? pendingPool;
     private readonly Dictionary<Guid, Vector3> failedStacks = [];
     private readonly DragonsongGroundEffects poolEffects = new();
@@ -48,7 +48,9 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
         {
             foreach (var r in state.Spreading) Member(r)?.AddStatus(StatusId.SpreadingFlames, FlamesResolveAt - FlamesAt);
             foreach (var r in state.Entangled) Member(r)?.AddStatus(StatusId.EntangledFlames, FlamesResolveAt - FlamesAt);
+            DragonsongP6MoguAi.MarkFlames(world, state, this);
         });
+        At(FlamesResolveAt + .1f, () => world.Party.ClearOwnedMarks(this));
         // Only a released stack can leave fire. An interrupted opening cast also cancels its repeats.
         for (var hit = 0; hit < AkhMornAt.Length; hit++)
         {
@@ -150,40 +152,20 @@ public sealed class DragonsongP6WrothFlamesScenario : DragonsongP6ScenarioBase
             if (index < 0) continue;
             var center = pools[index].At;
             Core.DiagnosticLog.Info($"[AkhMornPool] hit={index + 1} role={RoleOf(member)} elapsed={world.Events.Elapsed:F3} position=({position.X:F2},{position.Z:F2}) center=({center.X:F2},{center.Z:F2}) distance={Vector3.Distance(position, center):F2}");
-            ApplyPoolBleed(member, index, Vector3.Distance(position, center));
+            poolBleeds.Apply(world, member, AkhMornBleeding,
+                $"踩到第 {index + 1} 滩死亡轮回残火后流血，接触时距中心 {Vector3.Distance(position, center):F1} 米，需离开 6 米范围");
         }
-    }
-
-    private void ApplyPoolBleed(SimCharacter member, int index, float distance)
-    {
-        // The only 30s environmental Bleeding in this window has no action packet. Approximate
-        // its lethal result on the next 3s tick without releasing another party stack.
-        if (ActionActorSnapshot.Capture(member) is not { } target ||
-            member.AddStatus(AkhMornBleeding, 30f) is not { } bleed) return;
-        poolBleeds.Add(bleed);
-        var revision = bleed.Revision;
-        var owner = world;
-        var context = owner.DamageContext;
-        owner.Events.Add(3f - owner.Events.Elapsed % 3f, () =>
-        {
-            if (!target.IsCurrent || !bleed.IsActive || bleed.Revision != revision ||
-                owner.DamageContext != context || !owner.Map.IsInInstance || !owner.Party.AllMembers().Contains(member) ||
-                !ReferenceEquals(member.FindStatus(AkhMornBleeding), bleed)) return;
-            if (member.PracticeProtected) { bleed.Despawn(); return; }
-            member.DieOfStatus(AkhMornBleeding,
-                $"踩到第 {index + 1} 滩死亡轮回残火后流血，接触时距中心 {distance:F1} 米，需离开 6 米范围");
-        });
     }
 
     public override void OnRunEnd(SimWorld worldParam)
     {
+        worldParam.Party.ClearOwnedMarks(this);
         base.OnRunEnd(worldParam);
         foreach (var list in orbSets.Values) foreach (var orb in list) orb.Despawn();
         orbSets.Clear();
         pools.Clear();
         pendingPool = null;
         failedStacks.Clear();
-        foreach (var bleed in poolBleeds) bleed.Despawn();
         poolBleeds.Clear();
         poolEffects.Clear();
     }

@@ -51,7 +51,7 @@ public sealed class EnemyActionContext
         var helperStatuses = Numbers?.EnemyDebuffs(Caster) ?? [];
         owner ??= Action.DamageOwner is { IsCurrent: true, Actor: SimEnemy original } ? original : null;
         return owner == null ? helperStatuses : helperStatuses.Concat(owner.ActiveStatusSnapshot
-            .Select(s => s.StatusId).Where(id => id is 1193 or 1195 or 1203)).Distinct();
+            .Select(s => s.StatusId).Where(IncomingDamage.IsOutgoingDebuff)).Distinct();
     }
     internal Rng DamageRng { get; }
     // Everyone the area caught, nearest to Origin first.
@@ -69,6 +69,7 @@ public sealed class EnemyActionContext
     // Decided now; the character dies to this action after TimingSpec.DamageDelay. The first kill wins.
     public void Kill(SimCharacter who, string? explanation = null)
     {
+        if (who.ResurrectionActionLocked) return;
         var outcome = Outcome(who);
         if (outcome.Killed) return;
         outcome.Killed = true;
@@ -90,7 +91,7 @@ public sealed class EnemyActionContext
     // row. The first push wins.
     public void Knockback(SimCharacter who, float distance, float speed, float? delay = null, uint? knockbackRow = null,KnockbackResistance resistance=KnockbackResistance.Unreviewed)
     {
-        if (who.PracticeProtected && !Action.KeepPracticeKnockback) return;
+        if (who.ResurrectionActionLocked || who.PracticeProtected && !Action.KeepPracticeKnockback) return;
         if(resistance==KnockbackResistance.Resistible&&who.HasConfirmedKnockbackImmunity)return;
         var row = knockbackRow is { } id ? Natives.Data.Knockback(id) : null;
         var from = row switch
@@ -118,6 +119,13 @@ public sealed class EnemyActionContext
         outcome.HealthDamageKind = outcome.HealthDamage == 0 ? kind : outcome.HealthDamageKind == kind ? kind : null;
         outcome.HealthDamage += amount;
         outcome.RequireOriginalRelease |= requireOriginalRelease;
+    }
+
+    internal void ReduceToOne(SimCharacter who)
+    {
+        if (who.Health <= 1 || who.PracticeProtected || who.ResurrectionActionLocked) return;
+        TakeHealth(who, who.Health - 1, DamageKind.Unique, requireOriginalRelease: true);
+        Outcome(who).LeaveOneAtImpact = true;
     }
 
     // Shown as a dodge, for one who escaped the action, e.g. by facing a gaze correctly.
@@ -186,9 +194,14 @@ public sealed class EnemyActionContext
     internal sealed class TargetOutcome(SimCharacter target)
     {
         public SimCharacter Target { get; } = target;
+        public long Life { get; } = target.LifeRevision;
+        public long? KillingImpactLife { get; set; }
+        public bool CanShowImpact => Target.LifeRevision == Life ||
+            Target.Dead && Target.LifeRevision == KillingImpactLife;
         public (uint Amount, DamageKind Kind)? Damage { get; set; }
         public uint HealthDamage { get; set; }
         public bool RequireOriginalRelease { get; set; }
+        public bool LeaveOneAtImpact { get; set; }
         public DamageKind? HealthDamageKind { get; set; }
         internal ConfirmedEnemyDamage? ConfirmedDamage { get; set; }
         public bool Killed { get; set; }

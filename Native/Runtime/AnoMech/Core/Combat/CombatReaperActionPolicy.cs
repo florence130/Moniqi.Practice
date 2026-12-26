@@ -7,6 +7,15 @@ internal static class CombatReaperActionPolicy
 {
     internal const string Level100 = "cn-2026.10.06-rpr-rotation100-v1";
 
+    internal static CombatJobModelAction? PrepareSoulsow90(CombatJobModelBridge model, float available)
+    {
+        if (model.BaseNumericProfile.Level != 90 || model.Resource("SOULSOW") > 0 ||
+            model.Resource("SOUL_REAVER") > 0 || model.Resource("ENSHROUDED") > 0 ||
+            CombatJobActionPolicy.GcdRemaining(model) > .05) return null;
+        return model.Actions(24387).FirstOrDefault(a => a.Key == "SOULSOW" && a.Ready &&
+            System.Math.Max(a.CastSeconds, a.RecastSeconds) + .1f <= available);
+    }
+
     internal static bool CanSpendLastSoul(CombatJobModelBridge model, double? releaseIn)
     {
         if (model.JobRotationProfile != Level100 || releaseIn is not (> .54 and <= 3) || model.Resource("SOUL") < 50 ||

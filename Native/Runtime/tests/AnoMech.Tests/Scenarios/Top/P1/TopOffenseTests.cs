@@ -26,6 +26,7 @@ public sealed class TopOffenseTests
         var result = ScenarioRun.Execute(typeof(TopRun), 0, 635, new()
         {
             CreateScenario = () => run, StopAt = start + 21, WriteArtifactsOnFailure = false,
+            Configure = config => config.AiAutoStop = true,
             PlayerRole = MeleeDpsA, Takeovers = [new(start + 13, null)],
             Probe = probe =>
             {
@@ -73,6 +74,7 @@ public sealed class TopOffenseTests
         var result = ScenarioRun.Execute(typeof(TopRun), 0, 635, new()
         {
             CreateScenario = () => run, StopAt = end - 1, WriteArtifactsOnFailure = false,
+            Configure = config => config.AiAutoStop = true,
             Probe = probe =>
             {
                 var bot = probe.Member(MeleeDpsB)!;
@@ -97,6 +99,36 @@ public sealed class TopOffenseTests
     }
 
     [Test]
+    public void MonitorBurstAloneCannotJustifyAPauseNearIonEfflux()
+    {
+        var run = new TopRun(TopRun.BeetleHealth, checkpoint: TopCheckpoint.HelloWorld);
+        var encounter = (ICombatEncounter90)run;
+        const float end = TopMonitors.CastAt + TopMonitors.EnrageAt;
+        var checkedPace = false;
+        var result = ScenarioRun.Execute(typeof(TopRun), 0, 635, new()
+        {
+            CreateScenario = () => run, StopAt = end - 6, WriteArtifactsOnFailure = false,
+            Configure = config => config.AiAutoStop = true,
+            Probe = probe =>
+            {
+                var bot = probe.Member(MeleeDpsB)!;
+                var boss = run.Boss!;
+                if (probe.Crossed(end - 20)) boss.ApplyDamage(boss.Health - 1_600_000, 75, source: bot);
+                for (var second = 14; second >= 9; --second)
+                    if (probe.Crossed(end - second)) boss.ApplyDamage(200_000, 75, source: bot);
+                if (!probe.Crossed(end - 8.8f)) return;
+                Assert.That(boss.Health, Is.EqualTo(400_000));
+                Assert.That(boss.EstimatedTargetableSeconds(probe.World.DamageContext, probe.World.Events.Elapsed),
+                    Is.InRange(1d, 3d));
+                Assert.That(encounter.HoldsOffense(bot), Is.False);
+                Assert.That(encounter.PreferredTarget(bot), Is.SameAs(boss));
+                checkedPace = true;
+            }
+        });
+        Assert.That(result.Passed && checkedPace, Is.True, result.ToString());
+    }
+
+    [Test]
     public void WaitingOnTheExposedFemaleDoesNotTurnThePauseIntoALimitBreakRequest()
     {
         var run = new TopRun(TopRun.BeetleHealth, startAtTwins: true);
@@ -105,6 +137,7 @@ public sealed class TopOffenseTests
         var result = ScenarioRun.Execute(typeof(TopRun), 0, 635, new()
         {
             CreateScenario = () => run, StopAt = 147.5f, WriteArtifactsOnFailure = false,
+            Configure = config => config.AiAutoStop = true,
             Probe = probe =>
             {
                 var user = probe.World.Party.GetByJobSeat(MeleeDpsA)!;
@@ -265,6 +298,7 @@ public sealed partial class TopPlayerCombatTests
     public void PantokratorPartyWaitsForRecastsBeforeTheLastAttacks()
     {
         using var session = new Session(health: TopRun.BeetleHealth, opening: TopControlDuty.PantokratorStack, countdown: true);
+        Plugin.Config.AiAutoStop = true;
         var encounter = (ICombatEncounter90)session.Run;
         var tank = session.Game.World.Party.Get(MainTank)!;
         var player = session.Game.Player!;

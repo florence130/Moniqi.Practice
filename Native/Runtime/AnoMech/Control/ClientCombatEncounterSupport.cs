@@ -236,11 +236,19 @@ public sealed partial class ClientCombatRuntime
                 actor.GameObjectId != player.GameObjectId.Id || Natives.Data.Action(id) is not { TargetArea: true }) continue;
             return SubmitPlayerFieldInput(id, point);
         }
+        return SubmitPlayerRecovery(player, model, beforeRaise: false);
+    }
+
+    private (bool Accepted, ushort Before, ushort After)? SubmitPlayerRecovery(
+        SimPlayer player, CombatJobModelBridge model, bool beforeRaise)
+    {
+        if (!PlayerAiEnabled || !ReferenceEquals(game.Player, player)) return null;
         var encounter = LocalEncounter90;
         var fight = Scenarios.Dragonsong.DragonsongFight.Of(game.World);
         if (playerModelJob is not (24 or 28 or 33 or 40) ||
-            encounter == null && (!PlayerPlanReady || fight is not { SourceOwnsActions: true, Phase: not "P1", P2Preparing: false }) ||
-            transport == null || !game.World.Party.IsBotDriven(player) || game.World.Numbers?.ConfirmsIncomingDamage != true ||
+            encounter == null && (!PlayerPlanReady || fight is not { SourceOwnsActions: true, OpeningPrecast: false, P2Preparing: false }) ||
+            transport == null || !game.World.Party.IsBotDriven(player) ||
+            game.World.Numbers?.ConfirmsIncomingDamage != true && !(RoomCombatPeer && PeerCombatModelOwned()) ||
             !model.SourceCanAct || model.AwaitingInputResponse) return null;
         var world = game.World;
         var rescue = fight?.ActiveRescue?.ForecastRescue();
@@ -255,13 +263,14 @@ public sealed partial class ClientCombatRuntime
         {
             reason = RecoveryReason.Injury;
             var finish = fight?.TwinBurnHealingCanWait(world) == true || fight?.ActiveRescue?.ObservesFinalPierce == true;
-            var threshold = finish ? .30m : .70m;
+            var threshold = PartyRecovery.Threshold(PartyRecovery.Priority, finish || fight?.Phase == "P1" ? .30m : .70m);
             var wounded = world.Party.ActiveMembers()
-                .Where(p => p.Health > 0 && p.Health + (long)p.ConfirmedShieldHp < threshold * p.MaxHealth &&
+                .Where(p => p.Health > 0 && (beforeRaise ? PartyRecovery.Critical(p) :
+                        p.Health + (long)p.ConfirmedShieldHp < threshold * p.MaxHealth) &&
                     encounter?.RecoveryCanWait(p) != true && !CanSpendBloodLilyBeforeRoutineHeal(player, model, p, encounter?.PreferredTarget(player)) &&
                     (encounter != null ? !RoutineHealCovered(player, p, encounter) :
                         p.Health + (long)p.ConfirmedShieldHp <= .45m * p.MaxHealth || !HasPendingHeal(player, p)));
-            if (!finish && rescue is { UnderFire: true, Ally: var ally } &&
+            if (!beforeRaise && !finish && rescue is { UnderFire: true, Ally: var ally } &&
                 ally.Health < .90m * ally.MaxHealth && !HasPendingHeal(player, ally)) wounded = wounded.Append(ally);
             patients = wounded
                 .OrderBy(p => encounter != null && PartyRecovery.Critical(p) && HasDirectHealPlanned(player, p)

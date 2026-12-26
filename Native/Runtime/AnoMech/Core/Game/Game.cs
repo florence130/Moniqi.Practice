@@ -21,21 +21,27 @@ public sealed partial class Game : IDisposable
     private bool godMode;
     public bool GodMode
     {
-        get => godMode;
+        get => Mode is SessionMode.Peer or SessionMode.Host && Plugin.Multiplayer is { InSession: true } room
+            ? room.Session.Invincible : godMode;
         set
         {
             godMode = value;
-            if (!value) return;
-            foreach (var member in World.Party.AllMembers()) member.ReleasePracticeControl();
-            run?.ResumeProtectedPractice();
+            if (value) ApplyPracticeProtection();
         }
+    }
+
+    internal void ApplyPracticeProtection()
+    {
+        foreach (var member in World.Party.AllMembers())
+            if (member.PracticeProtected) member.ReleasePracticeControl();
+        run?.ResumeProtectedPractice();
     }
     
     public SimPlayer? Player => World.Party.Player;
     public IZone? Zone => instance?.Zone;
     public SessionMode? Mode => instance?.Mode;
     public IScenario? ActiveScenario => run?.Scenario;
-    public bool Paused => run?.Paused ?? false;
+    public bool Paused => RoomClockHeld || run?.Paused == true;
     public SessionStatus Status => run?.Status ?? (instance is null ? SessionStatus.Offline : SessionStatus.InZone);
     // The current run, else the one that ended last, so its result outlives a Stop.
     public ScenarioSession? LastRun => run ?? endedRun;
@@ -82,16 +88,17 @@ public sealed partial class Game : IDisposable
     internal CombatParty100? PartyCombat { get; private set; }
     internal bool AttachPeerPartyCombat(CombatParty100 party)
     {
-        if (instance?.Mode != SessionMode.Peer || run is not { Ended: false } || PartyCombat != null) return false;
+        if (instance?.Mode != SessionMode.Peer || CombatSession is not { Ended: false } || PartyCombat != null) return false;
         PartyCombat = party;
         return true;
     }
 
     private ScenarioSession? run;
     private ScenarioSession? endedRun;
+    internal bool RoomClockHeld { get; set; }
     internal float PeerClockDelay { get; set; }
     private readonly IUserActions userActionSource;
-    private readonly Queue<(ScenarioSession Run, PlayerAction Action)> playerActions = new();
+    private readonly Queue<(ScenarioSession Run, PlayerAction Action, SimPlayer? Player, long? Life)> playerActions = new();
     private readonly object playerActionGate = new();
 
     public Game()
@@ -112,7 +119,8 @@ public sealed partial class Game : IDisposable
                 DiagnosticLog.Warn("[Game] Player action queue capacity exceeded; action was not delivered to the scenario.");
                 return;
             }
-            playerActions.Enqueue((owner, action));
+            var player = World.Party.Player;
+            playerActions.Enqueue((owner, action, player, player?.LifeRevision));
         }
     }
 
@@ -120,12 +128,14 @@ public sealed partial class Game : IDisposable
     {
         for (int delivered = 0; delivered < 128; delivered++)
         {
-            (ScenarioSession Run, PlayerAction Action) next;
+            (ScenarioSession Run, PlayerAction Action, SimPlayer? Player, long? Life) next;
             lock (playerActionGate)
             {
                 if (!playerActions.TryDequeue(out next)) return;
             }
-            if (run == next.Run && !next.Run.Ended && !Paused)
+            if (run == next.Run && !next.Run.Ended && !Paused &&
+                ReferenceEquals(next.Player, World.Party.Player) && next.Player?.LifeRevision == next.Life &&
+                next.Player?.Dead != true)
             {
                 next.Run.Scenario.OnPlayerAction(next.Action);
                 World.Numbers?.OnPlayerAction(next.Action, World);
@@ -188,29 +198,42 @@ public sealed partial class Game : IDisposable
     // doppels are standing by the time the run talks to them. p.Seed must be set, and passed to
     // the StartScenario that follows: the run reseeds to the stream the party was seated from, and
     // its bots keep their ring spots.
-    public void PrepareRun(RunScenarioParams p, Action<string?>? resolved = null, Func<bool>? current = null)
+    public void PrepareRun(RunScenarioParams p, Action<string?>? resolved = null, Func<bool>? current = null,
+        bool hostSuppliesOpening = false)
         => DeferredForStay(() =>
         {
             if (current?.Invoke() == false) return "the original room pull ended";
             if (instance is null || instance.Zone != p.Scenario.Phase.Zone) return $"not in {p.Scenario.Phase.Zone.Name}";
             if (!ZoneReady) return $"{instance.Zone.Name} is still loading";
-            PrepareRunNow(p, manual: ManualPulls && Mode is SessionMode.Host or SessionMode.Peer);
+            PrepareRunNow(p, manual: ManualPulls && Mode is SessionMode.Host or SessionMode.Peer,
+                hostSuppliesOpening: hostSuppliesOpening && Mode == SessionMode.Peer);
             return null;
         }, resolved);
 
-    private void PrepareRunNow(RunScenarioParams p, bool manual = false)
+    private void PrepareRunNow(RunScenarioParams p, bool manual = false, bool hostSuppliesOpening = false)
     {
         var player = Natives.BattleCharas.LocalPlayer;
         if (!player.Exists) throw new InvalidOperationException("No local player for party preparation.");
         if (!manual) instance?.ApplyPhase(p.Scenario.Phase);
         World.Reseed(p.Seed!.Value);
-        World.SeatParty(p.Party.Roster(player.ClassJob));
-        if (!manual) return;
-        World.ClearStagedEnemies();
-        instance!.PrepareOpening(p.Scenario.PreparationPhase);
+        var roster = p.Party.Roster(player.ClassJob);
+        var previousCap = World.Party.ActionLevelCap;
         try
         {
-            foreach (var config in p.Scenario.OpeningEnemies(World))
+            // Apply records the cap used to spawn each actor. Adoption at pull must
+            // see the same contract or it replaces the entire prepared party.
+            if (manual) World.Party.ActionLevelCap = p.Party.ActionLevelCap;
+            if (Mode is SessionMode.Host or SessionMode.Peer && Plugin.Multiplayer is { IsLan: true } room)
+            {
+                World.Party.Apply(roster, World, roomEntrance: manual ? instance!.PlayerSpawnLocal : null);
+                World.Party.PrepareRoomSeats(room.Session.PullId);
+            }
+            else World.SeatParty(roster);
+            if (!manual) return;
+            Events.Clear();
+            World.ClearStagedEnemies();
+            instance!.PrepareOpening(p.Scenario.PreparationPhase);
+            foreach (var config in hostSuppliesOpening ? Array.Empty<EnemySpawnConfig>() : p.Scenario.OpeningEnemies(World))
             {
                 if (instance.EntranceEnemy?.BNpcBaseId == config.BNpcBaseId) continue;
                 if (Mode == SessionMode.Peer) Multiplayer.PeerNatives.StageOpening(World, config);
@@ -220,10 +243,13 @@ public sealed partial class Game : IDisposable
         }
         catch
         {
-            World.ClearStagedEnemies();
+            World.Party.ActionLevelCap = previousCap;
+            if (manual) World.ClearStagedEnemies();
             throw;
         }
-        Opening = new(p) { Ready = Mode == SessionMode.Local };
+        Opening = new(p) { Ready = Mode == SessionMode.Local, Session = new(World, instance, p, roster) };
+        World.Party.DancePartnerSeat = p.Party.DancePartnerSeat;
+        Natives.UserActions.PrepareScenarioStart();
         OpeningPrepared?.Invoke();
     }
 
@@ -275,12 +301,13 @@ public sealed partial class Game : IDisposable
             return "not in a zone";
         }
         if (!ZoneReady) return $"{instance.Zone.Name} is still loading";
-        if (ScenarioSession.Create(World, instance, p, out var refusal) is not { } next) return refusal;
+        if (ScenarioSession.Create(World, instance, p, out var refusal, Opening?.Session) is not { } next) return refusal;
 
         next.Interactive = Opening?.Parameters.Scenario == p.Scenario;
         if (next.Interactive) next.OpeningSeconds = Opening!.Seconds;
         if (next.Interactive)
         {
+            if (Opening!.PlayerModelReady) PreparePlayerInput();
             Opening = null;
             // A peer now receives the host's original lives through the replay registry.
             if (Mode == SessionMode.Peer) World.ClearStagedEnemies();
@@ -299,8 +326,9 @@ public sealed partial class Game : IDisposable
             if (instance.Mode is SessionMode.Local or SessionMode.Host && run.Scenario is ICombatEncounter100 encounter)
             {
                 var active = run;
-                PartyCombat = encounter.CreateCombat(World, () => ReferenceEquals(run, active) && !active.Ended);
+                PartyCombat ??= encounter.CreateCombat(World, () => ReferenceEquals(run, active) && !active.Ended);
             }
+            if (next.Interactive) PartyCombat?.StartPreparedEncounter();
             RunStarted?.Invoke(p, instance.Mode == SessionMode.Local);
         }
         catch when (next.Interactive)
@@ -315,6 +343,7 @@ public sealed partial class Game : IDisposable
     
     private void EndRun(bool exited = false)
     {
+        RoomClockHeld = false;
         PeerClockDelay = 0;
         if (run is { } ending)
         {
@@ -415,10 +444,13 @@ public sealed partial class Game : IDisposable
             Resolve(() => StartScenarioNow(staged.Run), staged.Resolved);
         }
         instance?.Tick(deltaSeconds);
+        if (Mode == SessionMode.Host && run != null && Plugin.Multiplayer?.HostSeatsReady(deltaSeconds) == false)
+            return;
         if (instance?.CatchFall() == true && run is not null)
             World.Party.Player?.Die(SimCharacterDeathExtensions.Environment, "跌落场外");
-        if (Opening != null)
+        if (Opening is { } opening)
         {
+            TickPreparation(opening, deltaSeconds);
             World.Tick(deltaSeconds);
             TickOpening(deltaSeconds);
             return;
@@ -451,25 +483,38 @@ public sealed partial class Game : IDisposable
     // actual kill is skipped. Returns false if nothing died (already dead or godmode), so callers
     // gate their own on-death logic on it.
     public bool Kill(ISimPartyMember target, string cause, uint? actionId = null, ushort? statusId = null, bool requiredSacrifice = false)
+        => ResolveDeath(target, cause, actionId, statusId, requiredSacrifice, false);
+
+    // Protection is checked at the host's damage snapshot. A later toggle cannot undo that death.
+    internal bool ApplyRoomDeath(ISimPartyMember target, string cause) =>
+        Mode == SessionMode.Peer && ResolveDeath(target, cause, null, null, false, true);
+
+    private bool ResolveDeath(ISimPartyMember target, string cause, uint? actionId, ushort? statusId, bool requiredSacrifice, bool confirmed)
     {
         if (target == null) return false;
         if (target.Dead) return false;
+        // Scripted lethal actions can bypass the numerical damage pipeline.
+        // A peer still obeys a death that the host already confirmed.
+        if (!confirmed && !requiredSacrifice && target is SimCharacter { ResurrectionActionLocked: true }) return false;
+        var protectedPractice = !confirmed && target is SimCharacter { PracticeProtected: true };
 
+        if (protectedPractice)
+        {
+            if (!requiredSacrifice) run?.RecordDeath(target.Role, cause, true);
+            DiagnosticLog.Info($"[Game] Practice protection prevented a lethal hit on {target.Role} from {cause}.");
+            return false;
+        }
         DiagnosticLog.Warn(
             $"[Game] Kill: {target.Role} died at ({(target as IPositioned)?.Position.X:F1},{(target as IPositioned)?.Position.Z:F1}) -- {cause}");
         var deathMessage = $"{DescribeName(target)}因「{cause}」倒下了。";
         Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] {deathMessage}" });
         if (!requiredSacrifice)
         {
-            run?.RecordDeath(target.Role, cause, GodMode);
+            run?.RecordDeath(target.Role, cause, protectedPractice);
             run?.OnDeathReported(deathMessage);
         }
 
-        if (GodMode)
-        {
-            // TODO: don't kill player but indicate damage was fatal
-            return false;
-        }
+        if (target is SimCharacter actor) World.Party.CancelAction(actor, CastCancelReason.Interrupted);
         target.OnKilled(byEnvironment: actionId == SimCharacterDeathExtensions.Environment);
         PartyMemberKilled?.Invoke(target.Role, cause, actionId, statusId);
         if (!requiredSacrifice)

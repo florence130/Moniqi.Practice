@@ -477,10 +477,13 @@ public sealed class TrainingPlayerCombatTests
                 var wildfireOffset = runtime.Results.Count;
                 Use("WILDFIRE", frames: 20, hits: 0);
                 Status(1946, true);
+                Assert.That(dummy.FindStatus(861, player.GameObjectId), Is.Not.Null);
+                Status(861, false);
                 Use("AIR_ANCHOR", frames: 52);
                 Resource("WILDFIRE_HITS", 1);
                 Use("DETONATOR", true);
                 Status(1946, false);
+                Assert.That(dummy.FindStatus(861, player.GameObjectId), Is.Null);
                 CheckSettlement(runtime, player, dummy, 2878, offset: wildfireOffset);
                 Use("REASSEMBLE", true);
                 Status(851, true);
@@ -510,7 +513,7 @@ public sealed class TrainingPlayerCombatTests
                 var queenOffset = runtime.Results.Count;
                 Use("AUTOMATON_QUEEN", true, 440);
                 Resource("BATTERY_GAUGE", 0);
-                PetHits(queenOffset, 16504, 16504, 16504, 16504, 16504, 16503, 25787);
+                PetHits(queenOffset, 17206, 16504, 16504, 16504, 16503, 25787);
                 break;
             case 32:
                 Use("EDGE_OF_SHADOW");

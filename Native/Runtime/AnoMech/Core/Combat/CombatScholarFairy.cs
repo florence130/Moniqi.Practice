@@ -11,33 +11,41 @@ namespace AnoMech.Core.Combat;
 internal sealed class CombatScholarFairy(SimWorld world, OwnedWorldCombatTransport transport, Func<bool> active,
     Action<SimCharacter, uint, string> report, Action<CombatResolutionResult> observeSettlement, string stream)
 {
-    private float nextFairyScan, nextFairyCast;
+    private double nextFairyScan, nextFairyCast;
+    private long? scholarLife;
     private bool enteredWithFairy;
-    private (SimCharacter Target, SimEnemy Pet, DamageEventContext Context, float Due, uint Amount)? pendingFairyHeal;
+    private (SimCharacter Target, long Life, SimEnemy Pet, DamageEventContext Context, float Due, uint Amount)? pendingFairyHeal;
 
     internal ulong ExpectedStackHealth(SimCharacter actor, float snapshot)
     {
-        ulong health = actor.Health;
-        if (pendingFairyHeal is { } heal && ReferenceEquals(actor, heal.Target) && heal.Due <= snapshot &&
-            heal.Context == world.DamageContext && heal.Pet.IsActive && heal.Pet.IsAlive())
-            health = Math.Min((ulong)actor.MaxHealth, health + heal.Amount);
-        return health + actor.ConfirmedShieldHp;
+        return Math.Min((ulong)actor.MaxHealth, (ulong)actor.Health + PendingHealing(actor, snapshot)) + actor.ConfirmedShieldHp;
     }
 
-    internal bool FairyScanDue(float now) => now >= nextFairyScan;
+    internal uint PendingHealing(SimCharacter actor, float snapshot) =>
+        pendingFairyHeal is { } heal && ReferenceEquals(actor, heal.Target) && actor.LifeRevision == heal.Life &&
+        heal.Due <= snapshot && heal.Context == world.DamageContext && heal.Pet.IsAlive() ? heal.Amount : 0;
 
     internal void TickScholarFairy(float now, SimCharacter scholar, CombatJobModelBridge model,
         Action<SimCharacter, CombatJobModelBridge, float>? onMissing = null, Func<bool>? ended = null)
     {
-        if (!FairyScanDue(now) || !active() || model.Faulted || scholar.Proxy?.ClassJob != 28 || !scholar.IsAlive()) return;
-        nextFairyScan = now + .1f;
+        var clock = world.Events.CombatElapsed;
+        if (scholarLife != scholar.LifeRevision)
+        {
+            scholarLife = scholar.LifeRevision;
+            nextFairyScan = nextFairyCast = 0;
+            enteredWithFairy = false;
+            pendingFairyHeal = null;
+        }
+        if (clock < nextFairyScan || !active() || model.Faulted || scholar.Proxy?.ClassJob != 28 || !scholar.IsAlive()) return;
+        nextFairyScan = clock + .1;
         if (!transport.TryGetScholarFairy(model.SourceActor, out var pet, out var action))
         {
             if (!enteredWithFairy) onMissing?.Invoke(scholar, model, now);
             return;
         }
         enteredWithFairy = true;
-        if (now < nextFairyCast || model.Resource("FEY_UNION") > 0 || pet!.FindStatus(1222, scholar.GameObjectId) != null) return;
+        if (clock < nextFairyCast || transport.FairyWaiting(model.SourceActor) ||
+            model.Resource("FEY_UNION") > 0 || pet!.FindStatus(1222, scholar.GameObjectId) != null) return;
         var target = FairyTarget(world, pet.Position);
         if (target == null || !transport.TryBind(target, out var recipient)) return;
         var context = world.DamageContext;
@@ -47,12 +55,14 @@ internal sealed class CombatScholarFairy(SimWorld world, OwnedWorldCombatTranspo
             var rolls = CombatHealingRolls.Draw(rng.NextDouble);
             var finish = transport.ReleaseScholarFairyHeal(model.SourceActor, pet, recipient!, action, rolls, out var amount, model);
             if (finish == null) return;
-            nextFairyCast = now + 3f;
+            nextFairyCast = clock + 3;
             // 6MaK1w4hXbt3cZvQ/6, cast -> heal median of 152 Embraces and 27 Seraphic Veils.
             var delay = action == OwnedWorldCombatTransport.EmbraceActionId ? .624f : 1.026f;
-            pendingFairyHeal = (target, pet, context, now + delay, amount);
+            var life = scholar.LifeRevision;
+            pendingFairyHeal = (target, target.LifeRevision, pet, context, now + delay, amount);
             world.Events.AddUnowned(delay, () =>
             {
+                if (scholar.LifeRevision != life) return;
                 pendingFairyHeal = null;
                 if (!active() || context != world.DamageContext || ended?.Invoke() == true) return;
                 var receipt = finish();
@@ -63,7 +73,7 @@ internal sealed class CombatScholarFairy(SimWorld world, OwnedWorldCombatTranspo
         }
         catch (InvalidOperationException error)
         {
-            nextFairyCast = now + 3f;
+            nextFairyCast = clock + 3;
             report(scholar, action, error.Message);
         }
     }

@@ -45,8 +45,8 @@ public sealed class ScenarioSession
 
     private readonly SimWorld world;
     private readonly InstanceSession instance;
-    private readonly RunScenarioParams run;
-    private readonly IReadOnlyList<PartySlot?> roster;
+    private RunScenarioParams run;
+    private IReadOnlyList<PartySlot?> roster;
 
     private float elapsed;
     private float? finishedElapsed;
@@ -113,7 +113,7 @@ public sealed class ScenarioSession
     public event Action<bool>? Finished;
     public event Action<string>? MechanicFailed;
 
-    private ScenarioSession(SimWorld world, InstanceSession instance, RunScenarioParams run, IReadOnlyList<PartySlot?> roster)
+    internal ScenarioSession(SimWorld world, InstanceSession instance, RunScenarioParams run, IReadOnlyList<PartySlot?> roster)
     {
         this.world = world;
         this.instance = instance;
@@ -124,9 +124,17 @@ public sealed class ScenarioSession
 
     // Null, with why, when the run can't start in `instance`. Touches nothing, so a refused restart
     // leaves the current run playing.
-    public static ScenarioSession? Create(SimWorld world, InstanceSession instance, RunScenarioParams run, out string? refusal)
+    public static ScenarioSession? Create(SimWorld world, InstanceSession instance, RunScenarioParams run, out string? refusal,
+        ScenarioSession? prepared = null)
     {
         refusal = Refusal(instance, run, out var roster);
+        if (refusal == null && prepared != null && prepared.instance == instance && prepared.Scenario == run.Scenario)
+        {
+            // The room can finalize its roster at Start. Keep the seated player's job owner.
+            prepared.run = run;
+            prepared.roster = roster!;
+            return prepared;
+        }
         if (refusal is null) return new ScenarioSession(world, instance, run, roster!);
         Plugin.Log.Warning($"ScenarioSession: refusing to start {run.Scenario.Name} -- {refusal}.");
         return null;
@@ -170,7 +178,7 @@ public sealed class ScenarioSession
 #endif
         // The run's clock starts at 0, as EventScheduler.FromRunStart's offsets assume: a stay's
         // first run follows no End to have cleared it.
-        world.Events.Clear();
+        if (!Interactive) world.Events.Clear();
         world.SimEvents.Meter.Reset();
         var phase = Scenario.Phase;
         world.SimEvents.Meter.BeginPhase(phase.Name);
@@ -249,7 +257,7 @@ public sealed class ScenarioSession
         instance.PlacePlayer();
         if (Mode == SessionMode.Local && zone.FaceArenaOnFirstStart)
             Natives.Zone.InitializeArenaView(world.Coordinates.ToGlobal(System.Numerics.Vector3.Zero));
-        Natives.UserActions.OnScenarioStart();
+        Natives.UserActions.OnScenarioStart(Interactive);
         StartMusic();
         DiagnosticLog.Info($"Starting {Scenario.FullName()} ({Mode})");
     }
@@ -403,10 +411,9 @@ public sealed class ScenarioSession
 
     private void StartMusic()
     {
-        var phase = Scenario.Phase;
         DiagnosticLog.Info($"[Bgm] Suppress scenario BGM: {(Plugin.Config.SuppressBgm ? "on" : "off")}.");
-        if (!Plugin.Config.SuppressBgm && phase.Bgm != 0)
-            world.PlayBgm(phase.Bgm, Scenario.BgmSecondsAtStart);
+        if (!Plugin.Config.SuppressBgm && Scenario.OpeningBgm != 0)
+            world.PlayBgm(Scenario.OpeningBgm, Scenario.BgmSecondsAtStart);
     }
 
 }

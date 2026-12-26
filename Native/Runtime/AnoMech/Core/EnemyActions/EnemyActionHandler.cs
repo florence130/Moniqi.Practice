@@ -63,7 +63,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
     public void Start(EnemyAction action, CastTarget at, byte animationVariation)
     {
         if (caster.Dead||caster.ActionsLocked||!AdmitCadence(action,out var timeFactor)) return;
-        var handle = new EnemyActionCast { Presented = !action.Cast.SilentWindup };
+        var handle = new EnemyActionCast { Presented = !action.Cast.SilentWindup, Interruptible = action.Cast.Interruptible };
         var id = action.ActionId;
         var target = at.Character;
         var location = at.Location;
@@ -95,11 +95,13 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             releasing = handle;
             if (handle.Presented)
                 cast.NativeCast(id, ActionType.Action, action.Cast.OmenDelay, castTime, interruptible: action.Cast.Interruptible,
-                    rotation: CastRotation(action, target, location), position: location, targetId: castTarget);
+                    rotation: CastRotation(action, target, location), position: location, targetId: castTarget,
+                    circleGrowth: action.Area.CircleGrowth);
         }
 
         // Resolve goes first: an instant action runs both inline, and the ActionEffect carries the hits.
         var delivery = new Delivery();
+        var life = caster.LifeRevision;
         cast.BeginActionExecution(delivery.ExecutionId);
         var resolveAt = castTime + action.Timing.ResolveSnapshotOffset;
         if (caster is SimEnemy) world.Numbers?.ActionStarted(action, caster, resolveAt, world);
@@ -108,14 +110,14 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         if (action.Effects.Count > 0 || action.PrepareExternalResponse != null)
             Schedule(resolveAt, () =>
             {
-                if (handle.IsCancelled) return;
+                if (handle.IsCancelled || caster.LifeRevision != life) return;
                 if (casting == handle) casting = null;
                 Resolve(action, target, location, delivery, MathF.Max(0f, releaseAt - resolveAt));
             });
         Schedule(releaseAt, () =>
         {
             if (releasing == handle) releasing = null;
-            if (handle.IsCancelled) return;
+            if (handle.IsCancelled || caster.LifeRevision != life) return;
             if (casting == handle) casting = null;
             Release(action, target, location, castTarget, animationVariation, delivery);
         });
@@ -137,6 +139,12 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             return true;
         }
         finally{resolvingNow=false;}
+    }
+
+    internal void InterruptCurrentCast()
+    {
+        if (casting is { Presented: true, Interruptible: true, IsCancelled: false })
+            CancelCast(CastCancelReason.Interrupted);
     }
 
     public void CancelCast(CastCancelReason reason)
@@ -211,35 +219,37 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 && !ally.IsCurrent) continue;
             if (!Natives.BattleCharas.IsInCharacterManager(who.GameObjectId.ObjectId)) continue;
             var outcome = outcomes.FirstOrDefault(o => o.Target == who);
+            if (outcome is { CanShowImpact: false }) continue;
+            var canPush = !who.Dead && !who.ResurrectionActionLocked && (!who.PracticeProtected || action.KeepPracticeKnockback);
             var effects = new List<ActionEffectEntry>();
             if (outcome?.Damage is { } damage)
             {
                 effects.Add(outcome.ConfirmedDamage?.Immune == true ? ActionEffectEntry.Invulnerable()
-                    : ActionEffectEntry.Damage(who.PracticeProtected ? 0u : damage.Amount, damage.Kind.AttackType()));
+                    : ActionEffectEntry.Damage(who.PracticeProtected || who.ResurrectionActionLocked ? 0u : damage.Amount, damage.Kind.AttackType()));
                 confirmations.Add((who, (byte)targets.Count));
             }
             // A push that deals nothing still gets a typeless zero hit, and no EffectResult; an
             // NPC's gets only its Knockback entry.
-            else if (outcome?.Push is not null && who is ISimPartyMember && (!who.PracticeProtected || action.KeepPracticeKnockback))
+            else if (outcome?.Push is not null && who is ISimPartyMember && canPush)
                 effects.Add(ActionEffectEntry.Damage(0, 0));
             else if (outcome?.Dodged == true)
                 effects.Add(ActionEffectEntry.Dodge());
-            foreach (var (statusId, entryParam) in outcome?.StatusGains.Take(MaxEffectsPerTarget - 3) ?? [])
+            foreach (var (statusId, entryParam) in outcome?.StatusGains.Take(who.Dead ? 0 : MaxEffectsPerTarget - 3) ?? [])
             {
                 effects.Add(ActionEffectEntry.StatusGain(statusId, entryParam));
                 delivery.ReleasedStatuses.Add((who, statusId));
             }
-            if ((!who.PracticeProtected || action.KeepPracticeKnockback) && outcome?.Push?.KnockbackRow is { } row)
+            if (canPush && outcome?.Push?.KnockbackRow is { } row)
                 effects.Add(ActionEffectEntry.Knockback(row));
             // Attraction applies under practice protection too: it places, it doesn't push (see SimCharacter.Force).
-            if (outcome?.Attraction is { } attraction)
+            if (!who.Dead && outcome?.Attraction is { } attraction)
                 effects.Add(ActionEffectEntry.Attract(attraction.MaxDistance, attraction.Speed, attraction.MinRemainingDistance));
             effects.Add(ActionEffectEntry.ActionMarker(id));
             targets.Add(new ActionEffectTarget(who.GameObjectId, effects));
         }
         delivery.Sequence = cast.NativeActionEffect(
             id, action.Cast.AnimationLock, (ushort)id, animationVariation, ActionType.Action, 0,
-            rotation: caster.Rotation + action.Cast.Rotation, position: aim ?? caster.Position, animationTargetId: castTarget, targets: targets, sourceSequence: action.PlayerSourceSequence);
+            rotation: caster.Rotation + (action.Cast.EffectRotation ?? action.Cast.Rotation), position: aim ?? caster.Position, animationTargetId: castTarget, targets: targets, sourceSequence: action.PlayerSourceSequence);
         delivery.Confirmations = confirmations;
         if (delivery.Sequence != 0)
         {
@@ -339,9 +349,11 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                     var before = native.Health;
                     var maximum = native.MaxHealth;
                     var protectedTarget = who.PracticeProtected;
+                    if (outcome.LeaveOneAtImpact) amount = before > 0 ? before - 1 : 0;
                     var applied = who.ApplyDamage(amount, action.ActionId, Explain(action.DeathExplanation, $"受到 {amount} 点伤害"), caster,
                         delivery.ExecutionId);
-                    if (outcome.RequireOriginalRelease)
+                    if (who.Dead && applied > 0) outcome.KillingImpactLife = who.LifeRevision;
+                    if (outcome.RequireOriginalRelease && !outcome.LeaveOneAtImpact)
                         DiagnosticLog.Info($"[RangedLimitBreak] exec={delivery.ExecutionId} seq={delivery.Sequence} source={caster.EntityId:X} target={who.EntityId:X} hp={before}->{native.Health} applied={applied}.");
                     if (ReferenceEquals(who.Proxy, native) && native.Exists && before >= native.Health &&
                         before - native.Health == applied && native.MaxHealth == maximum &&
@@ -369,10 +381,13 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         foreach (var (status, revealAt) in ctx.HiddenStatuses)
             Schedule(revealAt, status.Reveal);
         foreach (var (who, statusId) in ctx.ImpactRemovals)
+        {
+            var life = who.LifeRevision;
             Schedule(action.Timing.DamageDelay, () =>
             {
-                if (who.IsAlive()) who.RemoveStatus(statusId);
+                if (who.LifeRevision == life && who.IsAlive()) who.RemoveStatus(statusId);
             });
+        }
         foreach (var outcome in ctx.Outcomes)
         {
             var who = outcome.Target;
@@ -386,9 +401,11 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             }
             if (outcome.Push is { } push)
             {
+                var life = who.LifeRevision;
                 // A player's client slides itself by the row; an NPC goes as far as the server lets it.
                 Schedule(push.Delay ?? action.Timing.DamageDelay, () =>
                 {
+                    if (who.LifeRevision != life || !who.IsAlive() || who.ResurrectionActionLocked) return;
                     if (push.KnockbackRow is { } row && who is ISimPartyMember) who.Knockback(push.From, row, action.KeepPracticeKnockback);
                     else if (push.Speed > 0f)
                     {
@@ -402,7 +419,8 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 var life = who.LifeRevision;
                 Schedule(action.Timing.DamageDelay, () =>
                 {
-                    if (who.LifeRevision == life) who.Die(action.ActionId, Explain(action.DeathExplanation, outcome.Explanation));
+                    if (who.LifeRevision == life && who.Die(action.ActionId, Explain(action.DeathExplanation, outcome.Explanation)))
+                        outcome.KillingImpactLife = who.LifeRevision;
                 });
             }
         }
@@ -549,12 +567,14 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         foreach (var (who, index) in delivery.Confirmations)
             if (who.Proxy is { Exists: true } chara)
             {
-                if (delivery.Outcomes.Any(o => ReferenceEquals(o.Target, who) && o.ConfirmedDamage != null)
-                    && !delivery.Health.ContainsKey(who)) continue;
+                var outcome = delivery.Outcomes.FirstOrDefault(o => ReferenceEquals(o.Target, who));
+                if (outcome is { CanShowImpact: false } && !(who.Dead && delivery.Health.TryGetValue(who, out var lethal) &&
+                    lethal.LifeRevision == who.LifeRevision && lethal.After == 0)) continue;
+                if (outcome?.ConfirmedDamage != null && !delivery.Health.ContainsKey(who)) continue;
                 chara.ReceiveEffectResult(delivery.Sequence, index, chara.Health);
                 if (delivery.SourceIdentity is not { } source || delivery.SourceProxy is not { } sourceProxy ||
                     delivery.Context is not { } context || !delivery.Health.TryGetValue(who, out var health)) continue;
-                var damage = delivery.Outcomes.FirstOrDefault(o => ReferenceEquals(o.Target, who))?.ConfirmedDamage;
+                var damage = outcome?.ConfirmedDamage;
                 var receipt = new EnemyDamageConfirmation(delivery.ExecutionId, delivery.ActionId,
                     delivery.Sequence, index, context, health.WorldTime, source, sourceProxy, delivery.SourceLifeRevision,
                     health.Target, health.Proxy, health.LifeRevision, health.Before, health.After, health.Maximum,

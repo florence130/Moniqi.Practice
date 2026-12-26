@@ -20,10 +20,10 @@ public readonly record struct DragonsongRoomPoint(float X, float Y, float Z)
 }
 public sealed record DragonsongEyePermit(PartyRole Role, long Life, uint Enemy, long Grant);
 public sealed record DragonsongRescueTarget(uint Ally, long Life, uint Caster, long CasterLife, ushort Recovery);
-public sealed record DragonsongMeteorLane(float Detonation, bool Acquiring, bool Pending, uint Damage, uint[] Covered,
-    bool RangedReserved, uint Aim)
+public sealed record DragonsongMeteorPlan(float Detonation, bool Acquiring, bool Pending, uint Damage, uint[] Covered,
+    DragonsongRoomPoint? Ground, int Bars)
 {
-    internal bool SameAs(DragonsongMeteorLane? other) => other != null &&
+    internal bool SameAs(DragonsongMeteorPlan? other) => other != null &&
         (this with { Covered = other.Covered }) == other && Covered.SequenceEqual(other.Covered);
 }
 public sealed record DragonsongRoomPlan(string Phase, int Generation, float? LogZero, bool Preparing, bool Precast,
@@ -36,7 +36,7 @@ public sealed record DragonsongRoomPlan(string Phase, int Generation, float? Log
     public uint[] Steel { get; init; } = [];
     public DragonsongEyePermit[] Eyes { get; init; } = [];
     public DragonsongRescueTarget? Rescue { get; init; }
-    public DragonsongMeteorLane? Meteors { get; init; }
+    public DragonsongMeteorPlan? Meteors { get; init; }
     public DragonsongRoomPoint? HolyGround { get; init; }
     public DragonsongRoomPoint[] Wroth { get; init; } = [];
     public float? ThordanEnd { get; init; }
@@ -70,9 +70,8 @@ public sealed partial class DragonsongFight
     internal bool RoomProjection { get; private set; }
     internal float? RoomKnightsStartedAt { get; private set; }
     internal SimEnemy? RoomSurrendered { get; private set; }
-    internal DragonsongMeteorLane? RoomMeteors { get; private set; }
+    internal DragonsongMeteorPlan? RoomMeteors { get; private set; }
     private readonly HashSet<SimEnemy> coveredMeteors = [];
-    private SimEnemy? roomMeteorAim;
     private PartyRole? roomMeleeLimitBreak;
     private readonly HashSet<SimEnemy> roomSteel = [];
     private readonly Dictionary<SimEnemy, DragonsongEyePermit> roomEyes = [];
@@ -141,13 +140,18 @@ public sealed partial class DragonsongFight
                 coveredMeteors.Contains, lane.Damage, lane.Pending, Math.Max(0, lane.Detonation - world.Events.Elapsed))
             : null;
 
-    internal bool WantsMeteorLimitBreak(SimWorld world, SimCharacter actor, out SimEnemy? aim)
+    internal LimitBreakAim? RoomMeteorLimitBreak(SimWorld world, SimCharacter actor)
     {
-        if (MeteorStrategy != null) return MeteorStrategy.WantsLimitBreak(world, actor, out aim);
-        aim = null;
-        if (RoomMeteors is not { RangedReserved: true } || !ReferenceEquals(actor, AutomaticPartyMember(world, PartyRole.PhysRangedDps))) return false;
-        if (roomMeteorAim is { Targetable: true } meteor && meteor.IsAlive()) aim = meteor;
-        return true;
+        if (RoomMeteors is not { Pending: true, Ground: { } ground, Bars: >= 1 and <= 3 } plan ||
+            !ReferenceEquals(actor, AutomaticPartyMember(world, PartyRole.CasterDps)) ||
+            world.Party.LimitBreak.BotUsageDisabled ||
+            !(Vector3.Distance(actor.Position, ground.Position()) <= SimParty.CasterLimitBreakRange)) return null;
+        var action = Core.UserActions.LimitBreakHandler.ActionId(actor.Proxy?.ClassJob ?? 0, plan.Bars);
+        if (!Core.UserActions.LimitBreakHandler.IsCasterDamage(action) || Natives.Data.Action(action) is not { } row ||
+            !(world.Events.Elapsed + row.CastSeconds + DragonsongLimitBreak.CasterDelay(action) < plan.Detonation)) return null;
+        var circle = new AoeQuery(action, new Placement(ground.Position(), 0));
+        return coveredMeteors.Count(e => e.IsAlive() && e.Targetable && circle.SignedDistance(e.Position) <= e.HitboxRadius) is 3 or 4
+            ? new(Ground: ground.Position(), RequiredBars: plan.Bars) : null;
     }
 
     private IEnumerable<DragonsongEyePermit> RoomEyePermits(SimWorld world)
@@ -205,7 +209,7 @@ public sealed partial class DragonsongFight
             Steel = p1Steel.Where(pair => P1SteelCurrent(pair.Value)).Select(pair => pair.Key.EntityId).ToArray(),
             Eyes = RoomEyePermits(world).ToArray(),
             Rescue = RoomRescue(),
-            Meteors = MeteorStrategy?.RoomLane(world),
+            Meteors = MeteorStrategy?.RoomPlan(world),
             HolyGround = P1HolyTwoGround(world) is { } holy ? new(holy) : null,
             Wroth = CurrentP6SupportPath(world).Select(point => new DragonsongRoomPoint(point)).ToArray(),
             ThordanEnd = ThordanEnrageReleaseAt,
@@ -258,12 +262,10 @@ public sealed partial class DragonsongFight
         view.FollowRescue(world, plan.Rescue, enemy);
         view.RoomMeteors = plan.Phase == "P5" ? plan.Meteors : null;
         view.coveredMeteors.Clear();
-        view.roomMeteorAim = null;
         if (view.RoomMeteors is { } lane)
         {
             foreach (var id in lane.Covered)
                 if (enemy(id) is { } meteor) view.coveredMeteors.Add(meteor);
-            if (lane.Aim != 0) view.roomMeteorAim = enemy(lane.Aim);
         }
         view.roomSteel.Clear();
         foreach (var id in plan.Steel)

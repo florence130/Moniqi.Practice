@@ -7,6 +7,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Map;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using static AnoMech.Scenarios.Top.TopConstants;
 
@@ -20,6 +21,9 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
     internal const float PassageLoopDelay = 1.43f;
     private const ushort PassageLoop = 554;
     internal const float FilterEnd = 5f;
+    private const float ArrowAimAt = 10.42f;
+    // Native omen delays are encoded in tenths. Round up past the 13.1s bait.
+    internal const float ArrowOmenDelay = 2.7f;
     internal TopP2LimitlessState State { get; } = new(world.Rng);
     private readonly List<SimEnemy> actors = [];
     internal bool Owns(SimEnemy actor) => actors.Contains(actor);
@@ -75,7 +79,7 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
             shield?.Cast(ActionId.SyntheticShield);
             OmegaAttack.Shield.Reshape(shield);
         });
-        world.Events.Add(10.42f, AimArrow);
+        world.Events.Add(ArrowAimAt, AimArrow);
         world.Events.Add(18.47f, () =>
         {
             Bladedance(State.NorthLine, emitters[0], ActionId.BladedanceSwingF);
@@ -90,6 +94,7 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
         world.Events.Add(24.46f, () => shield?.Cast(ActionId.BeyondDefense));
         world.Events.Add(29.54f, Charge);
         world.Events.Add(32.45f, Meteors);
+        world.Events.Add(32.5f, () => world.Party.ClearOwnedMarks(this));
         world.Events.Add(32.67f, PilePitch);
         world.Events.Add(34.5f, () => { shield?.Despawn(); meteor?.Despawn(); });
         world.Events.Add(34.6f, () =>
@@ -196,8 +201,14 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
 
     private void MarkMeteors()
     {
-        foreach (var role in State.Meteors)
-            world.Party.Get(role)?.AttachLockonVfx(LockonId.OptimizedMeteor);
+        var index = 0;
+        foreach (var role in State.Meteors.OrderBy(TopMoogleAi.Rank))
+        {
+            var sign = Sign.Attack1 + index++;
+            if (world.Party.Get(role) is not { } member) continue;
+            member.AttachLockonVfx(LockonId.OptimizedMeteor);
+            world.Party.TryMarkUnassigned(sign, member, this);
+        }
     }
 
     private void Charge()
@@ -241,6 +252,7 @@ internal sealed class TopP2Limitless(SimWorld world, SimEnemy male, SimEnemy fem
 
     internal void Retire()
     {
+        world.Party.ClearOwnedMarks(this);
         State.NorthLine?.Despawn();
         State.SouthLine?.Despawn();
         foreach (var actor in actors) actor.Despawn();

@@ -13,6 +13,13 @@ public static unsafe class CharacterManagerHelper
     public static void Reserve(int index) => reserved.Add(index);
     public static void Release(int index) => reserved.Remove(index);
 
+    public static bool Available(int index)
+    {
+        var manager = CharacterManager.Instance();
+        return manager != null && (uint)index < manager->BattleCharas.Length &&
+            manager->BattleCharas[index] == null && !reserved.Contains(index);
+    }
+
     // First free, unreserved BattleChara slot, or -1.
     public static int FindFreeIndex()
     {

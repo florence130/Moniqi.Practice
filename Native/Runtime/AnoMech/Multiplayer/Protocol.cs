@@ -29,6 +29,8 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(StartCheckResponseMessage), "startCheckResponse")]
 [JsonDerivedType(typeof(StartAbortMessage), "startAbort")]
 [JsonDerivedType(typeof(SelfPoseMessage), "pose")]
+[JsonDerivedType(typeof(PeerEmotesMessage), "peerEmotes")]
+[JsonDerivedType(typeof(SeatEmotesMessage), "seatEmotes")]
 [JsonDerivedType(typeof(GamePacketsMessage), "packets")]
 [JsonDerivedType(typeof(RolesSnapshotMessage), "rolesSnapshot")]
 [JsonDerivedType(typeof(RoleKilledMessage), "killed")]
@@ -129,6 +131,12 @@ internal interface IPeerMessage
     Guid PeerId { get; }
 }
 
+// Ordered on the live LAN socket, separate from coalesced movement. A reconnect
+// refreshes held poses without replaying old gestures from the combat journal.
+internal readonly record struct EmoteFrame(long Life, long Revision, RoomEmotes Emotes, PartyRole? Target = null, long TargetLife = 0);
+internal sealed record PeerEmotesMessage(Guid PeerId, Guid Pull, EmoteFrame Frame) : MpMessage, IPeerMessage, IUnsequencedMessage;
+internal sealed record SeatEmotesMessage(Guid Pull, PartyRole Role, EmoteFrame Frame) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
+
 // One generic Dispatch case per interface instead of one per scenario (see IMultiplayerReplayable).
 internal interface IScenarioReplayStateMessage : IHostOnlyMessage;
 internal interface IScenarioMidRunUpdateMessage : IHostOnlyMessage;
@@ -140,6 +148,7 @@ public sealed record HelloMessage(Guid PeerId, string DisplayName, string Versio
     long StreamEpoch = 0, long StreamSent = 0, long StreamReceived = -1, bool DebugBot = false) : MpMessage, IPeerMessage, IUnsequencedMessage
 {
     public bool LocalCombat { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public PartyAppearance? Appearance { get; init; }
 }
 
 public sealed record PeerBuildInfo(string Version, string Checksum)
@@ -175,12 +184,22 @@ public sealed record LobbyStateMessage(
     // Zero is a deliberate setting. Older hosts omit both fields.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiDamageBonusPercent { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiHealingBonusPercent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AiHealingPriority { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AiAutoStop { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Invincible { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<Guid>? ProtectedPlayers { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? MobileCast { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Dictionary<Guid, PartyAppearance>? Appearances { get; init; }
 }
 
 // The host's event clock when the message left. A peer starts its run from it instead of from
 // zero, which would leave it behind by the host's load time plus the travel time. FrameSeconds is
 // the host's average frame, part of the lead the peer takes on top.
-public sealed record RunClockState(float EventClock, float FrameSeconds, string? RunId = null, float? CountdownDue = null);
+public sealed record RunClockState(float EventClock, float FrameSeconds, string? RunId = null, float? CountdownDue = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? EncounterGeneration { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? EncounterPhase { get; init; }
+}
 
 public sealed record ClaimRoleMessage(Guid PeerId, PartyRole Role) : MpMessage, IPeerMessage
 {
@@ -188,6 +207,8 @@ public sealed record ClaimRoleMessage(Guid PeerId, PartyRole Role) : MpMessage, 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid Pull { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatAiRequest { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool? SeatAi { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? PersonalProtection { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomLimitBreakChange? LimitBreak { get; init; }
     // The relay already authenticates this reliable seat envelope. A reply never changes the claim.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid ResurrectionId { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool? AcceptResurrection { get; init; }
@@ -222,7 +243,11 @@ public sealed record StartAbortMessage(Guid PeerId, string Reason, Guid Pull = d
 // between poses and know when they stopped. Jumping: their own client has them in a jump.
 public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping, Guid Pull = default, uint AutoTarget = 0) : MpMessage, IPeerMessage, IUnsequencedMessage
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long MotionGroup { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long AppliedMove { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long SampleMs { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Preparing { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Acting { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool SteeringManually { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Frame { get; init; }
@@ -232,6 +257,8 @@ public sealed record SelfPoseMessage(Guid PeerId, float X, float Y, float Z, flo
 // The players' seats, the host's own included, where the host has them.
 public sealed record RoleState(PartyRole Role, float X, float Y, float Z, float Rotation, float VX, float VZ, bool Jumping)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Teleport { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Life { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid SeatRevision { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SeatNavigation? Navigation { get; init; }
 }
@@ -245,24 +272,61 @@ public sealed record SeatNavigation(float? X, float? Y, float? Z, float Speed, f
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public SeatFacing? FacingWindow { get; init; }
 }
 
+public readonly record struct RoomLimitBreakChange(int? Units, bool? Locked, bool? Reserve);
+public readonly record struct RoomLimitBreakState(byte Bars, ushort Units, bool Locked, bool Reserve);
+public readonly record struct RoomBossRef(uint Actor, long Spawn);
+public readonly record struct RoomLiveWindow(RoomBossRef First, RoomBossRef Second, byte Music, float MusicAt,
+    bool Cleared, float NextHealing, bool Preparing, PartyRole TankSeat = default, float TankAt = 0,
+    PartyDefenseWindow Defense = default);
+
 public sealed record RolesSnapshotMessage(List<RoleState> Roles, Guid Pull = default) : MpMessage, IHostOnlyMessage, IUnsequencedMessage
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomLiveWindow? Live { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint VictoryZone { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool StagePreview { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool VictoryConfirmed { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomLimitBreakState? LimitBreak { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? EncounterGeneration { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? EncounterPhase { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long MotionGroup { get; init; }
+    public long SampleMs { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public uint HeldBoss { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long HeldGeneration { get; init; }
     public long Frame { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public DragonsongRoomPlan? Dragonsong { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomRaiseAssignment? Raise { get; init; }
 }
 
+public sealed record RoomRaiseAssignment(PartyRole Caster, long CasterLife, PartyRole Target, long Death);
+
 // One per Game.PartyMemberKilled; the recipient kills whatever holds that role locally.
-public sealed record RoleKilledMessage(PartyRole Role, string Cause) : MpMessage, IHostOnlyMessage;
+public sealed record RoleKilledMessage(PartyRole Role, string Cause) : MpMessage, IHostOnlyMessage
+{
+    public Guid Pull { get; init; }
+    public long Death { get; init; }
+}
 
 // Zero seconds withdraws only the matching prompt. Life and status changes remain game packets.
 internal sealed record ResurrectionOfferMessage(Guid Owner, PartyRole Role, Guid Pull, Guid Id,
-    string Caster, string Spell, float Seconds) : MpMessage, IHostOnlyMessage;
+    string Caster, string Spell, float Seconds) : MpMessage, IHostOnlyMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Death { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public float ExpiresAt { get; init; }
+}
 
-// One per knockback on a SimNetworkPuppet, applied to whoever holds that role locally. Row: the
-public sealed record AttractMessage(PartyRole Role, float X, float Y, float Z, float Speed) : MpMessage, IHostOnlyMessage;
+// The owning client echoes MoveRevision in later poses. An old location cannot
+// overwrite a newer forced move while its reliable message is in flight.
+public abstract record RoomMoveMessage(PartyRole Role) : MpMessage, IHostOnlyMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid MovePull { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long MoveLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long MoveRevision { get; init; }
+}
+
+public sealed record AttractMessage(PartyRole Role, float X, float Y, float Z, float Speed) : RoomMoveMessage(Role);
 
 // Knockback sheet row, whose ActionEffect entry that seat's own client applies itself.
-public sealed record KnockbackMessage(PartyRole Role, float SourceX, float SourceY, float SourceZ, uint Row) : MpMessage, IHostOnlyMessage
+public sealed record KnockbackMessage(PartyRole Role, float SourceX, float SourceY, float SourceZ, uint Row) : RoomMoveMessage(Role)
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid PracticePull { get; init; }
 }
@@ -270,20 +334,20 @@ public sealed record KnockbackMessage(PartyRole Role, float SourceX, float Sourc
 // The other forced movements a scenario applies to a party member, each from the matching
 // ForcedMove on a SimNetworkPuppet. Push takes DurationSeconds when > 0, else Distance / Speed;
 // Follow with a null TargetRole releases the follow.
-public sealed record SkillMoveMessage(PartyRole Role, float X, float Y, float Z, float Rotation, uint Action) : MpMessage, IHostOnlyMessage;
-public sealed record TeleportMessage(PartyRole Role, float X, float Y, float Z, float Rotation) : MpMessage, IHostOnlyMessage;
-public sealed record IceSlideMessage(PartyRole Role, float X, float Y, float Z, float DurationSeconds) : MpMessage, IHostOnlyMessage;
-public sealed record PushMessage(PartyRole Role, float Heading, float Distance, float Speed, float DurationSeconds) : MpMessage, IHostOnlyMessage
+public sealed record SkillMoveMessage(PartyRole Role, float X, float Y, float Z, float Rotation, uint Action) : RoomMoveMessage(Role);
+public sealed record TeleportMessage(PartyRole Role, float X, float Y, float Z, float Rotation) : RoomMoveMessage(Role);
+public sealed record IceSlideMessage(PartyRole Role, float X, float Y, float Z, float DurationSeconds) : RoomMoveMessage(Role);
+public sealed record PushMessage(PartyRole Role, float Heading, float Distance, float Speed, float DurationSeconds) : RoomMoveMessage(Role)
 {
     // Only a scripted push allowed through practice protection names its pull.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid PracticePull { get; init; }
 }
-public sealed record CarryMessage(PartyRole Role, float X, float Y, float Z) : MpMessage, IHostOnlyMessage
+public sealed record CarryMessage(PartyRole Role, float X, float Y, float Z) : RoomMoveMessage(Role)
 {
     // Only Eden's Return bypasses practice protection. Ordinary carries keep their wire format.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid EdenRewindPull { get; init; }
 }
-public sealed record FollowMessage(PartyRole Role, PartyRole? TargetRole, uint TargetEnemy, float Speed) : MpMessage, IHostOnlyMessage;
+public sealed record FollowMessage(PartyRole Role, PartyRole? TargetRole, uint TargetEnemy, float Speed) : RoomMoveMessage(Role);
 
 // ReturnedToInn distinguishes Reset() (stays in-zone) from Leave() (unloads); both clear
 // ActiveScenario identically. Reason is set only when the group couldn't otherwise explain
@@ -435,7 +499,12 @@ public sealed record UltimatePredationAiReplayStateMessage(
 
 // Peer -> host: an enemy debuff (Reprisal) applied locally; the peer's enemy doppels
 // are cosmetic, so this is how the host's enemy gets the debuff. Enemies by host entity id.
-public sealed record PeerAppliedEnemyStatusMessage(Guid PeerId, List<uint> Enemies, ushort StatusId, float Duration, ushort Param = 0) : MpMessage, IPeerMessage;
+public sealed record PeerAppliedEnemyStatusMessage(Guid PeerId, List<uint> Enemies, ushort StatusId, float Duration, ushort Param = 0) : MpMessage, IPeerMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid Pull { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Life { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long[]? Spawns { get; init; }
+}
 
 // Party counterpart, the peer's own role included: a peer's presses land only on its own
 // client, and the host decides who lives from the statuses on its own copies.
@@ -443,6 +512,7 @@ public sealed record PeerAppliedRoleStatusMessage(Guid PeerId, List<PartyRole> R
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid Pull { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long Life { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long[]? TargetLives { get; init; }
 }
 
 internal sealed record SeatInputsMessage(Guid Owner, Guid Pull, Guid Stream, int Serial, System.Text.Json.JsonElement[] Inputs) : MpMessage, IHostOnlyMessage, IUnsequencedMessage;
@@ -461,12 +531,20 @@ public sealed record ActedMessage(Guid PeerId, PlayerActionStep Step, ActionType
     // but applies only the owner-result message instead of pressing a host-side job model.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OwnerSettled { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? UtilityTargetLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long UtilitySpawn { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long UtilityCast { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? OwnerLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RoomPreparationCue? Preparation { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RoomResurrectionCast? Resurrection { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public RoomVitalCast? Vital { get; init; }
 }
 
+public sealed record RoomPreparationCue(long Revision, long SourceLife, long TargetLife);
 public sealed record RoomResurrectionCast(Guid Execution, long CasterLife, long Death);
 public sealed record RoomVitalCast(Guid Execution, long CasterLife, long TargetLife, double Remaining);
 
@@ -479,6 +557,7 @@ public sealed record PeerCombatResultEntry(Guid ExecutionId, uint Target, uint A
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long SourceLife { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TargetLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TargetSpawn { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? EncounterGeneration { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? EyeGrant { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ushort? RescueRecovery { get; init; }
@@ -503,7 +582,10 @@ public sealed record RoomCombatFeedbackMessage(Guid Pull, List<RoomPartyAction> 
 }
 
 public sealed record PeerCombatResultMessage(Guid PeerId, Guid Pull, ushort Input, uint ActionId,
-    List<PeerCombatResultEntry> Results) : MpMessage, IPeerMessage;
+    List<PeerCombatResultEntry> Results) : MpMessage, IPeerMessage
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long PreparationRevision { get; init; }
+}
 
 // An older control revision cannot revoke or reclaim a newly assigned seat.
 public sealed record PeerCombatOwnershipMessage(Guid PeerId, Guid Pull, bool OwnsJob, bool OwnsAi) : MpMessage, IPeerMessage
@@ -519,12 +601,14 @@ public sealed record PeerStatusResultEntry(uint Target, uint Source, ushort Stat
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long SourceLife { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TargetLife { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long TargetSpawn { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Guid? ProtectionLease { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool ProtectionFailed { get; init; }
 }
 
 public sealed record PeerStatusResultMessage(Guid PeerId, Guid Pull, List<PeerStatusResultEntry> Changes) : MpMessage, IPeerMessage
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long PreparationRevision { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public long ShieldRevision { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<RoomShieldLayer>? ShieldChanges { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomSeatViews? Views { get; init; }

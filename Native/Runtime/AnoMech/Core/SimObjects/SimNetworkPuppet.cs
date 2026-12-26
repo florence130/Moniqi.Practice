@@ -33,7 +33,8 @@ public sealed class SimNetworkPuppet : SimNpc, ISimPartyMember
         DisplayName = name;
     }
 
-    public void ApplyNetworkPose(Vector3 position, float rotation, Vector3 velocity, bool jumping) => motion.ApplyPose(position, rotation, velocity, jumping);
+    public void ApplyNetworkPose(Vector3 position, float rotation, Vector3 velocity, bool jumping, long stamp = 0) =>
+        motion.ApplyPose(position, rotation, velocity, jumping, stamp, reconcile: GuardRoomSlot && stamp != 0);
 
     public Vector3 PoseVelocity => motion.PoseVelocity;
     public bool PoseJumping => motion.PoseJumping;

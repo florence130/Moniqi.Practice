@@ -165,6 +165,80 @@ public class ManualSeatReplayTests
         AssertOneRelease(run, seat, button);
     }
 
+    [TestCase(90)]
+    [TestCase(100)]
+    public void GuestMachinistSeesOneDrillReleaseThenOneHitAndDismantlesTheBoss(int level)
+    {
+        const PartyRole seat = PartyRole.PhysRangedDps;
+        var room = new GuestRoom(level, seat, 31, false);
+        double t = level == 90 ? 24 : 18;
+        var run = room.Play(t + 4, [
+            (t, 1, c => Press(c, 16498, PlayerActionStep.Resolved, 37)),
+            (t + .5, 1, c =>
+            {
+                Assert.That(c.Fake.BattleCharas.ActionEffects.Count(e => e.Source == c.Game.Player!.EntityId &&
+                    e.Effect.ActionId == 16498 && e.Effect.SourceSequence == 37), Is.EqualTo(1));
+                Assert.That(c.Fake.BattleCharas.DirectDamageText.Any(e => e.Action == 16498), Is.False);
+            }),
+            (t + 1, 1, c => Press(c, 2887, PlayerActionStep.Resolved, 38)),
+            (t + 2.5, 0, c =>
+            {
+                var grant = room.Model(c).ConfirmedGrants().Single(g => g.ActionId == 2887);
+                var boss = c.Game.World.Children.OfType<SimEnemy>().Single(e => e.EntityId == grant.Recipients.Single().EntityId);
+                Assert.That(boss.FindStatus(860, ((SimCharacter)c.Game.World.Party.Get(seat)!).GameObjectId), Is.Not.Null);
+            }),
+            (t + 3, 1, c =>
+            {
+                var text = c.Fake.BattleCharas.DirectDamageText.Single(e => e.Source == c.Game.Player!.EntityId && e.Action == 16498);
+                Assert.That(text.Amount, Is.Positive);
+                Assert.That(c.Fake.BattleCharas.ActionEffects.Count(e => e.Source == c.Game.Player!.EntityId &&
+                    e.Effect.ActionId == 2887 && e.Effect.SourceSequence == 38), Is.EqualTo(1));
+            })]);
+        AssertOneRelease(run, seat, 16498);
+        AssertOneRelease(run, seat, 2887);
+        Assert.That(run.Host.Log.Lines.Count(line => line.Contains($"[PartyHit] seat={(int)seat} job=31 action=16498 ")), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void GuestMachinistCanCommandOnlyTheReadyLocalQueenUntilOverdrive()
+    {
+        const PartyRole seat = PartyRole.PhysRangedDps;
+        var room = new GuestRoom(100, seat, 31, false);
+        static void Self(TestClient c, uint action, ushort sequence) => c.Fake.UserActions.Act(
+            new(PlayerActionStep.Resolved, ActionType.Action, action, c.Game.Player!.GameObjectId.Id, 0, sequence));
+        static CombatCommandPet? Ready(TestClient c, uint owner, IEnumerable<SimEnemy> actors)
+        {
+            var rotation = (SeatRotation)typeof(MultiplayerManager).GetField("localRotation",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(c.Multiplayer)!;
+            return AnoMech.Core.UserActions.UserActions.PeerQueen(owner, rotation.Snapshot, actors);
+        }
+        var run = room.Play(36, [
+            (18, 1, c => Press(c, 16500, PlayerActionStep.Resolved, 41)),
+            (21, 1, c => Press(c, 25788, PlayerActionStep.Resolved, 42)),
+            (24, 1, c => Press(c, 7411, PlayerActionStep.Resolved, 43)),
+            (27, 1, c => Press(c, 7412, PlayerActionStep.Resolved, 44)),
+            (30, 1, c => Press(c, 7413, PlayerActionStep.Resolved, 45)),
+            (32, 1, c => Self(c, 16501, 46)),
+            (33.5, 1, c =>
+            {
+                var owner = c.Game.Player!.EntityId;
+                var actors = c.Game.World.Children.OfType<SimEnemy>().ToArray();
+                var pet = c.Fake.BattleCharas.ReadOwnedPets(owner)!.Single();
+                Assert.That(Ready(c, owner, actors), Is.EqualTo(new CombatCommandPet("QUEEN", 18, 2618, pet.EntityId)));
+                Assert.That(Ready(c, owner + 1, actors), Is.Null);
+                Assert.That(Ready(c, owner, actors.Concat(actors)), Is.Null);
+                Self(c, 16502, 47);
+            }),
+            (35, 1, c =>
+            {
+                var owner = c.Game.Player!.EntityId;
+                Assert.That(c.Fake.BattleCharas.ReadOwnedPets(owner), Has.Count.EqualTo(1));
+                Assert.That(Ready(c, owner, c.Game.World.Children.OfType<SimEnemy>()), Is.Null);
+            })]);
+        AssertOneRelease(run, seat, 16501);
+        AssertOneRelease(run, seat, 16502);
+    }
+
     [TestCaseSource(nameof(GuestOpeners))]
     public void EveryGuestJobReleasesAnOpeningAttackOnce(int level, byte job, string key, bool live)
     {

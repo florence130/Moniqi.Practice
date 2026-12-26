@@ -14,6 +14,7 @@ namespace AnoMech.Core.Combat;
 public sealed partial class OwnedWorldCombatTransport
 {
     internal const string FairyHealing100 = "fru-100-il735-6mak-fairy-healing-v1";
+    internal const string RaidFairyHealing100 = "cn-2026.10.06-scholar-fairy-healing100-v1";
     internal const string FairyHealing80 = "cn-2026.10.06-scholar-fairy-healing80-v1";
     internal const string FairyHealing90 = "cn-2026.10.06-scholar-fairy-healing90-v1";
     internal const uint EmbraceActionId = 802;
@@ -31,7 +32,8 @@ public sealed partial class OwnedWorldCombatTransport
             !TryRead(slot.Token, out var current, out _) || current is not { Alive: true } ||
             pawn.Proxy is not ICombatPetReadback reader || reader.ReadPetIdentity() is not { SubKind: 2 } id ||
             id.EntityId != slot.Token.EntityId || id.OwnerEntityId != owner.EntityId || id.ModelCharaId != slot.Source.Rule.ModelCharaId ||
-            Natives.BattleCharas is not ICombatPetRegistry registry || registry.ReadOwnedPets(owner.EntityId) is not [var only] || only != id) return false;
+            Natives.BattleCharas is not ICombatPetRegistry registry || registry.ReadOwnedPets(owner.EntityId) is not { } pets ||
+            !ExpectedSummonCensus(pets, id, caster.LocalPlayer, owner, slot.Source.Rule)) return false;
         action = (slot.Source.Rule.PetRow, slot.Key.Resource) switch
         {
             (6, "MONIQI_PERSISTENT_EOS") => EmbraceActionId,
@@ -61,10 +63,11 @@ public sealed partial class OwnedWorldCombatTransport
             ActionActorSnapshot.Capture(Get(target).Actor) is not { } targetLife || ActionActorSnapshot.Capture(fairy) is not { } petLife) return null;
         var lease = summonedPawns[owner].Key;
         var context = world.DamageContext;
-        var profile = UsesLevel100Rules ? FairyHealing100 : UsesLevel80Rules ? FairyHealing80 : FairyHealing90;
+        var profile = JobSync == CombatJobSync.Level100Raid790V1 ? RaidFairyHealing100 :
+            UsesLevel100Rules ? FairyHealing100 : UsesLevel80Rules ? FairyHealing80 : FairyHealing90;
         bool critical;
         decimal nominal;
-        if (UsesLevel100Rules)
+        if (profile == FairyHealing100)
         {
             // Fixed-party calibration of the 180-potency unmodified hit. 6MaK/6 noncrit 802 at multiplier 1:
             // 9,278..9,827 with +/-3% variance. The report's SCH combatantinfo has simulatedCrit=.236.
@@ -73,7 +76,7 @@ public sealed partial class OwnedWorldCombatTransport
         }
         else
         {
-            if (model?.SourceActor != owner || model.ScholarFairyHealing90(rolls) is not { } hit) return null;
+            if (model?.SourceActor != owner || model.ScholarFairyHealing(rolls) is not { } hit) return null;
             nominal = hit.Amount;
             critical = hit.Critical;
         }

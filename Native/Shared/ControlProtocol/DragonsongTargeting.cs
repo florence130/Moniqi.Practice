@@ -97,8 +97,8 @@ namespace Moniqi.Control.Protocol
             new Row("P7", "p7.trinity", "三位一体诱导", "非坦 6 人轮换，实际按距离和仇恨结算", NonTank,
                 "1=第 1 位", "2=第 2 位", "3=第 3 位", "4=第 4 位", "5=第 5 位", "6=第 6 位"),
             new Row("P7", "p7.tower1", "死亡轮回 1", "以龙王为准，左右前各 3 人，双坦正后", NonTank, Towers),
-            new Row("P7", "p7.tower2", "死亡轮回 2", "以龙王为准，左右前各 3 人，双坦正后", NonTank, Towers),
-            new Row("P7", "p7.tower3", "死亡轮回 3", "以龙王为准，左右前各 3 人，双坦正后", NonTank, Towers),
+            new Row("P7", "p7.tower2", "死亡轮回 2", "默认 116，六人左前，右前单坦减伤，正后单坦无敌。指定左右则本轮练 332", NonTank, Towers),
+            new Row("P7", "p7.tower3", "死亡轮回 3", "默认 116，六人左前，双坦互换。指定左右则本轮练 332", NonTank, Towers),
             new Row("P7", "p7.swords", "终局处刑塔", "按左前、右前、正后分配。默认首轮 H1、H2、ST，次轮 D3、D4、MT，D1 和 D2 留场", All,
                 "1=首轮左前", "2=首轮右前", "3=首轮正后", "4=次轮左前", "5=次轮右前", "6=次轮正后", "7=留场"),
         });

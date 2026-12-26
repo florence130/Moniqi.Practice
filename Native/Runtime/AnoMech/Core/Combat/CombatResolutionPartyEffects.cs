@@ -34,7 +34,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPartyEffectTransp
     private sealed record PartyStatus(SimStatus Status, double Expires, int Stacks,int SourceLevel);
     private readonly HashSet<uint> partyEffectStatuses = [];
     public string? PartyEffectReason {get;private set;}
-    private readonly Dictionary<PartyGrantKey, CombatActorToken[]> partyGrantRecipients = [];
+    private readonly Dictionary<PartyGrantKey, (CombatActorToken Target, long Life)[]> partyGrantRecipients = [];
     private readonly Dictionary<PartyStatusKey, PartyStatus> partyEffectStates = [];
     private readonly HashSet<PartyStatusKey> removedPartyEffects = [];
     private bool CurrentPartner(CombatActorToken source, CombatActorToken target) =>
@@ -104,21 +104,25 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPartyEffectTransp
                     return grant.Scope switch
                     {
                         "self" => target == source,
-                        "party" => actor.PartyMember && !actor.Hostile && PartyEffectRadius(grant.ActionId, action) is { } radius && distance <= radius + reach,
+                        "party" => actor.PartyMember && !actor.Hostile && PartyEffectRadius(grant.ActionId, action) is { } radius &&
+                            (grant.RangeCheckedAtRelease || distance <= radius + reach),
                         "selected" => !actor.Hostile && (target == source && action.CanTargetSelf ||
                             target != source && (actor.PartyMember && action.CanTargetParty || action.CanTargetAlly)) && distance <= action.EffectiveRange + reach,
                         "partner" => CurrentPartner(source, target) && actor.PartyMember && !actor.Hostile,
                         "enemy" => actor.Hostile && (action.CanTargetHostile || action.CastType == 2 && action.EffectRange > 0) && distance <= action.EffectiveRange + reach,
                         _ => throw new InvalidOperationException("Unknown confirmed party-effect recipient scope."),
                     };
-                }).ToArray();
+                }).Select(target => (target, Get(target).Actor.LifeRevision)).ToArray();
                 partyGrantRecipients.Add(identity, targets);
             }
-            foreach (var target in targets)
+            foreach (var (target, life) in targets)
             {
+                var key = new PartyStatusKey(identity, target);
+                // A grant belongs to the original life even if no source
+                // update observed the interval between death and a raise.
+                if (BoundLife(target) != life) continue;
                 if (!TryRead(target, out var actor, out _) || actor is not { Alive: true } ||
                     grant.Scope == "partner" && !CurrentPartner(source, target)) continue;
-                var key = new PartyStatusKey(identity, target);
                 wanted.Add(key);
                 if (removedPartyEffects.Contains(key)) continue;
                 var recipient = Get(target).Actor;
@@ -139,15 +143,19 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPartyEffectTransp
                 {
                     if (!prior.Status.IsActive || !ReferenceEquals(recipient.FindStatus(prior.Status.StatusId, Get(source).Actor.GameObjectId), prior.Status))
                     { removedPartyEffects.Add(key); continue; }
-                    if (prior.Stacks == grant.Stacks && Math.Abs(prior.Expires - (world.Events.Elapsed + grant.Remaining)) < .2) continue;
+                    if (prior.Stacks == grant.Stacks && Math.Abs(prior.Expires - (world.Events.CombatElapsed + grant.Remaining)) < .2) continue;
                 }
-                var added = recipient.AddStatus(nativeStatus, (float)grant.Remaining, grant.Stacks, true,
+                // Expedience uses the same movement magnitude as Sprint. The source
+                // resource stays at one while the native status carries the speed.
+                var parameter = nativeStatus == 2712 && grant.ActionId == 25868
+                    ? UserActions.SprintHandler.SprintStatusParam : grant.Stacks;
+                var added = recipient.AddStatus(nativeStatus, (float)grant.Remaining, parameter, true,
                     Get(source).Actor.GameObjectId, broadcastAddEvent: false);
                 if (added != null)
                 {
-                    partyEffectStates[key] = new(added, world.Events.Elapsed + grant.Remaining, grant.Stacks, grant.SourceLevel);
+                    partyEffectStates[key] = new(added, world.Events.CombatElapsed + grant.Remaining, grant.Stacks, grant.SourceLevel);
                     // A party action can check Meditative Brotherhood before this recipient's next world tick.
-                    if (grant.StatusId == 1182) recipient.FlushPendingStatuses();
+                    if (grant.StatusId == 1182 || grant.RangeCheckedAtRelease) recipient.FlushPendingStatuses();
                 }
             }
         }
@@ -155,11 +163,10 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPartyEffectTransp
         {
             if (value.Status.IsActive) value.Status.Despawn();
             partyEffectStates.Remove(key);
-            removedPartyEffects.Remove(key);
         }
         foreach (var key in partyGrantRecipients.Keys.Where(key => key.Source == source && !activeGrants.Contains(key)).ToArray())
             partyGrantRecipients.Remove(key);
-        removedPartyEffects.RemoveWhere(key => key.Grant.Source == source && !wanted.Contains(key));
+        removedPartyEffects.RemoveWhere(key => key.Grant.Source == source && !activeGrants.Contains(key.Grant));
     }
 
     public void ClearPartyEffects(CombatActorToken source)

@@ -24,19 +24,19 @@ public sealed partial class CombatJobModelBridge
             grant.GetProperty("sequence").GetString() is not { } origin || dsrTemperanceApplications.Contains(origin) ||
             grant.GetProperty("actionId").GetUInt32() != CombatDsrTemperanceRules.Action ||
             !inputActions.TryGetValue(origin, out var action) || action != "TEMPERANCE" ||
-            !confirmedInputs.Contains(origin) || pendingInputs.Contains(origin) || cancelledInputs.Contains(origin) ||
+            !confirmedInputs.Contains(origin) || pendingInputs.Contains(origin) || cancelledInputs.Contains(origin) || previousLifeInputs.Contains(origin) ||
             !nativeInputGlobals.TryGetValue(origin, out var receipt) || receipt == 0 ||
             !inputParties.TryGetValue(origin, out var party)) return;
         dsrTemperanceApplications.Add(origin);
         bool Current() => !disposed && !Faulted && SourceDeathStateReason == null &&
-            confirmedInputs.Contains(origin) && !cancelledInputs.Contains(origin) &&
+            confirmedInputs.Contains(origin) && !cancelledInputs.Contains(origin) && !previousLifeInputs.Contains(origin) &&
             nativeInputGlobals.TryGetValue(origin, out var current) && current == receipt;
         var confirmed = new CombatJobConfirmedGrant(origin, CombatDsrTemperanceRules.Action,
             CombatDsrTemperanceRules.ProviderStatus, 1, resource.GetProperty("remaining").GetDouble(),
             grant.GetProperty("revision").GetInt64(), "self", [source], "TEMPERANCE", profile.Level,
             Temperance80 ? CombatDsrTemperanceRules.Profile80 :
             Temperance100 ? CombatDsrTemperanceRules.Profile100 : CombatDsrTemperanceRules.Profile90);
-        native.BeginDsrTemperance(source, confirmed, receipt, party, Current);
+        native.BeginDsrTemperance(source, confirmed, receipt, party.Where(t => SameRecipientLife(origin, t)).ToArray(), Current);
     }
 
     internal bool HasDsrTemperanceCoverage(string sequence, double untilWorldTime, IReadOnlyList<uint> requiredEntities)

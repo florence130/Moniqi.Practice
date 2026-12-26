@@ -27,6 +27,9 @@ internal sealed record ManualActionOrigin(SimWorld World, DamageEventContext Con
             ? new(world, world.DamageContext, source, recipient) : null;
 
     internal bool WindowCurrent => World.DamageContext == Context;
+    internal ManualActionOrigin EnterEncounter() =>
+        Target.Actor is ISimPartyMember seat && ReferenceEquals(World.Party.Get(seat.Role), Target.Actor)
+            ? this with { Context = World.DamageContext } : this;
     internal bool CanRelease => WindowCurrent && Source.IsCurrent && Target.IsCurrent &&
         !Source.Actor.ActionsLocked && !Source.Actor.ResurrectionActionLocked;
 }

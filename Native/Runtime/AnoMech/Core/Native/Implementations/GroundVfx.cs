@@ -31,7 +31,19 @@ internal sealed unsafe class GroundVfx : IGroundVfx
         var name = row.Location.ExtractText();
         var path = $"vfx/common/eff/{name}.avfx";
         if (name.Length == 0 || !Natives.Data.FileExists(path)) return null;
-        var scale = FieldScale(vfxRow);
+        return Create(path, worldPosition, FieldScale(vfxRow));
+    }
+
+    public ICircleOmen? PlaceCircleOmen(string name, Vector3 worldPosition, float radius)
+    {
+        if (!Plugin.Framework.IsInFrameworkUpdateThread || !float.IsFinite(worldPosition.LengthSquared()) ||
+            !float.IsFinite(radius) || radius <= 0 || string.IsNullOrEmpty(name)) return null;
+        var path = $"vfx/omen/eff/{name}.avfx";
+        return Natives.Data.FileExists(path) ? Create(path, worldPosition, new(radius, 1, radius)) : null;
+    }
+
+    private static Instance? Create(string path, Vector3 worldPosition, Vector3 scale)
+    {
         var effect = VfxObject.Create(path, string.Empty);
         if (effect == null) return null;
         var instance = new Instance(effect);
@@ -50,9 +62,17 @@ internal sealed unsafe class GroundVfx : IGroundVfx
     }
 
     // Explicitly created scene objects are owned by the placement, never by an actor timeline.
-    private sealed class Instance(VfxObject* effect) : IDisposable
+    private sealed class Instance(VfxObject* effect) : ICircleOmen
     {
         private VfxObject* current = effect;
+        public void SetRadius(float radius)
+        {
+            if (current == null || !float.IsFinite(radius) || radius <= 0) return;
+            current->Scale = new Vector3(radius, 1, radius);
+            current->NotifyTransformChanged();
+            current->UpdateCulling();
+        }
+
         public void Dispose()
         {
             var owned = current;

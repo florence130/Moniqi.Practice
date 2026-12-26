@@ -30,7 +30,7 @@ internal sealed class ConfirmedStatusDamage(DamageEventContext context, uint act
     {
         if (ordinal <= lastTick || status.DamageOrigin != this || !status.IsActive || status.Revision != revision ||
             world.DamageContext != context || !world.Map.IsInInstance || !source.IsCurrent || !recipient.IsCurrent ||
-            recipient.Actor.PracticeProtected) return;
+            recipient.Actor.PracticeProtected || recipient.Actor.ResurrectionActionLocked) return;
         lastTick = ordinal;
         if (amount == 0) return;
         var damage = new ConfirmedEnemyDamage(world, source.Actor, recipient.Actor, amount, kind);

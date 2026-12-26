@@ -6,6 +6,7 @@ import rules from "../../../Sources/Combat/Rules/cn-2026.10.06/healer-barriers-v
 import percentRules from "../../../Sources/Combat/Rules/cn-2026.10.06/percent-barriers.json";
 import { actionData } from "./action-data";
 import { shieldBreakHealing } from "./shield-healing";
+import { Modifiers } from "../../../Sources/Combat/External/xivintheshell/src/Game/Potency";
 
 import comboRules from "../../../Sources/Combat/Rules/cn-2026.10.06/combo-barriers.json";
 const addersting=traits.Traits.find(trait=>trait.TraitId===373);
@@ -31,6 +32,47 @@ function projectRemaining(session:any,key:string){
     if(current.availableAmountIncludingDisabled()===0)current.gain(1);
     game.enqueueResourceDrop(key,remaining);
 }
+function eukrasian(status:number){return status===2607||status===2609;}
+export function preparePepsis(session:any,node:any,request:any){
+    if(request.pepsis==null)return;
+    if(session.game.job!=="SGE"||request.action!=="PEPSIS"||!Array.isArray(request.pepsis)||
+        request.pepsis.length>8||request.healTargetCount!==Math.max(1,request.pepsis.length))
+        throw Error("Invalid Pepsis recipient count or source");
+    storage(session);
+    // Keep the original indices even if a layer expired between snapshot and confirmation.
+    node.nativePepsis=request.pepsis.map((row:any,index:number)=>{
+        const shield=session.nativeShields.get(row.instance);
+        return shield&&!shield.broken&&eukrasian(row.statusId)&&shield.statusId===row.statusId&&
+            row.target===node.nativeReceivedTargets?.[index]&&row.target===shield.target ? row : null;
+    });
+}
+export function capturePepsis(node:any,key:string,p:any){
+    const status=key==="EUKRASIAN_DIAGNOSIS"?2607:2609;
+    const indices:number[]=[],modifiers=new Map<number,any[]>();
+    node.nativePepsis.forEach((row:any,index:number)=>{
+        if(row?.statusId!==status)return;
+        indices.push(index+1);
+        modifiers.set(index+1,[...(row.autophysis?[Modifiers.Autophysis]:[]),...(row.krasis?[Modifiers.Krasis]:[])]);
+    });
+    if(!indices.length)return;
+    p.healTargetCount=node.nativePepsis.length;
+    p.nativePepsisTargets=indices;
+    p.addTargetSpecificModifiers(modifiers);
+    // The source uses this list to defer the direct heal until its application callback.
+    node.addHoTPotency(p,"PEPSIS");
+    delete p.nativeOverTime;
+}
+export function confirmPepsis(session:any,request:any){
+    const node=session.nodes.get(request.sequence);
+    if(!node?.nativePepsis||!session.sequence.get(request.sequence)?.receipt.accepted||node.nativeCancelled)return;
+    for(const row of node.nativePepsis){
+        if(!row||!request.instances.includes(row.instance))continue;
+        const shield=session.nativeShields.get(row.instance);
+        if(shield&&shield.target===row.target&&shield.statusId===row.statusId)shield.broken=true;
+    }
+    projectRemaining(session,"EUKRASIAN_DIAGNOSIS");
+    projectRemaining(session,"EUKRASIAN_PROGNOSIS");
+}
 export function registerConfirmedShield(session:any,request:any){
     storage(session);
     if(!owner(session,request.statusId)||!resource(request.statusId,session))return {registered:false,supported:false};
@@ -51,6 +93,15 @@ export function registerConfirmedShield(session:any,request:any){
     const previous=session.nativeShields.get(request.instance);
     if(previous){if(previous.fingerprint!==fingerprint)throw Error("A native shield instance changed its frozen registration");return {registered:true,duplicate:true};}
     if(session.nativeShields.size>=8192)throw Error("Native shield instance capacity reached");
+    if(request.replaceEukrasian===true&&eukrasian(request.statusId)){
+        let replacedOther=false;
+        for(const shield of session.nativeShields.values()){
+            if(shield.broken||shield.target!==request.target||!eukrasian(shield.statusId))continue;
+            if(shield.statusId!==request.statusId)replacedOther=true;
+            shield.broken=true;
+        }
+        if(replacedOther)projectRemaining(session,request.statusId===2607?"EUKRASIAN_PROGNOSIS":"EUKRASIAN_DIAGNOSIS");
+    }
     session.nativeShields.set(request.instance,{fingerprint,target:request.target,statusId:request.statusId,self:request.self,
         amount:request.amount,expires:session.game.time+request.duration,broken:false});
     projectRemaining(session,resource(request.statusId,session)!);

@@ -15,7 +15,7 @@ public sealed partial class ClientCombatRuntime
 
     internal uint QuickMedicineItem => game.Player is not { } player ? 0 :
         playerModel is { Faulted: false } model && ReferenceEquals(playerModelActor, player) ? model.QuickMedicineItem :
-        game.PartyCombat != null ? CombatGear100.Find(player.Proxy.ClassJob, 100)?.MedicineItem ?? 0 : 0;
+        game.PartyCombat?.PlayerGear is { } gear && gear.Job == player.Proxy.ClassJob ? gear.MedicineItem : 0;
 
     // Used by the Dalamud palette. It enters the same model-owned TINCTURE input as a native
     // Item press; practice medicine is model-owned and does not read or consume bag items.

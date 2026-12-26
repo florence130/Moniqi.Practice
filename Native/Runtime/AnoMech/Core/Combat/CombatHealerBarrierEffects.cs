@@ -12,6 +12,7 @@ public sealed class CombatHealerBarrierPlan
         CombatHealerBarrierAmount amount,CombatShieldPreview census,double at,CombatShieldReplacement replacement,string? stackingProfile)
     {Owner=owner;Execution=execution;Source=source;Target=target;Amount=amount;Census=census;At=at;Replacement=replacement;StackingProfile=stackingProfile;}
     internal string? StackingProfile {get;}
+    internal IReadOnlyList<CombatShieldKey> Replaced { get; init; } = [];
     internal object Owner {get;}
     internal CombatShieldPreview Census {get;}
     internal CombatShieldReplacement Replacement {get;}
@@ -62,7 +63,17 @@ public sealed class CombatHealerBarrierEffects
         var stacking=CombatHealerBarrierRules.CanStackHealerBarriers(stackingProfile,amount,source,current);
         if(stackingProfile!=null&&!stacking)return null;
         if(!stacking&&amount.Barriers.Count>0&&current.Any(s=>s.Key.SourceInstanceId!=source.InstanceId||!amount.Barriers.Any(b=>b.Status==s.Key.StatusId)))return null;
-        var plan=new CombatHealerBarrierPlan(owner,execution,source,target,amount,census,now,replacement,stackingProfile);
+        CombatShieldKey[] replaced = [];
+        if (stackingProfile == CombatHealerShieldPolicy.Profile)
+        {
+            var granted = amount.Barriers.Where(g => CombatHealerShieldPolicy.Allows(g.Status, g.Amount, current)).ToImmutableArray();
+            replaced = CombatHealerShieldPolicy.Replaced(current, granted);
+            if (current.Where(e => !replaced.Contains(e.Key)).Sum(e => (long)e.RemainingHp) +
+                granted.Sum(g => (long)g.Amount) > uint.MaxValue) return null;
+            amount = amount with { Barriers = granted };
+        }
+        var plan=new CombatHealerBarrierPlan(owner,execution,source,target,amount,census,now,replacement,stackingProfile)
+            { Replaced = replaced };
         prepared.Add((execution,target),plan);return plan;
     }
     public CombatHealerBarrierCommit CommitAfterHealing(CombatHealerBarrierPlan plan,CombatResolutionResult healing,double now)
@@ -84,7 +95,7 @@ public sealed class CombatHealerBarrierEffects
             return Refused("A matching confirmed healing result is required; shields use nominal healing including overheal.");
         var entries=plan.Amount.Barriers.Select(b=>new CombatShieldRegistration(new(plan.Target,plan.Source.InstanceId,b.Status),b.Amount,
             now+b.Duration,plan.Replacement,rules.Profile)).ToImmutableArray();
-        var registered=entries.Length==0||ledger.RegisterBatch(entries,now);
+        var registered=entries.Length==0||ledger.RegisterBatch(entries,now,plan.Replaced);
         var result=new CombatHealerBarrierCommit(registered?"registered":"blocked",plan.Amount.TotalHealing,
             registered?plan.Amount.Barriers:ImmutableArray<CombatHealerBarrierGrant>.Empty,
             registered?"Owned effect ledger committed once; native status delivery remains the caller's responsibility.":"Existing shield or capacity blocked the whole registration; healing is not replayed.");

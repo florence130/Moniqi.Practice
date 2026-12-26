@@ -18,20 +18,6 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
     private const float ApocalypseAt = 87.86f;
     internal static float DanceKnockbackAt => ApocalypseAt + FruP3ApocalypseScenario.DanceKnockbackAt;
 
-    private sealed class ReduceToOne : IEnemyActionEffect
-    {
-        public void Apply(EnemyActionContext ctx, IReadOnlyList<SimCharacter> hits)
-        {
-            foreach (var target in hits)
-            {
-                if (target.Health <= 1) continue;
-                uint amount = target.Health - 1;
-                ctx.ShowDamage(target, amount, DamageKind.Unique);
-                ctx.TakeHealth(target, amount, DamageKind.Unique, requireOriginalRelease: true);
-            }
-        }
-    }
-
     private static readonly EnemyAction Judgment = new(40265) { CaptureActorState = true, Effects = [new ReduceToOne()], Timing = new() { DamageDelay = CastSpec.ActionEffectOffset + 1f } };
     private static readonly EnemyAction Auto = new(40264) { Effects = [Damage()], Timing = new() { DamageDelay = .8f } };
     private static readonly EnemyAction BlackHalo = new(40290)
@@ -59,6 +45,15 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
     private Guid? memorysEndExecution;
     private bool memoriesReleased, originalWindowClosed;
     internal float JointEntryAt { get; private set; }
+    private SimEnemy? enteringUsurper;
+
+    internal SimEnemy? TakeUsurper()
+    {
+        if (enteringUsurper is not { IsActive: true, PacketSpawnFailed: false } actor) return null;
+        actors.Release(actor);
+        enteringUsurper = null;
+        return actor;
+    }
     internal float? DepartureZ { get; private set; }
     private bool disposed;
 
@@ -177,8 +172,17 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
                     DepartureZ = oracle.Position.Z;
                     oracle.SetTargetable(false);
                     originalWindowClosed = true;
+                    oracle.SetTarget(null);
+                    oracle.Follow(null);
                     oracle.PlayActionTimeline(TimelineId.OracleHide);
-                    actors.At(3.1f, oracle.FadeOut);
+                    var arrival = enteringUsurper = actors.Entrance(FruJointSequence.OpeningConfig(world, false, DepartureZ));
+                    // m0640/show/004 has its final reveal at frames 111–118. The first line
+                    // and the white flare precede the hitbox by about four seconds in both POVs.
+                    actors.At(JointEntryAt - 4f - world.Events.Elapsed, () =>
+                    {
+                        FruZone.BattleTalk(world, 28, BNpcNameId.Usurper, arrival);
+                        actors.PlayTracks(.8f, (arrival, TimelineId.UsurperShow));
+                    });
                 });
             }
             else if (oracle.Targetable) oracle.SetTargetable(false);

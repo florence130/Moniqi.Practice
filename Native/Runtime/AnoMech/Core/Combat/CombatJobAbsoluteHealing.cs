@@ -39,7 +39,7 @@ public sealed partial class CombatJobModelBridge
             !inputActions.TryGetValue(origin,out var original)||original!=rule.ActionKey)
             throw new InvalidOperationException("Absolute healing event differs from its frozen versioned input.");
         if(!transport.IsFrameworkThread||!transport.Ready)throw new InvalidOperationException("Absolute healing requires a ready Framework native transport.");
-        if(!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||actor.LocalPlayer!=localPlayer||
+        if(!SameRecipientLife(origin,input.Target)||!transport.TryRead(source,out var actor,out _)||actor is not{Alive:true}||actor.LocalPlayer!=localPlayer||
             metadata(rule.ActionId) is not{} action||!AbsoluteRecipientAllowed(action,actor,input.Target)||
             !transport.TryRead(input.Target,out var recipient,out _)||recipient==null||
             Vector3.Distance(actor.Position,recipient.Position)>action.EffectiveRange+actor.HitboxRadius+recipient.HitboxRadius)

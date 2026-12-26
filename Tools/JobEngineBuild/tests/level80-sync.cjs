@@ -6,16 +6,24 @@ const start = (level, owned = true) => call({op:'create', job:'SGE', level, seed
 const advance = (seconds, holdJobTimers = false) => call({op:'advance', seconds, holdJobTimers});
 const resource = (state, key) => state.resources.find(slot => slot.key === key);
 const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-5, `${actual} vs ${expected}`);
-start(80);
-for (let i = 0; i < 3; i++) {
-    assert.ok(call({op:'press', action:'DRUOCHOLE', sequence:`s${i}`, healTargetCount:1}).accepted);
-    assert.equal(resource(advance(1.25), 'ADDERSGALL').value, 2-i);
+for (const level of [80, 90, 100]) {
+    start(level);
+    for (let i = 0; i < 3; i++) {
+        assert.ok(call({op:'press', action:'DRUOCHOLE', sequence:`s${i}`, healTargetCount:1}).accepted);
+        const gauge = resource(advance(1.25), 'ADDERSGALL');
+        assert.equal(gauge.value, 2-i);
+        assert.equal(gauge.timerDuration, 20);
+        close(gauge.remaining, 20 - (i+1)*1.25);
+    }
+    for (let i = 1; i <= 3; i++) {
+        assert.equal(resource(advance(i === 1 ? 16.24 : 19.98), 'ADDERSGALL').value, i-1);
+        assert.equal(resource(advance(.02), 'ADDERSGALL').value, i);
+    }
+    advance(8);
+    assert.ok(call({op:'press', action:'KERACHOLE', sequence:'after-cap', healTargetCount:1}).accepted);
+    close(resource(advance(1), 'ADDERSGALL').remaining, 19);
+    call({op:'dispose'});
 }
-for (let i = 1; i <= 3; i++) {
-    assert.equal(resource(advance(i === 1 ? 16.24 : 19.98), 'ADDERSGALL').value, i-1);
-    assert.equal(resource(advance(.02), 'ADDERSGALL').value, i);
-}
-call({op:'dispose'});
 for (const [level, owned] of [[80,true],[80,false],[90,true],[100,true]]) {
     start(level, owned);
     assert.ok(call({op:'press', action:'LUCID_DREAMING', sequence:'lucid'}).accepted);

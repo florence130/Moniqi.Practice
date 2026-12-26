@@ -65,7 +65,7 @@ internal sealed class TopEncounterNumbers(SimWorld world, TopRun run) : IDutyNum
         if (caster is not SimEnemy { BNpcBaseId: BNpcBaseId.OmegaHelper } ||
             run.Boss is not { IsActive: true } boss || !world.Children.Contains(boss)) return own;
         return own.Concat(boss.ActiveStatusSnapshot.Select(s => s.StatusId)
-            .Where(id => id is 1193 or 1195 or 1203)).Distinct();
+            .Where(IncomingDamage.IsOutgoingDebuff)).Distinct();
     }
 
     private static IncomingHit Sample(uint tank, uint other, int shared = 0, float through = 1f) =>

@@ -22,7 +22,7 @@ public sealed partial class GameRuntimeControlAdapter
     // Registration is fixed for the runtime. Keep the lobby independent of the live phase and bookmark lists.
     private (string Id, string Name)[]? panelDuties;
     internal (string Id, string Name)[] PanelDuties => panelDuties ??= duties.Describe()
-        .Where(d => d.available && d.id is "dragonsong" or "fru" or "top" or "tea" or "training")
+        .Where(d => d.available && d.id is "dragonsong" or "fru" or "umad" or "top" or "tea" or "training")
         .OrderBy(d => d.id == "training")
         .Select(d => (d.id, d.id == "dragonsong" ? "龙诗绝境战" : d.name)).ToArray();
     internal DutyInfo? SelectedDuty() => duties.Active?.Describe();
@@ -69,8 +69,8 @@ public sealed partial class GameRuntimeControlAdapter
                     if (combat == null) throw new InvalidOperationException("战斗配置尚未就绪。");
                     combat.PrepareDragonsongRun();
                 }
-                if (opening.Parameters.Scenario is FruEncounterScenario &&
-                    (practiceJob.EffectiveLevel != 100 || practiceJob.EffectiveJob != EdenEquippedJob()))
+                if (opening.Parameters.Scenario is FruEncounterScenario or Scenarios.Umad.UmadRun &&
+                    (practiceJob.EffectiveLevel != 100 || practiceJob.EffectiveJob != EquippedLevel100Job()))
                     throw new InvalidOperationException("请先选择与当前装备一致的 100 级职业配置。");
                 if (!game.BeginCountdown(error =>
                 {
@@ -87,6 +87,13 @@ public sealed partial class GameRuntimeControlAdapter
                 }, seconds)) throw new InvalidOperationException("当前不能发起倒计时。");
                 return;
             case "returnToOpening":
+                if (room.InSession && !room.IsHost)
+                {
+                    if (!room.IsRunning || room.MyClaimedRole == null || !room.RequestReset())
+                        throw new InvalidOperationException("当前无法向房主请求重开。");
+                    done(new(true, "已请求房主返回开局。"));
+                    return;
+                }
                 var prepared = room.InSession ? room.ReturnToRoomOpening() : game.ReturnToLocalOpening();
                 if (!prepared) throw new InvalidOperationException("当前没有可以重开的练习。");
                 Revision++;

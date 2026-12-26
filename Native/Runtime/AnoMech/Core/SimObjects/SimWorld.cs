@@ -4,6 +4,7 @@ using System.Linq;
 using Dalamud.Game.Text;
 using System.Numerics;
 using AnoMech.Core;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Geometry;
 using AnoMech.Core.Game.Party;
@@ -39,6 +40,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     public bool IsActive => true;
     public EventScheduler Events { get; }
     internal MechanicTeaching Teaching { get; }
+    internal DutyVictory? Victory { get; set; }
     internal RaidbossLog Raidboss { get; }
     // The zone's origin for as long as an InstanceSession holds it; outlives the runs inside it.
     public Vector3 ScenarioOrigin { get; set; }
@@ -54,6 +56,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     public void Reseed(int seed)
     {
         Raidboss.Clear();
+        Victory = null;
         Teaching.BeginRun();
         UnconfirmedHits = 0;
         Rng = new Rng(seed);
@@ -106,6 +109,7 @@ public sealed class SimWorld : ISimObject, IDisposable
         var context = new TetherContext(Party.Find, tetherId, Rng) { ReceivesPassableTether = ReceivesPassableTether };
         var tether = new SimTether(from, to, context, debuffStatusId, duration, SimEvents);
         children.Add(tether);
+        Events.CurrentScope?.Track(tether);
         return tether;
     }
 
@@ -120,6 +124,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     // The selected entry owns these lives until its ordinary spawn requests adopt them.
     private readonly Dictionary<uint, SimEnemy> staged = [];
     internal bool HasStagedEnemy(uint id) => staged.ContainsKey(id);
+    internal SimEnemy? StagedEnemy(uint id) => staged.GetValueOrDefault(id);
     internal void StageEnemy(EnemySpawnConfig config)
     {
         var enemy = SpawnEnemy(config with { Engaged = false, Visibility = SpawnVisibility.Visible })
@@ -132,6 +137,14 @@ public sealed class SimWorld : ISimObject, IDisposable
     {
         foreach (var enemy in staged.Values) enemy.Despawn();
         staged.Clear();
+    }
+
+    // A replay packet can precede StartMessage. Only the host's native actor
+    // may back the replay mirror, even if the preview has identical stats.
+    internal void RetireOpeningPreview(EnemySpawnConfig config)
+    {
+        if (config.IsHostile && config.PetOwnership == null &&
+            staged.Remove(config.BNpcBaseId, out var preview)) preview.Despawn();
     }
 
     public SimEnemy? SpawnEnemy(EnemySpawnConfig config)
@@ -150,6 +163,7 @@ public sealed class SimWorld : ISimObject, IDisposable
             {
                 opening.HealthFloor = Numbers?.HealthFloor(config.BNpcBaseId) ?? 0;
                 opening.AdoptOpening(config);
+                Events.CurrentScope?.Track(opening);
                 return opening;
             }
             opening.Despawn();
@@ -158,6 +172,7 @@ public sealed class SimWorld : ISimObject, IDisposable
         if (enemy == null) return null;
         enemy.HealthFloor = Numbers?.HealthFloor(config.BNpcBaseId) ?? 0;
         children.Add(enemy);
+        Events.CurrentScope?.Track(enemy);
         return enemy;
     }
 
@@ -168,7 +183,11 @@ public sealed class SimWorld : ISimObject, IDisposable
     {
         var eo = SimEventObject.Spawn(config, Coordinates, Events);
         if (eo != null && Raidboss.Enabled) Raidboss.SceneObject(eo);
-        if (eo != null) children.Add(eo);
+        if (eo != null)
+        {
+            children.Add(eo);
+            Events.CurrentScope?.Track(eo);
+        }
         return eo;
     }
 
@@ -181,7 +200,11 @@ public sealed class SimWorld : ISimObject, IDisposable
     {
         var tower = SimTower.Spawn(config, Coordinates, Events, states, stateUnk, radius, Party, eligible);
         if (tower != null && Raidboss.Enabled) Raidboss.SceneObject(tower);
-        if (tower != null) children.Add(tower);
+        if (tower != null)
+        {
+            children.Add(tower);
+            Events.CurrentScope?.Track(tower);
+        }
         return tower;
     }
 
@@ -266,13 +289,13 @@ public sealed class SimWorld : ISimObject, IDisposable
         if (speaker is not { IsActive: true, Dead: false }) return;
         if (Natives.Director is IEncounterPresentationRecorder recorder)
             recorder.RecordVoice(speaker is SimNpc { PacketSpawnPending: true } pending ? pending.ExpectedPacketEntityId : speaker.EntityId, voiceLineId);
-        if (!Plugin.Config.SuppressBgm) Natives.Bgm.PlayVoice(voiceLineId);
+        if (!Plugin.Config.SuppressBgm && !Party.MutedBot(speaker)) Natives.Bgm.PlayVoice(voiceLineId);
     }
 
-    internal void LinkedTimelines(SimCharacter requiredModel, float latestStart, Action submit)
+    internal void LinkedTimelines(SimCharacter requiredModel, float latestStart, Action submit, bool requireAllModels = false)
     {
         if (Natives.Director is IEncounterPresentationRecorder recorder)
-            recorder.LinkedTimelines(requiredModel.EntityId, Events.Elapsed, latestStart, submit);
+            recorder.LinkedTimelines(requiredModel.EntityId, Events.Elapsed, latestStart, submit, requireAllModels);
         else submit();
     }
 
@@ -311,6 +334,7 @@ public sealed class SimWorld : ISimObject, IDisposable
     public DamageEventContext DamageContext => SimEvents.DamageContext;
     public void SetDamageContext(string phase, string? meterPhase = null) 
     {
+        Victory = null;
         Teaching.Clear();
         SimEvents.SetDamageContext(phase, meterPhase);
     }
@@ -328,18 +352,32 @@ public sealed class SimWorld : ISimObject, IDisposable
     // called after ScenarioOrigin is set and the run reseeded: the spawn ring draws from it.
     public void ApplyParty(IReadOnlyList<PartySlot?> roster)
     {
-        SeatParty(roster);
+        Party.Apply(roster, this, adopting: true);
         Party.SetInCombat(true);
     }
 
     // ApplyParty without entering combat: the party standing in the zone before a run starts.
     public void SeatParty(IReadOnlyList<PartySlot?> roster) => Party.Apply(roster, this);
 
+    private readonly Dictionary<SimCharacter, CombatPassageChannel> passages = [];
+    internal void BeginPassage(SimCharacter caster, float radius)
+    {
+        var channel = new CombatPassageChannel(this);
+        channel.BeginPassage(caster, radius);
+        if (channel.Active) passages[caster] = channel;
+    }
+
     public void Tick(float deltaSeconds)
     {
         Map.Tick();
         Party.Tick(deltaSeconds);
         children.Update(deltaSeconds);
+        if (passages.Count > 0)
+            foreach (var (caster, channel) in passages.ToArray())
+            {
+                channel.UpdatePassage(Events.Elapsed);
+                if (!channel.Active) passages.Remove(caster);
+            }
         enemyList.Tick(children.OfType<SimEnemy>(), deltaSeconds);
         SimEvents.Dispatch();
     }
@@ -349,6 +387,8 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     internal void EndRun(bool interactive)
     {
+        Victory = null;
+        passages.Clear();
         Raidboss.Clear();
         Teaching.Clear();
         SimEvents.Clear();

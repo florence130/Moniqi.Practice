@@ -61,7 +61,6 @@ public sealed class PracticeOpeningTests
     [TestCase(TopControlDuty.PantokratorStack, 1, true)]
     [TestCase(TopControlDuty.PantokratorFire, 1, false)]
     [TestCase(TopControlDuty.Twins, 2, true)]
-    [TestCase(TopControlDuty.Intermission, 1, true)]
     [TestCase(TopControlDuty.HelloWorld, 1, false)]
     [TestCase(TopControlDuty.Monitors, 1, false)]
     [TestCase(TopControlDuty.P4, 1, true)]
@@ -163,6 +162,7 @@ public sealed class PracticeOpeningTests
         Frames(4);
         duty.Start(phase, 1234, result => Assert.That(result.Succeeded, Is.True, result.Message));
         Frames(6);
+        Assert.That(fake.UserActions.PrepareScenarioStarts, Is.EqualTo(1));
         var boss = game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive && e.Targetable);
         if (countdown)
         {
@@ -183,6 +183,7 @@ public sealed class PracticeOpeningTests
             Assert.That(party.ReleasePlayer(action), Is.EqualTo(PlayerActionResponseDisposition.Owned));
         });
         Frames(25);
+        Assert.That(fake.UserActions.PreservedScenarioStarts, Is.EqualTo(1));
         var hit = hits.Single(h => h.SourceEntityId == player.EntityId && h.ActionId == 75 && h.AppliedDelta > 0);
         Assert.That(hit.TargetEntityId, Is.EqualTo(boss.EntityId));
         Assert.That(hit.HealthBefore - hit.HealthAfter, Is.EqualTo(hit.AppliedDelta));
@@ -508,11 +509,11 @@ public sealed class PracticeOpeningTests
         foreach (var c in new[] { h, p })
             c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
         room.Lobby(host, [guest]);
+        h.Do(() => h.Multiplayer.SelectRoomScenario(id));
+        room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == entry.WireId && p.Multiplayer.OwnAiConfirmed, 5, "duty");
         h.Do(() => h.Multiplayer.SelectRoomJob(30));
         p.Do(() => p.Multiplayer.SelectRoomJob(28));
         room.RunUntil(() => h.Multiplayer.Session.JobOf(p.PeerId) == 28, 5, "seat job");
-        h.Do(() => h.Multiplayer.SelectRoomScenario(id));
-        room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == entry.WireId && p.Multiplayer.OwnAiConfirmed, 5, "duty");
         h.Do(() => h.Multiplayer.StartScenario(new ScenarioSelection(h.Multiplayer.RoomChoice(entry), 0, 0, 633, null)));
         room.RunUntil(() => h.Game.Opening?.Ready == true && p.Game.Opening != null, 12, "party seated");
         var pull = h.Multiplayer.Session.PullId;

@@ -30,8 +30,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     private static readonly string[] RoomTitles = ProjectRoomDuty.ListedDuties.Select(duty => duty.Title).ToArray();
     internal bool AtPracticeInn => Plugin.ClientState.IsLoggedIn && game.Zone == null && Natives.Zone.IsInInn() && !Natives.Zone.IsActive;
     internal bool CanManageRooms => startRoom != null && (Plugin.Multiplayer.InSession ? Plugin.ClientState.IsLoggedIn : AtPracticeInn);
-    private bool CanSetLocalAiBonuses => Plugin.Multiplayer?.InSession != true && game.Mode == SessionMode.Local &&
-        WorldReady() && NpcControlService.For(game).SupportsPartySetup;
+    private bool CanSetLocalAiBonuses => Plugin.Config != null && Plugin.Multiplayer?.InSession != true &&
+        (game.Zone == null || game.Mode == SessionMode.Local && WorldReady() && NpcControlService.For(game).SupportsPartySetup);
     private readonly PracticeJobOverride practiceJob;
     private readonly LocalVictoryReturn victoryReturn = new();
     private Func<bool>? readiness;
@@ -41,6 +41,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     private bool playerAiRequested = true;
     private ControlOutcome? result;
     private PracticeJobPreparationCommand? practiceJobCommand;
+    private Action? waitingRoomJob;
     private Func<bool>? prepareSummonerEntry;
     private DateTime deadline;
     private long operationId;
@@ -67,6 +68,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         });
         practiceJob = new(() => WorldReady() && game.ActiveScenario == null && (game.Mode == SessionMode.Local || PreparingRoomJob()));
         game.RunRetired += RetireTrainingEquipment;
+        game.OpeningPrepared += RememberRetryEquipment;
         if (duties.Find("tea") is Scenarios.Tea.TeaControlDuty)
         {
             game.RunRetired += RetireTeaEquipment;
@@ -82,32 +84,84 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
 
     private bool PreparingRoomJob() => game.Mode is SessionMode.Host or SessionMode.Peer &&
         Plugin.Multiplayer.IsRunning && Plugin.Multiplayer.TryResolveScenario() is { } room &&
-        room is RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario && game.Zone == room.Phase.Zone;
+        room is RoomDragonsongRun or IRoomCombatScenario && game.Zone == room.Phase.Zone;
 
     private void PrepareRoomJob(byte job, Action<string?> ready)
     {
-        if (!PreparingRoomJob() || !PracticeJobInputIdle()) { ready("职业切换需要在场地内停止施法并等待技能队列清空。"); return; }
+        if (!PreparingRoomJob()) { ready("当前场地与房间选择不一致，无法切换职业。"); return; }
+        var room = Plugin.Multiplayer;
+        var session = room.Session;
+        var pull = session.PullId;
+        var scenario = room.TryResolveScenario();
+        bool Current() => ReferenceEquals(room.Session, session) && session.PullId == pull &&
+            ReferenceEquals(room.TryResolveScenario(), scenario) && PreparingRoomJob();
+        // Returning to setup can leave the previous action's animation lock
+        // for a few frames. Do not change jobs or abandon the room in that gap.
+        waitingRoomJob = null;
+        if (!PracticeJobInputIdle())
+        {
+            var until = Environment.TickCount64 + 5000;
+            waitingRoomJob = () =>
+            {
+                var completed = false;
+                void Finish(string? error)
+                {
+                    if (completed) return;
+                    completed = true;
+                    ready(error);
+                }
+                try
+                {
+                    if (!Current()) { waitingRoomJob = null; return; }
+                    var idle = PracticeJobInputIdle();
+                    if (!idle && Environment.TickCount64 < until) return;
+                    waitingRoomJob = null;
+                    if (!idle) { Finish("职业切换仍在等待施法、选点或技能队列结束，请取消后重新准备。"); return; }
+                    PrepareRoomJob(job, Finish);
+                }
+                catch (Exception error)
+                {
+                    waitingRoomJob = null;
+                    Core.DiagnosticLog.Warn($"[Practice] Room job preparation failed. {error}");
+                    Finish(error.Message);
+                }
+            };
+            return;
+        }
         if (job == 0)
         {
-            try { practiceJob.Restore(); }
+            try
+            {
+                Natives.UserActions.CancelPendingForPracticeJob();
+                practiceJob.Restore();
+            }
             catch (Exception error) { ready(error.Message); return; }
             ready(null);
             return;
         }
         if (job == 27 && !RegisteredCarbuncle(Natives.BattleCharas.LocalPlayer.EntityId))
         { ready("召唤师需要先在旅馆登记宝石兽。"); return; }
-        if (practiceJob.ConfirmedProfile?.JobId == job) { ready(null); return; }
-        var session = Plugin.Multiplayer.Session;
+        var level = (scenario as IRoomCombatScenario)?.RequiredLevel ?? 90;
+        CombatEquipment90? equipment = null;
+        if (scenario is IRoomScaledEncounter synced)
+        {
+            var slots = new LobbyPartyProvider(room, !room.IsHost).Roster(job);
+            equipment = synced.Equipment(job, LobbyPartyProvider.Jobs(slots, job));
+        }
+        if (practiceJob.ConfirmedProfile is { } current && current.JobId == job && current.Level == level &&
+            (equipment == null ? practiceJob.ConfirmedEquipment == null :
+                practiceJob.ConfirmedEquipment is { } old && old.Sync == equipment.Sync &&
+                old.ConfiguredPartyJobs?.SequenceEqual(equipment.ConfiguredPartyJobs!) == true)) { ready(null); return; }
         try
         {
             Await(outcome => ready(outcome.Succeeded ? null : outcome.Message), () => true, _ =>
             {
-                practiceJob.BeginWeaponPreparation(job, 90);
-                practiceJobCommand = new(() => ReferenceEquals(Plugin.Multiplayer.Session, session) && PreparingRoomJob() && PracticeJobInputIdle(),
+                practiceJob.BeginWeaponPreparation(job, level);
+                practiceJobCommand = new(() => Current() && PracticeJobInputIdle(),
                     practiceJob.PollWeaponPreparation, () =>
                     {
                         (Natives.UserActions as Core.UserActions.UserActions)?.CancelPendingForPracticeJob();
-                        practiceJob.CommitWeaponPreparation();
+                        practiceJob.CommitWeaponPreparation(equipment);
                         if (practiceJob.ConfirmedProfile?.JobId != job) throw new InvalidOperationException("房间职业未能确认。");
                     }, practiceJob.CancelWeaponPreparation, () => "房间职业已就绪。");
             });
@@ -118,11 +172,13 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     public void Tick()
     {
         calibration?.Tick();
+        waitingRoomJob?.Invoke();
+        PrepareRetryEquipment();
         combat?.Tick();
         ObserveIdentity();
         var run = game.ActiveScenario == null ? null : game.LastRun;
         var victory = run?.Status == SessionStatus.Succeeded && DutyComplete(game.ActiveScenario, run.Status);
-        if (victoryReturn.Due(run, game.Mode, victory, victory && game.EncounterScenePlaying?.Invoke() == true,
+        if (victoryReturn.Due(run, game.Mode, victory && Plugin.Config.ReturnAfterVictory, victory && game.EncounterScenePlaying?.Invoke() == true,
                 completed != null, Environment.TickCount64))
             game.Leave();
         if (completed == null) return;
@@ -193,11 +249,19 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             if (!local && !host) throw new InvalidOperationException("伊甸点名只能用于开始伊甸练习。");
             if (!FruTargeting.TryCreate(edenPins, out _, out var error)) throw new InvalidOperationException(error);
         }
+        if (command.action == "roomSetup")
+        {
+            if (!CanManageRooms || !Plugin.Multiplayer.ReopenSetup())
+                throw new InvalidOperationException("请等待全队就位后，由房主开启场内调整。");
+            Revision++;
+            callback(new(true, "全队留在场内。调整完成后由房主点击「全队就位」。"));
+            return;
+        }
         if (command.action is "roomAlias" or "roomJob" or "roomSeat" or "roomSelect" or "roomStart" or "roomStop" ||
             command.action == "setPlayerAi" && Plugin.Multiplayer?.InSession == true)
         {
             var mp = Plugin.Multiplayer;
-            if (!RoomLobbyReady(mp) && !(command.action == "roomStop" && CanManageRooms && mp.IsRunning && mp.IsHost) &&
+            if (!RoomLobbyReady(mp) && !(command.action == "roomStop" && CanManageRooms && mp.CanReturnToOpening) &&
                 !(command.action == "setPlayerAi" && CanManageRooms && mp.CanChangeLiveSeatAi))
                 throw new InvalidOperationException("请等待房间连接就绪。");
             switch (command.action)
@@ -222,7 +286,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     if (mp.StartCheckFailureReason is { } failure) throw new InvalidOperationException(failure);
                     callback(new(true, mp.IsRunning ? "正在进入副本…" : "正在检查全队入场条件…"));
                     return;
-                case "roomStop" when mp.IsHost && mp.IsRunning && stopRoom != null: stopRoom(); break;
+                case "roomStop" when mp.CanReturnToOpening && stopRoom != null: stopRoom(); break;
                 default: throw new InvalidOperationException("当前房间状态不支持此操作。");
             }
             callback(new(true, "已处理房间操作。"));
@@ -244,10 +308,11 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             var options = command.roomOptions;
             if (command.action == "createRoom")
             {
+                if (options?.address?.StartsWith(RoomOptions.LanPrefix, StringComparison.Ordinal) != true)
+                    throw new InvalidOperationException("请填写房主的 UU 或 Radmin 虚拟 IP。");
                 if (mp.CreateRoom(options?.address, options?.port ?? 0, options?.portMapping) is { } error) throw new InvalidOperationException(error);
             }
-            else if (RoomInvite.TryRelayCode(options?.invite, out var code)) mp.JoinRelayRoom(code);
-            else if (RoomInvite.TryParse(options?.invite ?? "", out var invite)) mp.JoinRoom(invite!);
+            else if (LanInvite.TryParse(options?.invite, out var invite)) mp.JoinLan(invite!);
             else throw new InvalidOperationException(PracticeFault.Invite.Message);
             callback(new(true, "房间连接请求已提交。"));
             return;
@@ -261,20 +326,34 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         }
         if (command.action == "setLimitBreak")
         {
-            if (!WorldReady() || game.Mode == SessionMode.Peer || (Plugin.Multiplayer?.InSession == true && !Plugin.Multiplayer.IsHost))
-                throw new InvalidOperationException("当前状态不可手动调整极限技（联机仅房主可调）。");
-            var lb = game.World.Party.LimitBreak;
-            var opts = command.limitBreakControl;
-            if (opts != null)
+            if (!CanAdjustLimitBreak) throw new InvalidOperationException("进入练习场地并完成站位同步后可调整极限技。");
+            var opts = command.limitBreakControl ?? throw new InvalidOperationException("缺少极限技设置。");
+            if (opts.units is < 0 or > 30000 || opts.bars is { } value && (!float.IsFinite(value) || value < 0 || value > 3))
+                throw new InvalidOperationException("极限技槽必须在 0 至 3 格之间。");
+            int? units = opts.units ?? (opts.bars is { } bars ? (int)Math.Round(bars * 10000) : null);
+            if (Plugin.Multiplayer is { InSession: true, IsHost: false } peer)
             {
-                if (opts.units.HasValue) lb.SetManualUnits(opts.units.Value);
-                else if (opts.bars.HasValue) lb.SetManual(opts.bars.Value);
-                if (opts.locked.HasValue) lb.SetLocked(opts.locked.Value);
-                if (opts.reserveForPlayer.HasValue) lb.SetBotUsageDisabled(opts.reserveForPlayer.Value);
+                peer.RequestLimitBreak(new(units, opts.locked, opts.reserveForPlayer));
+                callback(new(true, "已向房主发送队伍极限技设置，等待同步。"));
+                return;
             }
+            var lb = game.World.Party.LimitBreak;
+            lb.ApplyControl(units, opts.locked, opts.reserveForPlayer);
             Revision++;
             callback(new(true, $"极限技已更新：{lb.FilledBars}/{Math.Clamp((int)lb.AvailableBars, 1, 3)} 格" +
                 (lb.Locked ? "（已锁定）" : "") + (lb.BotUsageDisabled ? "（禁 AI 释放）" : "")));
+            return;
+        }
+        if (command.action == "setAiPresentation")
+        {
+            if (command.aiBonuses?.IsValid() != true) throw new InvalidOperationException("请检查 AI 外观设置。");
+            var personal = Plugin.Config.ReadAiBonuses();
+            personal.model = command.aiBonuses.model;
+            personal.npc = command.aiBonuses.npc;
+            personal.muteVoices = command.aiBonuses.muteVoices;
+            Plugin.Config.SaveAiBonuses(personal);
+            Revision++;
+            callback(new(true, "已保存本机 AI 模型和语音设置。"));
             return;
         }
         if (command.action == "setAiBonuses")
@@ -286,15 +365,29 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             }
             else
             {
-                if (!CanSetLocalAiBonuses || duties.Find(command.dutyId ?? "")?.OwnsCurrentSession != true)
-                    throw new InvalidOperationException("请在本地小队副本中设置 AI 增益。");
+                if (!CanSetLocalAiBonuses || game.Zone != null && duties.Find(command.dutyId ?? "")?.OwnsCurrentSession != true)
+                    throw new InvalidOperationException("场地状态已变化，请在旅馆或小队副本中调整 AI 设置。");
                 Plugin.Config.SaveAiBonuses(command.aiBonuses);
             }
             Revision++;
-            callback(new(true, $"已保存 AI 增益，伤害 +{Plugin.Config.AiDamageBonusPercent}%，治疗量 +{Plugin.Config.AiHealingBonusPercent}%。"));
+            callback(new(true, $"已保存 AI 设置，DPS +{Plugin.Config.AiDamageBonusPercent}%，治疗量 +{Plugin.Config.AiHealingBonusPercent}%，治疗优先级 {Plugin.Config.AiHealingPriority} 档。"));
             return;
         }
-        if (Plugin.Multiplayer?.InSession == true) throw new InvalidOperationException("Local control is unavailable in a multiplayer session.");
+        if (command.action == "setInvincible" && Plugin.Multiplayer is { InSession: true } protectionRoom)
+        {
+            if (!protectionRoom.SetMyProtection(command.enabled))
+                throw new InvalidOperationException("请先连接房间并选择自己的站位。");
+            Revision++;
+            callback(new(true, protectionRoom.IsHost ? command.enabled ? "自己和 AI 的无敌已开启" : "自己和 AI 的无敌已关闭" : "已向房主同步个人无敌设置。"));
+            return;
+        }
+        if (Plugin.Multiplayer is { InSession: true } connectedRoom)
+        {
+            var personal = command.action == "setPracticeOptions" ||
+                command.action == "setTeaching" && game.Mode == SessionMode.Host;
+            var shared = command.action == "setCasterMobileCast" && connectedRoom.CanSetRoomAiBonuses;
+            if (!personal && !shared) throw new InvalidOperationException("此操作需要房主权限或当前房间不支持。");
+        }
         if (command.action is ("enter" or "start" or "jump" or "restart") && NativePetRetirementState.Capture().BlockReason is { } retirementBlock)
             throw new InvalidOperationException(retirementBlock);
         var changesRoster = command.action is "setPartySetup" or "setPlayerRole" or "setPracticeJob" ||
@@ -380,9 +473,9 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 if (tea && combat == null) throw new InvalidOperationException("绝亚战斗配置尚未就绪。");
                 if (tea && game.ActiveScenario == null && PrepareTeaEquipment(callback, () => Begin(command, callback))) return;
                 var entryId = command.action == "restart" ? duty.CurrentPhaseId : command.phaseId;
-                if (command.dutyId == "fru" && entryId?.StartsWith(nameof(Scenarios.Fru.Encounter.FruEncounterScenario), StringComparison.Ordinal) == true &&
-                    (practiceJob.EffectiveLevel != 100 || practiceJob.EffectiveJob != EdenEquippedJob()))
-                    throw new InvalidOperationException("伊甸阶段练习需要有战斗配置的 100 级主控。请在旅馆装备对应套装，进场后选择该职业的 100 级配置。");
+                if ((command.dutyId == "umad" || command.dutyId == "fru" && entryId?.StartsWith(nameof(Scenarios.Fru.Encounter.FruEncounterScenario), StringComparison.Ordinal) == true) &&
+                    (practiceJob.EffectiveLevel != 100 || practiceJob.EffectiveJob != EquippedLevel100Job()))
+                    throw new InvalidOperationException("此阶段练习需要有战斗配置的 100 级主控。请在旅馆装备对应套装，进场后选择该职业的 100 级配置。");
                 var training = command.dutyId == "training";
                 if (training)
                 {
@@ -422,7 +515,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     }
                     combat.PrepareDragonsongRun();
                 }
-                if ((requiresPlayerCombat || command.dutyId == "fru") && playerAiRequested &&
+                if ((requiresPlayerCombat || command.dutyId is "fru" or "umad") && playerAiRequested &&
                     combat is { PlayerAiEnabled: false, CanEnablePlayerAi: true })
                 {
                     combat.ConfigurePlayerAi(true);
@@ -463,6 +556,10 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                         }
                         else if (duty is Scenarios.Fru.FruControlDuty fru)
                             fru.Start(command.action == "restart" ? null : command.phaseId, command.seed, command.fruTargets, done, command.rerollOnRetry);
+                        else if (duty is Scenarios.Umad.UmadControlDuty umad)
+                            umad.Start(command.action == "restart" ? null : command.phaseId, command.seed, done, command.rerollOnRetry);
+                        else if (duty is Scenarios.Top.TopControlDuty top)
+                            top.Start(command.action == "restart" ? null : command.phaseId, command.seed, done, command.rerollOnRetry);
                         else if (command.action == "start") duty.Start(command.phaseId, command.seed, done);
                         else if (command.action == "jump") duty.Jump(command.phaseId, command.seed, done);
                         else duty.Restart(command.seed, done); });
@@ -489,6 +586,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 var wasSuppressBgm = Plugin.Config.SuppressBgm;
                 var wasLogging = Plugin.Config.EnableEventLogging;
                 Plugin.Config.SuppressBgm = opts.suppressBgm;
+                Plugin.Config.ReturnAfterVictory = opts.returnAfterVictory;
                 Plugin.Config.EnableMechanicResultMarks = opts.mechanicMarks;
                 Plugin.Config.EnableTankMitigation = opts.tankMitigation;
                 Plugin.Config.CastInterruptThreshold = float.IsFinite(opts.slidecastWindow) ? Math.Clamp(opts.slidecastWindow, 0f, 0.5f) : 0.5f;
@@ -508,13 +606,15 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 if (game.World.Map.IsInInstance && wasSuppressBgm != opts.suppressBgm)
                 {
                     if (opts.suppressBgm) game.World.FadeOutBgm(0.3f);
+                    else if (game.World.Victory != null) game.World.PlayBgm(DutyVictory.Music);
+                    else if (game.ActiveScenario is Scenarios.Umad.UmadRun umad) umad.ResumeMusic(game.World);
                     else if (game.ActiveScenario is { Phase.Bgm: > 0 } runningScenario) game.World.PlayBgm(runningScenario.Phase.Bgm, 0f);
                 }
                 Revision++;
                 callback(new(true, "练习参数已实时更新。"));
                 break;
             case "setTeaching":
-                if (!WorldReady() || game.Mode != SessionMode.Local) throw new InvalidOperationException("请先进入本地练习场地。");
+                if (!WorldReady() || game.Mode is not (SessionMode.Local or SessionMode.Host)) throw new InvalidOperationException("请先进入练习场地。");
                 game.World.Teaching.Enabled = command.enabled;
                 Revision++;
                 callback(new(true, command.enabled ? "机制教学已开启" : "机制教学已关闭"));
@@ -528,11 +628,17 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 break;
             case "setInvincible":
                 game.GodMode = command.enabled;
-                callback(new(game.GodMode == command.enabled, "Invincibility updated in the client runtime."));
+                Revision++;
+                callback(new(game.GodMode == command.enabled, command.enabled ? "无敌练习已开启" : "无敌练习已关闭"));
                 break;
             case "setCasterMobileCast":
                 Plugin.Config.CasterAiMobileCast = command.enabled;
                 Plugin.Config.Save();
+                if (Plugin.Multiplayer is { InSession: true, IsHost: true } casterHost)
+                {
+                    casterHost.Session.MobileCast = command.enabled;
+                    casterHost.BroadcastLobbyState();
+                }
                 Revision++;
                 callback(new(Plugin.Config.CasterAiMobileCast == command.enabled,
                     command.enabled ? "法系和治疗 AI 移动施法已开启" : "法系和治疗 AI 移动施法已关闭"));
@@ -582,20 +688,20 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                     throw new InvalidOperationException("绝亚只支持 80 级装等 475 练习配装。");
                 if (game.Zone != Scenarios.Tea.TeaZone.Instance && command.playerLevel == 80 && duties.Active is not Scenarios.Training.TrainingControlDuty)
                     throw new InvalidOperationException("当前场地不支持 80 级练习配装。");
-                if (command.playerLevel == 100 && command.playerJob > 0 && command.playerJob == EdenEquippedJob())
+                if (command.playerLevel == 100 && command.playerJob > 0 && command.playerJob == EquippedLevel100Job())
                 {
                     if (completed != null || !WorldReady() || game.Mode != SessionMode.Local ||
                         game.ActiveScenario != null || !PracticeJobInputIdle())
-                        throw new InvalidOperationException("请在绝伊甸场地准备就绪、技能队列空闲时选择 100 级职业。");
+                        throw new InvalidOperationException("请在场地准备就绪、技能队列空闲时选择 100 级职业。");
                     if (practiceJob.Active)
                     {
                         (Natives.UserActions as Core.UserActions.UserActions)?.CancelPendingForPracticeJob();
                         practiceJob.Restore();
                     }
                     if (practiceJob.EffectiveLevel != 100 || practiceJob.EffectiveJob != command.playerJob)
-                        throw new InvalidOperationException("当前装备职业与所选绝伊甸职业不一致。");
+                        throw new InvalidOperationException("当前装备职业与所选职业不一致。");
                     Revision++;
-                    callback(new(true, "已选用当前装备职业的绝伊甸 100 级配置。"));
+                    callback(new(true, "已选用当前装备职业的 100 级副本配置。"));
                     break;
                 }
                 var actual100=command.playerJob==20&&command.playerLevel==100;
@@ -746,6 +852,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     }
 
     private bool WorldReady() => game.ZoneReady;
+    internal bool CanAdjustLimitBreak => Plugin.Multiplayer is { InSession: true } room
+        ? room.CanAdjustLimitBreak : WorldReady() && game.Mode == SessionMode.Local;
 
     // Lobby names can be real character names. Only export the practice seat for remote actors.
     private SimCharacter[] Actors() => game.World.Party.AllMembers().Concat(game.World.Children.OfType<SimCharacter>())
@@ -810,6 +918,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         Scenarios.Dragonsong.DragonsongRun { FinalVictory: true } => result == SessionStatus.Succeeded,
         Scenarios.Dsr.DsrScenario { Encounter.Cleared: true } => true,
         Scenarios.Fru.Encounter.FruEncounterScenario { CanComplete: true } => result == SessionStatus.Succeeded,
+        Scenarios.Umad.UmadRun { StartingStage: 1, Cleared: true } => result == SessionStatus.Succeeded,
         Scenarios.Top.TopRun { P6.Cleared: true } => result == SessionStatus.Succeeded,
         Scenarios.ActionLab.ActionLabScenario { CanComplete: true } => result is SessionStatus.Succeeded or SessionStatus.CompletedWithMistake,
         _ => false,
@@ -821,7 +930,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
     internal static string RoomDetail(MultiplayerManager mp) => mp.ConnectionError ?? mp.SessionEndReason ??
         (mp.InSession && !mp.IsHost && mp.Session.Names.ContainsKey(mp.Session.HostId) && mp.IsVersionMismatched(mp.Session.HostId)
             ? "与房主的插件构建不匹配。请全队用同一份安装包更新并重启游戏。"
-            : mp.StartCheckFailureReason ?? mp.StartWaitingOn ?? mp.RunEndReason ?? "");
+            : mp.StartCheckFailureReason ?? mp.StartWaitingOn ?? mp.LanSyncDetail ?? mp.RunEndReason ?? "");
 
     public void RequestRaidbossEvents() => game.World.Raidboss.Request();
     public PracticeActPage? ReadActHits(string? pull, int next) => actJournal.Read(pull, next);
@@ -903,7 +1012,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         else if (game.Opening != null) capabilities.Add(ControlContract.WaitingForPull);
         capabilities.AddRange([ControlContract.BriefingFeature, ControlContract.LastRunFeature, ControlContract.LimitBreakControlFeature,
             ControlContract.DragonsongTargetsFeature, ControlContract.FruTargetsFeature, "command.setBriefing"]);
-        var canAdjustLb = WorldReady() && game.Mode != SessionMode.Peer && (Plugin.Multiplayer?.InSession != true || Plugin.Multiplayer.IsHost);
+        var canAdjustLb = CanAdjustLimitBreak;
         if (canAdjustLb) capabilities.Add("command.setLimitBreak");
         if (game.Mode != SessionMode.Peer || game.ActiveScenario is AnoMech.Multiplayer.IRoomCombatScenario)
             capabilities.Add(ControlContract.RaidbossFeature);
@@ -915,6 +1024,10 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         if (aiBonuses != null)
         {
             capabilities.Add(ControlContract.AiBonusesFeature);
+            capabilities.Add(ControlContract.AiSettingsFeature);
+            capabilities.Add("command.setAiPresentation");
+            aiBonuses.model = Plugin.Config.AiModel;
+            aiBonuses.muteVoices = Plugin.Config.MuteAiVoices;
             if (mp?.InSession != true || CanManageRooms && mp.CanSetRoomAiBonuses)
                 capabilities.Add("command.setAiBonuses");
         }
@@ -922,12 +1035,18 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         {
             capabilities.Add(ControlContract.RoomSelectionFeature);
             capabilities.Add(ControlContract.RoomAliasFeature);
-            capabilities.Add(ControlContract.RoomPortMappingFeature);
-            capabilities.Add(ControlContract.RoomIPv6Feature);
-            capabilities.Add(ControlContract.RoomRelayFeature);
+            capabilities.Add(ControlContract.RoomLanFeature);
+            capabilities.Add(ControlContract.RoomKeyFeature);
             if (mp.InSession)
             {
                 capabilities.Add("command.leaveRoom");
+                capabilities.Add("command.setPracticeOptions");
+                if (mp.CanProtectMySeat) capabilities.Add("command.setInvincible");
+                if (mp.CanSetRoomAiBonuses)
+                {
+                    capabilities.Add("command.setCasterMobileCast");
+                    if (WorldReady() && game.Mode == SessionMode.Host) capabilities.Add("command.setTeaching");
+                }
                 if (mp.CanChangeLiveSeatAi) capabilities.Add("command.setPlayerAi");
                 if (RoomLobbyReady(mp))
                 {
@@ -939,7 +1058,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                         capabilities.Add("command.setPlayerAi");
                     if (mp.IsHost && startRoom != null) capabilities.Add("command.roomStart");
                 }
-                if (mp.IsHost && mp.IsRunning && stopRoom != null) capabilities.Add("command.roomStop");
+                if (mp.CanReturnToOpening && stopRoom != null) capabilities.Add("command.roomStop");
+                if (mp.CanReopenSetup) capabilities.Add("command.roomSetup");
             }
             else capabilities.AddRange(["command.createRoom", "command.joinRoom"]);
         }
@@ -962,6 +1082,7 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             pluginVersion = typeof(Plugin).Assembly.GetName().Version!.ToString(), loggedIn = Plugin.ClientState.IsLoggedIn, busy = playingCards || completed != null,
             state = zone is UnavailablePracticeZone ? "compatibility" : game.Zone == null ? (ZoneControl.Current?.IsContained == true || !retirements.Clear ? "stopping" : "offline") : !readyForSnapshot ? "entering" : game.ActiveScenario != null ? game.Paused ? "paused" : "running" : "ready",
             room = startRoom == null || mp == null ? null : new RoomSnapshot {
+                savedAlias = Plugin.Config.SavedRoomAlias,
                 state = !mp.InSession ? "idle" : mp.IsHostConnecting || mp.PreparingRoomMapping ? "creating" : mp.IsReconnecting ? "reconnecting" :
                     !mp.IsHost && !mp.EverHeardFromHost ? "joining" : !mp.IsConnected ? "disconnected" : mp.IsRunning ? "running" : "lobby",
                 selectedJob = mp.RoomJob, mySeat = (int?)mp.MyClaimedRole ?? -1,
@@ -972,27 +1093,29 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 selectedDuty = ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex)?.Title, roomPhase = mp.Session.RoomPhase,
                 startFailure = mp.StartCheckFailureReason,
                 detail = RoomDetail(mp), host = mp.InSession && mp.IsHost,
-                invite = mp.FullInvite ?? "", address = mp.SuggestedAddress, port = Plugin.Config.EmbeddedRelayPort,
+                invite = mp.FullInvite ?? "",
                 mappingDetail = mp.RoomMappingDetail,
                 lobbyLocked = mp.InSession && mp.LobbyLocked, roster = roster,
                 members = roster.Select(member => member.ai ? member.alias + " · 托管" : member.alias).ToArray() },
             blockReason = entryBlock,
             dutyId = active?.Describe().id ?? "", phaseId = active?.CurrentPhaseId ?? "",
-            elapsed = game.ActiveScenario == null ? 0 : game.Mode == SessionMode.Peer ? game.Events.Elapsed : game.LastRun?.ElapsedSeconds ?? 0,
+            elapsed = game.ActiveScenario == null ? 0 : game.Mode == SessionMode.Peer
+                ? mp?.PeerEncounterTime ?? game.Events.Elapsed : game.LastRun?.ElapsedSeconds ?? 0,
             briefingEnabled = game.World.Teaching.BriefEnabled,
             lastRun = game.CaptureLastRun(),
             damageMeter = mp?.PeerMeter?.Copy() ?? game.World.SimEvents.Meter.Capture(game.World.Events.Elapsed),
             playerAlias = Plugin.Presentation?.Alias ?? "", jobOutfit = Plugin.Presentation?.Outfit ?? false, outfitStatus = Plugin.Presentation?.Status ?? "",
-            invincible = game.GodMode, speed = game.EventTimeScale, capabilities = capabilities.ToArray(), duties = catalog,
-            teaching = game.Mode == SessionMode.Local && MechanicTeaching.CanPresent(game) ? game.World.Teaching.Read() : null,
+            invincible = mp?.InSession == true ? mp.MySeatProtected : game.GodMode, speed = game.EventTimeScale, capabilities = capabilities.ToArray(), duties = catalog,
+            teaching = game.Mode is SessionMode.Local or SessionMode.Host && MechanicTeaching.CanPresent(game) ? game.World.Teaching.Read() : null,
             raidboss = game.ActiveScenario is { } scenario && (game.Mode != SessionMode.Peer || scenario is AnoMech.Multiplayer.IRoomCombatScenario) ? game.World.Raidboss.Read(game.World.Teaching.RunId, scenario.Phase.Zone.TerritoryId) : null,
             cues = game.ActiveScenario == null ? null : game.Mode == SessionMode.Peer ? mp?.PeerCues : game.World.Teaching.ReadCues(),
             teachingEnabled = game.World.Teaching.Enabled, playerAiEnabled = mp?.InSession == true ? mp.DebugBotControlled : combat?.PlayerAiEnabled == true,
             playerAiStatus = mp?.InSession == true ? !mp.OwnAiConfirmed ? "同步中" : mp.DebugBotControlled ? "已开启" : "已关闭" : combat?.PlayerAiStatus ?? "不可用",
-            casterMobileCast = Plugin.Config?.CasterAiMobileCast ?? true,
+            casterMobileCast = CombatCastMovement.Enabled,
             practiceOptions = new PracticeOptionsSnapshot
             {
                 suppressBgm = Plugin.Config?.SuppressBgm ?? false,
+                returnAfterVictory = Plugin.Config?.ReturnAfterVictory ?? false,
                 mechanicMarks = Plugin.Config?.EnableMechanicResultMarks ?? false,
                 tankMitigation = Plugin.Config?.EnableTankMitigation ?? true,
                 slidecastWindow = Plugin.Config?.CastInterruptThreshold ?? 0.5f,
@@ -1010,11 +1133,18 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
             dancePartnerSeat = NpcControlService.For(game).ConfiguredDancePartner,
             npcPresets = NpcControlService.For(game).Describe(),
             playerRoleOverride = NpcControlService.For(game).PlayerRoleOverride,
-            actors = Actors().Select(a => { var p = a.Proxy!; var position = game.World.Coordinates.ToLocal(p.Position); return new ActorSnapshot { id = Id(a), name = a is SimNetworkPuppet peer ? peer.DisplayName : a is SimEnemy enemy ? enemy.DisplayName : a is SimPartyNpc bot ? bot.DisplayName : Plugin.Presentation?.Alias is { Length: > 0 } name ? name : "Player",
+            actors = Actors().Select(a => { var p = a.Proxy!; var position = game.World.Coordinates.ToLocal(p.Position);
+                var roomSeat = readyForSnapshot && mp is { IsLan: true, IsRunning: true } && a is ISimPartyMember;
+                return new ActorSnapshot { id = Id(a), name = a is SimNetworkPuppet peer ? peer.DisplayName : a is SimEnemy enemy ? enemy.DisplayName : a is SimPartyNpc bot ? bot.DisplayName : Plugin.Presentation?.Alias is { Length: > 0 } name ? name : "Player",
                 kind = a is SimPlayer ? "player" : a is SimNetworkPuppet ||
                     a is SimPartyNpc seat && mp is { InSession: true, IsHost: true } && mp.Session.ClaimedBy.ContainsKey(seat.Role)
                     ? "peer" : a is SimPartyNpc ? "bot" : "enemy", classJob = a is SimNetworkPuppet remote ? remote.ClassJob : p.ClassJob, role = a is ISimPartyMember member ? (int)member.Role : -1,
                 x = position.X, y = position.Y, z = position.Z, rotation = p.Rotation, hp = p.Health, maxHp = p.MaxHealth,
+                shieldHp = roomSeat ? a.ConfirmedShieldHp : 0,
+                shieldPercent = roomSeat && p is ICombatShieldReadback hud && hud.ReadCombatShieldPercent() is { } percent ? percent : -1,
+                targetSignMask = readyForSnapshot && mp is { IsLan: true, IsRunning: true } ? mp.ObservedSignMask(p.GameObjectId.Id) : -1,
+                statusIds = roomSeat && p is ICombatStatusReadback statuses
+                    ? statuses.ReadCombatStatuses()?.Take(60).Select(s => s.StatusId).ToArray() : null,
                 alive = !a.Dead && p.Health > 0, castActionId = p.IsCasting ? p.CastActionId : 0, aiEnabled = a is SimPartyNpc { AiEnabled: true } or SimNetworkPuppet { BotDriven: true } }; }).ToArray(),
             issues = game.LastRun?.Issues.Select(i => i.ToString() ?? "").TakeLast(64).ToArray() ?? [],
             practiceJob = DescribePracticeJob(innSets),
@@ -1032,7 +1162,8 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
                 reserveForPlayer = game.World.Party.LimitBreak.BotUsageDisabled,
                 canAdjust = canAdjustLb,
             },
-            dutyComplete = DutyComplete(game.ActiveScenario, game.LastRun?.Status),
+            dutyComplete = game.Mode == SessionMode.Peer ? game.World.Victory is { HostConfirmedClear: true } :
+                game.World.Victory?.Preview != true && DutyComplete(game.ActiveScenario, game.LastRun?.Status),
         };
     }
 
@@ -1082,9 +1213,9 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         }, timeoutSeconds: 8);
     }
 
-    private int EdenEquippedJob()
+    private int EquippedLevel100Job()
     {
-        if (game.Zone != Scenarios.Fru.FruZone.Instance) return 0;
+        if (game.Zone != Scenarios.Fru.FruZone.Instance && game.Zone != Scenarios.Umad.UmadZone.Instance) return 0;
         var job = practiceJob.Active ? practiceJob.OriginalJob : practiceJob.EffectiveJob;
         var level = practiceJob.Active ? practiceJob.OriginalLevel : practiceJob.EffectiveLevel;
         return CombatGear100.Find((uint)job, level) != null ? job : 0;
@@ -1118,12 +1249,12 @@ public sealed partial class GameRuntimeControlAdapter : IRuntimeControlAdapter
         foreach (var set in innSets)
             options.Add(new() { jobId = set.Job, level = 100, name = $"{set.JobName} 100 · 套装 {set.Slot + 1}", available = true,
                 reason = "在旅馆穿上已保存的套装。" });
-        var equipped = EdenEquippedJob();
+        var equipped = EquippedLevel100Job();
         if (equipped > 0)
         {
             var name = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.ClassJob>().GetRow((uint)equipped).Name.ExtractText();
-            options.Insert(0, new() { jobId = equipped, level = 100, name = name + " 100（绝伊甸）",
-                available = ready && PracticeJobInputIdle(), reason = "使用进场职业与绝伊甸 100 级战斗配置。" });
+            options.Insert(0, new() { jobId = equipped, level = 100, name = name + (game.Zone == Scenarios.Umad.UmadZone.Instance ? " 100（绝妖星）" : " 100（绝伊甸）"),
+                available = ready && PracticeJobInputIdle(), reason = "使用进场职业与 100 级副本战斗配置。" });
         }
         if (!tea && game.Zone != Scenarios.Top.TopZone.Instance)
         {

@@ -18,14 +18,21 @@ internal sealed unsafe class WorldModels : IDisposable
         internal ModelPose Start = prop.Pose, Current = prop.Pose;
         internal bool Ready, Stained, Dirty = true;
         internal float Elapsed = 1;
-        internal void MoveTo(Prop prop)
+        private CardMotion? motion;
+        internal void MoveTo(Prop prop, CardMotion? card)
         {
-            if (Target == prop) return;
+            if (Target == prop && motion == card) return;
             if (Target.Dye != prop.Dye) Stained = false;
-            Start = Current; Target = prop; Elapsed = 0; Dirty = true;
+            motion = card;
+            Start = Current; Target = prop; Elapsed = card == null ? 0 : 1; Dirty = true;
         }
-        internal void Tick(float delta, Vector3 origin)
+        internal void Tick(float delta, Vector3 origin, TableLayout layout)
         {
+            if (motion != null && (Dirty || motion.Moving || Current != Target.Pose))
+            {
+                Current = motion.Apply(Target.Pose);
+                Dirty = true;
+            }
             if (Ready && !Dirty && Elapsed>=1 && (Target.Dye==0 || Stained)) return;
             if (Elapsed < 1)
             {
@@ -37,8 +44,9 @@ internal sealed unsafe class WorldModels : IDisposable
             }
             if (Dirty)
             {
-                Object->Position=origin+Current.Position;
-                Object->Rotation=Current.Rotation;
+                var pose = layout.WorldPose(Target.Key, Current);
+                Object->Position=origin+pose.Position;
+                Object->Rotation=pose.Rotation;
                 Object->Scale=Current.Scale;
                 Object->IsTransformChanged=true;
             }
@@ -57,8 +65,10 @@ internal sealed unsafe class WorldModels : IDisposable
         }
     }
     private readonly Dictionary<string, Instance> live = new(StringComparer.Ordinal);
+    private Dictionary<string, CardMotion> cards = new(StringComparer.Ordinal);
     private readonly Vector3 origin;
-    internal WorldModels(Vector3 origin) => this.origin=origin;
+    private readonly TableLayout layout;
+    internal WorldModels(Vector3 origin, TableLayout layout) => (this.origin, this.layout) = (origin, layout);
     internal int Count => live.Count;
     internal int Loaded => live.Values.Count(v=>v.Ready);
     internal int Dyed => live.Values.Count(v=>v.Stained);
@@ -76,25 +86,51 @@ internal sealed unsafe class WorldModels : IDisposable
         point=now.Position+Vector3.Transform(local*now.Scale,now.Rotation);
         return true;
     }
-    internal void Sync(SceneFrame frame)
+    internal void Sync(SceneFrame frame, TableChange change, bool leftBot, bool rightBot)
     {
         var wanted=new HashSet<string>(StringComparer.Ordinal);
-        foreach(var prop in frame.Models)
+        var next = new Dictionary<string, CardMotion>(frame.Cards.Count, StringComparer.Ordinal);
+        int group = 0, end = 0;
+        CardMotion? motion = null;
+        for(int index=0; index<frame.Models.Count; index++)
         {
+            if (index == end) motion = null;
+            if (group < frame.Cards.Count && frame.Cards[group].First == index)
+            {
+                var card = frame.Cards[group++];
+                motion = CardMotion.Plan(card, change, cards);
+                next.Add(card.Key, motion);
+                end = index + card.Count;
+            }
+            var prop = frame.Models[index];
+            if (!layout.Visible(prop.Key, leftBot, rightBot)) continue;
             if(!wanted.Add(prop.Key)) throw new InvalidOperationException("Duplicate scene key "+prop.Key);
+            // Carry the already-loaded boards into a local throw. Changing from a
+            // rack to a play key must not hide the first frames behind a model load.
+            if (change.PlayedBy == Round.Me && prop.Key.StartsWith("play.", StringComparison.Ordinal)
+                && !live.ContainsKey(prop.Key) && live.Remove("hand" + prop.Key[4..], out var held))
+                live.Add(prop.Key, held);
             if(live.TryGetValue(prop.Key,out var old))
             {
-                if(old.Target.Model==prop.Model) { old.MoveTo(prop); continue; }
+                if(old.Target.Model==prop.Model) { old.MoveTo(prop,motion); continue; }
                 live.Remove(prop.Key); old.Free();
             }
             var obj=BgObject.Create(Prop.GamePath(prop.Model),"Starlit");
             if(obj==null) throw new InvalidOperationException("Model allocation failed "+prop.Model);
-            var instance=new Instance(prop,obj); live.Add(prop.Key,instance); instance.Tick(0,origin);
+            var instance=new Instance(prop,obj); live.Add(prop.Key,instance);
+            instance.MoveTo(prop,motion); instance.Tick(0,origin,layout);
         }
+        cards = next;
         foreach(var name in live.Keys.Where(k=>!wanted.Contains(k)).ToArray())
         { var old=live[name]; live.Remove(name); old.Free(); }
     }
-    internal void Tick(float seconds) { foreach(var entry in live.Values) entry.Tick(seconds,origin); }
+    internal void Tick(float seconds)
+    {
+        foreach (var card in cards.Values) if (card.Moving) card.Tick(seconds);
+        foreach(var entry in live.Values) entry.Tick(seconds,origin,layout);
+    }
+    internal Face HitArea(Target target) => target.Card != null && cards.TryGetValue(target.Card, out var card)
+        ? card.Current : target.Area;
     public void Dispose()
     {
         foreach(var key in live.Keys.ToArray()) { var old=live[key]; live.Remove(key); old.Free(); }

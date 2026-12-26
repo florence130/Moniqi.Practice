@@ -21,7 +21,7 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
     // The block opens with the rewind's last IntroLead seconds; the times below are P5 log time.
     private const float Lead = DragonsongP5WrathOfTheHeavensScenario.IntroLead;
 
-    private static void Fixed(DragonsongP5WrathOfTheHeavensStateOverrides o)
+    internal static void Fixed(DragonsongP5WrathOfTheHeavensStateOverrides o)
     {
         o.DiveCardinal = 0;
         o.GrinnauxOnDiveSide = true;
@@ -146,7 +146,7 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
         Assert.That(run.Failure, Is.Null, run.ToString);
         Assert.That(checkedDrops, Is.True, run.ToString);
         var effects = ((FakeBattleCharas)Natives.BattleCharas).ActionEffects;
-        // The ground pools reuse 27537. Count only the dragon's five original drops.
+        Assert.That(effects.Count(e => e.Effect.ActionId == ActionId.LiquidHeaven), Is.EqualTo(5));
         Assert.That(effects.Count(e => e.Source == source && e.Effect.ActionId == ActionId.LiquidHeaven), Is.EqualTo(5));
     }
 

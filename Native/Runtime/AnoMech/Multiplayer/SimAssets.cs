@@ -47,7 +47,21 @@ internal static class SimAssets
     };
 
     private static Dictionary<SimAssetKind, HashSet<ulong>>? numbers;
+    private static readonly Dictionary<uint, (float Radius, int Steps)> growingCircles = [];
     private static readonly HashSet<(SimAssetKind, string)> warned = new();
+
+    internal static (float Radius, int Steps)? CircleGrowth(uint actionId)
+    {
+        EnsureHarvested();
+        return growingCircles.TryGetValue(actionId, out var growth) ? growth : null;
+    }
+
+    private static void RegisterAction(EnemyAction action)
+    {
+        numbers![SimAssetKind.Action].Add(action.ActionId);
+        if (action.Area.CircleGrowth is { } growth)
+            growingCircles[action.ActionId] = growth;
+    }
 
     private static void EnsureHarvested()
     {
@@ -72,11 +86,15 @@ internal static class SimAssets
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy))
             {
                 // Every action a scenario defines is one this build casts, whatever its field is called.
-                if (field.FieldType == typeof(EnemyAction))
+                if (field.FieldType == typeof(EnemyAction) || field.FieldType == typeof(EnemyAction[]))
                 {
                     try
                     {
-                        if (field.GetValue(null) is EnemyAction action) numbers[SimAssetKind.Action].Add(action.ActionId);
+                        var defined = field.GetValue(null);
+                        if (defined is EnemyAction action) RegisterAction(action);
+                        if (defined is EnemyAction[] actions)
+                            foreach (var entry in actions)
+                                if (entry != null) RegisterAction(entry);
                     }
                     catch (Exception) { }
                     continue;

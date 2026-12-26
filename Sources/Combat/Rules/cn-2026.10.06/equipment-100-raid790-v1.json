@@ -1,0 +1,1819 @@
+{
+  "version": "combat-100-raid790-weapon795-v1",
+  "level": 100,
+  "itemLevel": 790,
+  "weaponLevel": 795,
+  "weaponDamage": 158,
+  "partyBonus": 5,
+  "jobs": {
+    "19": {
+      "job": 19,
+      "strength": 6772,
+      "dexterity": 415,
+      "intelligence": 261,
+      "mind": 443,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3595,
+      "directHit": 1230,
+      "determination": 3066,
+      "tenacity": 622,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 325262,
+      "raidSet": {
+        "source": "bis/pld/current",
+        "index": 3,
+        "food": 49240,
+        "weapon": 49658,
+        "delayMs": 2240,
+        "ownerBase": 443,
+        "beforeParty": 6450,
+        "vitality": 7874,
+        "tribe": "The Lost",
+        "pieces": {
+          "Body": [
+            49604,
+            41771,
+            41771
+          ],
+          "Ears": [
+            49715,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49607,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49682,
+            41772,
+            41771
+          ],
+          "Head": [
+            49680,
+            41771,
+            41771
+          ],
+          "Legs": [
+            49683,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49643,
+            41772,
+            41771
+          ],
+          "OffHand": [
+            49679
+          ],
+          "RingLeft": [
+            49730,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49653,
+            41771,
+            41774
+          ],
+          "Weapon": [
+            49658,
+            41773,
+            41771
+          ],
+          "Wrist": [
+            49648,
+            41772,
+            41771
+          ]
+        }
+      }
+    },
+    "20": {
+      "job": 20,
+      "strength": 6815,
+      "dexterity": 462,
+      "intelligence": 220,
+      "mind": 396,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3605,
+      "directHit": 1523,
+      "determination": 2426,
+      "tenacity": 420,
+      "skillSpeed": 959,
+      "spellSpeed": 420,
+      "hp": 226688,
+      "raidSet": {
+        "source": "bis/mnk/current",
+        "index": 3,
+        "food": 49240,
+        "weapon": 49659,
+        "delayMs": 2560,
+        "ownerBase": 484,
+        "beforeParty": 6491,
+        "vitality": 7825,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49614,
+            41781,
+            41781
+          ],
+          "Ears": [
+            49639,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49694,
+            41773,
+            41772
+          ],
+          "Hand": [
+            49692,
+            41772,
+            41781
+          ],
+          "Head": [
+            49690,
+            41781,
+            41781
+          ],
+          "Legs": [
+            49693,
+            41773,
+            41773
+          ],
+          "Neck": [
+            49644,
+            41773,
+            41773
+          ],
+          "RingLeft": [
+            49731,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49654,
+            41773,
+            41773
+          ],
+          "Weapon": [
+            49659,
+            41773,
+            41773
+          ],
+          "Wrist": [
+            49726,
+            41771,
+            41773
+          ]
+        }
+      }
+    },
+    "21": {
+      "job": 21,
+      "strength": 6795,
+      "dexterity": 418,
+      "intelligence": 176,
+      "mind": 240,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3595,
+      "directHit": 1230,
+      "determination": 3066,
+      "tenacity": 622,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 325419,
+      "raidSet": {
+        "source": "bis/war/current",
+        "index": 2,
+        "food": 49240,
+        "weapon": 49660,
+        "delayMs": 3360,
+        "ownerBase": 465,
+        "beforeParty": 6472,
+        "vitality": 7873,
+        "tribe": "Xaela",
+        "pieces": {
+          "Body": [
+            49604,
+            41771,
+            41771
+          ],
+          "Ears": [
+            49715,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49607,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49682,
+            41772,
+            41771
+          ],
+          "Head": [
+            49680,
+            41771,
+            41771
+          ],
+          "Legs": [
+            49683,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49643,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49730,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49653,
+            41771,
+            41774
+          ],
+          "Weapon": [
+            49660,
+            41773,
+            41771
+          ],
+          "Wrist": [
+            49648,
+            41772,
+            41771
+          ]
+        }
+      }
+    },
+    "22": {
+      "job": 22,
+      "strength": 6838,
+      "dexterity": 440,
+      "intelligence": 198,
+      "mind": 286,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3605,
+      "directHit": 1982,
+      "determination": 2506,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 227580,
+      "raidSet": {
+        "source": "bis/drg/current",
+        "index": 0,
+        "food": 49240,
+        "weapon": 49661,
+        "delayMs": 2800,
+        "ownerBase": 506,
+        "beforeParty": 6513,
+        "vitality": 7848,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49686,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49639,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49689,
+            41771,
+            41771
+          ],
+          "Hand": [
+            49610,
+            41773,
+            41772
+          ],
+          "Head": [
+            49608,
+            41772,
+            41771
+          ],
+          "Legs": [
+            49611,
+            41773,
+            41773
+          ],
+          "Neck": [
+            49644,
+            41773,
+            41771
+          ],
+          "RingLeft": [
+            49731,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49654,
+            41771,
+            41773
+          ],
+          "Weapon": [
+            49661,
+            41771,
+            41773
+          ],
+          "Wrist": [
+            49726,
+            41771,
+            41771
+          ]
+        }
+      }
+    },
+    "23": {
+      "job": 23,
+      "strength": 396,
+      "dexterity": 6838,
+      "intelligence": 374,
+      "mind": 352,
+      "medicineItem": 49235,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3549,
+      "directHit": 1981,
+      "determination": 2509,
+      "tenacity": 420,
+      "skillSpeed": 474,
+      "spellSpeed": 420,
+      "hp": 226488,
+      "raidSet": {
+        "source": "bis/brd/current",
+        "index": 3,
+        "food": 49240,
+        "weapon": 49662,
+        "delayMs": 3040,
+        "ownerBase": 506,
+        "beforeParty": 6513,
+        "vitality": 7825,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49696,
+            41772,
+            41772
+          ],
+          "Ears": [
+            49640,
+            41772,
+            41773
+          ],
+          "Feet": [
+            49622,
+            41772,
+            41773
+          ],
+          "Hand": [
+            49697,
+            41773,
+            41781
+          ],
+          "Head": [
+            49618,
+            41772,
+            41773
+          ],
+          "Legs": [
+            49621,
+            41773,
+            41771
+          ],
+          "Neck": [
+            49722,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49655,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49732,
+            41773,
+            41771
+          ],
+          "Weapon": [
+            49662,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49650,
+            41773,
+            41773
+          ]
+        }
+      }
+    },
+    "24": {
+      "job": 24,
+      "strength": 253,
+      "dexterity": 464,
+      "intelligence": 463,
+      "mind": 6841,
+      "medicineItem": 49238,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 588,
+      "criticalHit": 3314,
+      "directHit": 852,
+      "determination": 3241,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 958,
+      "hp": 205177,
+      "raidSet": {
+        "source": "73551d94-354a-4e30-9205-5d52d2efaf3f",
+        "index": 3,
+        "food": 49240,
+        "weapon": 49663,
+        "delayMs": 3440,
+        "ownerBase": 509,
+        "beforeParty": 6516,
+        "vitality": 7117,
+        "tribe": "Keepers of the Moon",
+        "pieces": {
+          "Body": [
+            49629,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49718,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49709,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49630,
+            41772,
+            41771
+          ],
+          "Head": [
+            49705,
+            41772,
+            41772
+          ],
+          "Legs": [
+            49708,
+            41773,
+            41771
+          ],
+          "Neck": [
+            49723,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49733,
+            41771,
+            41771
+          ],
+          "RingRight": [
+            49656,
+            41772,
+            41782
+          ],
+          "Weapon": [
+            49663,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49651,
+            41772,
+            41772
+          ]
+        }
+      }
+    },
+    "25": {
+      "job": 25,
+      "strength": 210,
+      "dexterity": 443,
+      "intelligence": 6837,
+      "mind": 329,
+      "medicineItem": 49237,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3662,
+      "directHit": 1891,
+      "determination": 1812,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 1148,
+      "hp": 205237,
+      "raidSet": {
+        "source": "08698620-8f30-42df-b4c8-df525fe78a95",
+        "index": 4,
+        "food": 49244,
+        "weapon": 49664,
+        "delayMs": 3280,
+        "ownerBase": 505,
+        "beforeParty": 6512,
+        "vitality": 7119,
+        "tribe": "Seekers of the Sun",
+        "pieces": {
+          "Body": [
+            49711,
+            41771,
+            41771
+          ],
+          "Ears": [
+            49719,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49637,
+            41773,
+            41771
+          ],
+          "Hand": [
+            49712,
+            41782,
+            41771
+          ],
+          "Head": [
+            49710,
+            41772,
+            41771
+          ],
+          "Legs": [
+            49636,
+            41772,
+            41772
+          ],
+          "Neck": [
+            49647,
+            41771,
+            41782
+          ],
+          "RingLeft": [
+            49734,
+            41772,
+            41782
+          ],
+          "RingRight": [
+            49657,
+            41782,
+            41782
+          ],
+          "Weapon": [
+            49664,
+            41771,
+            41771
+          ],
+          "Wrist": [
+            49652,
+            41772,
+            41782
+          ]
+        }
+      }
+    },
+    "27": {
+      "job": 27,
+      "strength": 415,
+      "dexterity": 440,
+      "intelligence": 6838,
+      "mind": 352,
+      "medicineItem": 49237,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3576,
+      "directHit": 2122,
+      "determination": 2287,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 528,
+      "hp": 205237,
+      "raidSet": {
+        "source": "bis/smn/current",
+        "index": 5,
+        "food": 49240,
+        "weapon": 49665,
+        "delayMs": 3120,
+        "ownerBase": 506,
+        "beforeParty": 6513,
+        "vitality": 7119,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49711,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49719,
+            41772,
+            41773
+          ],
+          "Feet": [
+            49637,
+            41773,
+            41771
+          ],
+          "Hand": [
+            49712,
+            41773,
+            41773
+          ],
+          "Head": [
+            49710,
+            41772,
+            41771
+          ],
+          "Legs": [
+            49636,
+            41772,
+            41772
+          ],
+          "Neck": [
+            49647,
+            41773,
+            41771
+          ],
+          "RingLeft": [
+            49734,
+            41772,
+            41773
+          ],
+          "RingRight": [
+            49657,
+            41782,
+            41782
+          ],
+          "Weapon": [
+            49665,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49652,
+            41772,
+            41771
+          ]
+        }
+      }
+    },
+    "28": {
+      "job": 28,
+      "strength": 414,
+      "dexterity": 442,
+      "intelligence": 463,
+      "mind": 6841,
+      "medicineItem": 49238,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 736,
+      "criticalHit": 3445,
+      "directHit": 852,
+      "determination": 2706,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 1214,
+      "hp": 205177,
+      "raidSet": {
+        "source": "ffd3b151-f71a-43dd-a201-470637ba9abf",
+        "index": 0,
+        "food": 49240,
+        "weapon": 49666,
+        "delayMs": 3120,
+        "ownerBase": 509,
+        "beforeParty": 6516,
+        "vitality": 7117,
+        "tribe": "Keepers of the Moon",
+        "pieces": {
+          "Body": [
+            49629,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49718,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49709,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49707,
+            41771,
+            41771
+          ],
+          "Head": [
+            49705,
+            41772,
+            41772
+          ],
+          "Legs": [
+            49708,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49723,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49733,
+            41782,
+            41782
+          ],
+          "RingRight": [
+            49656,
+            41772,
+            41782
+          ],
+          "Weapon": [
+            49666,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49728,
+            41782,
+            41782
+          ]
+        }
+      }
+    },
+    "30": {
+      "job": 30,
+      "strength": 376,
+      "dexterity": 6818,
+      "intelligence": 285,
+      "mind": 329,
+      "medicineItem": 49235,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3605,
+      "directHit": 1961,
+      "determination": 2527,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 226608,
+      "raidSet": {
+        "source": "bis/nin/current",
+        "index": 0,
+        "food": 49240,
+        "weapon": 49667,
+        "delayMs": 2560,
+        "ownerBase": 487,
+        "beforeParty": 6494,
+        "vitality": 7825,
+        "tribe": "Seekers of the Sun",
+        "pieces": {
+          "Body": [
+            49624,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49717,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49627,
+            41772,
+            41773
+          ],
+          "Hand": [
+            49625,
+            41772,
+            41771
+          ],
+          "Head": [
+            49700,
+            41773,
+            41771
+          ],
+          "Legs": [
+            49703,
+            41773,
+            41773
+          ],
+          "Neck": [
+            49722,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49655,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49732,
+            41773,
+            41771
+          ],
+          "Weapon": [
+            49667,
+            41773,
+            41773
+          ],
+          "Wrist": [
+            49650,
+            41773,
+            41773
+          ]
+        }
+      }
+    },
+    "31": {
+      "job": 31,
+      "strength": 374,
+      "dexterity": 6838,
+      "intelligence": 352,
+      "mind": 374,
+      "medicineItem": 49235,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3549,
+      "directHit": 2197,
+      "determination": 2347,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 226488,
+      "raidSet": {
+        "source": "bis/mch/current",
+        "index": 2,
+        "food": 49240,
+        "weapon": 49669,
+        "delayMs": 2640,
+        "ownerBase": 506,
+        "beforeParty": 6513,
+        "vitality": 7825,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49696,
+            41772,
+            41772
+          ],
+          "Ears": [
+            49640,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49622,
+            41773,
+            41772
+          ],
+          "Hand": [
+            49697,
+            41771,
+            41771
+          ],
+          "Head": [
+            49618,
+            41773,
+            41772
+          ],
+          "Legs": [
+            49621,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49722,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49655,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49732,
+            41773,
+            41771
+          ],
+          "Weapon": [
+            49669,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49650,
+            41773,
+            41771
+          ]
+        }
+      }
+    },
+    "32": {
+      "job": 32,
+      "strength": 6795,
+      "dexterity": 415,
+      "intelligence": 261,
+      "mind": 179,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3595,
+      "directHit": 1230,
+      "determination": 3066,
+      "tenacity": 622,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 325262,
+      "raidSet": {
+        "source": "bis/drk/current",
+        "index": 4,
+        "food": 49240,
+        "weapon": 49668,
+        "delayMs": 2960,
+        "ownerBase": 465,
+        "beforeParty": 6472,
+        "vitality": 7874,
+        "tribe": "The Lost",
+        "pieces": {
+          "Body": [
+            49604,
+            41771,
+            41771
+          ],
+          "Ears": [
+            49715,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49607,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49682,
+            41772,
+            41771
+          ],
+          "Head": [
+            49680,
+            41771,
+            41771
+          ],
+          "Legs": [
+            49683,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49643,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49730,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49653,
+            41771,
+            41774
+          ],
+          "Weapon": [
+            49668,
+            41773,
+            41771
+          ],
+          "Wrist": [
+            49648,
+            41772,
+            41771
+          ]
+        }
+      }
+    },
+    "33": {
+      "job": 33,
+      "strength": 229,
+      "dexterity": 442,
+      "intelligence": 462,
+      "mind": 6841,
+      "medicineItem": 49238,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 588,
+      "criticalHit": 3314,
+      "directHit": 852,
+      "determination": 3241,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 958,
+      "hp": 205207,
+      "raidSet": {
+        "source": "5ee77798-4286-47cd-8ee7-b5872f25165c",
+        "index": 0,
+        "food": 49240,
+        "weapon": 49670,
+        "delayMs": 3200,
+        "ownerBase": 509,
+        "beforeParty": 6516,
+        "vitality": 7118,
+        "tribe": "Raen",
+        "pieces": {
+          "Body": [
+            49629,
+            41773,
+            41771
+          ],
+          "Ears": [
+            49718,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49709,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49630,
+            41772,
+            41771
+          ],
+          "Head": [
+            49705,
+            41772,
+            41772
+          ],
+          "Legs": [
+            49708,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49723,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49733,
+            41773,
+            41773
+          ],
+          "RingRight": [
+            49656,
+            41772,
+            41782
+          ],
+          "Weapon": [
+            49670,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49651,
+            41772,
+            41772
+          ]
+        }
+      }
+    },
+    "34": {
+      "job": 34,
+      "strength": 6827,
+      "dexterity": 475,
+      "intelligence": 264,
+      "mind": 218,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3605,
+      "directHit": 1793,
+      "determination": 2426,
+      "tenacity": 420,
+      "skillSpeed": 689,
+      "spellSpeed": 420,
+      "hp": 226708,
+      "raidSet": {
+        "source": "bis/sam/current",
+        "index": 2,
+        "food": 49240,
+        "weapon": 49671,
+        "delayMs": 2640,
+        "ownerBase": 495,
+        "beforeParty": 6502,
+        "vitality": 7827,
+        "tribe": "Xaela",
+        "pieces": {
+          "Body": [
+            49614,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49639,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49694,
+            41772,
+            41773
+          ],
+          "Hand": [
+            49692,
+            41772,
+            41771
+          ],
+          "Head": [
+            49690,
+            41773,
+            41773
+          ],
+          "Legs": [
+            49693,
+            41773,
+            41771
+          ],
+          "Neck": [
+            49644,
+            41773,
+            41771
+          ],
+          "RingLeft": [
+            49731,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49654,
+            41773,
+            41771
+          ],
+          "Weapon": [
+            49671,
+            41773,
+            41773
+          ],
+          "Wrist": [
+            49726,
+            41771,
+            41771
+          ]
+        }
+      }
+    },
+    "35": {
+      "job": 35,
+      "strength": 254,
+      "dexterity": 462,
+      "intelligence": 6838,
+      "mind": 484,
+      "medicineItem": 49237,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3576,
+      "directHit": 2230,
+      "determination": 2287,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 205237,
+      "raidSet": {
+        "source": "bis/rdm/current",
+        "index": 3,
+        "food": 49240,
+        "weapon": 49672,
+        "delayMs": 3440,
+        "ownerBase": 506,
+        "beforeParty": 6513,
+        "vitality": 7119,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49711,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49719,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49637,
+            41773,
+            41771
+          ],
+          "Hand": [
+            49712,
+            41773,
+            41773
+          ],
+          "Head": [
+            49710,
+            41772,
+            41771
+          ],
+          "Legs": [
+            49636,
+            41772,
+            41772
+          ],
+          "Neck": [
+            49647,
+            41773,
+            41771
+          ],
+          "RingLeft": [
+            49657,
+            41771,
+            41771
+          ],
+          "RingRight": [
+            49734,
+            41773,
+            41772
+          ],
+          "Weapon": [
+            49672,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49652,
+            41772,
+            41771
+          ]
+        }
+      }
+    },
+    "37": {
+      "job": 37,
+      "strength": 6769,
+      "dexterity": 421,
+      "intelligence": 265,
+      "mind": 441,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3595,
+      "directHit": 1230,
+      "determination": 3066,
+      "tenacity": 622,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 325047,
+      "raidSet": {
+        "source": "bis/gnb/current",
+        "index": 4,
+        "food": 49240,
+        "weapon": 49673,
+        "delayMs": 2800,
+        "ownerBase": 440,
+        "beforeParty": 6447,
+        "vitality": 7869,
+        "tribe": "Rava",
+        "pieces": {
+          "Body": [
+            49604,
+            41771,
+            41771
+          ],
+          "Ears": [
+            49715,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49607,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49682,
+            41772,
+            41771
+          ],
+          "Head": [
+            49680,
+            41771,
+            41771
+          ],
+          "Legs": [
+            49683,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49643,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49730,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49653,
+            41771,
+            41774
+          ],
+          "Weapon": [
+            49673,
+            41773,
+            41771
+          ],
+          "Wrist": [
+            49648,
+            41772,
+            41771
+          ]
+        }
+      }
+    },
+    "38": {
+      "job": 38,
+      "strength": 398,
+      "dexterity": 6841,
+      "intelligence": 373,
+      "mind": 351,
+      "medicineItem": 49235,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3549,
+      "directHit": 2035,
+      "determination": 2509,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 226488,
+      "raidSet": {
+        "source": "bis/dnc/current",
+        "index": 2,
+        "food": 49240,
+        "weapon": 49674,
+        "delayMs": 3120,
+        "ownerBase": 509,
+        "beforeParty": 6516,
+        "vitality": 7825,
+        "tribe": "Seekers of the Sun",
+        "pieces": {
+          "Body": [
+            49696,
+            41772,
+            41772
+          ],
+          "Ears": [
+            49640,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49622,
+            41773,
+            41772
+          ],
+          "Hand": [
+            49697,
+            41771,
+            41773
+          ],
+          "Head": [
+            49618,
+            41773,
+            41772
+          ],
+          "Legs": [
+            49621,
+            41771,
+            41773
+          ],
+          "Neck": [
+            49722,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49655,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49732,
+            41773,
+            41771
+          ],
+          "Weapon": [
+            49674,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49650,
+            41773,
+            41773
+          ]
+        }
+      }
+    },
+    "39": {
+      "job": 39,
+      "strength": 6841,
+      "dexterity": 440,
+      "intelligence": 352,
+      "mind": 174,
+      "medicineItem": 49234,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3605,
+      "directHit": 1928,
+      "determination": 2506,
+      "tenacity": 420,
+      "skillSpeed": 474,
+      "spellSpeed": 420,
+      "hp": 227641,
+      "raidSet": {
+        "source": "bis/rpr/current",
+        "index": 0,
+        "food": 49240,
+        "weapon": 49675,
+        "delayMs": 3200,
+        "ownerBase": 509,
+        "beforeParty": 6516,
+        "vitality": 7850,
+        "tribe": "Xaela",
+        "pieces": {
+          "Body": [
+            49686,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49639,
+            41773,
+            41772
+          ],
+          "Feet": [
+            49689,
+            41771,
+            41771
+          ],
+          "Hand": [
+            49610,
+            41773,
+            41772
+          ],
+          "Head": [
+            49608,
+            41772,
+            41771
+          ],
+          "Legs": [
+            49611,
+            41773,
+            41773
+          ],
+          "Neck": [
+            49644,
+            41773,
+            41771
+          ],
+          "RingLeft": [
+            49731,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49654,
+            41771,
+            41773
+          ],
+          "Weapon": [
+            49675,
+            41781,
+            41773
+          ],
+          "Wrist": [
+            49726,
+            41771,
+            41771
+          ]
+        }
+      }
+    },
+    "40": {
+      "job": 40,
+      "strength": 276,
+      "dexterity": 442,
+      "intelligence": 507,
+      "mind": 6841,
+      "medicineItem": 49238,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 588,
+      "criticalHit": 3314,
+      "directHit": 960,
+      "determination": 3281,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 810,
+      "hp": 205177,
+      "raidSet": {
+        "source": "5a21d4d0-b46d-4f3a-92c1-b49b36455af9",
+        "index": 0,
+        "food": 49240,
+        "weapon": 49676,
+        "delayMs": 2800,
+        "ownerBase": 509,
+        "beforeParty": 6516,
+        "vitality": 7117,
+        "tribe": "Keepers of the Moon",
+        "pieces": {
+          "Body": [
+            49629,
+            41773,
+            41771
+          ],
+          "Ears": [
+            49641,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49709,
+            41772,
+            41771
+          ],
+          "Hand": [
+            49630,
+            41772,
+            41771
+          ],
+          "Head": [
+            49705,
+            41772,
+            41772
+          ],
+          "Legs": [
+            49708,
+            41771,
+            41771
+          ],
+          "Neck": [
+            49723,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49733,
+            41771,
+            41771
+          ],
+          "RingRight": [
+            49656,
+            41772,
+            41782
+          ],
+          "Weapon": [
+            49676,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49651,
+            41772,
+            41772
+          ]
+        }
+      }
+    },
+    "41": {
+      "job": 41,
+      "strength": 440,
+      "dexterity": 6815,
+      "intelligence": 198,
+      "mind": 242,
+      "medicineItem": 49235,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3605,
+      "directHit": 1961,
+      "determination": 2527,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 226728,
+      "raidSet": {
+        "source": "bis/vpr/current",
+        "index": 1,
+        "food": 49240,
+        "weapon": 49677,
+        "delayMs": 2640,
+        "ownerBase": 484,
+        "beforeParty": 6491,
+        "vitality": 7825,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49624,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49717,
+            41771,
+            41771
+          ],
+          "Feet": [
+            49627,
+            41772,
+            41773
+          ],
+          "Hand": [
+            49625,
+            41772,
+            41771
+          ],
+          "Head": [
+            49700,
+            41773,
+            41771
+          ],
+          "Legs": [
+            49703,
+            41773,
+            41773
+          ],
+          "Neck": [
+            49722,
+            41772,
+            41771
+          ],
+          "RingLeft": [
+            49655,
+            41772,
+            41771
+          ],
+          "RingRight": [
+            49732,
+            41773,
+            41771
+          ],
+          "Weapon": [
+            49677,
+            41773,
+            41773
+          ],
+          "Wrist": [
+            49650,
+            41773,
+            41773
+          ]
+        }
+      }
+    },
+    "42": {
+      "job": 42,
+      "strength": 231,
+      "dexterity": 484,
+      "intelligence": 6838,
+      "mind": 352,
+      "medicineItem": 49237,
+      "foodActiveAtCapture": true,
+      "medicineActiveAtCapture": false,
+      "piety": 440,
+      "criticalHit": 3576,
+      "directHit": 2230,
+      "determination": 2287,
+      "tenacity": 420,
+      "skillSpeed": 420,
+      "spellSpeed": 420,
+      "hp": 205237,
+      "raidSet": {
+        "source": "bis/pct/current",
+        "index": 3,
+        "food": 49240,
+        "weapon": 49678,
+        "delayMs": 2960,
+        "ownerBase": 506,
+        "beforeParty": 6513,
+        "vitality": 7119,
+        "tribe": null,
+        "pieces": {
+          "Body": [
+            49711,
+            41773,
+            41773
+          ],
+          "Ears": [
+            49719,
+            41772,
+            41773
+          ],
+          "Feet": [
+            49637,
+            41773,
+            41771
+          ],
+          "Hand": [
+            49712,
+            41773,
+            41773
+          ],
+          "Head": [
+            49710,
+            41772,
+            41771
+          ],
+          "Legs": [
+            49636,
+            41772,
+            41772
+          ],
+          "Neck": [
+            49647,
+            41773,
+            41771
+          ],
+          "RingLeft": [
+            49734,
+            41772,
+            41773
+          ],
+          "RingRight": [
+            49657,
+            41771,
+            41771
+          ],
+          "Weapon": [
+            49678,
+            41772,
+            41772
+          ],
+          "Wrist": [
+            49652,
+            41772,
+            41771
+          ]
+        }
+      }
+    }
+  }
+}

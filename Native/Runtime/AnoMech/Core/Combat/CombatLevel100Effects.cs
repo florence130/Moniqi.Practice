@@ -7,7 +7,7 @@ using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Combat;
 
-// One per selected i735 world. The encounter supplies its eligible actors. The
+// One per selected level 100 world. The encounter supplies its eligible actors. The
 // same confirmed release drives shields, debuffs and channels in training and duties.
 internal sealed partial class CombatLevel100Effects(
     SimWorld world, OwnedWorldCombatTransport transport, Func<SimCharacter, IEnumerable<SimEnemy>> enemies,
@@ -29,13 +29,9 @@ internal sealed partial class CombatLevel100Effects(
                 if (action == 7549 && model.JobRotationProfile == CombatJobActionPolicy.Monk100) return;
                 if (model.TryGetConfirmedStatusSequence(key, out _)) ScheduleDebuff(source, target, action);
                 break;
-            case 7385:
-                if (model.TryGetConfirmedStatusSequence(key, out _) && model.NativeMetadata(action) is { } passageRow)
-                    BeginPassage(source, passageRow.EffectRange);
-                break;
             case 36920 or 7432:
                 if (!model.TryGetConfirmedStatusSequence(key, out _) || source.Proxy == null ||
-                    !CombatGear100.TryStats(source.Proxy.ClassJob, out var stats) || !transport.TryBind(target, out var shielded)) return;
+                    !CombatGear100.TryStats(source.Proxy.ClassJob, out var stats, transport.JobSync) || !transport.TryBind(target, out var shielded)) return;
                 var calculated = CombatSourceHealingCalculator.Calculate(action == 36920 ? 1000 : 500, CombatGear100.Numeric(stats));
                 if (!calculated.Supported || !transport.RegisterPotencyShield100(model.SourceActor, shielded!, action, calculated.Baseline))
                     report(source, action, "Potency shield failed its original recipient readback.");
@@ -51,9 +47,7 @@ internal sealed partial class CombatLevel100Effects(
                     report(source, action, "Divine Veil failed its party shield readback.");
                 break;
             case 3585:
-                if (model.HasConfirmedPlannedInput(key) && transport.TryBind(target, out var donor) &&
-                    model.NativeMetadata(action) is { } row && !transport.DeployGalvanize(model.SourceActor, donor!, row.EffectRange))
-                    report(source, action, "Deployment could not confirm Galvanize and its recipients.");
+                if (transport.TryBind(target, out var donor)) model.DeployReleasedGalvanize(key, donor!);
                 break;
         }
     }
@@ -73,9 +67,10 @@ internal sealed partial class CombatLevel100Effects(
                 is null or CombatDamageAdmissionState.Allowed).ToArray();
         var context = world.DamageContext;
         var sourceId = source.GameObjectId;
+        var life = source.LifeRevision;
         world.Events.AddUnowned(delay, () =>
         {
-            if (!Active || world.DamageContext != context) return;
+            if (!Active || world.DamageContext != context || !source.IsAlive() || source.LifeRevision != life) return;
             foreach (var enemy in eligible)
                 if (enemy.IsAlive() && enemies(source).Contains(enemy)) enemy.AddStatus(status, 15, sourceObject: sourceId);
         });

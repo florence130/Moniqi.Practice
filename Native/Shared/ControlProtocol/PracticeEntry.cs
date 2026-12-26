@@ -47,6 +47,20 @@ namespace Moniqi.Control.Protocol
             new("FruEncounterScenario.P5", "P5 潘多拉", "Pandora")
         };
 
+        internal const string UmadThanks = "感谢ulab妖星项目作者阪鈴对塔塔露的支持！";
+        internal const string UmadCredit = "本妖星副本由阪鈴制作。";
+        internal const string UmadEquipment = "Lv.100 · i790 防具和首饰 · i795 武器";
+        internal const string UmadProfile = "绝妖星练习使用 i790 防具和首饰、i795 武器，含 5% 满队加成、满镶嵌和食物。";
+        internal const string UmadAuthorPage = "https://space.bilibili.com/12090746/?spm_id_from=333.788.upinfo.detail.click";
+        internal static readonly PracticeEntry[] Umad =
+        {
+            new("UmadRun", "P1 凯夫卡 · 神像", "P1"),
+            new("UmadRun.P2", "P2 神之凯夫卡", "P2"),
+            new("UmadRun.P3", "P3 卡奥斯与艾克斯迪司", "P3"),
+            new("UmadRun.P4", "P4 凯夫卡的恶作剧", "P4"),
+            new("UmadRun.P5", "P5 最终决战", "P5")
+        };
+
         private static readonly PracticeEntry[] Tea =
         {
             new("Tea.P1.LivingLiquid", "P1 有生命活水 · 阶段入口", "P1"),
@@ -59,7 +73,7 @@ namespace Moniqi.Control.Protocol
         };
 
         private static PracticeEntry[]? Catalog(string duty)
-            => duty == "dragonsong" ? Dragonsong : duty == "fru" ? Eden : duty == "tea" ? Tea : null;
+            => duty == "dragonsong" ? Dragonsong : duty == "fru" ? Eden : duty == "umad" ? Umad : duty == "tea" ? Tea : null;
 
         internal static PracticeEntry? ForStage(string duty, string? stage)
             => Catalog(duty)?.FirstOrDefault(entry => entry.Stage ==

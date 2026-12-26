@@ -39,6 +39,8 @@ public interface IScenario : IWorldEventListener
 
     // How far into the phase's track the real fight is when this scenario starts.
     float BgmSecondsAtStart => 0f;
+    // A staged entrance can defer the track to the authoritative pull cue.
+    ushort OpeningBgm => Phase.Bgm;
 
     bool AcceptEntranceEnemy(SimEnemy enemy) => false;
 

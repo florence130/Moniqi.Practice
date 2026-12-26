@@ -16,6 +16,7 @@ internal sealed class TopHelloWorld(SimWorld world, SimEnemy boss) : IWorldEvent
 {
     private readonly float startedAt = world.Events.Elapsed;
     internal float Elapsed => world.Events.Elapsed - startedAt;
+    private readonly TopHelloWorldAi strategy = new();
     private AiManager? movement;
     // The handoff has no collision radius in the action sheet. Keep this
     // provisional distance separate from the 5y and 20y explosion radii.
@@ -70,7 +71,7 @@ internal sealed class TopHelloWorld(SimWorld world, SimEnemy boss) : IWorldEvent
                 world.Events.Add(FirstTowers + Interval * i, () => StartTowers(round));
             }
             world.Events.Add(CriticalErrorAt, () => boss.Cast(TopActions.CriticalError));
-            if (movement != null) TopHelloWorldAi.Schedule(State, movement, world.Party);
+            if (movement != null) strategy.Schedule(State, movement, world);
         });
     }
 
@@ -265,6 +266,7 @@ internal sealed class TopHelloWorld(SimWorld world, SimEnemy boss) : IWorldEvent
 
     internal void Tick()
     {
+        strategy.AdvanceTurns(world);
         if (!contagious) return;
         // Sample both colors before applying either. A new receiver becomes a
         // source on the next tick, independent of party slot order. Reporting

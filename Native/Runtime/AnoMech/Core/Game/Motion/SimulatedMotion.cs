@@ -15,6 +15,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     private readonly ActorControl actorControl;
     private readonly ModelSync model;
     private readonly Navigator navigator;
+    private RemoteMotion? ownerWalk;
 
     private Vector3 position;
     private float rotation;
@@ -72,6 +73,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void SetPosition(Vector3 newPosition)
     {
+        EndOwnerWalk();
         placed = true;
         position = newPosition;
         model.SetPos(newPosition);
@@ -86,6 +88,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void SetPlacement(Placement placement)
     {
+        EndOwnerWalk();
         placed = true;
         position = placement.Position;
         rotation = placement.Rotation;
@@ -94,6 +97,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void Seed(Placement placement)
     {
+        EndOwnerWalk();
         placed = true;
         position = placement.Position;
         rotation = placement.Rotation;
@@ -101,6 +105,32 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
     }
 
     public override void ResendTransform() => model.SetPos(position);
+
+    internal void ApplyOwnerPose(Placement pose, Vector3 velocity, bool jumping, long stamp, bool reconcile = false)
+    {
+        if (forcedMove != null || npc) return;
+        if (ownerWalk == null)
+        {
+            ownerWalk = new(proxy, coordinates, model);
+            ownerWalk.Seed(new(position, rotation));
+            stepping = false;
+        }
+        placed = true;
+        position = pose.Position;
+        rotation = pose.Rotation;
+        ownerWalk.ApplyPose(position, rotation, velocity, jumping, stamp, reconcile);
+    }
+
+    internal void EndOwnerWalk()
+    {
+        if (ownerWalk == null) return;
+        ownerWalk = null;
+        model.CancelGlide();
+        WalkVelocity = default;
+    }
+
+    internal Vector3 ReportedVelocity => ownerWalk?.PoseVelocity ?? WalkVelocity;
+    internal bool ReportedJump => ownerWalk?.PoseJumping == true;
 
     // The sim's turn takes effect at once, so a scenario that faces and fires in the same tick
     // still aims where it faced; only the model turns at the turn speed.
@@ -134,6 +164,9 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void Follow(SimCharacter? target, float speed) => navigator.Follow(target, speed, forced: false);
 
+    internal void FollowAtRange(SimCharacter target, float distance, float slack) =>
+        navigator.Follow(target, 6f, forced: false, distance, slack);
+
     public void KeepFacing(SimCharacter? target) => navigator.KeepFacing(target);
 
     public override void Intercept(SimTether? tether, float margin) => navigator.Intercept(tether, margin);
@@ -142,6 +175,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void Clear()
     {
+        EndOwnerWalk();
         navigator.Clear();
         forcedMove = null;
     }
@@ -176,6 +210,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     public override void Force(ForcedMove move)
     {
+        EndOwnerWalk();
         OwnerFacing = null;
         FacingWindow = null;
         SprintRequestedAt = null;
@@ -288,6 +323,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
         }
         else if (!gates.Alive)
         {
+            if (ownerWalk != null) SetPlacement(new(position, rotation));
             if (navigator.HasOrders) navigator.Clear();
         }
         else
@@ -295,6 +331,11 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
             if (gates.MovementLocked) navigator.DropUnforced();
             navigator.Tick(deltaSeconds, held: gates.AnimationLocked, maxWalkSpeed: gates.MaxWalkSpeed,
                 assignmentOnly: AssignToOwner, expedience: gates.Expedience);
+            if (ownerWalk != null)
+            {
+                ownerWalk.Tick(deltaSeconds, gates);
+                return;
+            }
         }
 
         model.Flush(deltaSeconds);
@@ -302,6 +343,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     private void Step(Vector3 next, Vector3 glide, float speed, bool arrived)
     {
+        EndOwnerWalk();
         stepping = true;
         stepSpeed = speed;
         var step = new Vector3(next.X - position.X, 0, next.Z - position.Z);

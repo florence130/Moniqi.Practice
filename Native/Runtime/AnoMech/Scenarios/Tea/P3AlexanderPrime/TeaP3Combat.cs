@@ -13,7 +13,7 @@ using static AnoMech.Core.Game.Party.PartyRole;
 
 namespace AnoMech.Scenarios.Tea.P3AlexanderPrime;
 
-public sealed partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
+public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
 {
     internal string OpeningId { get; init; } = TeaControlDuty.P3Na;
     internal const uint Provoke = 7533;
@@ -60,6 +60,8 @@ public sealed partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
     public bool CanComplete => !numerical || combatComplete && !failed;
     CombatJobSync ICombatEncounter90.Sync => numerical ? CombatJobSync.Level80Item475V1 : CombatJobSync.Standalone;
     bool ICombatEncounter90.CombatComplete => combatComplete || failed;
+    bool ICombatEncounter90.HoldsOffense(SimCharacter source) => numerical && world != null &&
+        world.Party.IsBotDriven(source) && world.Party.AutoStop.Holding(world);
     CombatEquipment90 ICombatEncounter90.Equipment(uint job, IReadOnlyList<uint> roster) => CombatGear475.For(job, roster);
 
     private void StartRun(int? selectedAi)

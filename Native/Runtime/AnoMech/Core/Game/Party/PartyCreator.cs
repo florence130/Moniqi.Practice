@@ -32,14 +32,36 @@ internal static class PartyCreator
     // The level cap, for a territory the duty sync doesn't cover.
     private const byte UnsyncedLevel = 100;
 
+    internal static bool IsBot(PartySlot? slot) =>
+        slot is BotSlot { PreserveAppearance: false } or PuppetSlot { MirrorsBot: true };
+
+    internal static PartyMemberPreset DressBot(PartyMemberPreset preset, byte level)
+    {
+        var dressed = TataruPartyAppearance.Dress(preset, level);
+        int model = Plugin.Config?.AiModel ?? 0;
+        if (model == 0) return dressed;
+        return dressed with
+        {
+            UseTataruAppearance = false, BotModel = model,
+            Appearance = model == 2 ? Natives.BattleCharas.ReadPartyAppearance() : null,
+        };
+    }
+
+    internal static PartyMemberPreset? Outfit(PartySlot slot, byte level) => slot switch
+    {
+        BotSlot bot => bot.PreserveAppearance ? bot.Preset : DressBot(bot.Preset, level),
+        PuppetSlot puppet => puppet.MirrorsBot ? DressBot(puppet.Preset, level) : puppet.Preset,
+        _ => null,
+    };
+
     public static ISimPartyMember? Spawn(PartySlot slot, SimWorld world, PartyRole role, Placement placement)
     {
-        var level = Natives.Data.DutyLevel(world.Map.TerritoryId) ?? UnsyncedLevel;
+        var level = world.Party.ActionLevelCap ?? Natives.Data.DutyLevel(world.Map.TerritoryId) ?? UnsyncedLevel;
+        if (Outfit(slot, level) is not { } preset) return null;
         return slot switch
         {
-            BotSlot bot => SpawnBot(bot.PreserveAppearance ? bot.Preset : TataruPartyAppearance.Dress(bot.Preset, level), level, world, role, placement),
-            PuppetSlot puppet => SpawnPuppet(puppet.MirrorsBot ? TataruPartyAppearance.Dress(puppet.Preset, level) : puppet.Preset,
-                level, world, role, placement),
+            BotSlot => SpawnBot(preset, level, world, role, placement),
+            PuppetSlot => SpawnPuppet(preset, level, world, role, placement),
             _ => null,
         };
     }
@@ -50,7 +72,8 @@ internal static class PartyCreator
 
         Plugin.Log.Info($"PartyCreator: spawned {preset.Name} ({role}, job {preset.ClassJob}) at index {chara.Slot}");
         // Bots steer around the scenario's geometry; bosses walk straight lines.
-        var member = new SimPartyNpc(chara, world.Coordinates, role, preset.ClassJob, preset.Name, world.Obstacles);
+        var member = new SimPartyNpc(chara, world.Coordinates, role, preset.ClassJob, preset.Name, world.Obstacles)
+            { RoomOutfit = preset };
         member.BeginPacketSpawn(entityId, placement);
         return member;
     }
@@ -61,7 +84,7 @@ internal static class PartyCreator
         if (Natives.BattleCharas.SpawnDoppel(preset, level, world.Coordinates.ToGlobal(placement), out var entityId) is not { } chara) return null;
 
         Plugin.Log.Info($"PartyCreator: spawned network puppet {preset.Name} ({role}, job {preset.ClassJob}) at index {chara.Slot}");
-        var puppet = new SimNetworkPuppet(chara, world.Coordinates, role, preset.ClassJob, preset.Name);
+        var puppet = new SimNetworkPuppet(chara, world.Coordinates, role, preset.ClassJob, preset.Name) { RoomOutfit = preset };
         puppet.BeginPacketSpawn(entityId, placement);
         return puppet;
     }

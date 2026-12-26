@@ -11,10 +11,14 @@ namespace AnoMech.Control;
 
 public sealed class EmbeddedJobEngine : IDisposable
 {
+    internal sealed class RequestFailure(string operation, Exception cause)
+        : InvalidOperationException($"Job engine request failed ({operation}): {cause.Message}", cause);
+
     private readonly int owningThread = Environment.CurrentManagedThreadId;
     private long dispatchRevision;
     private long globalRevision;
     private readonly Dictionary<string, long> sessionRevisions = new();
+    private readonly Dictionary<string, JsonElement> ruleCatalogs = new(StringComparer.Ordinal);
 
     public long SessionRevision(string id)
     {
@@ -129,23 +133,34 @@ public sealed class EmbeddedJobEngine : IDisposable
         var payload = request is JsonElement element ? element : JsonSerializer.SerializeToElement(request);
         var op = payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("op", out var operation) &&
             operation.ValueKind == JsonValueKind.String ? operation.GetString() : null;
-        if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("id", out var id) &&
+        var requestJson = payload.GetRawText();
+        // These read only bundle data before the JS session lookup. The full request
+        // distinguishes profile-specific healing rules. Never cache actor state here.
+        bool catalog = op is "buffCatalog" or "friendlyLinkCatalog" or "healingPayloadCatalog" or
+            "multiCenterHealingCatalog" or "linkedHealingCatalog" or "weaponRecoveryCatalog" or
+            "auraCatalog" or "hitRecoveryCatalog";
+        if (catalog)
+        {
+            if (ruleCatalogs.TryGetValue(requestJson, out var cached)) return cached;
+        }
+        else if (payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("id", out var id) &&
             id.ValueKind == JsonValueKind.String && id.GetString() is { Length: > 0 } key)
         {
             if (op != "actions") sessionRevisions[key] = dispatchRevision;
         }
         else globalRevision = dispatchRevision;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        var requestJson = payload.GetRawText();
         var responseBytes = 0;
         try
         {
             var json = (string)dispatch!.Invoke(session, [requestJson])!;
             responseBytes = json.Length;
-            return JsonElement.Parse(json);
+            var response = JsonElement.Parse(json);
+            if (catalog && ruleCatalogs.Count < 32) ruleCatalogs[requestJson] = response;
+            return response;
         }
         catch (TargetInvocationException error) when (error.InnerException != null)
-        { throw new InvalidOperationException("Job engine request failed: " + error.InnerException.Message, error.InnerException); }
+        { throw new RequestFailure(op ?? "unknown", error.InnerException); }
         finally
         {
             Timing.Record(op ?? "?", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, requestJson.Length, responseBytes);
@@ -158,8 +173,15 @@ public sealed class EmbeddedJobEngine : IDisposable
     {
         private sealed class Op { public int Count; public double Ms, MaxMs; public long InBytes, OutBytes; }
         private static readonly Dictionary<string, Op> ops = new();
+        internal static double FrameMs { get; private set; }
+        internal static int FrameCreates { get; private set; }
+        internal static int FrameReused { get; private set; }
+        internal static void BeginFrame() { FrameMs = 0; FrameCreates = FrameReused = 0; }
+        internal static void ReusedNpc() => FrameReused++;
         public static void Record(string op, double ms, int inBytes, int outBytes)
         {
+            FrameMs += ms;
+            if (op == "create") FrameCreates++;
             if (!ops.TryGetValue(op, out var o)) ops[op] = o = new Op();
             o.Count++; o.Ms += ms; o.MaxMs = Math.Max(o.MaxMs, ms); o.InBytes += inBytes; o.OutBytes += outBytes;
         }
@@ -175,6 +197,7 @@ public sealed class EmbeddedJobEngine : IDisposable
 
     public void Dispose()
     {
+        ruleCatalogs.Clear();
         if (session != null) dispose?.Invoke(session, null);
         session = null; dispatch = null; dispose = null;
         context?.Unload(); context = null;

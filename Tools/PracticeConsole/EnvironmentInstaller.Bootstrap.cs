@@ -38,13 +38,6 @@ namespace Moniqi.Desktop
             return Path.GetFullPath(Path.Combine(managedRoot, "Cache"));
         }
 
-        internal static string ResolveDefaultCachePath()
-        {
-            var configured = Environment.GetEnvironmentVariable("MONIQI_CACHE_ROOT");
-            var preferred = ResolveCachePath(configured, ManagedDataPath);
-            return SelectWritableCache(preferred);
-        }
-
         private static void ProbeWritableDirectory(string path)
         {
             var probe = Path.Combine(path, ".write-" + Guid.NewGuid().ToString("N"));
@@ -68,7 +61,7 @@ namespace Moniqi.Desktop
             }
             catch (Exception error) when (StorageError(error))
             {
-                throw new IOException("无法写入练习缓存，请检查塔塔露所在盘的可用空间、写入权限或 MONIQI_CACHE_ROOT 设置。", error);
+                throw new IOException("无法写入练习缓存，请检查所选下载位置的写入权限和可用空间。", error);
             }
         }
 

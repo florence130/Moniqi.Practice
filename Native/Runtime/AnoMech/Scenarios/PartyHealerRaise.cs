@@ -10,16 +10,33 @@ using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Scenarios;
 
-// Only the two encounter controllers create these. The job session owns the cast and the offer.
+// The encounter coordinates a single claimant. The job session owns the cast and the offer.
 internal sealed record PartyHealerRaise(SimPartyNpc Caster, SimCharacter Target, long Death, CombatActorToken Token,
     OwnedWorldCombatTransport Owner, CombatJobModelBridge Model, double Application)
 {
     internal const uint Swiftcast = 7561;
     internal const uint Vercure = 7514;
-    internal static uint RaiseId(SimPartyNpc caster) => caster.ClassJob switch
+    internal static uint RaiseId(SimPartyNpc caster) => RaiseId(caster.ClassJob);
+    internal static uint RaiseId(uint job) => job switch
     {
-        24 => 125, 27 or 28 => 173, 35 => 7523, _ => 0
+        24 => 125, 27 or 28 => 173, 33 => 3603, 40 => 24287, 35 => 7523, _ => 0
     };
+
+    private static readonly Lazy<CombatJobNativeData> native = new(CombatJobNativeData.LoadEmbedded);
+
+    // The five installed CN raise actions use cost type 3, value 24
+    // (cn-resurrection-full-fields.json). The job owner still admits the actual spell.
+    internal static bool CanReachRaise(SimWorld world, SimCharacter caster, SimCharacter target)
+    {
+        if (!caster.IsAlive() || caster.ResurrectionActionLocked || caster.ActionsLocked ||
+            world.Party.IsUsingLimitBreak(caster) ||
+            caster.Proxy is not { Exists: true, ClassJob: var job, MaxMana: > 0 } proxy ||
+            proxy.Mana * 100UL < proxy.MaxMana * 24UL || RaiseId(job) is not (> 0 and var id) ||
+            CombatJobCatalog.Jobs.FirstOrDefault(row => row.JobId == job) is not { } identity ||
+            CombatResurrectionRules.Embedded.Find(identity.Key, id, proxy.Level) == null ||
+            native.Value.Action(id) is not { DeadTargetBehaviour: 1 } row) return false;
+        return PartyRecovery.Reaches(caster, target, row);
+    }
 
     // Swiftcast targets self. Keep the original corpse binding until the job reports an instant raise.
     internal sealed record SwiftWindow(PartyHealerRaise Spell, DamageEventContext Context, float Started, long CasterLife,
@@ -64,13 +81,82 @@ internal sealed record PartyHealerRaise(SimPartyNpc Caster, SimCharacter Target,
         static bool Eligible(SimCharacter member) => member is { Dead: true, IsActive: true, ResurrectionPending: false } &&
             member.DeclinedAutoRaiseLife != member.LifeRevision;
         if (world.Party.Player is { } local && Eligible(local)) yield return local;
-        foreach (var member in world.Party.Players())
-            if (member is SimNetworkPuppet { BotDriven: false } && Eligible(member)) yield return member;
+        foreach (var member in world.Party.AllMembers())
+            if (Eligible(member) && (member is SimNetworkPuppet { BotDriven: false } ||
+                member is SimPartyNpc npc && Plugin.Multiplayer?.IsRemoteRecipient(npc) == true)) yield return member;
         // A player's outstanding choice belongs to that life only. The other healer
         // can still rescue a different party member while the offer is on screen.
         foreach (var role in RescueOrder)
-            if (world.Party.Get(role) is SimPartyNpc npc && Eligible(npc) &&
-                Plugin.Multiplayer?.IsPlayerRoomSeat(npc) != true) yield return npc;
+            if (world.Party.Get(role) is { } member && Eligible(member) &&
+                (member is SimNetworkPuppet { BotDriven: true } ||
+                 member is SimPartyNpc npc && Plugin.Multiplayer?.IsRemoteRecipient(npc) != true)) yield return member;
+    }
+
+    internal static bool HasHealer(SimWorld world, SimCharacter target) =>
+        world.Party.ActiveMembers().OfType<SimPartyNpc>().Any(b => b.AiEnabled && world.Party.IsBotDriven(b) &&
+            b.ManualActionUntil <= world.Events.Elapsed && CombatHealerJobs.Find(b.ClassJob) != null &&
+            Plugin.Multiplayer?.RemoteCombatSeat(b) != true && CanReachRaise(world, b, target));
+
+    // A delegated player still spends the same local input, recast and resources as a manual raise.
+    // Only the host can see a pending/declined prompt, so guests wait for a life-bound assignment.
+    internal sealed class PlayerRescue
+    {
+        private static Multiplayer.MultiplayerManager? ActiveRoom => Plugin.Game?.Mode is SessionMode.Host or SessionMode.Peer &&
+            Plugin.Multiplayer is { IsRunning: true } active ? active : null;
+        private (SimPlayer Player, long Life, SimCharacter Target, long Death, DamageEventContext Context,
+            float Until, bool Primer)? pending;
+
+        internal void Clear() => pending = null;
+        internal bool Reserved(SimWorld world, SimPlayer player)
+        {
+            if (pending is not { } p) return false;
+            if (p.Player == player && p.Life == player.LifeRevision && p.Target.LifeRevision == p.Death &&
+                p.Context == world.DamageContext && world.Events.Elapsed < p.Until && player.IsAlive() &&
+                world.Party.IsBotDriven(player) && PlayerTargeting.IsResurrectionCandidate(player, p.Target) &&
+                (ActiveRoom is not { } room || room.DelegatedRaiseTarget(world, player) == p.Target))
+                return p.Primer;
+            pending = null;
+            return false;
+        }
+
+        internal (CombatJobModelAction Action, SimCharacter Target)? Select(SimWorld world, SimPlayer player,
+            CombatJobModelBridge model, Func<uint, CombatJobActionMetadata?> metadata)
+        {
+            if (player.Proxy is not { ClassJob: var job } || RaiseId(job) is not (> 0 and var id) ||
+                !player.IsAlive() || player.ActionsLocked || player.ResurrectionActionLocked || player.Casting.IsBusy ||
+                !world.Party.IsBotDriven(player) || world.Party.IsUsingLimitBreak(player) || !model.SourceCanAct ||
+                model.Faulted || model.AwaitingInputResponse) return null;
+            var now = world.Events.Elapsed;
+            var reserved = Reserved(world, player);
+            var target = reserved ? pending!.Value.Target : ActiveRoom is { } room
+                ? room.DelegatedRaiseTarget(world, player)
+                : Candidates(world).FirstOrDefault(t => !HasHealer(world, t));
+            if (target == null || !PlayerTargeting.IsResurrectionCandidate(player, target) ||
+                metadata(id) is not { } row || !PartyRecovery.Reaches(player, target, row) ||
+                world.Party.ActiveMembers().Any(a => a != player && a.Casting.IsCasting && a.Casting.TargetId == target.GameObjectId &&
+                    a.Casting.ActionId == RaiseId(a.Proxy?.ClassJob ?? 0))) return null;
+            if (pending is { Primer: false } p && p.Target == target) return null;
+            if (model.Actions(id).FirstOrDefault(a => a.Ready && a.ActionId == id && a.Resurrection) is not { } raise)
+                return null;
+            if (raise.CastSeconds == 0) return (raise, target);
+            if (reserved) return null;
+            if (model.Actions(Swiftcast).FirstOrDefault(a => a.ActionId == Swiftcast && a.Ready && a.CastSeconds == 0) is { } swift)
+                return (swift, player);
+            bool Fits(float cast) => !player.IsMoving && !player.NeedsCastTravel && !player.IsForcedMoving &&
+                player.CastFitsBeforeDeparture(now, cast);
+            if (job == 35 && model.Actions(Vercure).FirstOrDefault(a => a.ActionId == Vercure && a.Ready) is { } cure &&
+                model.Resource("MANA") >= raise.ManaCost + cure.ManaCost && Fits(cure.CastSeconds)) return (cure, player);
+            return Fits(raise.CastSeconds) ? (raise, target) : null;
+        }
+
+        internal void Submitted(SimWorld world, SimPlayer player, CombatJobModelAction action, SimCharacter recipient)
+        {
+            var target = action.Resurrection ? recipient : ActiveRoom is { } room
+                ? room.DelegatedRaiseTarget(world, player) : Candidates(world).FirstOrDefault(t => !HasHealer(world, t));
+            if (target != null)
+                pending = (player, player.LifeRevision, target, target.LifeRevision, world.DamageContext,
+                    world.Events.Elapsed + (action.Resurrection ? action.CastSeconds + 1.5f : 10f), !action.Resurrection);
+        }
     }
 
     private static readonly PartyRole[] RescueOrder = [PartyRole.RegenHealer, PartyRole.ShieldHealer,

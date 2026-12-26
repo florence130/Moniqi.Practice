@@ -26,7 +26,8 @@ namespace Moniqi.Desktop
         internal static Task<int> Launch(string game, IProgress<string> progress) =>
             Launch(game, "", "", progress);
 
-        internal static async Task<int> Launch(string game, string updateSource, string zipOverride, IProgress<string> progress)
+        internal static async Task<int> Launch(string game, string updateSource, string zipOverride, IProgress<string> progress,
+            Action<EnvironmentInstaller> configure = null)
         {
             if (!File.Exists(game) || !string.Equals(Path.GetFileName(game), "ffxiv_dx11.exe", StringComparison.OrdinalIgnoreCase))
                 throw new IOException("请先选择游戏目录中的 ffxiv_dx11.exe。");
@@ -36,6 +37,7 @@ namespace Moniqi.Desktop
 
             progress?.Report("正在校验卫月框架与练习插件…");
             var installer = await Task.Run(() => EnvironmentInstaller.PrepareForChannel(PracticeChannel.Blue, ReleaseInfo.Read(), progress));
+            configure?.Invoke(installer);
             var dalamudSpec = await installer.PrepareLocalWorldDalamud(game, updateSource, zipOverride, progress);
             if (!File.Exists(dalamudSpec.InjectorPath))
                 throw new IOException("卫月注入器未就绪，请先点击「一键检查更新」。");

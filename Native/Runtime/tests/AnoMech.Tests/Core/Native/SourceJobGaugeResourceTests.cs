@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Implementations;
+using AnoMech.Core.Native.Interfaces;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Gauge;
 
@@ -150,6 +151,22 @@ public sealed unsafe class SourceJobGaugeResourceTests
         Assert.That(gauge.Bard.RadiantFinaleCoda, Is.EqualTo(level == 100 ? 2 : 0));
         Advance(11);
         Assert.That(gauge.Bard.RadiantFinaleCoda, Is.Zero);
+    }
+
+    [TestCase(90)] [TestCase(100)]
+    public void HeatedShotsUseTheSheetPredecessorsWithoutChangingDamage(int level)
+    {
+        Create("MCH", level);
+        static int Step(JsonElement state) => state.GetProperty("resources").EnumerateArray()
+            .Single(r => r.GetProperty("key").GetString() == "HEAT_COMBO").GetProperty("value").GetInt32();
+        Assert.That(Step(Press("HEATED_SPLIT_SHOT")), Is.EqualTo(1));
+        Assert.That(BattleCharaProxy.LocalComboMarker(7411, ActionEffectEntry.ActionMarker(7411)), Is.EqualTo(2866));
+        Assert.That(Step(Press("HEATED_SLUG_SHOT")), Is.EqualTo(2));
+        Assert.That(BattleCharaProxy.LocalComboMarker(7412, ActionEffectEntry.ActionMarker(7412, true)), Is.EqualTo(2868));
+        Assert.That(BattleCharaProxy.LocalComboMarker(7412, new(3, 0, 0, 0, 0, 0, 7412)), Is.EqualTo(7412));
+        Assert.That(Step(Press("HEATED_CLEAN_SHOT")), Is.Zero);
+        Press("HEATED_SPLIT_SHOT");
+        Assert.That(Step(Advance(10)), Is.EqualTo(1));
     }
 
     [TestCase(90, 50)] [TestCase(100, 70)]

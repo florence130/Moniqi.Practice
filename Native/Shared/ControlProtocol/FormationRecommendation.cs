@@ -21,7 +21,7 @@ namespace Moniqi.Control.Protocol
             21, 19, 24, 28, 22, 34, 23, 25);
 
         internal static FormationRecommendation? ForDuty(string duty) =>
-            duty == "fru" ? Eden : duty == "dragonsong" ? Dragonsong : duty == "top" ? Omega : duty == "tea" ? Alexander : null;
+            (duty == "fru" || duty == "umad") ? Eden : duty == "dragonsong" ? Dragonsong : duty == "top" ? Omega : duty == "tea" ? Alexander : null;
 
         internal string Label => "推荐";
         private readonly int playerSeat;

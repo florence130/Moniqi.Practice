@@ -1,6 +1,7 @@
 using System;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Motion;
+using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -13,7 +14,15 @@ public class SimNpc : SimCharacter
 {
     private IBattleCharaProxy? proxy;
 
-    internal override IBattleCharaProxy? Proxy => proxy;
+    internal override IBattleCharaProxy? Proxy => GuardRoomSlot && packetEntityId != 0 &&
+        proxy?.EntityId != packetEntityId ? null : proxy;
+    internal bool GuardRoomSlot { get; set; }
+    private long actingLife = -1;
+    internal bool OwnerActing
+    {
+        get => actingLife == LifeRevision && !Dead;
+        set => actingLife = value ? LifeRevision : -1;
+    }
 
     // Forget the slot without touching what it holds: a packet spawn whose slot ended up with
     // somebody else's actor.
@@ -34,6 +43,27 @@ public class SimNpc : SimCharacter
     protected int PacketSpawnFrames { get; private set; }
     private uint packetEntityId;
     internal uint ExpectedPacketEntityId=>packetEntityId;
+    internal bool LostRoomActor => !PacketSpawnPending &&
+        (proxy is not { Exists: true } || proxy.EntityId != packetEntityId);
+
+    internal PartyMemberPreset? RoomOutfit { get; init; }
+    private bool restoringRoomSeat;
+
+    // Keep the same seat object, motion owner, life and combat target bindings.
+    // Never despawn the replacement that may now occupy the old native slot.
+    internal void RebindRoomActor(IBattleCharaProxy replacement, uint id, Placement placement, bool restoring)
+    {
+        if (this is not ISimPartyMember || PacketSpawnPending)
+            throw new InvalidOperationException("Only a missing room seat may bind a replacement.");
+        // A native slot proxy resolves its actor on every access. Reuse it only for
+        // the original slot and id, preserving active combat leases and host statuses.
+        if (proxy == null || proxy.Slot != replacement.Slot || packetEntityId != id) proxy = replacement;
+        restoringRoomSeat = restoring;
+        PacketSpawnFailed = false;
+        PacketSpawnFrames = 0;
+        BeginPacketSpawn(id, placement);
+        AllowReplaySpawnFrames(180);
+    }
     private bool retirePacketOnArrival;
     private Placement packetSpawnPlacement;
 
@@ -90,6 +120,17 @@ public class SimNpc : SimCharacter
         if(retirePacketOnArrival){Despawn();return;}
         if (Position != packetSpawnPlacement.Position || Rotation != packetSpawnPlacement.Rotation) Motion.ResendTransform();
         OnPacketSpawned(chara);
+        if (restoringRoomSeat)
+        {
+            restoringRoomSeat = false;
+            if (chara is IRoomSeatMirror mirror) mirror.RestorePresentation(Dead);
+            else
+            {
+                var (statuses, shield) = CaptureStatusList(chara.MaxHealth);
+                chara.ReceiveStatusList(statuses, chara.Health, chara.Mana, shield);
+                if (!Dead) ActorControl.SetInCombat(true);
+            }
+        }
     }
 
     private protected SimNpc(IBattleCharaProxy proxy, Coordinates coordinates, Func<SimCharacter, CharacterMotion> createMotion)
@@ -121,6 +162,11 @@ public class SimNpc : SimCharacter
     public override void Tick(float deltaSeconds)
     {
         base.Tick(deltaSeconds);
+        PollRoomSpawn();
+    }
+
+    internal void PollRoomSpawn()
+    {
         PacketSpawnFrames++;
         ProbePacketSpawn();
     }
@@ -134,7 +180,19 @@ public class SimNpc : SimCharacter
     }
     public override void Despawn()
     {
-        if (proxy == null) return;
+        if (proxy == null)
+        {
+            if (this is ISimPartyMember) base.Despawn();
+            return;
+        }
+        if (this is ISimPartyMember && packetEntityId != 0 && proxy.Exists && proxy.EntityId != packetEntityId)
+        {
+            if (PacketSpawnPending) Natives.BattleCharas.ReleaseSlot(proxy.Slot);
+            PacketSpawnPending = false;
+            DetachSlot();
+            base.Despawn();
+            return;
+        }
         if(PacketSpawnPending&&TransferPetRetirement())return;
         PacketSpawnPending = false;
         Casting.Despawn();

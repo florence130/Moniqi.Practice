@@ -387,10 +387,14 @@ public sealed class RoomPortMappingTests
             host.Do(() =>
             {
                 controls = new GameRuntimeControlAdapter(host.Game, new DutyRegistry(), startRoom: (_, _) => Assert.Fail("Unexpected start"));
-                controls.Begin(new ControlCommand { action = "createRoom", playerAlias = host.Name,
-                    roomOptions = new RoomOptions { address = Lan, port = innerPort,
-                        portMapping = automatic ? Automatic(externalPort) : Manual(externalPort) } },
-                    result => Assert.That(result.Succeeded, Is.True, result.Message));
+                var mapping = automatic ? Automatic(externalPort) : Manual(externalPort);
+                Assert.Throws<InvalidOperationException>(() => controls.Begin(new ControlCommand { action = "createRoom", playerAlias = host.Name,
+                    roomOptions = new RoomOptions { address = Lan, port = innerPort, portMapping = mapping } },
+                    _ => Assert.Fail("The desktop must not open a gateway mapping.")));
+                Assert.That(mp.InSession, Is.False);
+                Assert.That(discoveries, Is.Zero);
+                // Keep the legacy gateway and teardown checks below the LAN-only desktop boundary.
+                Assert.That(mp.CreateRoom(Lan, innerPort, mapping), Is.Null);
                 if (automatic)
                 {
                     Assert.That(mp.FullInvite, Is.Null);

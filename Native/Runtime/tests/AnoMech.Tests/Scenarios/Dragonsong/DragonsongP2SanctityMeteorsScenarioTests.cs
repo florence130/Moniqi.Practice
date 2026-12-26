@@ -5,6 +5,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P2SanctityMeteors;
+using AnoMech.Scenarios.Dragonsong.P2SanctityOfTheWard;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 using static AnoMech.Tests.NegativeRun;
 
@@ -12,6 +13,72 @@ namespace AnoMech.Tests;
 
 public class DragonsongP2SanctityMeteorsScenarioTests
 {
+    [TestCase(true, PartyRole.ShieldHealer, 2026)]
+    [TestCase(true, PartyRole.OffTank, 2026)]
+    [TestCase(true, PartyRole.ShieldHealer, 7)]
+    [TestCase(true, PartyRole.OffTank, 37)]
+    [TestCase(true, PartyRole.ShieldHealer, 907)]
+    [TestCase(false, PartyRole.ShieldHealer, 2026)]
+    public void WhiteBallsLeadToFourVisiblePairsBeforeAnyMarkedPairMoves(bool continuous, PartyRole second, int seed)
+    {
+        var meteors = new DragonsongP2SanctityMeteorsScenario();
+        var duty = new DragonsongRun(continuous ? [new DragonsongP2SanctityOfTheWardScenario(), meteors] : [meteors]);
+        duty.ConfigureTargets([
+            new() { mechanic = "p2.meteor", seat = (int)PartyRole.MainTank, choice = "yes" },
+            new() { mechanic = "p2.meteor", seat = (int)second, choice = "yes" }
+        ]);
+        float? start = null;
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongRun), 0, seed, new()
+        {
+            CreateScenario = () => duty, PlayerRole = PartyRole.MainTank, StopAt = continuous ? 42 : 15,
+            Probe = p =>
+            {
+                if (duty.Current != meteors) return;
+                start ??= continuous ? p.Time : 0;
+                var before = p.Crossed(start.Value + 1.3f);
+                var marked = p.Crossed(start.Value + 2f);
+                var swapped = p.Crossed(start.Value + 5.4f);
+                if (!before && !marked && !swapped) return;
+                Assert.That(p.Member(PartyRole.MainTank)!.HasStatus(StatusId.Prey), Is.EqualTo(!before));
+                var swap = swapped && second == PartyRole.ShieldHealer;
+                int[] points = [0, swap ? 1 : 2, 3, swap ? 2 : 1];
+                for (var i = 0; i < 4; i++)
+                {
+                    var support = p.Member((PartyRole)i)!.Position;
+                    var dps = p.Member((PartyRole)(i + 4))!.Position;
+                    var centre = Bearing(points[i] * 90, 9.5f);
+                    Assert.That(Vector3.Distance((support + dps) / 2, centre), Is.LessThan(.25), $"Pair {i} at {p.Time}: {support} / {dps}");
+                    var across = points[i] % 2 == 0 ? Vector3.UnitX : Vector3.UnitZ;
+                    Assert.That(Vector3.Dot(support - dps, across), Is.GreaterThan(2));
+                }
+                checks++;
+            },
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void AManualTankKeepsItsPositionWhileTheOtherPairsLineUp()
+    {
+        var checkedLineup = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongP2SanctityMeteorsScenario), 0, 2026, new()
+        {
+            PlayerRole = PartyRole.MainTank, StopAt = 2f,
+            Takeovers = [new(0f, new(4, -8))],
+            Probe = p =>
+            {
+                if (!p.Crossed(1.9f)) return;
+                Assert.That(p.Member(PartyRole.MainTank)!.Position, Is.EqualTo(new Vector3(4, 0, -8)));
+                Assert.That(p.Member(PartyRole.MainTank)!.MoveDestination, Is.Null);
+                Assert.That(Vector3.Distance(p.Member(PartyRole.MeleeDpsA)!.Position, new(-1.25f, 0, -9.5f)), Is.LessThan(.1f));
+                checkedLineup = true;
+            }
+        });
+        Assert.That(run.Passed && checkedLineup, Is.True, run.ToString);
+    }
+
     [TestCase(false, PartyRole.MeleeDpsA)]
     [TestCase(true, PartyRole.MeleeDpsA)]
     [TestCase(true, PartyRole.MeleeDpsB)]
@@ -209,6 +276,6 @@ public class DragonsongP2SanctityMeteorsScenarioTests
     public void StayingOnTheStormSpotDiesToIceThenTheEmptyTowerWipes()
         => Negative<DragonsongP2SanctityMeteorsScenario>(PartyRole.CasterDps)
             .FreezeAt(9.0f)
-            .ShouldKill(ActionId.HiemalStormAoe, PartyRole.CasterDps)
+            .ShouldDieOfStatus(StatusId.Frostbite, PartyRole.CasterDps)
             .ShouldKill(ActionId.EternalConviction, AllBut(PartyRole.CasterDps));
 }

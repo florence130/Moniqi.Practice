@@ -79,6 +79,10 @@
       "FollowTarget": true,
       "Helpers": [
         {
+          "Key": "ROLLER_DASH",
+          "ActionId": 17206
+        },
+        {
           "Key": "ARM_PUNCH",
           "ActionId": 16504
         },

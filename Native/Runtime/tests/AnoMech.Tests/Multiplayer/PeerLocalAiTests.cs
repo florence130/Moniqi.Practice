@@ -17,6 +17,59 @@ public sealed class PeerLocalAiTests
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 
+    [TestCase(PartyRole.MeleeDpsA, 22, 7548u, true)]
+    [TestCase(PartyRole.MeleeDpsA, 22, 7548u, false)]
+    [TestCase(PartyRole.RegenHealer, 24, 7559u, true)]
+    public void SanctityPeerUsesItsOwnResistanceOnlyForAnOuterTower(PartyRole seat, int jobId, uint actionId, bool outer)
+    {
+        var duty = ProjectRoomDuty.All.Single(entry => entry.Id == "dragonsong.combat90");
+        ClientCombatRuntime? runtime = null;
+        var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        for (var i = 0; i <= 64; i++) inputs.Add((3 + i * .1, 1, _ => runtime!.Tick()));
+        inputs.Add((4.2, 0, c =>
+        {
+            var world = c.Game.World;
+            world.Numbers = DragonsongNumbers.For("P2", DragonsongFight.Of(world));
+            DragonsongFight.WatchKnockback(world, DragonsongConstants.BNpcBaseId.SerGrinnaux,
+                DragonsongConstants.ActionId.FaithUnmoving, role => outer && role == seat);
+            var caster = world.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerGrinnaux,
+                NameId: DragonsongConstants.BNpcNameId.SerGrinnaux, Level: 90))!;
+            world.Events.Add(.2f, () => caster.Cast(DragonsongActions.FaithUnmoving));
+        }));
+        inputs.Add((6.5, 1, c =>
+        {
+            Assert.That(runtime!.PlayerAiEnabled, Is.True);
+            var view = DragonsongFight.Of(c.Game.World)!;
+            Assert.That(view.RoomProjection, Is.True);
+            Assert.That(view.RoomPlan(c.Game.World).ShouldResist(seat), Is.EqualTo(outer));
+            var knight = c.Game.World.Children.OfType<SimEnemy>().Single(e => e.Proxy?.CastActionId == DragonsongConstants.ActionId.FaithUnmoving);
+            Assert.That(knight.Casting.ActionId, Is.EqualTo(DragonsongConstants.ActionId.FaithUnmoving));
+            Assert.That(knight.Casting.Revision, Is.Positive);
+        }));
+        inputs.Add((7.95, 0, c =>
+        {
+            var actor = c.Game.World.Party.Get(seat)!;
+            var requests = c.StreamTaken.Select(t => t.Message).OfType<ActedMessage>()
+                .Where(a => a.Step == PlayerActionStep.Resolved && a.ActionId == actionId).ToArray();
+            Assert.That(requests, Has.Length.EqualTo(outer ? 1 : 0));
+            Assert.That(requests.All(r => r.OwnerSettled), Is.True);
+            Assert.That(actor.HasConfirmedKnockbackImmunity, Is.EqualTo(outer));
+        }));
+        inputs.Add((9.5, 1, _ => runtime!.Dispose()));
+        inputs.Add((9.7, 0, c => c.Game.Reset()));
+        var run = MultiplayerRun.Play(typeof(RoomDragonsongCombatRun), 0, 2026,
+            new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(seat, true)], roomDuty: duty, immortal: true, publishDuty: true,
+            configure: c =>
+            {
+                c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
+                if (c.IsHost) c.Multiplayer.AssistedDragonsongInput = (_, _, _) => false;
+                else c.Do(() => runtime = new ClientCombatRuntime(c.Game));
+            }, inLobby: c => c.Multiplayer.SelectRoomJob(c.IsHost ? 19 : jobId), inputs: inputs);
+        Assert.That(run.Failure, Is.Null, string.Join("\n", run.Peers.Prepend(run.Host).SelectMany(c => c.Log.Warnings).TakeLast(8)));
+        Assert.That(run.InputsLeft, Is.Zero);
+        Assert.That(run.Relay.Rejected, Is.Empty);
+    }
+
     [TestCase(90)]
     [TestCase(100)]
     public void ClaimedSeatUsesEncounterVitalsUntilTheRunActuallyEnds(int level)

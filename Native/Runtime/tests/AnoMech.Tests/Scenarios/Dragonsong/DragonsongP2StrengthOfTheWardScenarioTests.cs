@@ -1,4 +1,5 @@
 using System.Numerics;
+using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using System.Globalization;
 using AnoMech.Core.Native.Interfaces;
@@ -206,12 +207,82 @@ public class DragonsongP2StrengthOfTheWardScenarioTests
         Assert.That(checks, Is.EqualTo(2));
     }
 
-    // The healers wait 13y out in their gap; staying there catches ring 3 (12-18y) at 36.8s.
     [Test]
-    public void HealerStayingOutDiesToTheThirdRing()
-        => Negative<DragonsongP2StrengthOfTheWardScenario>(PartyRole.RegenHealer)
-            .FreezeAt(33.5f + DragonsongP2StrengthOfTheWardScenario.IntroLead)
+    public void AllFiveImpactsFollowGuerriqueForEveryGapAndCardinal()
+    {
+        const float lead = DragonsongP2StrengthOfTheWardScenario.IntroLead;
+        var combinations = new HashSet<(int Gap, float Bearing)>();
+        for (var seed = 0; seed < 500 && combinations.Count < 16; seed++)
+        {
+            var state = new DragonsongP2StrengthOfTheWardState(new AnoMech.Scenarios.Rng(seed));
+            if (!combinations.Add((state.SafeGap, state.GuerriqueBearing))) continue;
+            var expected = Bearing(state.GuerriqueBearing, 7);
+            Assert.That(state.GuerriqueBearing, Is.AnyOf(0f, 90f, 180f, 270f));
+            var impacts = new List<AoeQuery>();
+            void Record(AoeQuery query)
+            {
+                if (query.ActionId is >= ActionId.HeavyImpactFirst and <= ActionId.HeavyImpactFirst + 4)
+                    impacts.Add(query);
+            }
+            AoeQuery.Evaluated += Record;
+            try
+            {
+                var run = ScenarioRun.Execute(typeof(DragonsongP2StrengthOfTheWardScenario), 0, seed, new()
+                {
+                    StopAt = lead + 41,
+                    Probe = p =>
+                    {
+                        if (!p.Crossed(lead + 28)) return;
+                        var actors = p.World.Children.OfType<SimEnemy>().Where(e => e.IsActive).ToArray();
+                        var knight = actors.Single(e => e.BNpcBaseId == BNpcBaseId.SerGuerrique);
+                        Assert.That(knight.Position, Is.EqualTo(expected));
+                        Assert.That(actors.Single(e => e.CastActionId == ActionId.HeavyImpactFirst).Position, Is.EqualTo(expected));
+                    },
+                });
+                Assert.That(run.Passed, Is.True, run.ToString);
+                Assert.That(impacts.Select(q => q.ActionId), Is.EqualTo(Enumerable.Range(25558, 5).Select(i => (uint)i)));
+                Assert.That(impacts.Select(q => q.Source.Position), Has.All.EqualTo(expected));
+            }
+            finally { AoeQuery.Evaluated -= Record; }
+        }
+        Assert.That(combinations.Count, Is.EqualTo(16));
+    }
+
+    [Test]
+    public void HealerStayingFifteenYalmsFromGuerriqueDiesToTheThirdRing()
+    {
+        const int seed = 2026;
+        var state = new DragonsongP2StrengthOfTheWardState(new AnoMech.Scenarios.Rng(seed));
+        var at = Bearing(state.GuerriqueBearing + 180, 8);
+        Negative<DragonsongP2StrengthOfTheWardScenario>(PartyRole.RegenHealer).Seed(seed)
+            .TeleportAt(35.2f + DragonsongP2StrengthOfTheWardScenario.IntroLead, new(at.X, at.Z))
             .ShouldKill(ActionId.HeavyImpactFirst + 2, PartyRole.RegenHealer);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void CollapseGrowsOneOmenPerHelperOrKeepsTheSheetTell(bool available)
+    {
+        var run = ScenarioRun.Execute(typeof(DragonsongP2StrengthOfTheWardScenario), 0, 31, new()
+        {
+            BeforeScenario = _ => ((FakeGroundVfx)Natives.GroundVfx).Unavailable = !available,
+            StopAt = DragonsongP2StrengthOfTheWardScenario.IntroLead + 50,
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        var fake = (FakeBattleCharas)Natives.BattleCharas;
+        var casts = fake.Timeline.Rows.Where(r => r["kind"] == "cast" && r["id"] == ActionId.DimensionalCollapseAoe.ToString()).ToList();
+        Assert.That(casts, Has.Count.EqualTo(8));
+        Assert.That(casts.Select(c => c["omen_delay"]), Has.All.EqualTo(available ? "25.5" : "0.0"));
+        Assert.That(fake.ActionEffects.Count(e => e.Effect.ActionId == ActionId.DimensionalCollapseAoe), Is.EqualTo(8));
+        var omens = ((FakeGroundVfx)Natives.GroundVfx).Omens;
+        Assert.That(omens.Select(o => o.Position).Distinct().Count(), Is.EqualTo(available ? 8 : 0));
+        foreach (var omen in omens)
+        {
+            Assert.That(omen.Name, Is.EqualTo("d1025_sp11_zignzan0c"));
+            Assert.That(omen.Radii, Is.EqualTo(new float[] { 3, 4, 5, 6, 7, 8, 9 }));
+            Assert.That(omen.Releases, Is.EqualTo(1));
+        }
+    }
 
     // A non-tank who never reaches their tower leaves it empty: Eternal Conviction kills everyone.
     [Test]

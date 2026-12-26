@@ -59,8 +59,11 @@ public sealed class TopP5SigmaScenario : IMultiplayerReplayable
         objects = new TopMechanicObjects(world);
         helloWorldFailures = new HelloWorldFailures(objects);
         helpers = new SimEnemy?[6];
-        if (selectedAi == 0 && boss != null)
-            Movement = new TopP5SigmaAi().Schedule(state, world, true, strategy);
+        if (boss != null)
+        {
+            var plan = new TopP5SigmaAi().Schedule(state, world, true, strategy, selectedAi == 0);
+            Movement = selectedAi == 0 ? plan : null;
+        }
         else if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<TopP5SigmaState>)AiStrats[idx]).Run(state, world);
 

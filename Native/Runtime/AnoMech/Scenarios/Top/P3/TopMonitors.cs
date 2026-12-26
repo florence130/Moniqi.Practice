@@ -46,10 +46,6 @@ internal sealed class TopMonitors(SimWorld world, SimEnemy boss)
 
     internal void Schedule(bool moveParty)
     {
-        world.Teaching.Explain(.1f, 4, "探测式波动炮", "按固定站位处理小电视",
-            role => State.Loading.TryGetValue(role, out var side)
-                ? side == StatusId.PlayerMonitorLeft ? "你是左电视，确认朝向" : "你是右电视，确认朝向"
-                : "你没电视，去分散位");
         boss.SetRotation(MathF.PI);
         boss.Cast(State.Left ? ActionId.OversampledWaveCannonP3Left : ActionId.OversampledWaveCannonP3Right);
         foreach (var (role, status) in State.Loading) world.Party.Get(role)?.AddStatus(status, 9999);
@@ -62,7 +58,7 @@ internal sealed class TopMonitors(SimWorld world, SimEnemy boss)
             }
             emitters.Add(helper);
         }
-        if (moveParty) new TopMonitorsAi().Run(State, world);
+        new TopMonitorsAi().Schedule(State, world, moveParty);
         world.Events.Add(FireAt, Fire);
         world.Events.Add(FireAt + 2.5f, Retire);
     }

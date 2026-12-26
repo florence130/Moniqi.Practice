@@ -4,6 +4,40 @@ This pure policy proposes an action and target. It neither moves nor casts, spen
 
 The caller explicitly supplies an owned-NPC source flag, owned living party HP snapshots, source-aware Regen refresh state, and practice thresholds. Targets with full HP, invalid HP bounds, zero HP, missing ownership or non-party relation are excluded. The lowest fractional HP is treated first. WHM emergency targets use Cure II; stable deficits may receive Regen if that source needs a refresh. SCH uses Physick. Stable targets already carrying this source's Regen do not provoke repeated refreshes; if all injured targets already carry it, direct healing addresses the remaining deficit. The thresholds are configurable practice policy, not retail rules or calibrated clinical predictions of future damage. No predicted damage or GodMode healing demand is fabricated.
 
+## Encounter and room recovery (2026-12-25 JST)
+
+LAN resurrection offers carry the pull, target death and original expiry
+on the encounter clock. An interrupted connection keeps the same prompt.
+A choice made during recovery is sent once the connection resumes, if that
+death is still current and time remains. The host checks the original offer
+again before applying the answer. Withdrawing a stale prompt does not register
+a player refusal. A declined or expired offer still suppresses another
+automatic invitation for that death.
+
+The Dragonsong and Eden controllers evaluate confirmed HP and shield amounts
+for human and AI seats. Tier 0 keeps the encounter's existing checks and adds
+a 30% emergency check on previously uncovered paths. Tiers 1–4 raise the
+minimum injury threshold to 75%, 82%, 89% and 95%. A higher existing threshold
+and imminent damage deadlines take precedence. These are practice settings.
+Changing priority does not change potency or grant resources.
+
+When an ally falls while a different player is in danger, a healer with a
+usable recovery action first checks incoming lethal damage and living seats
+at or below 30% effective HP. A reserved instant raise retains its target.
+Range, movement windows, available resources and the current job model
+still govern admission. The simultaneous-injury tests consume the surviving
+tank's actual shield before checking HP and the time of the raise offer.
+
+Raise candidates include remote human seats, delegated players and unclaimed
+AI. The current job model admits the raise, primer, target and cost. The
+installed CN rows for actions 125, 173, 3603, 24287 and 7523 use cost type 3
+and value 24. A delegated participant waits for the host's assignment for
+that caster and target life. An available NPC healer gets the first 3.5 seconds.
+If a delegated caster cannot start, the host reviews the choice after five
+seconds. An active raise cast, outstanding offer, declined life, changed pull
+or stale owner prevents duplicate offers. A human chooses whether to rise.
+Only unclaimed AI can auto-accept. Local practice uses its own saved settings.
+
 ## CN source definitions
 
 `cn-player-actions.raw.json`, game `2026.10.06.0000.0000`, executable SHA256 `958B78E278AD896493C484EB313FF605AB41EDEFEF74F92B0EE078E69B281BF9`, contains typed local Action and ActionTransient rows:

@@ -41,7 +41,7 @@ internal sealed class TeaEncounterNumbers(SimWorld world, TeaP3AlexanderPrimeSce
         if (caster is not SimEnemy { BNpcBaseId: BNpcBaseId.Helper } helper) return own;
         var owner = helper.SpawnConfig.NameId == BNpcNameId.BruteJustice ? run.Justice : run.Prime;
         if (owner is not { IsActive: true }) return own;
-        return own.Concat(owner.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id is 1193 or 1195 or 1203)).Distinct();
+        return own.Concat(owner.ActiveStatusSnapshot.Select(s => s.StatusId).Where(IncomingDamage.IsOutgoingDebuff)).Distinct();
     }
 
     public float? PartyDamageReduction(ushort status) => status switch

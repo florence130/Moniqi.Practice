@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Acornima.Ast;
 using Jint;
+using Jint.Native;
 
 namespace Moniqi.JobEngine;
 
@@ -18,12 +19,17 @@ public sealed class EngineSession : IDisposable
     }
 
     private readonly Engine engine;
+    private readonly JsValue dispatch;
     private readonly int thread = Environment.CurrentManagedThreadId;
     private bool disposed;
 
     public EngineSession() : this(CreateEngine()) { }
 
-    private EngineSession(Engine engine) => this.engine = engine;
+    private EngineSession(Engine engine)
+    {
+        this.engine = engine;
+        dispatch = engine.GetValue("MoniqiJobEngine");
+    }
 
     // Bootstrap contains no jobs, callbacks or world state. Only the thread
     // claiming it can construct the session and dispatch combat requests.
@@ -55,7 +61,9 @@ public sealed class EngineSession : IDisposable
         if (json.Length > 65536) throw new ArgumentException("Job request is too large.");
         using var document = JsonDocument.Parse(json);
         if (document.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("A job request object is required.");
-        var output = engine.Invoke("MoniqiJobEngine", json).AsString();
+        // This boundary only carries JSON strings. Avoid the CLR object converter
+        // even on teardown, when a failed conversion would interrupt a death.
+        var output = engine.Call(dispatch, JsValue.Undefined, [(JsValue)json]).AsString();
         if (output.Length > 2_000_000) throw new InvalidOperationException("Job response exceeded its boundary.");
         return output;
     }

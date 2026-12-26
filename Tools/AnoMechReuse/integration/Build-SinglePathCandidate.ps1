@@ -41,6 +41,9 @@ Upstream commit: 5d5dce2309efafae0338099e17f0fd5007eddf04
 License: AGPL-3.0-or-later (see LICENSE.AnoMech.md).
 This local CN fork adds exact build binding, local Framework control, CN transport and lifecycle adaptations, and assembly/manifest identity. Modified source is maintained in Native/Runtime; the original pinned archive and attribution are retained under Tools/AnoMechReuse/integration.
 See the Tataru Helper release notes for the client build and verified in-game status.
+Dancing Mad (Ultimate) encounter and CN party strategy by 阪鈴 (ulab), adapted from https://github.com/Lieng-ui/UmadLab
+Source revision a49561a1ff2f227448b627da1c3898cf6038049d, AGPL-3.0-or-later (LICENSE.AnoMech.md).
+Tataru Helper adaptations, 2026-12-26: encounter-only import, shared combat, phase transitions, numeric checks, party AI and room integration.
 Dependencies: NAudio.Core 2.2.1 and NAudio.WinMM 2.2.1 (MIT); NVorbis 0.10.5 (MIT).
 '@ | Set-Content -Encoding utf8 (Join-Path $package 'NOTICE.txt')
 Write-Output "Built isolated candidate: $package"

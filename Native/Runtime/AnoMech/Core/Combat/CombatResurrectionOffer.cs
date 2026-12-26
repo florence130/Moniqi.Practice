@@ -30,7 +30,7 @@ internal sealed class CombatResurrectionOffer : IDisposable
         target.ResurrectionOffer = this;
         if (target is SimPlayer)
             prompt = new ResurrectionPrompt(caster, spell, () => expires - clock(), accept => Decide(accept));
-        else if (target is SimNetworkPuppet || Plugin.Multiplayer?.RemoteCombatSeat(target) == true)
+        else if (target is SimNetworkPuppet || Plugin.Multiplayer?.IsRemoteRecipient(target) == true)
         {
             prompt = Plugin.Multiplayer?.OfferResurrection(target, id, caster, spell, () => expires - clock(), accept => Decide(accept));
             if (prompt == null) Dispose();
@@ -96,7 +96,7 @@ public sealed partial class OwnedWorldCombatTransport
             24 => "白魔法师", 28 => "学者", 27 => "召唤师", 33 => "占星术士", 40 => "贤者", 35 => "赤魔法师", _ => "队友"
         };
         var spell = Natives.Data.Action(plan.ActionId)?.Name ?? "复活法术";
-        _ = new CombatResurrectionOffer(Get(plan.Target).Actor, plan.ExecutionId, () => world.Events.Elapsed, job, spell, () =>
+        _ = new CombatResurrectionOffer(Get(plan.Target).Actor, plan.ExecutionId, () => (float)world.Events.CombatElapsed, job, spell, () =>
         {
             if (CorpseCurrent(plan, delivered: true))
             {

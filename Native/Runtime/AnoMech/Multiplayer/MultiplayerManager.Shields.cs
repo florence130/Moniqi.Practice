@@ -19,6 +19,7 @@ public sealed partial class MultiplayerManager
     private readonly Dictionary<LayerAddress, RoomShieldLayer> publishedShields = [];
     private readonly Dictionary<LayerAddress, RoomShieldLayer> receivedShields = [];
     private readonly HashSet<LayerAddress> admittedGrants = [];
+    private readonly Dictionary<LayerAddress, RoomShieldLayer> declinedHealerGrants = [];
     private readonly Dictionary<Guid, long> ownerShieldRevisions = [];
     private readonly List<RoomShieldBreak> pendingBreaks = [];
     private readonly Queue<RoomShieldStateMessage> pendingBalances = [];
@@ -27,7 +28,7 @@ public sealed partial class MultiplayerManager
 
     private OwnedWorldCombatTransport? ActiveRoomTransport()
     {
-        if (!running || Session.PullId == Guid.Empty || currentRoomRun is not (RoomDragonsongCombatRun or ICombatEncounter100))
+        if (!running || Session.PullId == Guid.Empty || currentRoomRun is not IRoomCombatScenario)
             return null;
         var game = Plugin.Game;
         var world = game.World;
@@ -69,6 +70,9 @@ public sealed partial class MultiplayerManager
 
     private void ResetRoomShields()
     {
+        preparationRevision = 0;
+        lastPreparation.Clear();
+        finishedPreparation.Clear();
         DetachRoomTransport();
         if (standaloneRoomShields is { } standalone)
         {
@@ -81,6 +85,7 @@ public sealed partial class MultiplayerManager
         publishedShields.Clear();
         receivedShields.Clear();
         admittedGrants.Clear();
+        declinedHealerGrants.Clear();
         ownerShieldRevisions.Clear();
         pendingBalances.Clear();
         pendingOwnerStatuses.Clear();
@@ -101,18 +106,29 @@ public sealed partial class MultiplayerManager
         {
             if (ownerCombatPeers.Count == 0 || ActiveRoomTransport() is not { } transport) return;
             while (pendingOwnerStatuses.TryDequeue(out var message)) ApplyPeerStatuses(transport, message);
-            if (!transport.HasRoomShields && publishedShields.Count == 0 && pendingBreaks.Count == 0) return;
+            if (!refreshRoomShields && !transport.HasRoomShields && publishedShields.Count == 0 && pendingBreaks.Count == 0 &&
+                declinedHealerGrants.Count == 0) return;
             var layers = transport.RoomShields();
-            if (pendingBreaks.Count == 0 && publishedShields.Count == layers.Count &&
+            if (!refreshRoomShields && pendingBreaks.Count == 0 && declinedHealerGrants.Count == 0 && publishedShields.Count == layers.Count &&
                 layers.All(layer => publishedShields.GetValueOrDefault(new(layer)) == layer)) return;
+            refreshRoomShields = false;
             var retired = Withdrawn(publishedShields, layers);
+            // A guest may have predicted a grant which lost to a simultaneous
+            // higher-priority shield. It was never in the host's published list.
+            foreach (var (key, declined) in declinedHealerGrants.ToArray())
+            {
+                if (retired.Count >= 256) break;
+                if (!layers.Any(layer => new LayerAddress(layer) == key)) retired.Add(declined);
+                declinedHealerGrants.Remove(key);
+            }
             publishedShields.Clear();
             foreach (var layer in layers) publishedShields[new(layer)] = layer;
-            _ = Send(new RoomShieldStateMessage(Session.PullId, ++outgoingShieldRevision, [.. layers], retired, [.. pendingBreaks]));
+            _ = Send(new RoomShieldStateMessage(Session.PullId, ++outgoingShieldRevision,
+                layers.Select(transport.RoomGrantForWire).ToList(), retired, [.. pendingBreaks]));
             pendingBreaks.Clear();
             return;
         }
-        if (!PeerOwnsLocalCombat || !peerRunStarted || pendingBalances.Count == 0 ||
+        if (!PeerOwnsLocalCombat || pendingBalances.Count == 0 || !CanReportSeatChanges ||
             ActiveRoomTransport() is not { } local) return;
         while (pendingBalances.TryDequeue(out var snapshot)) ApplyRoomShields(local, snapshot);
     }
@@ -125,25 +141,36 @@ public sealed partial class MultiplayerManager
 
     internal void ReportPeerShieldChanges()
     {
-        if (!PeerOwnsLocalCombat || !peerRunStarted || MyClaimedRole is not { } role || Plugin.Game.Player is not { } player ||
+        if (!PeerOwnsLocalCombat || !CanReportSeatChanges || MyClaimedRole is not { } role || Plugin.Game.Player is not { } player ||
             player.Role != role || ActiveRoomTransport() is not { } transport ||
             !transport.HasRoomShields && publishedShields.Count == 0) return;
         var own = transport.RoomShields(player);
         if (own.Count == publishedShields.Count && own.All(layer => publishedShields.ContainsKey(new(layer)))) return;
         var changes = Withdrawn(publishedShields, own);
         foreach (var layer in own)
-            if (!publishedShields.ContainsKey(new(layer))) changes.Add(layer);
+            if (!publishedShields.ContainsKey(new(layer))) changes.Add(transport.RoomGrantForWire(layer));
         publishedShields.Clear();
         foreach (var layer in own) publishedShields[new(layer)] = layer;
         if (changes.Count != 0) _ = Send(new PeerStatusResultMessage(MyPeerId, Session.PullId, [])
-            { ShieldRevision = ++outgoingShieldRevision, ShieldChanges = changes });
+            { ShieldRevision = ++outgoingShieldRevision, ShieldChanges = changes,
+              PreparationRevision = peerRunStarted ? 0 : ++preparationRevision });
     }
 
     private void ReceivePeerStatuses(PeerStatusResultMessage message)
     {
-        if (!running || !hostScenarioStarted || message.Pull == Guid.Empty || message.Pull != Session.PullId ||
+        if (!running || message.Pull == Guid.Empty || message.Pull != Session.PullId ||
             !OwnerCombat(message.PeerId) || message.Changes is not { Count: <= 128 } ||
             message.ShieldChanges is { Count: > 512 }) return;
+        if (message.Views != null && (message.PreparationRevision != 0 || !hostScenarioStarted))
+        {
+            ReceiveOpeningViews(message);
+            return;
+        }
+        if (message.PreparationRevision != 0)
+        {
+            if (!AdmitOpeningChanges(message)) return;
+        }
+        else if (!hostScenarioStarted) return;
         // Keep the same classification and order while the ledger is paused.
         // An exact barrier must never fall through to a plain status.
         if (pendingOwnerStatuses.Count == 0 && ActiveRoomTransport() is { } transport) ApplyPeerStatuses(transport, message);
@@ -163,12 +190,16 @@ public sealed partial class MultiplayerManager
             if (layer == null || layer.Source != role || !Enum.IsDefined(layer.Target)) continue;
             var key = new LayerAddress(layer);
             if (layer.RemainingHp > 0 && admittedGrants.Contains(key)) continue;
-            if (transport.ApplyRoomShield(layer, localSource: false))
+            if (transport.ApplyRoomShield(layer, localSource: false, out var superseded))
             {
                 if (layer.RemainingHp > 0) admittedGrants.Add(key);
             }
             else if (layer.RemainingHp > 0)
+            {
+                if (superseded && declinedHealerGrants.Count < 256)
+                    declinedHealerGrants[key] = layer with { RemainingHp = 0 };
                 DiagnosticLog.Warn($"[RoomShield] Rejected stale or unbound {role} -> {layer.Target} status={layer.Status}.");
+            }
         }
     }
 
@@ -176,7 +207,7 @@ public sealed partial class MultiplayerManager
     {
         if (!running || message.Pull == Guid.Empty || message.Pull != Session.PullId || message.Revision <= receivedShieldRevision ||
             message.Layers is not { Count: <= 256 } || message.Retired is not { Count: <= 256 } ||
-            message.Breaks is not { Count: <= 256 } || PeerCombatRuntime == null) return;
+            message.Breaks is not { Count: <= 256 } || PeerCombatRuntime == null && !(IsLan && localSeatReserved)) return;
         if (pendingBalances.Count < 128) pendingBalances.Enqueue(message);
         TickRoomShields();
     }

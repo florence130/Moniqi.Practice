@@ -33,6 +33,7 @@ public sealed class ControlRuntime : IDisposable
         public readonly string Id = id;
         public readonly ControlCommand Command = command;
         public readonly string Fingerprint = fingerprint;
+        public bool LegacyAiSliders { get; init; }
         public CommandReceipt Receipt = new() { commandId = id, action = command.action, status = "queued", generation = generation };
     }
     private readonly object gate = new();
@@ -199,6 +200,13 @@ public sealed class ControlRuntime : IDisposable
                 { entry.Receipt = Receipt(entry, "rejected", PracticeFault.Rejected.Message); continue; }
                 if (entry.Command.action == "setNpc" && (entry.Command.npc == null || !observed.capabilities.Contains("npc." + entry.Command.npc.operation, StringComparer.Ordinal)))
                 { entry.Receipt = Receipt(entry, "rejected", PracticeFault.Rejected.Message); continue; }
+                if (entry.LegacyAiSliders && entry.Command.aiBonuses is { } sliders && observed.aiBonuses is { } saved)
+                {
+                    var merged = saved.Copy();
+                    merged.damagePercent = sliders.damagePercent;
+                    merged.healingPercent = sliders.healingPercent;
+                    entry.Command.aiBonuses = merged;
+                }
                 active = next = entry;
                 entry.Receipt = Receipt(entry, "executing", "Executing on the Framework thread.");
                 break;
@@ -301,6 +309,8 @@ public sealed class ControlRuntime : IDisposable
                 if (tokens.Contains(ControlContract.TeachingFeature, StringComparer.Ordinal)) connection.Teaching = true;
                 if (tokens.Contains(ControlContract.FormationFeature, StringComparer.Ordinal)) connection.Formation = true;
                 if (tokens.Contains(ControlContract.AiBonusesFeature, StringComparer.Ordinal)) connection.AiBonuses = true;
+                if (tokens.Contains(ControlContract.AiSettingsFeature, StringComparer.Ordinal))
+                    connection.AiSettings = connection.AiBonuses = true;
                 if (tokens.Contains(ControlContract.CasterMobileCastFeature, StringComparer.Ordinal)) connection.CasterMobileCast = true;
                 if (tokens.Contains(ControlContract.BriefingFeature, StringComparer.Ordinal)) connection.Briefing = true;
                 if (tokens.Contains(ControlContract.LastRunFeature, StringComparer.Ordinal)) connection.LastRun = true;
@@ -333,11 +343,18 @@ public sealed class ControlRuntime : IDisposable
                 return prior.Fingerprint == fingerprint ? Reply(true, "receipt", "Command already known; it was not submitted again.", prior.Receipt)
                     : Reply(false, "conflict", "A command id cannot be reused with different content.", prior.Receipt);
             if (receipts.Count >= MaximumReceipts) return Reply(false, "capacity", "Receipt capacity reached; command was not queued.");
-            var entry = new Entry(id, command, fingerprint, generation);
+            var advancedAi = connection.AiSettings || request.queryCommandId == ControlContract.AiSettingsFeature;
+            var entry = new Entry(id, command, fingerprint, generation)
+            {
+                LegacyAiSliders = command.action == "setAiBonuses" && !advancedAi
+            };
             receipts.Add(id, entry);
             string? rejection = null;
             if (command.runtimeId != runtimeId || command.expectedGeneration != generation) rejection = PracticeFault.Stale.Message;
             else if (!published.capabilities.Contains("command." + command.action, StringComparer.Ordinal)) rejection = PracticeFault.Rejected.Message;
+            else if (command.action is "setAiBonuses" or "setAiPresentation" &&
+                (command.aiBonuses?.IsValid() != true || command.action == "setAiPresentation" && !advancedAi))
+                rejection = PracticeFault.Rejected.Message;
             else if (command.action == "setNpc" && (command.npc == null || !published.capabilities.Contains("npc." + command.npc.operation, StringComparer.Ordinal))) rejection = PracticeFault.Rejected.Message;
             else if (queue.Count >= MaximumQueue) rejection = PracticeFault.Busy.Message;
             else if (string.IsNullOrWhiteSpace(command.action) || command.action.Length > 64 || command.dutyId?.Length > 128 || command.phaseId?.Length > 128) rejection = "Invalid command fields.";
@@ -365,7 +382,7 @@ public sealed class ControlConnection
 {
     private readonly ControlRuntime runtime;
     internal readonly string Session = Guid.NewGuid().ToString("D");
-    internal bool Handshaken, Briefing, LastRun, Formation, AiBonuses, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss, Diagnostics;
+    internal bool Handshaken, Briefing, LastRun, Formation, AiBonuses, AiSettings, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss, Diagnostics;
     internal ControlConnection(ControlRuntime runtime) => this.runtime = runtime;
     public ControlResponse Process(ControlRequest request) => runtime.Process(this, request);
 }

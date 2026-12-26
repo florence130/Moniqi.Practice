@@ -19,9 +19,13 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     internal void Enqueue(string command) => pending.Enqueue(command.Trim());
     private RoomViewpoint? camera;
     private WorldModels? models;
+    private TableFeedback feedback = new();
+    private TableAudio? audio;
     private WorldLabels? labels;
     private RoomPlates? plates;
-    private ChairPose? left, right, player;
+    private ChairPose? player;
+    private TableLayout layout = new(null);
+    private readonly TableDaylight daylight = new();
     private SceneFrame? scene;
     private readonly HandSweep projectedHand=new();
     private Vector2? previousPointer;
@@ -32,7 +36,7 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     private float enteredFor, frameFor, seatedFor, poseFor;
     private VisitPhase lastPhase;
     private (int Generation,ulong Selection,int Hover,string Notice,Place Place,Layer Layer,bool Folded) visible;
-    private static RoomSpec Room => CardRoomDesign.Room;
+    private RoomSpec Room => layout.Room;
     private static void Say(string message) => Host.ChatGui.Print("[塔塔露帮手 · 斗地主] "+message);
     private static void Trace(string text) => DiagnosticLog.Info("[GameHall] " + text);
     private string EntryProblem()
@@ -61,15 +65,17 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     {
         if(Visit?.Phase!=VisitPhase.Idle)return;
         table.Input(new(Op.Enter)); enteredFor=0; lastPhase=VisitPhase.Idle;
+        layout = new(network?.View);
         Visit.Enter(Room,table.RoomSeed);
         Trace($"request {(network==null?"solo":"network")} visit. territory=662; duty sync off");
     }
     private void CreateRoom(RoomVisit visit)
     {
-        camera=new(Room.Origin);
-        models=new(Room.Origin); labels=new(Host.GameGui,Host.AddonLifecycle);
-        left=new(Host.ObjectTable,visit.LeftId,false,Room.Left); right=new(Host.ObjectTable,visit.RightId,false,Room.Right);
-        plates=new(Host.NamePlates,Host.ObjectTable.LocalPlayer!.GameObjectId,visit.LeftId,visit.RightId);
+        camera=new(Room.Origin,layout);
+        models=new(Room.Origin,layout); labels=new(Host.GameGui,Host.AddonLifecycle);
+        feedback = new();
+        audio = new();
+        BindGuests(visit);
         actorsReady=initialView=reported=placed=resuming=false;
         hover=-1; frameFor=enteredFor=0;
         table.Arrived(showRoom:true);
@@ -81,7 +87,9 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
         if(scene!=null && visible==state) return;
         if (models==null) return;
         var next=CardRoomDesign.Build(table,hover);
-        models.Sync(next); visible=state;scene=next;
+        var change = feedback.Observe(table);
+        models.Sync(next, change, left.Bot, right.Bot); visible=state;scene=next;
+        if (Visit is { Phase: VisitPhase.Present, Owns: true }) audio?.Observe(change, table);
     }
     private void Seat()
     {
@@ -147,7 +155,7 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     }
     private void HandleMouse()
     {
-        if(camera==null || scene==null) return;
+        if(camera==null || scene==null || models==null) return;
         var m=RoomViewpoint.Mouse();
         if(!m.Allow || Host.GameGui.GameUiHidden){hover=-1;table.EndDrag();sweep=null;projectedCards=null;previousPointer=null;camera.HoldForSelection(false,false);return;}
         if(sweep!=null && table.Dragging)
@@ -171,7 +179,7 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
             if(m.Released || !m.Held){table.EndDrag();sweep=null;}
             return;
         }
-        var hit=Picking.Pick(scene,camera.Project,m.Position,projectedHand);
+        var hit=Picking.Pick(scene,camera.Project,m.Position,projectedHand,models.HitArea);
         projectedCards=table.MyPlay?table.Hand:null;
         previousPointer=m.Position;
         hover=hit.Op==Op.Card?hit.Value:-1;
@@ -195,6 +203,15 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     private void Advance(float delta)
     {
         if(Visit is not { } visit) return;
+        if (!ReferenceEquals(rosterView, network?.View) || !rosterInitialized)
+        {
+            if (visit.Phase is VisitPhase.Loading or VisitPhase.Present)
+            {
+                visit.SyncGuests(network?.View, ReleaseGuests);
+                rosterView = network?.View;
+                rosterInitialized = true;
+            }
+        }
         visit.Tick(delta);
         if(lastPhase!=visit.Phase) { lastPhase=visit.Phase; Trace("phase="+lastPhase+" "+visit.Message+" "+NativeStatus()); }
         if(visit.Phase==VisitPhase.Ended)
@@ -202,18 +219,19 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
             string reason=visit.Message;
             Retire();if(reason.Length>0) Problem(reason);else Say("已离开星灯牌室。");return;
         }
-        if(visit.Phase!=VisitPhase.Present || !visit.Owns) return;
+        if(visit.Phase!=VisitPhase.Present || !visit.Owns)
+        {
+            if (visit.Phase != VisitPhase.Spawning || models == null) { StopAudio(); daylight.Dispose(); }
+            return;
+        }
         if(Host.ClientState.TerritoryType!=Room.Territory || Host.ObjectTable.LocalPlayer==null) {Leave();return;}
         if(models==null) CreateRoom(visit);
+        else if(plates==null) BindGuests(visit);
+        daylight.Tick();
         enteredFor+=delta;frameFor+=delta;
         if(!initialView && enteredFor>.45f) initialView=camera!.Frame(false);
-        if(!actorsReady)
-        {
-            actorsReady=left!.Sit() & right!.Sit();
-            if(actorsReady){Trace("NPCs seated: "+left.Report()+" / "+right.Report());Say("点击牌桌或空椅入座。输入 /ddz leave 可随时返回旅馆。");}
-            else if(enteredFor>12) {Trace("NPC models timed out: "+left.Report()+" / "+right.Report());Say("牌友模型未能加载。");Leave();return;}
-        }
-        if(actorsReady){left!.LevelChair();right!.LevelChair();}
+        TickGuests(visit);
+        if (!actorsReady && enteredFor > 12) { Say("牌友模型未能加载。"); Leave(); return; }
         if(player!=null)
         {
             seatedFor+=delta;
@@ -250,12 +268,13 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
         table.Tick(delta);
         if(before!=table.Generation) {hover=-1;ReportAction();}
         Refresh(); models.Tick(delta);
+        audio?.Tick(table);
         if(scene!=null && (player==null || seatedFor>.23f))labels!.Place(scene,models,camera!.Project);
         if(frameFor>2 && (!reported || frameFor>20))
         {
             reported=true;frameFor=0;
             var p=visit.LocalPlayerPosition;
-            Trace($"scene {table.Place} models={models.Loaded}/{models.Count} stained={models.Dyed} labels={labels!.Status} local=({p.X:F2},{p.Y:F2},{p.Z:F2}) left={left!.Report()} right={right!.Report()} player={player?.Report()??"standing"} {camera!.Report()}");
+            Trace($"scene {table.Place} models={models.Loaded}/{models.Count} stained={models.Dyed} labels={labels!.Status} local=({p.X:F2},{p.Y:F2},{p.Z:F2}) left={left.Report()} right={right.Report()} player={player?.Report()??"standing"} {camera!.Report()}");
         }
     }
     internal void Tick(float frameDelta)
@@ -276,17 +295,24 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
             Leave();
         }
     }
+    private void StopAudio() => audio?.Stop(Host.Game.ActiveScenario == null &&
+        (Visit?.Owns == true || Host.Game.Zone == null));
+
     private void ClearScene()
     {
+        StopAudio();
+        audio = null;
         scene=null;sweep=null;projectedCards=null;previousPointer=null;table.EndDrag();
         void Drop<T>(ref T? item) where T:class,IDisposable
         {
             var was=item;item=null;
             try{was?.Dispose();}catch(Exception e){Host.Log.Error(e,"Room cleanup");}
         }
-        Drop(ref labels); Drop(ref plates);
+        daylight.Dispose();
+        rosterView = null; rosterInitialized = false; localAvatar.Reset();
+        Drop(ref labels); ReleaseGuests();
         var seatedPlayer=player;
-        Drop(ref player); Drop(ref left); Drop(ref right); Drop(ref models); Drop(ref camera);
+        Drop(ref player); Drop(ref models); Drop(ref camera);
         if(seatedPlayer!=null)Trace("player released: "+seatedPlayer.Report());
     }
     internal void Logout()

@@ -87,6 +87,12 @@ public sealed class CombatShieldLedger
         return true;
     }
     public bool RegisterBatch(IReadOnlyList<CombatShieldRegistration> registrations,double now)
+        => RegisterBatch(registrations, now, []);
+
+    // Validate the whole exchange before retiring a confirmed balance. A
+    // replacement is not damage and must never produce a break receipt.
+    internal bool RegisterBatch(IReadOnlyList<CombatShieldRegistration> registrations, double now,
+        IReadOnlyCollection<CombatShieldKey> replaced)
     {
         if(registrations==null||registrations.Count==0||!double.IsFinite(now)||now<observedAt)return false;
         var batch=registrations.ToImmutableArray();
@@ -96,8 +102,12 @@ public sealed class CombatShieldLedger
                 registration.Key.StatusId==0||registration.AbsoluteHp==0||!double.IsFinite(registration.ExpiresAt)||registration.ExpiresAt<=now||
                 string.IsNullOrWhiteSpace(registration.Evidence)||!Enum.IsDefined(registration.Replacement)||!keys.Add(registration.Key))return false;
         Expire(now);
-        if(entries.Count+keys.Count(key=>!entries.ContainsKey(key))>capacity ||
-            batch.Any(registration=>entries.ContainsKey(registration.Key)&&registration.Replacement!=CombatShieldReplacement.ReplaceSameKey))return false;
+        if (replaced.Count != replaced.Distinct().Count() ||
+            replaced.Any(key => !entries.ContainsKey(key) || !keys.Any(next => next.Target == key.Target)) ||
+            entries.Count - replaced.Count + keys.Count(key => !entries.ContainsKey(key) || replaced.Contains(key)) > capacity ||
+            batch.Any(registration => entries.ContainsKey(registration.Key) && !replaced.Contains(registration.Key) &&
+                registration.Replacement != CombatShieldReplacement.ReplaceSameKey)) return false;
+        foreach (var key in replaced) entries.Remove(key);
         foreach(var registration in batch)
         {entries[registration.Key]=new(registration.Key,registration.AbsoluteHp,registration.ExpiresAt,registration.Evidence,now,++applicationOrder);Changed(registration.Key.Target);}
         return true;

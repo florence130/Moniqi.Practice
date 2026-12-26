@@ -17,7 +17,7 @@ internal sealed partial class PacketReplay
     // Each client can have a different baseline for the same seat. Replay the
     // accepted set of modifiers through the shared planner, then scale the
     // host's final HP once. The receiver never rolls or reapplies the heal.
-    private bool TryApplyRoomVital(StatusListPacket packet, SimCharacter actor, StatusSlot[] slots)
+    private bool TryApplyRoomVital(StatusListPacket packet, SimCharacter actor, StatusSlot[] slots, byte? holdSlot)
     {
         if (packet.Vital is not { } change || change.Mutation == Guid.Empty || change.Lease == Guid.Empty ||
             change.Sequence == 0 || change.Baseline is 0 or > NetGuard.MaxHp || packet.MaxHealth > NetGuard.MaxHp ||
@@ -26,7 +26,7 @@ internal sealed partial class PacketReplay
             world.Party.Get(sourceRole) is not { Proxy: { Exists: true } provider } source ||
             natives.Combat is not { } transport || !transport.TryBind(actor, out var target) ||
             vitalMutations.Contains(change.Mutation) || vitalMutations.Count >= 4096) return false;
-        var level = transport.UsesLevel100Rules ? 100 : 90;
+        var level = transport.JobSync.SynchronizedLevel();
         var rule = CombatMaxHealthRules.Embedded.Rules.SingleOrDefault(r => r.StatusId == change.Status);
         if (rule == null || level < rule.MinimumLevel || rule.SelfOnly && !ReferenceEquals(actor, source) ||
             !change.Retiring && (source.LifeRevision != change.SourceLife || !source.IsAlive() || !actor.IsAlive() ||
@@ -63,7 +63,7 @@ internal sealed partial class PacketReplay
                 target.EntityId, target.GameObjectId), baseline, proxy.MaxHealth, proxy.Health, localMax, health,
             provider.EntityId, provider.GameObjectId.Id, provider.ClassJob, level, change.Sequence, change.Release, change.Retiring)
             { StatusId = change.Status };
-        proxy.ApplyHostVital(write, slots, SimCharacter.ExactShieldDisplayPercent(actor.ConfirmedShieldHp, localMax));
+        proxy.ApplyHostVital(write, slots, SimCharacter.ExactShieldDisplayPercent(actor.ConfirmedShieldHp, localMax), holdSlot);
         vitalMutations.Add(change.Mutation);
         if (change.Release)
         {

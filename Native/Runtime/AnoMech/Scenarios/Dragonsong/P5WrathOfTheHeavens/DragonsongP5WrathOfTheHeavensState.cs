@@ -30,7 +30,10 @@ public sealed class DragonsongP5WrathOfTheHeavensState
     public const float RevealedCastAt = 42.84f;
     public const float ProteansAt = 46.93f;
     public static readonly float[] LiquidHeavenAt = [47.02f, 48.18f, 49.33f, 50.49f, 51.64f];
-    public const float LiquidPoolDelay = 2f;
+    public const float LiquidPoolVisualDelay = 1.1f;
+    // Estimated from occupancy after each release. Baits commonly overlap the first two drops.
+    internal const float FirstLiquidContactDelay = 3.5f;
+    internal const float RepeatLiquidContactDelay = 2.5f;
     public const float LiquidPoolsEndAt = 58f;
     public static readonly float[] AltarFlareCastAt = [46.94f, 48.45f, 49.96f, 51.47f];
     public const float AltarFlareCast = 4f;

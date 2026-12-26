@@ -14,8 +14,28 @@ namespace AnoMech.Control;
 
 public sealed partial class ClientCombatRuntime
 {
-    private ICombatEncounter90? LocalEncounter90 => game.Mode == SessionMode.Local &&
-        game.ActiveScenario is ICombatEncounter90 encounter && (encounter.Sync.IsLevel80() || encounter.Sync.IsLevel90()) ? encounter : null;
+    private sealed class PeerEncounter(SimWorld world, ICombatEncounter90 contract) : ICombatEncounter90
+    {
+        internal readonly ICombatEncounter90 Contract = contract;
+        public CombatJobSync Sync => Contract.Sync;
+        public CombatEquipment90 Equipment(uint job, IReadOnlyList<uint> party) => Contract.Equipment(job, party);
+        // The guest never starts a second encounter. Only host-spawned, currently
+        // targetable enemies can be proposed. The host checks each resulting hit.
+        public IReadOnlyList<SimEnemy> TargetsFor(SimCharacter source) => world.Children.OfType<SimEnemy>()
+            .Where(e => e.SpawnConfig.IsHostile && CombatAttackTarget.Available(e)).ToArray();
+    }
+    private PeerEncounter? peerEncounter;
+    private ICombatEncounter90? LocalEncounter90
+    {
+        get
+        {
+            if (game.CombatSession?.Scenario is not ICombatEncounter90 encounter || !encounter.Sync.IsSynchronized() ||
+                game.Mode != SessionMode.Local && encounter is not Multiplayer.IRoomScaledEncounter) return null;
+            if (game.Mode != SessionMode.Peer) return encounter;
+            if (peerEncounter?.Contract != encounter) peerEncounter = new(game.World, encounter);
+            return peerEncounter;
+        }
+    }
 
     private bool SharedPlayerRun => PlayerDragonsong || SelectedTrainingRun || LocalEncounter90 != null;
     private readonly Dictionary<uint, CombatEquipment90> encounterGear = [];
@@ -25,12 +45,12 @@ public sealed partial class ClientCombatRuntime
     private void TickEncounterFairies(float now)
     {
         var encounter = LocalEncounter90;
-        if (transport is not { Ready: true } owner || !owner.JobSync.IsSynchronized() ||
+        if (transport is not { Ready: true } owner || !owner.JobSync.IsSynchronized() || owner.UsesLevel100Rules ||
             !SharedPlayerRun || encounter?.CombatComplete == true) return;
         if (playerModelJob == 28 && playerModelActor != null && playerModel != null && playerModelFailure == null)
             Tick(playerModelActor, playerModel, "player");
         // A guest advances only its own job. Remote seats send their confirmed results to the host.
-        if (RoomCombatPeer) return;
+        if (RoomCombatPeer || game.Opening != null) return;
         foreach (var (actor, model) in liveJobModels)
             if (actor.ClassJob == 28 && (!RoomCombatHost || Plugin.Multiplayer?.RemoteCombatSeat(actor) != true))
                 Tick(actor, model, $"npc:{actor.Role}");
@@ -125,7 +145,7 @@ public sealed partial class ClientCombatRuntime
 
     private CombatJobModelAction? PrepareEncounterReturn(SimCharacter actor, CombatJobModelBridge model)
     {
-        if (actor.Proxy?.ClassJob is not (21 or 22 or 23 or 24 or 34) || LocalEncounter90 is not { TargetReturnsIn: { } remaining } encounter ||
+        if (actor.Proxy?.ClassJob is not (21 or 22 or 23 or 24 or 34 or 39) || LocalEncounter90 is not { TargetReturnsIn: { } remaining } encounter ||
             remaining <= 0 || !model.SourceCanAct || model.AwaitingInputResponse ||
             !game.World.Party.IsBotDriven(actor) || encounter.PreferredTarget(actor) != null) return null;
         if (encounter.NextBurstIn.HasValue && encounter.SecondTargetIn(actor) is { } second &&
@@ -133,24 +153,38 @@ public sealed partial class ClientCombatRuntime
             return cleave;
         if (actor.Proxy.ClassJob == 23)
             return CombatBard90SongPolicy.PrepareReturn(model, remaining, model.NativeMetadata);
-        if (actor.Proxy.ClassJob != 34) return null;
-        var preparation = CombatJobActionPolicy.PrepareTargetReturn(model, remaining,
-            action => action.Key == "IKISHOTEN" && encounter.NextBurstIn is { } next && next > 5 && next <= 120);
-        if (preparation != null || actor.NeedsCastTravel || actor.IsForcedMoving || actor is SimPlayer { IsMoving: true })
+        if (actor.Proxy.ClassJob is not (34 or 39)) return null;
+        if (actor.Proxy.ClassJob == 34 && CombatJobActionPolicy.PrepareTargetReturn(model, remaining,
+            action => action.Key == "IKISHOTEN" && encounter.NextBurstIn is { } next && next > 5 && next <= 120) is { } preparation)
             return preparation;
+        if (actor.NeedsCastTravel || actor.IsForcedMoving || actor is SimPlayer { IsMoving: true }) return null;
         var still = Math.Min(encounter.NextImmediateMoveIn(actor),
             (actor.PlannedDepartureAt ?? float.MaxValue) - game.World.Events.Elapsed);
-        return model.PrepareMeditation(Math.Min(still, remaining));
+        var available = Math.Min(still, remaining);
+        return actor.Proxy.ClassJob == 39 ? CombatReaperActionPolicy.PrepareSoulsow90(model, available)
+            : model.PrepareMeditation(available);
     }
 
     private CombatJobModelAction? PrepareEncounterPet(SimCharacter actor, CombatJobModelBridge model)
     {
-        if (actor.Proxy?.ClassJob is not (27 or 28) || LocalEncounter90 is not { } encounter ||
-            !game.World.Party.IsBotDriven(actor) || !model.SourceCanAct || model.AwaitingInputResponse ||
-            model.MissingPersistentPetSpell() is not { } spell) return null;
+        if (actor.Proxy?.ClassJob is not (27 or 28) || !game.World.Party.IsBotDriven(actor) ||
+            !model.SourceCanAct || model.AwaitingInputResponse) return null;
+        var encounter = LocalEncounter90;
+        if (encounter == null)
+        {
+            // A room runs the delegated player's job on that player's machine.
+            // The host's NPC preparation cannot summon on a remote player's behalf.
+            if (actor is not SimPlayer || !PlayerAiEnabled || !PlayerDragonsong ||
+                !RoomCombatPeer && (actor.Proxy.ClassJob != 28 ||
+                    Scenarios.Dragonsong.DragonsongFight.Of(game.World) is not { SourceOwnsActions: true }) ||
+                game.World.Party.ActiveMembers().Any(Scenarios.PartyRecovery.Critical) ||
+                Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.RescueRecipient is { IsCurrent: true } rescue &&
+                    Scenarios.PartyRecovery.Critical(rescue.Actor)) return null;
+        }
+        if (model.MissingPersistentPetSpell() is not { } spell) return null;
         if (spell.CastSeconds > 0 && !CombatCastMovement.CanWalkDuringCast(actor) &&
             (actor.NeedsCastTravel || actor.IsForcedMoving ||
-             Math.Min(encounter.NextImmediateMoveIn(actor), (actor.PlannedDepartureAt ?? float.MaxValue) -
+             Math.Min(encounter?.NextImmediateMoveIn(actor) ?? float.MaxValue, (actor.PlannedDepartureAt ?? float.MaxValue) -
                  game.World.Events.Elapsed) < spell.CastSeconds)) return null;
         return spell;
     }
@@ -199,6 +233,8 @@ public sealed partial class ClientCombatRuntime
     private void ConfirmEncounterAbility(SimCharacter source, SimCharacter target, CombatJobModelBridge model,
         string sequence, uint action)
     {
+        // The job owns pre-pull releases. Encounter callbacks require Scenario.Run.
+        if (game.Opening != null) return;
         if (LocalEncounter90 != null || DragonsongFight)
             ObserveReleasedHeal(source, action, model, sequence);
         if (LocalEncounter90 is not { } encounter) return;
@@ -245,6 +281,7 @@ public sealed partial class ClientCombatRuntime
             var jobs = game.World.Party.AllMembers().Select(member => member switch
             {
                 SimPartyNpc npc => (uint)npc.ClassJob,
+                SimNetworkPuppet puppet => puppet.ClassJob,
                 SimPlayer { Proxy: { Exists: true } actor } => actor.ClassJob,
                 _ => 0u
             }).ToArray();

@@ -6,7 +6,7 @@
 
 All 21 standard combat jobs must be playable manually, including jobs unavailable to AI teammates. Manual play must work with player AI off. A job needs usable inputs, correct targeting, cast completion and interruption, recasts, combo continuity and timely highlights. Confirm resources, procs, gauges, pets, status duration and actual effects on recipients. Damage, autos, healing, shields, mitigation and other effects must follow the selected level, equipment and job rules.
 
-Training, Dragonsong and Eden share one combat system. For the same job, level, stats, state and valid target, the same input must produce equivalent results under equivalent conditions. Level sync, party effects, target availability and encounter timing can differ. A missing Dragoon gauge in training after it works in Eden calls for checking profile selection, initialization, state ownership, mirroring and reset. Do not create a second training gauge or per-duty job implementation.
+Training, Dragonsong, Eden and Dancing Mad share one combat system. For the same job, level, stats, state and valid target, the same input must produce equivalent results under equivalent conditions. Level sync, party effects, target availability and encounter timing can differ. A missing Dragoon gauge in training after it works in Eden calls for checking profile selection, initialization, state ownership, mirroring and reset. Do not create a second training gauge or per-duty job implementation.
 
 ## 2. Player AI and teammate AI
 
@@ -15,15 +15,18 @@ Training, Dragonsong and Eden share one combat system. For the same job, level, 
 | Player AI | Preserve supported jobs. Each player can opt in or out independently. Valid manual input takes priority and settles once. Additional job compatibility is deferred. |
 | AI teammates | Keep tank and healer jobs fixed at their duty defaults. Offer only the DPS choices exposed by the console. These restrictions never limit the human player's manual job. |
 | Formation | Use `推荐` as the label and explain the recommendation in job selection. Default eligible AI seats to the duty recommendation. Respect the human seat, locked seats and explicit saved choices. Use `Native/Shared/ControlProtocol/FormationRecommendation.cs` as the roster source. |
-| AI bonuses (2026-12-23 JST) | Show independent damage and healing controls next to the party list. Default to +2% damage and +15% healing. Accept whole percentages from 0 to 100. Zero disables that adjustment. Apply the same settings to AI teammates and players during AI takeover, including manual inputs while delegated. A player with takeover off keeps normal values. |
+| AI bonuses (2026-12-26 JST) | Default new settings and resets to +15% damage and +15% healing. [DEPRECATED] The previous damage default was +2%. Keep saved choices. Show independent controls next to the party list and accept whole percentages from 0 to 100. Zero disables that adjustment. Apply the same settings to AI teammates and players during AI takeover, including manual inputs while delegated. A player with takeover off keeps normal values. |
+| Room practice controls (2026-12-26 JST) | A guest can protect their own seat. The host can protect their own seat and AI teammates. Human seats keep their own choice during AI takeover. The in-game and desktop panels offer shared limit break presets, lock and AI reservation. The host applies team changes and publishes the result. |
 
-## 3. Dragonsong and Eden
+## 3. Continuous encounters
 
 Prioritize stable continuous runs from P1 with each recommended party. Require sufficient sustained damage, survival, correct mechanics, target changes and timely healing and mitigation at impact. Carry earned resources and cooldowns across phases. Preserve burst for Eden P2.5 when P2 reaches its transition threshold. Retain prompt meteor targeting in Dragonsong P5. Use matched windows and landed hits to investigate job balance.
 
-Direct phase entry is for practice and diagnosis. It need not guarantee a clear. Other formations and additional duty expansion are deferred. The current pass preserves completed recommendations and clear behavior without repeating full pulls.
+Direct phase entry is for practice and diagnosis. It need not guarantee a clear. Preserve completed recommendations and clear behavior when adding a duty.
 
-Preserve encounter presentation and frame time, including Eden P2.5 named crystals, the frozen light-form boss, partial ice break, Gaia and time-slow effects, and P4–P5 cinematic, arena and music timing. [REMOVED] Eden post-clear movie row `3560`. Preserve the final defeat, victory music, completion and return.
+**2026-12-26 JST.** Use the [Dancing Mad encounter](Encounters/Umad/README.md) by 阪鈴 for the CN P1–P5 timeline, assignments and movement. Reuse Tataru Helper's Lv.100 combat rules, AI, practice controls, host and guest ownership, retry and cleanup. Use the same [i790 raid gear and i795 weapons](Combat/EQUIPMENT-SYNC.md#dancing-mad-practice-equipment-2026-12-26-jst) for every solo, host, guest and bot seat. [REMOVED] The Eden i735 preset no longer applies to Dancing Mad. Preserve the author's visible credit in both controllers. The host owns the mechanic roll and progression. Only a successful full start counts as a clear.
+
+Preserve Eden P2.5 named crystals, the frozen light-form boss, partial ice break, Gaia and time-slow effects. Keep the native model cues, arena, dialogue and music on one clock for P2.5, P3–P4 and P4–P5. Preserve the final defeat, victory music, post-clear arena and player-controlled exit in Dragonsong, Omega and Eden. [REMOVED] The old synthetic row 3560 movie remains retired. See [presentation evidence and limitations](Encounters/Presentation.md) for the remaining native story playback gap. [REMOVED] 2026-12-26 JST. No post-clear animation or desktop clip playback.
 
 ### Interactive opening and retry (2026-12-18 JST)
 

@@ -44,6 +44,7 @@ public static class FruConstants
         public const byte TimeStop = 106;
         // n4gw's combat background uses bg6_1; weather 1 enables the victory scene.
         public const byte Pandora = 108;
+        public const byte Victory = 1;
         // Void blackout during P2.5 -> P3 Junction and P4 -> P5 Fusion transitions.
         public const byte VoidBlackout = 132;
         public const byte IceFreeze = 141;
@@ -496,9 +497,10 @@ public static class FruConstants
         public const ushort OracleShow = 4564;
         // Played by the Visions as Darklit Dragonsong goes off; what they show is UNVERIFIED.
         public const ushort GaiaDarklit = 3207;
-        // Gaia's d1041 timelines include the accompanying sound and actor effects.
-        public const ushort GaiaArrival = 3206;
-        public const ushort GaiaTimeMagic = 7654;
+        // d1041/show/005 spans the intermission entrance. The two Junction tracks each run 450 frames.
+        public const ushort GaiaArrival = 4565;
+        public const ushort GaiaJunctionHide = 4574;
+        public const ushort OracleJunctionShow = 4563;
         public const ushort RyneDarklit = 11415;
     }
 }

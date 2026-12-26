@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using AnoMech.Core.Game.Party;
 
 namespace AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
@@ -44,10 +45,12 @@ public sealed class DragonsongP2StrengthOfTheWardState
     public int SafeGap { get; }
     // Each knight's 8-way start, one per remaining opposite pair.
     public IReadOnlyList<int> SpiralKnights { get; }
+    public float GuerriqueBearing { get; }
+    public Vector3 ImpactOrigin => DragonsongConstants.Bearing(GuerriqueBearing, 7f);
 
     // Where King Thordan reappears. The two charge sources are 10y out, at ±120°.
     public float ThordanBearing { get; }
-    internal System.Numerics.Vector3 KnightSpot(bool left) =>
+    internal Vector3 KnightSpot(bool left) =>
         DragonsongConstants.Bearing(ThordanBearing + (left ? -120f : 120f), 10f);
 
     public IReadOnlyList<PartyRole> Leapers { get; }
@@ -58,6 +61,7 @@ public sealed class DragonsongP2StrengthOfTheWardState
     public DragonsongP2StrengthOfTheWardState(Rng rng, Moniqi.Control.Protocol.DragonsongTargetPlan? targets = null)
     {
         SafeGap = rng.Next(4);
+        GuerriqueBearing = rng.Fork("dsr-p2-heavy-impact").Next(4) * 90f;
         SpiralKnights = Enumerable.Range(0, 4).Where(pair => pair != SafeGap).Select(pair => pair + (rng.NextBool() ? 4 : 0)).ToArray();
         ThordanBearing = rng.Next(8) * 45f;
         var nonTanks = Enum.GetValues<PartyRole>().Where(r => r is not (PartyRole.MainTank or PartyRole.OffTank))

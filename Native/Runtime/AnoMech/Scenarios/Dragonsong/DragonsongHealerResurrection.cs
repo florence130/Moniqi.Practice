@@ -20,11 +20,18 @@ public sealed partial class ClientCombatRuntime
             transport is not { } owner || Model(source, preset) is not { Faulted: false } healer) return null;
 
         CatchUpNpcModel(source, healer);
-        if (reserved == null && CombatHealerJobs.Find(source.ClassJob) != null &&
-            PartyRecovery.Forecast(world, owner, Scenarios.Dragonsong.DragonsongFight.ForecastRaidwide).Length != 0)
-            return null;
         if (healer.Faulted || healer.Snapshot.GetProperty("level").GetInt32() != 90 ||
             !CombatDragonsong90ActionPolicy.SourceCanAct(healer)) return null;
+        if (reserved == null && CombatHealerJobs.Find(source.ClassJob) != null)
+        {
+            if (PartyRecovery.Forecast(world, owner, Scenarios.Dragonsong.DragonsongFight.ForecastRaidwide).Length != 0)
+                return null;
+            // Only defer to a heal the source can actually cast in range. A
+            // distant patient must not block everyone else's resurrection.
+            if (world.Party.ActiveMembers().Any(PartyRecovery.Critical) &&
+                RecoveryActions(source, healer, PartyRecovery.Injuries(world, 0), RecoveryReason.Injury,
+                    false, action => NpcModelActionMetadata(source, action)).Any()) return null;
+        }
         var id = PartyHealerRaise.RaiseId(source);
         if (reserved != null && reserved.Spell.Model != healer || NpcModelActionMetadata(source, id) is not { } row ||
             healer.Actions(id).FirstOrDefault(a => a.Ready && a.Resurrection) is not { } raise ||

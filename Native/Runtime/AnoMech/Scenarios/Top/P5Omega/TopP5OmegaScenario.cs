@@ -62,8 +62,11 @@ public sealed class TopP5OmegaScenario : IMultiplayerReplayable
         objects = new TopMechanicObjects(world);
         helloWorldFailures = new HelloWorldFailures(objects);
         var solo = selectedAi is null && boss == null;
-        if (selectedAi == 0 && boss != null)
-            Movement = new TopP5OmegaAi().Schedule(state, world, true, strategy);
+        if (boss != null)
+        {
+            var plan = new TopP5OmegaAi().Schedule(state, world, true, strategy, selectedAi == 0);
+            Movement = selectedAi == 0 ? plan : null;
+        }
         else if (selectedAi is { } idx && idx < AiStrats.Count)
             ((IScenarioAi<TopP5OmegaState>)AiStrats[idx]).Run(state, world);
 

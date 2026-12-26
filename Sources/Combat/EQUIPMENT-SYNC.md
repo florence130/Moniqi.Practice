@@ -1,5 +1,38 @@
 # Item-level synchronization
 
+## Dancing Mad practice equipment (2026-12-26 JST)
+
+[REMOVED] Dancing Mad no longer inherits the Eden i735 roster. The installed CN
+`ContentFinderCondition[1094]` points to territory 1363 with class/job level sync 100,
+item-level requirement 0, item-level sync 0 and fixed sync false. These fields do not
+define an equipment set. `Level100Raid790V1` selects a fixed progression set with
+i790 armor and accessories, i795 main hands and the i795 Paladin shield. The displayed
+average is i790. The i795 weapon tier supplies 158 weapon damage. This is a practice
+choice, independent of any later duty sync changes.
+
+`UmadRun` and `PeerUmadEncounter` choose the same contract before preparing the
+roster. `CombatParty100` uses it for local and remote job models, equipment, maximum
+HP, attacks, healing, pets and consumables. A prepared model stays with its owning
+transport. Weakness applies before the party bonus. All 21 jobs use the usual level
+100 action rules. Eden, level 100 training and Action Lab keep the i735 baseline.
+The ready-room preview only reads the job. The normal session and peer restore paths
+own temporary HP changes. No gear, inventory or job unlock is modified.
+
+The versioned [raid roster](Rules/cn-2026.10.06/equipment-100-raid790-v1.json) records
+the xivgear source, zero-based set index, item and materia rows by slot, food, main hand,
+delay, base and pre-party main stat, vitality and tribe where supplied. A missing tribe
+uses the sheet's neutral base. Each row includes food, full melds and a 5% party bonus.
+Grade 4 gemsap is a separate simulated action. No consumables are used from the bag.
+
+To reproduce the export, save the xivgear `GET /fulldata/{raidSet.source}?partyBonus=5`
+responses from `api.xivgear.app` under lowercase job names such as `sch.json`. Retain
+the source responses when comparing revisions because `bis/{job}/current` can change.
+Run [Export-Raid790.ps1](../../Tools/AllJobsProfileExport/Export-Raid790.ps1) with
+`-InputDirectory`, `-FrameworkDirectory` for Lumina and `-SqPackDirectory` for the
+CN data. The exporter checks the duty row, jobs, slot counts, weapons, offhand, item
+levels, melds, food, medicine and HP. It recomputes HP from the job modifier and
+fed vitality. The results are practice presets, pending in-client comparison.
+
 ## Equipped weapon attributes (2026-12-20 JST)
 
 ### Entry follow-up (2026-12-21 JST)

@@ -10,7 +10,7 @@ internal sealed unsafe partial class BattleCharaProxy:ICombatEffectOwnership
  private string? EffectNativeFailure()
  {
   if(!Plugin.Framework.IsInFrameworkUpdateThread||ZoneControl.Current?.IsContained!=true||Plugin.Game?.World.Map.IsInInstance!=true)return "Effect ownership requires its contained Framework context";
-  var actor=Ptr;if(actor==null||(nint)actor!=effectActor||!ReferenceEquals(effectWorld,Plugin.Game.World)||!ReferenceEquals(effectRun,Plugin.Game.LastRun)||actor->ClassJob!=effectJob||actor->Level!=effectLevel)return "Original effect actor/run/job identity changed";
+  var actor=Ptr;if(actor==null||(nint)actor!=effectActor||!ReferenceEquals(effectWorld,Plugin.Game.World)||!ReferenceEquals(effectRun,Plugin.Game.CombatSession??Plugin.Game.LastRun)||actor->ClassJob!=effectJob||actor->Level!=effectLevel)return "Original effect actor/run/job identity changed";
   return effectLease.Validate(actor->EntityId,actor->GetGameObjectId().Id);
  }
  internal static string? ValidateEffectContexts(){foreach(var p in effectContexts)if(p.EffectNativeFailure() is{} failure)return failure;return null;}
@@ -18,10 +18,10 @@ internal sealed unsafe partial class BattleCharaProxy:ICombatEffectOwnership
  public bool AcquirePendingInputOwnership(CombatEffectLeaseIdentity identity,ushort sequence,out string reason)=>AcquireEffect(identity,sequence,false,out reason);
  private bool AcquireEffect(CombatEffectLeaseIdentity identity,uint sequence,bool responseConfirmed,out string reason)
  {
-  reason="Effect preparation requires its actual contained active run";if(!Plugin.Framework.IsInFrameworkUpdateThread||ZoneControl.Current?.IsContained!=true||Plugin.Game?.World.Map.IsInInstance!=true||Plugin.Game.LastRun is not{Ended:false})return false;
+  reason="Effect preparation requires its actual contained active run";if(!Plugin.Framework.IsInFrameworkUpdateThread||ZoneControl.Current?.IsContained!=true||Plugin.Game?.World.Map.IsInInstance!=true||Plugin.Game.CombatSession is not{Ended:false} run)return false;
   if(effectLease.Active && EffectNativeFailure() is {} failure){reason=failure;return false;}
   var actor=Ptr;if(actor==null||!effectLease.Acquire(identity,sequence,actor->EntityId,actor->GetGameObjectId().Id,out reason,responseConfirmed))return false;
-  effectWorld=Plugin.Game.World;effectRun=Plugin.Game.LastRun;effectActor=(nint)actor;effectJob=actor->ClassJob;effectLevel=actor->Level;effectContexts.Add(this);return true;
+  effectWorld=Plugin.Game.World;effectRun=run;effectActor=(nint)actor;effectJob=actor->ClassJob;effectLevel=actor->Level;effectContexts.Add(this);return true;
  }
  public bool EffectOwnershipCurrent(CombatEffectLeaseIdentity identity,out string reason){reason=EffectNativeFailure()??"";return reason.Length==0&&effectLease.Contains(identity);}
  public bool BeginEffectMutation(CombatEffectLeaseIdentity identity,out string reason)

@@ -86,11 +86,17 @@ public sealed partial class OwnedWorldCombatTransport
         var edge = pawn.HitboxRadius + enemy.HitboxRadius;
         // Esteem opens with ranged Abyssal Drain. The second source action starts the gap closer.
         var shadow = state.Rule.PetRow == 17;
+        if (state.Rule.PetRow == 18 && !state.QueenAttacking)
+        {
+            pawn.StopMoving();
+            pawn.Face(center);
+            return;
+        }
         var reach = shadow && !state.ShadowstrideStarted ? 19f : 1f;
         if (state.Rule.FollowTarget && distance > edge + reach)
         {
             var destination = center + offset * ((edge + reach - .5f) / distance);
-            pawn.MoveTo(destination, shadow && state.ShadowstrideStarted ? 24f : 6f);
+            pawn.MoveTo(destination, shadow && state.ShadowstrideStarted || state.QueenAttacking ? 24f : 6f);
             return;
         }
         pawn.StopMoving();

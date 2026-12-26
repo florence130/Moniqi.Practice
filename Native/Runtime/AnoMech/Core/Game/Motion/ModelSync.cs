@@ -37,6 +37,14 @@ internal sealed class ModelSync(Func<IBattleCharaProxy?> proxy, Coordinates coor
     private float lastSentRotation;
     private ActorMoveFlags lastSentFlags;
 
+    internal void CancelGlide()
+    {
+        movePending = sendNow = false;
+        moveFlags = ActorMoveFlags.None;
+        moveSpeed = 0;
+        turnTarget = null;
+    }
+
     // Teleport: an ActorSetPos. A null rotation keeps the model's facing and any turn in progress.
     public void SetPos(Vector3 position, float? rotation = null)
     {
@@ -115,7 +123,7 @@ internal sealed class ModelSync(Func<IBattleCharaProxy?> proxy, Coordinates coor
     }
 
     // Once per tick, after the sim moved. True when an ActorMove went out.
-    public bool Flush(float deltaSeconds)
+    public bool Flush(float deltaSeconds, float sendInterval = SendInterval)
     {
         sinceSend += deltaSeconds;
         if (turnTarget is { } target && turnSpeed is { } speed)
@@ -125,7 +133,7 @@ internal sealed class ModelSync(Func<IBattleCharaProxy?> proxy, Coordinates coor
             if (modelRotation == target) turnTarget = null;
         }
 
-        if (!movePending || (!sendNow && sinceSend < SendInterval)) return false;
+        if (!movePending || (!sendNow && sinceSend < sendInterval)) return false;
         movePending = false;
         sendNow = false;
         sinceSend = 0f;

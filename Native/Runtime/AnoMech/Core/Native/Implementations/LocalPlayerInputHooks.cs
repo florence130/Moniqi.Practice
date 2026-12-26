@@ -30,7 +30,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     // caster fields already read back at issuance through the short queue window.
     // A later input can neither change the location nor authorize a new field.
     private readonly record struct IssuedField(uint Entity, long Life, Game.DamageEventContext Context,
-        ushort Sequence, uint Action, Vector3 Position, float At);
+        ushort Sequence, uint Action, Vector3 Position, double At, Game.ScenarioSession Session);
     private readonly IssuedField?[] issuedFields = new IssuedField?[8];
 
     public bool TryGetGroundAction(ushort sourceSequence, uint actionId, out Vector3 worldPosition)
@@ -46,16 +46,17 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
                 captured.Sequence != sourceSequence || captured.Action != actionId) return false;
             worldPosition = captured.Position;
             if (CasterField(actionId) && player.ClassJob.RowId == 25 && game.Player is { } actor &&
-                actor.EntityId == player.EntityId && game.LastRun is { Ended: false })
+                actor.EntityId == player.EntityId && game.CombatSession is { Ended: false } session)
                 issuedFields[slot] = new(player.EntityId, actor.LifeRevision, game.World.DamageContext,
-                    sourceSequence, actionId, worldPosition, game.Events.Elapsed);
+                    sourceSequence, actionId, worldPosition, game.Events.CombatElapsed, session);
             return true;
         }
-        if (!CasterField(actionId) || player.ClassJob.RowId != 25 || game.LastRun is not { Ended: false } ||
+        if (!CasterField(actionId) || player.ClassJob.RowId != 25 || game.CombatSession is not { Ended: false } currentSession ||
             game.Player is not { Dead: false } current || issuedFields[slot] is not { } issued ||
+            !ReferenceEquals(issued.Session, currentSession) ||
             issued.Sequence != sourceSequence || issued.Action != actionId || issued.Entity != player.EntityId ||
             current.EntityId != issued.Entity || current.LifeRevision != issued.Life || game.World.DamageContext != issued.Context ||
-            game.Events.Elapsed - issued.At is < 0 or > 1) return false;
+            game.Events.CombatElapsed - issued.At is < 0 or > 1) return false;
         worldPosition = issued.Position;
         return true;
     }
@@ -302,12 +303,16 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             self->ActionQueued = false;
         practiceHotbar?.CheckOwner();
         updateHook.Original(self);
+        if (placingFairy != null && (ZoneControl.Current?.IsContained != true ||
+            self->AreaTargetingActionType != ActionType.PetAction || self->AreaTargetingActionId != (uint)Combat.FairyOrder.Place))
+            placingFairy = null;
         ScanAndLogActiveStatuses();
     }
 
     // Keep the button and its pre-execution replacement together for this callback.
     // A nested location request can finish before the outer action returns.
     private (ushort Sequence, uint Button, uint Action)? issuedAction;
+    private (uint Button, uint Adjusted, ulong Target)? admittedButton;
     internal uint? IssuedAction(ushort sequence, uint button) =>
         issuedAction is { } entry && entry.Sequence == sequence && entry.Button == button ? entry.Action : null;
 
@@ -331,6 +336,100 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         issuedAction = adjusted != 0 ? (self->LastUsedActionSequence, button, adjusted) : null;
         try { ActionExecuted?.Invoke(type, button, target); }
         finally { issuedAction = previous; }
+    }
+
+    private long nextPracticeNotice;
+    private Combat.CombatActorToken? placingFairy;
+    private bool? PracticeCommand(ActionType type, uint action, ref ulong targetId, Vector3? point = null)
+    {
+        if (type is not (ActionType.PetAction or ActionType.Action) || ZoneControl.Current?.IsContained != true ||
+            !Plugin.Framework.IsInFrameworkUpdateThread || !Natives.UserActions.Enabled ||
+            Plugin.Game is not { ZoneReady: true } game) return null;
+        try { return RoutePracticeCommand(game, type, action, ref targetId, point); }
+        catch (Exception error)
+        {
+            Core.DiagnosticLog.Warn($"[PracticeButton] action={action} admission failed. {error.Message}");
+            return DeclinePracticeCommand("练习技能暂时无法执行，请稍后再试。");
+        }
+    }
+
+    private bool? RoutePracticeCommand(AnoMech.Core.Game.Game game, ActionType type, uint action, ref ulong targetId, Vector3? point)
+    {
+        var runtime = (Natives.UserActions as UserActions.UserActions)?.DirectResponseResolver as AnoMech.Control.ClientCombatRuntime
+            ?? Plugin.Multiplayer?.PeerCombatRuntime;
+        if (type == ActionType.PetAction || Multiplayer.MultiplayerManager.IsJobButton(action))
+        {
+            if (game.WaitingForPartySelection)
+                return DeclinePracticeCommand("请先确认练习队伍。队伍就位后，无需倒计时即可使用技能。");
+            if ((game.Opening != null || game.CombatSession == null) && Plugin.Multiplayer?.WaitingForCombatSeat == true)
+                return DeclinePracticeCommand("正在同步练习队伍，请稍后再试。");
+            if (game.Opening != null && runtime?.WaitingForPreparedPlayer() == true)
+                return DeclinePracticeCommand("职业技能正在准备，请稍后再试。");
+            if (type == ActionType.Action && runtime?.PrepareNativeButton(action) is { } reason)
+                return DeclinePracticeCommand(reason);
+            if (type == ActionType.Action && Combat.Player.PlayerTargeting.MissingSelection(targetId) &&
+                runtime?.CurrentPlayerModel is { } current)
+            {
+                // The hotbar may supply a sentinel even when the client has a
+                // selection. Freeze it before the native call consumes a soft target.
+                if (current.RequiresManualTarget(action))
+                {
+                    targetId = (Plugin.TargetManager.SoftTarget ?? Plugin.TargetManager.Target)?.GameObjectId ?? 0;
+                    if (Combat.Player.PlayerTargeting.MissingSelection(targetId))
+                        return DeclinePracticeCommand("请先选择技能目标。");
+                }
+                else if (current.AcceptsSelectedPartyMember(action) &&
+                    (Plugin.TargetManager.SoftTarget ?? Plugin.TargetManager.Target) is { } selected &&
+                    Combat.Player.PlayerTargeting.FindSelected(game.World.Party.AllMembers(), selected.GameObjectId) != null)
+                    targetId = selected.GameObjectId;
+            }
+            if (type == ActionType.Action && point == null && runtime?.AlreadyQueued(action, targetId) == true)
+                return true;
+        }
+        if (game.Player is not { Proxy: { Exists: true, ClassJob: 28 } } player ||
+            runtime?.CurrentPlayerModel is not { } model) return null;
+        if (type == ActionType.Action)
+        {
+            if (!model.MissingFairyFor(action)) return null;
+            var pet = model.Summons.FirstOrDefault();
+            if (Environment.TickCount64 >= nextPracticeNotice)
+                Core.DiagnosticLog.Info($"[ScholarCommand] blocked before recast button={action} state={pet?.State ?? "absent"} reason={pet?.Reason ?? model.SummonReason}");
+            return DeclinePracticeCommand(pet?.State switch
+            {
+                "pending" => "召唤兽正在就位，请稍后再试。",
+                "ready" => "当前召唤兽无法执行此指令。",
+                "unsupported" => "小仙女未能就位，请重新使用朝日召唤。",
+                _ => model.Resource("DISSIPATION") > 0 ? "转化期间无法指挥小仙女。" : "请先使用朝日召唤。"
+            });
+        }
+        if (action is < 1 or > 6) return null;
+        if (game.Paused || player.Dead || player.ActionsLocked || model.FairyBar is not { } bar) return false;
+        var order = (Combat.FairyOrder)action;
+        if (order == Combat.FairyOrder.Place)
+        {
+            if (point == null)
+            {
+                // Let UseAction open the native placement cursor. Only its location
+                // callback may commit a move, and only to the original practice pet.
+                placingFairy = bar.Pet;
+                return null;
+            }
+            var original = placingFairy;
+            placingFairy = null;
+            if (original != bar.Pet) return false;
+        }
+        else placingFairy = null;
+        return model.OrderFairy(bar.Pet, order, point);
+    }
+
+    private bool DeclinePracticeCommand(string reason)
+    {
+        if (Environment.TickCount64 >= nextPracticeNotice)
+        {
+            Plugin.ToastGui.ShowError(reason);
+            nextPracticeNotice = Environment.TickCount64 + 1200;
+        }
+        return false;
     }
 
     private bool UseActionDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
@@ -357,16 +456,28 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             actionId = adjusted = Combat.CombatGroundEffectRules.Star.PopInputAction;
             targetId = Plugin.Game.Player!.GameObjectId.Id;
         }
-        var result = useActionHook.Original(self, actionType, actionId, targetId, extraParam, mode, comboRouteId, outOptAreaTargeted);
+        var issuedTarget = targetId;
+        if (PracticeCommand(actionType, adjusted == 0 ? actionId : adjusted, ref issuedTarget) is { } handled)
+        {
+            if (outOptAreaTargeted != null) *outOptAreaTargeted = false;
+            return handled;
+        }
+        // UseAction can call UseActionLocation synchronously. Only the outer
+        // button checks readiness in that case. A later cursor click checks again.
+        var previous = admittedButton;
+        admittedButton = actionType == ActionType.Action ? (actionId, adjusted, issuedTarget) : null;
+        bool result;
+        try { result = useActionHook.Original(self, actionType, actionId, issuedTarget, extraParam, mode, comboRouteId, outOptAreaTargeted); }
+        finally { admittedButton = previous; }
         if (result)
         {
             actionUsedSincePoll = true;
             // Queue acceptance can return true before the client issues a new request.
             if (actionType != ActionType.Action || self->LastUsedActionSequence != before)
-                PublishAction(self, actionType, actionId, adjusted, targetId);
+                PublishAction(self, actionType, actionId, adjusted, issuedTarget);
         }
         if (actionType == ActionType.Action && ZoneControl.Current?.IsContained == true &&
-            Plugin.Game?.LastRun is { Ended: false } && (TrackedButton(actionId) || TrackedButton(adjusted)))
+            Plugin.Game?.CombatSession is { Ended: false } && (TrackedButton(actionId) || TrackedButton(adjusted)))
         {
             // Distinguish a client refusal, a queued button and an issued request in playtest logs.
             var state = !result ? "declined" : self->LastUsedActionSequence == before ? "queued" : "issued";
@@ -378,28 +489,54 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
                 _ => 0
             };
             Core.DiagnosticLog.Info($"[PracticeButton] button={actionId} adjusted={adjusted} state={state} sequence={self->LastUsedActionSequence} route={route}");
-            if (!result && actionId is 16537 or 16538 or 16543 or 7437 or 7869 or 16545 or 16546 &&
-                Plugin.Framework.IsInFrameworkUpdateThread && Plugin.Game.Player is { } owner &&
+            if (!result && adjusted == 16502 && Plugin.Framework.IsInFrameworkUpdateThread &&
+                Plugin.Game.Player is { } machinist && Natives.BattleCharas is ICombatPetCommandContext queenReader)
+            {
+                var pet = queenReader.ReadPetCommandContext(machinist.EntityId);
+                Core.DiagnosticLog.Info($"[QueenCommand] model={pet.LookupPet?.ModelCharaId} row={pet.BuddyPetRow} " +
+                    $"matches={pet.LookupPet != null && pet.BuddyEntityId == pet.LookupPet.EntityId} " +
+                    $"mirrored={pet.MirroredArenaBuddy} timer={(gauge == null ? 0 : gauge->Machinist.SummonTimeRemaining)}");
+            }
+            if ((!result || actionId == 167) && actionId is 167 or 16537 or 16538 or 16543 or 7437 or 7869 or 16545 or 16546 &&
+                Plugin.Framework.IsInFrameworkUpdateThread && Plugin.Game.Player is { Proxy.ClassJob: 28 } owner &&
                 Natives.BattleCharas is ICombatPetCommandContext reader)
             {
                 var pet = reader.ReadPetCommandContext(owner.EntityId);
+                var model = ((Natives.UserActions as UserActions.UserActions)?.DirectResponseResolver as AnoMech.Control.ClientCombatRuntime
+                    ?? Plugin.Multiplayer?.PeerCombatRuntime)?.CurrentPlayerModel;
                 Core.DiagnosticLog.Info($"[ScholarCommand] button={actionId} model={pet.LookupPet?.ModelCharaId} " +
                     $"row={pet.BuddyPetRow} matches={pet.LookupPet != null && pet.BuddyEntityId == pet.LookupPet.EntityId} " +
-                    $"order={pet.Order} stance={pet.Stance} gauge={(gauge == null ? 0 : gauge->Scholar.FairyGauge)}");
+                    $"order={pet.Order} stance={pet.Stance} gauge={(gauge == null ? 0 : gauge->Scholar.FairyGauge)} " +
+                    $"sourceGauge={model?.Resource("FAERIE_GAUGE")} dissipation={model?.Resource("DISSIPATION")}");
             }
         }
         return result;
     }
 
     private static bool TrackedButton(uint action) => action is 16459 or 25748 or 25749 or 25750 or 36921 or 36922
-        or 7390 or 7392 or 36928 or 36929 or 36930 or 3606 or 25871 or 7439 or 8324 or 17215 or 16537 or 16538 or 16545 or 16546
-        or 16543 or 7437 or 7869 or 3585 or 3586 or 37037 or 7537 or 28 or 48 or 3629 or 16142 or 32065 or 32066 or 32067 or 32068;
+        or 7390 or 7392 or 36928 or 36929 or 36930 or 3606 or 25871 or 7439 or 8324 or 17215 or 25798 or 16537 or 16538 or 16545 or 16546
+        or 167 or 16543 or 7437 or 7869 or 3585 or 3586 or 37037 or 16501 or 16502
+        or 7537 or 28 or 48 or 3629 or 16142 or 32065 or 32066 or 32067 or 32068;
 
     private bool UseActionLocationDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, Vector3* location, uint extraParam, byte a7)
     {
+        if (actionType == ActionType.PetAction && actionId == (uint)Combat.FairyOrder.Place &&
+            (placingFairy != null || ZoneControl.Current?.IsContained == true && Plugin.Game?.Player?.Proxy?.ClassJob == 28))
+        {
+            if (location == null || ResurrectionInputLocked) { placingFairy = null; return false; }
+            var accepted = PracticeCommand(actionType, actionId, ref targetId, *location);
+            placingFairy = null;
+            return accepted == true;
+        }
         if (ResurrectionInputLocked || PracticeActions(actionType) != null) return false;
         var before = self->LastUsedActionSequence;
         var adjusted = CaptureAction(self, actionType, actionId);
+        var nested = actionType == ActionType.Action && admittedButton is { } parent &&
+            (actionId == parent.Button || actionId == parent.Adjusted);
+        var issuedTarget = nested && Combat.Player.PlayerTargeting.MissingSelection(targetId)
+            ? admittedButton!.Value.Target : targetId;
+        if (!nested && PracticeCommand(actionType, adjusted == 0 ? actionId : adjusted, ref issuedTarget, location == null ? null : *location) is { } handled)
+            return handled;
         var result = useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);
         if (result)
         {
@@ -411,7 +548,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             actionUsedSincePoll = true;
             // Queue acceptance can return true before the client issues a new request.
             if (actionType != ActionType.Action || self->LastUsedActionSequence != before)
-                PublishAction(self, actionType, actionId, adjusted, targetId);
+                PublishAction(self, actionType, actionId, adjusted, issuedTarget);
         }
         return result;
     }

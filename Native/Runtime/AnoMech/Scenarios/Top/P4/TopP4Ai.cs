@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using static AnoMech.Core.Game.Party.PartyRole;
 
@@ -64,5 +65,14 @@ internal sealed class TopP4Ai : IScenarioAi<TopP4State>
         Trade(West, MeleeDpsB);
         Trade(East, MeleeDpsA);
         return AiMove.Create(spots).NaturalOrder();
+    }
+
+    internal static void MarkStacks(SimWorld world, TopP4State state, int round)
+    {
+        var pair = state.Marked(round);
+        var spots = Stack(pair, 1);
+        foreach (var role in new[] { pair.First, pair.Second })
+            if (spots[(int)role] is { } point && world.Party.Get(role) is { } member)
+                world.Party.TryMarkUnassigned(point.X < 0 ? Sign.Bind1 : Sign.Bind2, member, state);
     }
 }

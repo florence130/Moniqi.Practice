@@ -92,7 +92,8 @@ public sealed class FruControlDuty : IControlDuty
     public void Enter(Action<ControlOutcome> completed)
     {
         if (OwnsCurrentSession && game.ZoneReady && game.Mode == SessionMode.Local) { completed(new(true, "Already in Futures Rewritten")); return; }
-        game.EnterPractice(FruZone.Opening, error => completed(new(error == null, error ?? "Entered Futures Rewritten")));
+        game.EnterPractice(FruZone.Opening, error => completed(new(error == null, error ?? "Entered Futures Rewritten")),
+            expectsPlayerJob: true);
     }
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, null, completed, false);

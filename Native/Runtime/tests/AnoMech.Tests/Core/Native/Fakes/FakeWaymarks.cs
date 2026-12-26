@@ -5,8 +5,16 @@ using AnoMech.Core.Native.Interfaces;
 
 namespace AnoMech.Tests;
 
-internal sealed class FakeWaymarks : IWaymarks
+internal sealed class FakeWaymarks : IWaymarks, IRoomTargetSigns
 {
+    public ulong[]? NativeSigns { get; set; }
+    public bool TryReadTargetSigns(System.Span<ulong> targets)
+    {
+        if (NativeSigns is not { } signs || targets.Length != signs.Length) return false;
+        signs.CopyTo(targets);
+        return true;
+    }
+
     public bool Available { get; set; } = true;
     public Dictionary<WaymarkSlot, Vector3> Visible { get; } = [];
     public int Placements { get; private set; }

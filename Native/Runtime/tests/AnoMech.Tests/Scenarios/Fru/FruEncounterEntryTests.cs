@@ -9,6 +9,34 @@ namespace AnoMech.Tests;
 
 public sealed class FruEncounterEntryTests
 {
+    [TestCase(EdenPhase.Usurper)]
+    [TestCase(EdenPhase.Oracle)]
+    public void AutoStopWaitsForTheScriptedCheckOnlyAfterMeetingItsHealthRequirement(EdenPhase phase)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        var config = new Configuration { AiAutoStop = true };
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        DalamudServices.Install(nameof(Plugin.Config), config);
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        fake.Frame(.04f, game.Tick);
+        var scenario = FruEncounterScenario.FromStage(phase);
+        game.StartScenario(scenario.CreateRun(1079));
+        for (int frame = 0; frame < 1100 && (frame == 0 || scenario.PartyPreparation ||
+            scenario.DamageTargets.Count != 1); ++frame) fake.Frame(.04f, game.Tick);
+        var boss = scenario.DamageTargets.Single();
+        var stop = game.World.Party.AutoStop;
+        Assert.That(stop.Holding(game.World), Is.False);
+        Assert.That(boss.ApplyDamage(boss.Health - (boss.MaxHealth - 1) / 5, 4243, source: game.World.Party.Player), Is.Positive);
+        fake.Frame(.04f, game.Tick);
+        Assert.That(stop.HeldBoss(game.World), Is.SameAs(boss));
+        Assert.That(boss.ApplyDamage(1, 4243, source: game.World.Party.Player), Is.EqualTo(1), "Manual damage stays enabled.");
+        config.AiAutoStop = false;
+        fake.Frame(.04f, game.Tick);
+        Assert.That(stop.Holding(game.World), Is.False);
+    }
+
     [TestCase(EdenPhase.Usurper, EdenActor.Usurper)]
     [TestCase(EdenPhase.Both, EdenActor.JointUsurper)]
     [TestCase(EdenPhase.Pandora, EdenActor.Pandora)]

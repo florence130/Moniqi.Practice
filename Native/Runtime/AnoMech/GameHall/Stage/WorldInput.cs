@@ -12,7 +12,7 @@ using Starlit.World;
 
 namespace Starlit.Stage;
 
-internal sealed unsafe class RoomViewpoint(Vector3 origin) : IDisposable
+internal sealed unsafe class RoomViewpoint(Vector3 origin, TableLayout layout) : IDisposable
 {
     private nint owner;
     private int framing;
@@ -37,7 +37,7 @@ internal sealed unsafe class RoomViewpoint(Vector3 origin) : IDisposable
         }
         if(owner!=(nint)c) return false;
         held=previous=null;releaseFrames=0;yawCorrection=0;
-        c->DirH=0;
+        c->DirH=layout.Yaw;
         c->DirV=Math.Clamp(close?(wide?-.615f:-.65f):-.39f,c->DirVMin,c->DirVMax);
         c->Distance=c->InterpDistance=Math.Clamp(close?(wide?3.65f:2.62f):4.20f,c->MinDistance,c->MaxDistance);
         framing=close&&!wide?36:0;
@@ -49,13 +49,13 @@ internal sealed unsafe class RoomViewpoint(Vector3 origin) : IDisposable
         if (framing<=0) return;
         var c=Active(); var d=FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device.Instance();
         if(c==null || (nint)c!=owner || c->IsEventCameraAutoControl || d==null || d->Height<180 ||
-            MathF.Abs(c->DirV-lastPitch)>.035f || MathF.Abs(c->DirH)>.14f || CameraGesture())
+            MathF.Abs(c->DirV-lastPitch)>.035f || MathF.Abs(MathF.IEEERemainder(c->DirH-layout.Yaw,MathF.Tau))>.14f || CameraGesture())
         {framing=0;return;}
         // Reframe for this character's camera pivot, then release control back to the player.
         // Wait a frame between nudges because the renderer exposes the last presented view.
         framing--;
         if((framing&1)!=0)return;
-        Align(c,0);
+        Align(c,layout.Yaw);
         // The upper sign can initially lie just beyond the renderer's top edge.
         // The lower control rail is still in frame in that case.
         float error;
@@ -113,7 +113,7 @@ internal sealed unsafe class RoomViewpoint(Vector3 origin) : IDisposable
         if(!Frame(true,true))return;
         var c=Active();
         if(c==null || owner!=(nint)c)return;
-        c->DirH=2.87f;c->DirV=Math.Clamp(-.137f,c->DirVMin,c->DirVMax);
+        c->DirH=MathF.IEEERemainder(layout.Yaw+2.87f,MathF.Tau);c->DirV=Math.Clamp(-.137f,c->DirVMin,c->DirVMax);
         c->Distance=c->InterpDistance=Math.Clamp(3.88f,c->MinDistance,c->MaxDistance);
     }
     internal string Report()
@@ -133,7 +133,7 @@ internal sealed unsafe class RoomViewpoint(Vector3 origin) : IDisposable
     internal bool Project(Vector3 local, out Vector2 point)
     {
         point=default;
-        var c=Active(); if(c==null || !c->SceneCamera.WorldToScreen(origin+local,out ScreenPoint v)) return false;
+        var c=Active(); if(c==null || !c->SceneCamera.WorldToScreen(origin+layout.Rotate(local),out ScreenPoint v)) return false;
         point=(Vector2)v; return float.IsFinite(point.X)&&float.IsFinite(point.Y);
     }
     internal static (Vector2 Position,bool Down,bool Held,bool Released,bool Allow,Vector2 Motion,Vector2 Size) Mouse()
@@ -153,7 +153,7 @@ internal sealed unsafe class RoomViewpoint(Vector3 origin) : IDisposable
 
 // Local visual state from Emote 50. The chair loops use sequencer slot zero on this build.
 // Compare the actor and each borrowed value before returning it to its previous state.
-internal sealed unsafe class ChairPose(IObjectTable objects, uint id, bool player, Seat seat) : IDisposable
+internal sealed unsafe class ChairPose(IObjectTable objects, uint id, bool player, Seat seat, bool cushion = false) : IDisposable
 {
     private const ushort Pose=643;
     private const byte ChairMode=2;
@@ -200,8 +200,8 @@ internal sealed unsafe class ChairPose(IObjectTable objects, uint id, bool playe
         // Chair mode supplies horizontal pose alignment as well as a half-unit sink.
         // Leave X/Z alone. The borrowed characters were placed at floor level.
         Vector3 offset=actor->DrawOffset;
-        float targetY=standingOffset.Y+(player?0:CardRoomDesign.CushionHeight);
-        if(MathF.Abs(offset.Y-(standingOffset.Y-.5f))<.015f || !player && MathF.Abs(offset.Y-standingOffset.Y)<.001f)
+        float targetY=standingOffset.Y+(cushion?CardRoomDesign.CushionHeight:0);
+        if(MathF.Abs(offset.Y-(standingOffset.Y-.5f))<.015f || cushion && MathF.Abs(offset.Y-standingOffset.Y)<.001f)
         {
             actor->SetDrawOffset(offset.X,targetY,offset.Z);
             corrections++;
@@ -219,7 +219,7 @@ internal sealed unsafe class ChairPose(IObjectTable objects, uint id, bool playe
         // The game may cycle from emote/sit to a racial s_pose loop while seated.
         // Let SetMode end it, and never replay a pose over an intervening non-chair action.
         actor->SetMode(priorMode,priorParam);
-        if(!player && MathF.Abs(actor->DrawOffset.Y-standingOffset.Y-CardRoomDesign.CushionHeight)<.001f)
+        if(cushion && MathF.Abs(actor->DrawOffset.Y-standingOffset.Y-CardRoomDesign.CushionHeight)<.001f)
             actor->SetDrawOffset(standingOffset.X,standingOffset.Y,standingOffset.Z);
         if(actor->Timeline.TimelineSequencer.GetSlotTimeline(0)==Pose && priorSlot!=0)
             actor->Timeline.TimelineSequencer.PlayTimeline(priorBase!=0?priorBase:priorSlot);

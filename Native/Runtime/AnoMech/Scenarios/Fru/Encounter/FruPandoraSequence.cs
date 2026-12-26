@@ -42,6 +42,7 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
     private FruP5ParadiseRegainedScenario? wings;
     private bool disposed;
     private const float FirstWingsAt = 41.23f, SecondWingsAt = 158.52f;
+    internal const float EnrageCastAt = 250.65f;
 
     internal static bool HealerCastFitsWings(float elapsed, float stationary)
     {
@@ -80,7 +81,7 @@ internal sealed class FruPandoraSequence : IWorldEventListener, IDisposable
         actors.At(207.77f + 26.35f, () => FruZone.BattleTalk(world, 45, GaiaBattleTalk));
         actors.At(207.77f + 31.35f, () => FruZone.BattleTalk(world, 46, RyneBattleTalk));
         actors.At(245.65f, () => Talk(47));
-        actors.At(250.65f, () =>
+        actors.At(EnrageCastAt, () =>
         {
             EndBlock();
             Talk(48);

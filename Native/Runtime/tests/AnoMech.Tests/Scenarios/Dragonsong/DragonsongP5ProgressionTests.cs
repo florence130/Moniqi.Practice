@@ -1,11 +1,17 @@
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Core.UserActions;
+using AnoMech.Multiplayer;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 using AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
+using AnoMech.Scenarios.Dsr;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
@@ -19,18 +25,19 @@ public sealed class DragonsongP5ProgressionTests
         internal readonly DragonsongRun Run;
         internal readonly List<string> Failures = [];
 
-        internal Fixture(bool numbers = true, bool ai = false, bool opening = false)
+        internal Fixture(bool numbers = true, bool ai = false, bool opening = false, byte? job = null, PartyRole? fixedSeat = null)
         {
             Run = opening
                 ? new([new DragonsongP5WrathOfTheHeavensScenario(), new DragonsongP5DeathOfTheHeavensScenario(), new DragonsongP6WyrmsbreathScenario()])
                 : new([new DragonsongP5DeathOfTheHeavensScenario(), new DragonsongP6WyrmsbreathScenario()]);
             Fake.BattleCharas.Player.Mana = Fake.BattleCharas.Player.MaxMana = 10000;
+            if (job.HasValue) Fake.BattleCharas.Player.ClassJob = job.Value;
             DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
             DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = numbers });
             DalamudServices.Install(nameof(Plugin.Game), Game);
             Fake.Timeline.Clock = () => Game.Events.Elapsed;
             Game.ZoneIn(Run.Phase.Zone, SessionMode.Local);
-            Game.StartScenario(new(Run, new LocalPartyProvider(), ai ? 0 : null, 0, 2026));
+            Game.StartScenario(new(Run, new LocalPartyProvider { FixedDpsParty = fixedSeat.HasValue, RoleOverride = fixedSeat }, ai ? 0 : null, 0, 2026));
             Game.World.Failed += (reason, _) => Failures.Add(reason);
             Frame();
         }
@@ -362,14 +369,14 @@ public sealed class DragonsongP5ProgressionTests
         bard.SetPosition(near.Position);
         healer.SetPosition(Vector3.Zero);
         f.LowerTo(near, near.Health / 3, f.Game.Player);
-        Assert.That(strategy.RoomLane(world).Acquiring, Is.False);
-        Assert.That(strategy.WantsLimitBreak(world, bard, out _), Is.False);
+        Assert.That(strategy.RoomPlan(world).Acquiring, Is.False);
+        Assert.That(strategy.AssignedLimitBreak(world, world.Party.Get(PartyRole.CasterDps)!), Is.Null);
         Assert.That(strategy.Target(world, bard, [near, far], false), Is.SameAs(near));
         Assert.That(strategy.Target(world, healer, [near, far], false), Is.SameAs(far));
-        // A stale room observation of a line that never released must not
+        // A stale room observation of a cast that never released must not
         // reserve the near target beyond the last possible cast start.
         Assert.That(DragonsongP5DeathOfTheHeavensAi.SelectMeteor(world, bard, [near, far], false,
-            e => e == near, near.MaxHealth, linePending: false, remaining: 2.5f), Is.SameAs(near));
+            e => e == near, near.MaxHealth, pending: false, remaining: 2.5f), Is.SameAs(near));
     }
 
     [TestCase(4.9f)]
@@ -411,9 +418,9 @@ public sealed class DragonsongP5ProgressionTests
     }
 
     [Test]
-    public void MeteorOpeningReservesXenoglossyUntilTheThreeTargetLaneIsKnown()
+    public void MeteorOpeningWaitsForEnoughTargetsToPlaceTheCasterCircle()
     {
-        using var f = new Fixture(ai: true);
+        using var f = new Fixture(ai: true, job: 22);
         f.Until(46);
         var world = f.Game.World;
         var fight = DragonsongFight.Of(world)!;
@@ -428,29 +435,300 @@ public sealed class DragonsongP5ProgressionTests
         foreach (var meteor in targets.Skip(1)) meteor.SetTargetable(true);
         strategy.Meteors(world, .26f);
         var covered = targets.Where(m => strategy.Target(world, mage, [m], false) == null).ToArray();
-        Assert.That(covered, Has.Length.EqualTo(3));
+        Assert.That(covered.Length, Is.InRange(3, 4));
         Assert.That(targets.Except(covered), Does.Contain(strategy.Target(world, mage, targets, false)));
     }
 
     [Test]
-    public void MeteorCoveredByBardWaitsForUncoveredTargetsToAppear()
+    public void PartySkipsLethalCasterCoverageOnlyWhileD4IsAvailable()
     {
-        using var f = new Fixture(ai: true);
+        using var f = new Fixture(ai: true, job: 22);
         f.Until(46);
         var world = f.Game.World;
         var fight = DragonsongFight.Of(world)!;
         fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
-        var bard = (SimPartyNpc)world.Party.Get(PartyRole.PhysRangedDps)!;
-        var caster = world.Party.Get(PartyRole.CasterDps)!;
+        var bard = world.Party.Get(PartyRole.PhysRangedDps)!;
+        var caster = (SimPartyNpc)world.Party.Get(PartyRole.CasterDps)!;
         world.Party.LimitBreak.Set(2);
         var strategy = new DragonsongP5DeathOfTheHeavensAi();
         strategy.BeginMeteorWindow(world, 14.8f);
-        var covered = f.Meteors.Where(m => strategy.Target(world, caster, [m], false) == null).ToArray();
-        Assert.That(covered.Length, Is.GreaterThanOrEqualTo(3));
+        var covered = f.Meteors.Where(m => strategy.Target(world, bard, [m], false) == null).ToArray();
+        Assert.That(covered.Length, Is.InRange(3, 4));
         var uncovered = f.Meteors.Except(covered).First();
-        Assert.That(strategy.Target(world, caster, covered.Append(uncovered), false), Is.SameAs(uncovered));
-        bard.AiEnabled = false;
-        Assert.That(strategy.Target(world, caster, covered, false), Is.Not.Null);
+        Assert.That(strategy.Target(world, bard, covered.Append(uncovered), false), Is.SameAs(uncovered));
+        caster.AiEnabled = false;
+        Assert.That(strategy.Target(world, bard, covered, false), Is.Not.Null);
+        Assert.That(strategy.AssignedLimitBreak(world, bard), Is.Null);
+    }
+
+    private sealed class MeteorResolver : IDsrNpcCombatResolver
+    {
+        public bool OwnsRequiredActions => true;
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        { plan = null; return false; }
+        public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => false;
+    }
+
+    [TestCase(1, 3, false)]
+    [TestCase(2, 4, false)]
+    [TestCase(3, 4, false)]
+    [TestCase(2, 4, true)]
+    public void D4UsesOneGroundLimitBreakAndOnlyDamagesItsCoveredMeteors(int bars, int count, bool crossSeat)
+    {
+        using var f = new Fixture(ai: true, job: 22, fixedSeat: crossSeat ? PartyRole.CasterDps : null);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(44.7f);
+        world.Party.LimitBreak.Set(bars);
+        f.Until(45.3f);
+        var mage = (SimPartyNpc)world.Party.GetByJobSeat(PartyRole.CasterDps)!;
+        var bard = world.Party.GetByJobSeat(PartyRole.PhysRangedDps)!;
+        var action = LimitBreakHandler.ActionId(mage.ClassJob, bars);
+        var strategy = fight.MeteorStrategy!;
+        var plan = fight.RoomPlan(world).Meteors!;
+        Assert.That(plan.Covered, Has.Length.EqualTo(count));
+        Assert.That(plan.Bars, Is.EqualTo(bars));
+        Assert.That(strategy.AssignedLimitBreak(world, bard), Is.Null);
+        var ground = plan.Ground!.Value.Position();
+        var meteors = f.Meteors;
+        var covered = meteors.Where(m => plan.Covered.Contains(m.EntityId)).ToArray();
+        var combat = new DragonsongPartyCombat(new MeteorResolver());
+        combat.Update(world);
+        Assert.That(world.Party.IsUsingLimitBreak(mage), Is.True);
+        Assert.That(mage.Casting.TargetLocation, Is.EqualTo(ground));
+        Assert.That(world.Party.LimitBreak.FilledBars, Is.EqualTo(bars));
+        for (var i = 0; i < 100 && world.Party.IsUsingLimitBreak(mage); ++i) f.Frame();
+        var releasedAt = world.Events.Elapsed;
+        Assert.That(world.Party.LimitBreak.FilledBars, Is.Zero);
+        Assert.That(strategy.RoomPlan(world).Pending, Is.True);
+        var packet = f.Fake.BattleCharas.ActionEffects.Single(p => p.Effect.ActionId == action);
+        Assert.That(packet.Source, Is.EqualTo(mage.EntityId));
+        Assert.That(packet.Effect.Position, Is.EqualTo(world.Coordinates.ToGlobal(ground)));
+        Assert.That(packet.Effect.Targets!.Select(t => t.Id), Is.EquivalentTo(covered.Select(m => m.GameObjectId)));
+        var delay = bars == 2 ? 3.736f : SimParty.CasterLimitBreakDelay;
+        f.Until(releasedAt + delay - .15f);
+        Assert.That(meteors.All(m => m.Health == m.MaxHealth), Is.True);
+        f.Until(releasedAt + delay + .15f);
+        foreach (var meteor in meteors)
+            Assert.That(meteor.Health, Is.EqualTo(covered.Contains(meteor)
+                ? meteor.MaxHealth - Math.Min(meteor.MaxHealth, DragonsongLimitBreak.Damage(action)) : meteor.MaxHealth));
+        Assert.That(strategy.RoomPlan(world).Pending, Is.False);
+        Assert.That(f.Releases(action), Is.EqualTo(1));
+        Assert.That(f.Releases(LimitBreakHandler.ActionId(bard.Proxy!.ClassJob, bars)), Is.Zero);
+    }
+
+    [TestCase("cancel")]
+    [TestCase("zero-receipt")]
+    [TestCase("disable")]
+    [TestCase("late")]
+    public void UnavailableCasterBreakLeavesGaugeAndTargetsIntact(string reason)
+    {
+        using var f = new Fixture(ai: true, job: 22);
+        var world = f.Game.World;
+        var party = world.Party;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(46);
+        party.LimitBreak.Set(2);
+        var strategy = new DragonsongP5DeathOfTheHeavensAi();
+        strategy.BeginMeteorWindow(world, reason == "late" ? 6.6f : 13.6f);
+        var mage = (SimPartyNpc)party.GetByJobSeat(PartyRole.CasterDps)!;
+        if (reason == "disable") party.LimitBreak.SetBotUsageDisabled(true);
+        if (reason == "zero-receipt")
+            ((FakeBattleChara)mage.Proxy!).ActionEffectReceiptOverride = e => e.ActionId == 204 ? 0u : null;
+        new DragonsongPartyCombat(new MeteorResolver()).Update(world);
+        Assert.That(party.IsUsingLimitBreak(mage), Is.EqualTo(reason is "cancel" or "zero-receipt"));
+        if (reason == "cancel") party.CancelAction(mage, CastCancelReason.Interrupted);
+        f.Until(53.5f);
+        Assert.That(party.LimitBreak.FilledBars, Is.EqualTo(2));
+        Assert.That(f.Meteors.All(m => m.Health == m.MaxHealth), Is.True);
+        Assert.That(strategy.RoomPlan(world).Pending, Is.False);
+        Assert.That(strategy.Target(world, mage, f.Meteors, false), Is.Not.Null);
+    }
+
+    [Test]
+    public void D4ReplansForThreeSurvivorsAndTheRoomKeepsTheSameGround()
+    {
+        using var f = new Fixture(ai: true, job: 22);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(46);
+        world.Party.LimitBreak.Set(2);
+        var strategy = fight.MeteorStrategy!;
+        strategy.Meteors(world, .26f);
+        var mage = world.Party.GetByJobSeat(PartyRole.CasterDps)!;
+        var bard = world.Party.GetByJobSeat(PartyRole.PhysRangedDps)!;
+        var first = strategy.RoomPlan(world);
+        var meteors = f.Meteors;
+        var survivors = meteors.Where(m => first.Covered.Contains(m.EntityId)).OrderBy(m => Array.IndexOf(meteors, m)).Take(3).ToArray();
+        foreach (var meteor in meteors.Except(survivors)) f.LowerTo(meteor, 0, f.Game.Player);
+        Assert.That(strategy.AssignedLimitBreak(world, mage), Is.Null);
+        strategy.Meteors(world, .26f);
+        var next = strategy.AssignedLimitBreak(world, mage);
+        Assert.That(next?.Ground, Is.Not.Null);
+        var host = fight.RoomPlan(world);
+        Assert.That(host.Meteors!.Covered, Is.EquivalentTo(survivors.Select(m => m.EntityId)));
+        var wire = System.Text.Json.JsonSerializer.Deserialize<DragonsongRoomPlan>(
+            System.Text.Json.JsonSerializer.Serialize(host))!;
+        Assert.That(host.SameAs(wire), Is.True);
+        world.Numbers = null;
+        world.Party.LimitBreak.Set(0); // A guest receives HUD packets separately.
+        DragonsongFight.FollowRoomPlan(world, wire, id => meteors.FirstOrDefault(m => m.EntityId == id));
+        var peer = DragonsongFight.Of(world)!;
+        Assert.That(peer.RoomMeteorLimitBreak(world, mage), Is.EqualTo(next));
+        Assert.That(peer.RoomMeteorLimitBreak(world, bard), Is.Null);
+        Assert.That(peer.SelectRoomMeteor(world, bard, survivors, false), Is.Null);
+        survivors[0].SetTargetable(false);
+        Assert.That(peer.RoomMeteorLimitBreak(world, mage), Is.Null);
+    }
+
+    [Test]
+    public void PeerGroundReleaseUsesTheChosenPointAndCannotSpendTwice()
+    {
+        using var f = new Fixture(ai: true, job: 22);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(46);
+        var party = world.Party;
+        party.LimitBreak.Set(2);
+        party.LimitBreak.SetBotUsageDisabled(true);
+        var mage = party.GetByJobSeat(PartyRole.CasterDps)!;
+        mage.SetPosition(Vector3.Zero);
+        var meteors = f.Meteors;
+        var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 204, 0xE0000000,
+            SourceSequence: 51, GroundPosition: world.Coordinates.ToGlobal(meteors[4].Position));
+        Assert.That(party.ReleasePeerGroundLimitBreak(mage, input with { GroundPosition = null }), Is.False);
+        Assert.That(party.ReleasePeerGroundLimitBreak(mage, input), Is.True);
+        Assert.That(party.ReleasePeerGroundLimitBreak(mage, input), Is.False);
+        Assert.That(f.Releases(204), Is.EqualTo(1));
+        Assert.That(meteors.All(m => m.Health == m.MaxHealth), Is.True);
+        f.Until(50);
+        Assert.That(meteors.Where(m => m.Dead), Is.EquivalentTo(meteors.Skip(3).Take(3)));
+    }
+
+    [Test]
+    public void RoomD4ConfirmsOnlyTheOriginalMeteorCastOnTheHost()
+    {
+        using var scope = new TestClient.RoomScope();
+        var host = new PlayerSeat(PartyRole.MainTank, false);
+        var guest = new PlayerSeat(PartyRole.CasterDps, false);
+        var room = new MultiplayerRun(2026, host, [guest], TestRelay.Perfect, TestRelay.Perfect);
+        var h = room.Host;
+        var p = room.Peers.Single();
+        var duty = ProjectRoomDuty.ListedDuties.Single(d => d.Id == "dragonsong.p5");
+        h.Game.GodMode = true;
+        foreach (var c in new[] { h, p })
+            c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
+        void Advance(double seconds)
+        {
+            var until = room.Relay.Now + seconds;
+            room.RunUntil(() => room.Relay.Now >= until, seconds + 1, "meteor frames");
+        }
+        try
+        {
+            room.Lobby(host, [guest]);
+            h.Do(() => h.Multiplayer.SelectRoomJob(21));
+            p.Do(() => p.Multiplayer.SelectRoomJob(25));
+            room.RunUntil(() => h.Multiplayer.Session.JobOf(p.PeerId) == 25, 5, "D4 job");
+            h.Do(() => h.Multiplayer.SelectRoomScenario(duty.Id));
+            room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == duty.WireId && p.Multiplayer.OwnAiConfirmed, 5, "P5 duty");
+            h.Do(() => h.Multiplayer.StartScenario(new(h.Multiplayer.RoomChoice(duty), 0, 0, 2026, null)));
+            room.RunUntil(() => h.Game.ActiveScenario is RoomDragonsongCombatRun { Current: DragonsongP5DeathOfTheHeavensScenario },
+                140, "Death of the Heavens");
+            var world = h.Game.World;
+            var fight = DragonsongFight.Of(world)!;
+            h.Do(() => fight.SourceOwnsActions = fight.SourceOwnsP1Support = true);
+            room.RunUntil(() => fight.MeteorStrategy != null, 55, "Holy Meteor");
+            h.Do(() => world.Party.LimitBreak.Set(2));
+            p.Do(() => p.Game.Player!.SetPosition(Vector3.Zero));
+            Advance(.5);
+            var meteors = world.Party.LimitBreakEncounter!.LimitBreakTargets(world.Party.Player!).ToArray();
+            Assert.That(meteors, Has.Length.EqualTo(8));
+            var point = world.Coordinates.ToGlobal(meteors[4].Position);
+            var cast = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 204, 0xE0000000, 3, 19, point);
+            var release = cast with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
+            p.Do(() => p.Fake.UserActions.Act(cast));
+            Advance(3);
+            p.Do(() => p.Fake.UserActions.Act(release with { GroundPosition = point + Vector3.UnitX }));
+            Advance(.15);
+            Assert.That(world.Party.LimitBreak.FilledBars, Is.EqualTo(2));
+            p.Do(() => { p.Fake.UserActions.Act(release); p.Fake.UserActions.Act(release); });
+            Advance(.25);
+            Assert.That(world.Party.LimitBreak.FilledBars, Is.Zero);
+            var effect = h.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == 204);
+            Assert.That(effect.Source, Is.EqualTo(world.Party.Get(guest.Role)!.EntityId));
+            Assert.That(effect.Effect.Position, Is.EqualTo(point));
+            Assert.That(meteors.All(m => m.Health == m.MaxHealth), Is.True);
+            Assert.That(fight.MeteorStrategy!.RoomPlan(world).Covered,
+                Is.EquivalentTo(meteors.Skip(3).Take(3).Select(m => m.EntityId)));
+            Advance(3.8);
+            Assert.That(meteors.Where(m => m.Dead), Is.EquivalentTo(meteors.Skip(3).Take(3)));
+            Assert.That(room.Relay.Rejected, Is.Empty);
+        }
+        finally
+        {
+            h.Do(() => h.Game.Reset());
+            p.Do(p.Multiplayer.LeaveSession);
+            h.Do(h.Multiplayer.LeaveSession);
+        }
+    }
+
+    [Test]
+    public void MeteorCastFinishingAfterTheLastKillCannotHitThordan()
+    {
+        using var f = new Fixture(ai: true, job: 25);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(46);
+        world.Party.LimitBreak.Set(2);
+        var handler = new LimitBreakHandler();
+        var cast = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 204, 0xE0000000,
+            3, 19, world.Coordinates.ToGlobal(f.Meteors[0].Position));
+        handler.OnEncounterCastStart(cast);
+        f.KillMeteors(47);
+        f.Until(49);
+        Assert.That(world.Party.LimitBreakEncounter, Is.Null);
+        Assert.That(f.Boss.Targetable, Is.True);
+        var hp = f.Boss.Health;
+        handler.OnAction(cast with { Step = PlayerActionStep.Resolved });
+        Assert.That(world.Party.LimitBreak.FilledBars, Is.EqualTo(2));
+        Assert.That(f.Boss.Health, Is.EqualTo(hp));
+        Assert.That(f.Releases(204), Is.Zero);
+    }
+
+    [Test]
+    public void ManualCasterChoosesTheGroundAndKeepsTheGaugeUntilRelease()
+    {
+        using var f = new Fixture(ai: true, job: 25);
+        var world = f.Game.World;
+        var fight = DragonsongFight.Of(world)!;
+        fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+        f.Until(46);
+        world.Party.LimitBreak.Set(2);
+        var meteors = f.Meteors;
+        var caster = world.Party.Player!;
+        caster.SetPosition(Vector3.Zero);
+        Assert.That(fight.MeteorStrategy!.AssignedLimitBreak(world, caster), Is.Null);
+        Assert.That(fight.RoomPlan(world).Meteors!.Covered, Is.Empty);
+        var handler = new LimitBreakHandler();
+        var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 204, 0xE0000000,
+            3, 19, world.Coordinates.ToGlobal(meteors[6].Position));
+        handler.OnEncounterCastStart(input);
+        f.Until(49);
+        Assert.That(world.Party.LimitBreak.FilledBars, Is.EqualTo(2));
+        handler.OnAction(input with { Step = PlayerActionStep.Resolved });
+        f.Frame();
+        Assert.That(fight.RoomPlan(world).Meteors!.Covered, Is.EquivalentTo(meteors.Skip(5).Take(3).Select(m => m.EntityId)));
+        var bard = world.Party.GetByJobSeat(PartyRole.PhysRangedDps)!;
+        Assert.That(fight.MeteorStrategy.Target(world, bard, [meteors[6]], false), Is.Null);
+        Assert.That(fight.MeteorStrategy.Target(world, bard, [meteors[0]], false), Is.SameAs(meteors[0]));
+        f.Until(53);
+        Assert.That(meteors.Where(m => m.Dead), Is.EquivalentTo(meteors.Skip(5).Take(3)));
+        Assert.That(world.Party.LimitBreak.FilledBars, Is.Zero);
     }
 
     [Test]

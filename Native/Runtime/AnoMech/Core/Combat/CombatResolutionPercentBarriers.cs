@@ -93,8 +93,14 @@ public sealed partial class OwnedWorldCombatTransport:ICombatPercentBarrierTrans
             !TryRead(target,out var to,out _)||to is not{Alive:true,PartyMember:true,MaxHealth:>0}||
             Get(target).Actor is not ISimPartyMember||Get(target).Proxy is not ICombatStatusReadback||
             target!=source&&!rule.PartyTarget)return null;
-        if(expectedShield==0)expectedShield=TankSupplementBalance(target);
-        if(!TryPrepareShield(target,expectedShield,0,out var census,out reason))return null;
+        if (JobSync.IsSynchronized() && rule.PartyRadius > 0)
+        {
+            if (shieldOwners.TryGetValue(target, out var tracked) && tracked.Any(layer => layer.Key.StatusId == rule.Status))
+            { reason = "The party barrier is already active on this recipient."; return null; }
+            expectedShield = ExactShieldHp(target);
+        }
+        else if(expectedShield==0)expectedShield=TankSupplementBalance(target);
+        if(!TryPrepareShield(target,expectedShield,0,null,"",out var census,out reason, reconcileDisplay: JobSync.IsSynchronized()))return null;
         var maximum = ReferenceEquals(rule, CombatShieldDefinitions.DivineVeilRule) ? from.MaxHealth : to.MaxHealth;
         var amount=(uint)((ulong)maximum*(uint)rule.Percent/100);
         if(amount==0){reason="The absolute barrier amount is zero.";return null;}

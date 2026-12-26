@@ -47,7 +47,9 @@ public sealed class CombatMedicineProfile
     {
         var primary = CombatAttributeRules.Embedded.Jobs.Single(j => j.JobId == job).PrimaryStat;
         var rule = CombatAttributeRules.Embedded.Consumables.Single(c => c.ItemId == medicineItem100);
-        if (profile.Level != 100 || !profile.Source.StartsWith(CombatGear100.Version + ";", StringComparison.Ordinal) ||
+        if (profile.Level != 100 ||
+            !(profile.WeaponDamage == 146 && profile.Source.StartsWith(CombatGear100.Version + ";", StringComparison.Ordinal) ||
+              profile.WeaponDamage == 158 && profile.Source.StartsWith(CombatGear100.RaidVersion + ";", StringComparison.Ordinal)) ||
             medicineItem100 is not (49234 or 49235 or 49237 or 49238 or 45999) || !rule.HighQualityAllowed ||
             rule.Kind != "medicine" || rule.Parameters.Length != 1 || rule.Parameters[0].Stat != primary)
             throw new InvalidOperationException("The level 100 medicine must match its level-100 owner and primary stat.");
@@ -56,7 +58,15 @@ public sealed class CombatMedicineProfile
         BaselineNumeric = profile;
         hitAttributes = attributes;
         selection = new(medicineItem100, true);
-        npcBasePrimary = profile.MainStat;
+        if (profile.WeaponDamage == 158)
+        {
+            var gear = CombatGear100.For(job, CombatJobSync.Level100Raid790V1);
+            if (CombatGear100.Numeric(gear) != profile || gear.Hits != attributes || gear.MedicineItem != medicineItem100)
+                throw new InvalidOperationException("The raid medicine must use the selected job's unmodified equipment.");
+            npcBasePrimary = gear.RaidSet!.BeforeParty;
+            npcPartyBonus = 5;
+        }
+        else npcBasePrimary = profile.MainStat;
         BoostedNumeric = profile with { MainStat = checked(profile.MainStat + Bonus(profile.MainStat, selection)) };
     }
 

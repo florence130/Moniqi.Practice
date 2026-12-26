@@ -284,6 +284,10 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         world.Events.Add(NextPhaseAt, () => { });
     }
 
+    internal SimEnemy[] LivingMeteors() => returned || meteorsFailed ? [] :
+        meteorLives.Where(pair => pair.Key.LifeRevision == pair.Value && pair.Key.IsAlive() && pair.Key.Targetable)
+            .Select(pair => pair.Key).ToArray();
+
     public void OnDamageApplied(DamageApplied damage)
     {
         if (!healthGated || returned || meteorsFailed || damage.Context != world.DamageContext
@@ -305,9 +309,12 @@ public sealed class DragonsongP5DeathOfTheHeavensScenario : IScenario
         world.Events.Add(.05f, ReturnAfterMeteors);
     }
 
+    public void OnActionResolved(ActionResolved resolved) =>
+        DragonsongFight.Of(world)?.MeteorStrategy?.OnCasterSnapshot(world, resolved);
+
     public void OnActionReleased(ActionReleased release)
     {
-        selectedStrategy?.OnRangedRelease(world, release);
+        DragonsongFight.Of(world)?.MeteorStrategy?.OnCasterRelease(release);
         if (salvationWindow && release.Sequence != 0 && release.Action.ActionId == ActionId.WingsOfSalvationAoe &&
             release.Caster.Casting.TargetLocation is { } at)
         {

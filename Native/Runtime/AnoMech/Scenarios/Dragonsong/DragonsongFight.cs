@@ -194,6 +194,10 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
 
     internal float? TrinityTankImpactAt { get; set; }
     internal (float Start, float End)? AkhMornTankWindow { get; set; }
+    internal float? AkhMornRecoveryRemaining(SimWorld world) =>
+        HasFinalRaidPlan90 && AkhMornTankWindow is { } window &&
+        world.Events.Elapsed >= window.Start && world.Events.Elapsed < window.End
+            ? window.End - world.Events.Elapsed : null;
     internal (float Impact, SimCharacter[] Tanks, bool Second, PartyRole? Solo, (float At, uint Action)? Claw)? TankBreathRecovery { get; set; }
     internal bool UltimateEndSupportPlanned { get; private set; }
 
@@ -300,7 +304,9 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
 
     IEnumerable<ushort> IDutyNumbers.EnemyDebuffs(SimCharacter caster)
         => caster.ActiveStatusSnapshot.Select(s => s.StatusId)
-            .Concat(debuffed.Where(e => e.IsActive && !ReferenceEquals(e, caster)).SelectMany(e => e.ActiveStatusSnapshot.Select(s => s.StatusId)));
+            // Only the marked enemy and its identified damage helpers inherit Dismantle.
+            .Concat(debuffed.Where(e => e.IsActive && !ReferenceEquals(e, caster))
+                .SelectMany(e => e.ActiveStatusSnapshot.Select(s => s.StatusId).Where(id => id != 860)));
 
     // The tank `boss` attacks: its holder while that tank is alive and seated, else the strategy's
     // `role`, who picks it up.

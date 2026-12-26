@@ -12,7 +12,7 @@ internal sealed partial class CombatLevel100Effects
 
     private bool ApplyDivineCaress(SimCharacter source, CombatJobModelBridge model, float radius, CombatAiBonus bonus)
     {
-        if (source.Proxy?.ClassJob != 24 || !CombatGear100.TryStats(24, out var stats)) return false;
+        if (source.Proxy?.ClassJob != 24 || !CombatGear100.TryStats(24, out var stats, transport.JobSync)) return false;
         var profile = CombatGear100.Numeric(stats);
         var attributes = new CombatHitAttributes(stats.CriticalHit, stats.DirectHit, stats.Determination, stats.SkillSpeed, stats.SpellSpeed);
         var medicine = new CombatMedicineProfile(profile, attributes, stats.Job, stats.MedicineItem);

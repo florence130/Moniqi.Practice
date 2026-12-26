@@ -7,22 +7,33 @@ internal enum CombatJobSync
     Level90Item605V1,
     Level100Item735V1,
     Level90Item635V1,
-    Level80Item475V1
+    Level80Item475V1,
+    // Fixed practice loadout, independent of the duty finder sync field.
+    Level100Raid790V1
 }
 
 // A selected model must bind exactly one level contract. Standalone worlds never
 // infer ownership from the local character's level.
 internal static class CombatJobContracts
 {
-    internal static bool IsSynchronized(this CombatJobSync contract) =>
-        contract is CombatJobSync.Level80Item475V1 or CombatJobSync.Level90Item605V1 or
-        CombatJobSync.Level90Item635V1 or CombatJobSync.Level100Item735V1;
+    internal static int SynchronizedLevel(this CombatJobSync contract) => contract switch
+    {
+        CombatJobSync.Level80Item475V1 => 80,
+        CombatJobSync.Level90Item605V1 or CombatJobSync.Level90Item635V1 => 90,
+        CombatJobSync.Level100Item735V1 or CombatJobSync.Level100Raid790V1 => 100,
+        _ => 0
+    };
+
+    internal static bool IsSynchronized(this CombatJobSync contract) => contract.SynchronizedLevel() != 0;
 
     internal static bool IsLevel90(this CombatJobSync contract) =>
         contract is CombatJobSync.Level90Item605V1 or CombatJobSync.Level90Item635V1;
 
     internal static bool IsLevel80(this CombatJobSync contract) =>
         contract == CombatJobSync.Level80Item475V1;
+
+    internal static bool IsLevel100(this CombatJobSync contract) =>
+        contract is CombatJobSync.Level100Item735V1 or CombatJobSync.Level100Raid790V1;
 
     internal static CombatAttributeDuty Equipment90(this CombatJobSync contract) => contract switch
     {
@@ -85,7 +96,7 @@ internal static class CombatJobContracts
 
     internal static CombatJobNativeData Rules(this CombatJobSync contract, CombatJobNativeData data)
     {
-        if (contract == CombatJobSync.Level100Item735V1)
+        if (contract.IsLevel100())
             return data.JobInputProfile == CombatJobNativeData.Level100Inputs ? data : data.WithLevel100Rules();
         if ((contract.IsLevel90() || contract.IsLevel80()) && data.JobInputProfile == CombatJobNativeData.Level100Inputs)
             throw new System.InvalidOperationException("Lv.100 actions cannot be bound to a level-synced combatant.");
@@ -105,6 +116,6 @@ public sealed partial class OwnedWorldCombatTransport
 {
     internal CombatJobSync JobSync { get; init; }
     internal bool UsesLevel80Rules => JobSync.IsLevel80();
-    internal bool UsesLevel100Rules => JobSync == CombatJobSync.Level100Item735V1;
+    internal bool UsesLevel100Rules => JobSync.IsLevel100();
     internal bool UsesLevel90Rules => JobSync.IsLevel90();
 }

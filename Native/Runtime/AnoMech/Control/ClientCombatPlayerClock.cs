@@ -104,7 +104,8 @@ public sealed partial class ClientCombatRuntime
             (ulong)e.GameObjectId == targetId);
         playerModel.SetAutoTarget(target != null && transport!.TryBind(target, out var token) ? token : null);
         playerModel.Advance(seconds, !actor.Dead && !actor.ResurrectionActionLocked && autoEnabled &&
-            !(PlayerAiEnabled && Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World)),
+            !(PlayerAiEnabled && (Scenarios.Dragonsong.DragonsongPartyCombat.CeaseFire(game.World) ||
+                game.World.Party.AutoStop.Holding(game.World))),
             partyEngaged: !actor.Dead && DragonsongPartyEngaged);
         if (!actor.Dead) synchronize?.Invoke();
     }

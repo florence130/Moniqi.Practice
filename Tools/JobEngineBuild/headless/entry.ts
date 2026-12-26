@@ -10,6 +10,7 @@ import { initializeSourceLife, transitionSourceLife } from "./source-life";
 import { deathRule,prepareDeathProtection,confirmDeathProtection,deathProtectionState,previewDeathDamage,confirmDeathDamage,confirmDeathHealing,deathRecovery,retireDeathProtection } from "./death-protection";
 import { synchronizePersistentPet,cancelPersistentSummon } from "./persistent-pets";
 import { validatePetNumeric, initializePetNumeric } from "./pet-numeric";
+import { initializeQueen } from "./machinist";
 import { validateBarrage } from "./barrage";
 import { validateDream,initializeDream } from "./dream-within-a-dream";
 import { validateBunshin, confirmedBunshin, retireBunshin, cancelBunshinInput, retireBunshinTarget } from "./bunshin";
@@ -38,7 +39,7 @@ import { prepareUtility } from "./utility-application";
 import { initializeRoleResistance } from "./role-resistance";
 import { retireBrotherhood } from "./mnk-brotherhood";
 import { partyCatalog, setPartyEffects, resolvePartyBuff } from "./party-effects";
-import { registerConfirmedShield, confirmedShieldBreak, retireConfirmedShield } from "./shield-reactions";
+import { registerConfirmedShield, confirmedShieldBreak, retireConfirmedShield, preparePepsis, confirmPepsis } from "./shield-reactions";
 import { observePartyAction } from "./party-reactions";
 import { groundInputAlias,groundEffectAlias,prepareGroundInput,confirmGroundEffect,groundRecipients,retireGroundEffect } from "./ground-effects";
 import { validateCnPotencies,initializeCnPotencies } from "./cn-potencies";
@@ -220,6 +221,13 @@ function state(session: any, encodeAdvance = false) {
         const r = session.game.resources.get(key);
         const value = r.availableAmountIncludingDisabled(), max = r.maxValue, enabled = r.enabled;
         const pending = r.pendingChange, grant = session.nativeGrants?.get(slot.grantKey) ?? null;
+        // The shell stores the enemy's Wildfire timer in the caster's resource list.
+        // Mirror the original potency target without introducing a second duration.
+        if (key === "WILDFIRE" && session.game.nativePartyOwned && value > 0 && pending && grant?.actionId === 2878) {
+            const targets = r.node?.getDotPotencies("WILDFIRE")[0]?.targetList;
+            if (targets?.length === 1) debuffs.push({key:"WILDFIRE_TARGET",target:targets[0],value,
+                remaining:pending.timeTillEvent,ticks:0,statusId:861,grant});
+        }
         const idle = encode && pending == null && grant === null;
         const prior = idle && slot.idle;
         if (prior && prior.value === value && prior.max === max && prior.enabled === enabled) {
@@ -236,6 +244,8 @@ function state(session: any, encodeAdvance = false) {
         ...(session.game.nativePartyOwned && session.game.job === "SMN" ?
             {primalLockRemaining: session.game.cooldowns.get("cd_SUMMON_LOCKOUT").timeTillNextStackAvailable()} : {}),
         ...(session.summonExpiresAt > session.game.time ? {summonTimeRemaining: session.summonExpiresAt - session.game.time} : {}),
+        ...(session.game.nativeQueen?.canOverdrive() ? {queenCanOverdrive:true} : {}),
+        ...(session.game.nativeQueen?.departing ? {queenDeparting:true} : {}),
         sourceCanAct: !session.sourceLife?.dead && session.game.timeTillAnySkillAvailable() <= Debug.epsilon,
         // The host may coalesce idle remote frames, never across an engine event.
         nextEventSeconds: session.game.eventsQueue.reduce((at:number, e:any) => Math.min(at,e.timeTillEvent), 30),
@@ -365,7 +375,8 @@ function execute(request: any, previous?: PriorityRead) {
         session.ownedHitRecovery=request.ownedHitRecovery===true;
         session.resolveConditionalHealing=(p:any)=>controller.resolveHealingPotency(p);
         session.game.nativePartyOwned=request.ownedParty===true;
-        session.game.nativeAddersgallClock = level === 80 && request.job === "SGE" && ownedNumericSession(session);
+        initializeQueen(session.game);
+        session.game.nativeAddersgallClock = request.job === "SGE" && ownedNumericSession(session);
         session.game.ownedTankStance = request.ownedTankStance === true && [80, 90, 100].includes(session.game.config.level);
         if(request.autoAttackSeconds!=null){
             if(!Number.isFinite(request.autoAttackSeconds)||request.autoAttackSeconds<1||request.autoAttackSeconds>10)throw new Error("Invalid native weapon delay");
@@ -443,6 +454,7 @@ function execute(request: any, previous?: PriorityRead) {
     if(request.op==="breakLayer")return {...breakLayer(session,request),state:state(session)};
     if(request.op==="retireLayer")return {...retireLayer(session,request),state:state(session)};
     if(request.op==="registerConfirmedShield")return {...registerConfirmedShield(session,request),state:state(session)};
+    if(request.op==="confirmPepsis"){confirmPepsis(session,request);return {state:state(session)};}
     if(request.op==="confirmedShieldBreak")return {...confirmedShieldBreak(session,request),state:state(session)};
     if(request.op==="retireConfirmedShield")return {...retireConfirmedShield(session,request),state:state(session)};
     if(request.op==="confirmGroundEffect")return {...confirmGroundEffect(session,request),state:state(session)};
@@ -591,7 +603,12 @@ function execute(request: any, previous?: PriorityRead) {
         if(!Number.isInteger(target)||target<1||target>16)throw new Error("Invalid retired target");
         retireBunshinTarget(session,target);
         for(const p of session.potencies)p.tryRemoveTarget(target);
-        for(const node of session.nodes.values()){const index=node.targetList.indexOf(target);if(index>=0)node.targetList.splice(index,1);}
+        // ActionNode returns a copy. Retire Dismantle's pending target through
+        // the setter, leaving other skills' original cast rosters intact.
+        if(session.game.nativePartyOwned && session.game.job === "MCH"){
+            for(const node of session.nodes.values())
+                if(node.info.skillName === "DISMANTLE" && node.targetList[0] === target) node.targetList = [];
+        }
         getAllResources(session.game.job).forEach((info:any,key:any)=>{if(session.game.debuffs.hasAny(key)){
             const r=session.game.debuffs.get(key,target);r.removeTimer();r.consume(r.availableAmountIncludingDisabled());
         }});
@@ -724,7 +741,11 @@ function execute(request: any, previous?: PriorityRead) {
                 deathProtection:meta.death,vitalState:meta.vital,absoluteHealing:meta.absolute,dispel:meta.dispel,resurrection:meta.resurrect,
                 comboReady:!(skill as any).nativeCombo||session.game.resources.get((skill as any).nativeCombo.resource).availableAmount()===(skill as any).nativeCombo.resourceValue,
                 overTime:meta.overTime,hitRecovery:meta.recovery,explicitHitRecovery:meta.explicitRecovery,
-                availability: {...session.game.getSkillAvailabilityStatus(key),...(request.captureRecast&&(session.dsrLeyLinesProfile||session.ordinaryRecastProfile||session.actionTimingProfile)&&(skill.kind==="spell"||skill.kind==="weaponskill")?{capturedRecastTime:(skill as any).recastTimeFn(session.game)}:{})}
+                availability: {...session.game.getSkillAvailabilityStatus(key),
+                    ...(key === "WILDFIRE" && session.hyperchargeLock &&
+                        session.hyperchargeLock === session.game.resources.get("NOT_ANIMATION_LOCKED").pendingChange
+                        ? {wildfireAfterHypercharge:true} : {}),
+                    ...(request.captureRecast&&(session.dsrLeyLinesProfile||session.ordinaryRecastProfile||session.actionTimingProfile)&&(skill.kind==="spell"||skill.kind==="weaponskill")?{capturedRecastTime:(skill as any).recastTimeFn(session.game)}:{})}
             };
         }) };
     }
@@ -739,7 +760,7 @@ function execute(request: any, previous?: PriorityRead) {
         if (typeof request.sequence !== "string" || !request.sequence || request.sequence.length > 128) throw new Error("Invalid sequence");
         const healTargetCount=request.healTargetCount??1;
         if(!Number.isInteger(healTargetCount)||healTargetCount<1||healTargetCount>8)throw new Error("Invalid healing target count");
-        const fingerprint=JSON.stringify([request.action,request.targets??[1],healTargetCount,request.groundInstance??null,request.layeredRecipients??null,request.friendlyLink??null,request.healingPayload??null,request.petCommand??null,request.multiCenter??null,request.aura??null,request.sourceHealingMagic??[],request.sourceHealingMagicWindowed===true,request.fieldTargets??null,request.receivedTargets??null,request.vitalTarget??null,request.ownedActorToken??null,request.dsrColor===true,...(session.painterProfile?[request.painterCast===true]:[]),...(session.dsrLeyLinesProfile?[request.dsrLeyLines??null]:[])]);
+        const fingerprint=JSON.stringify([request.action,request.targets??[1],request.noHostileContact===true,healTargetCount,request.groundInstance??null,request.layeredRecipients??null,request.friendlyLink??null,request.healingPayload??null,request.petCommand??null,request.multiCenter??null,request.aura??null,request.sourceHealingMagic??[],request.sourceHealingMagicWindowed===true,request.fieldTargets??null,request.receivedTargets??null,request.pepsis??null,request.vitalTarget??null,request.ownedActorToken??null,request.dsrColor===true,...(session.painterProfile?[request.painterCast===true]:[]),...(session.dsrLeyLinesProfile?[request.dsrLeyLines??null]:[])]);
         if (session.sequence.has(request.sequence)) {
             const retained=session.sequence.get(request.sequence);
             if(retained.fingerprint!==fingerprint)throw new Error("Sequence has another frozen action or target list");
@@ -763,6 +784,7 @@ function execute(request: any, previous?: PriorityRead) {
         }
         const node = skillNode(action, request.targets ?? [1]);
         (node as any).nativeSequence=request.sequence;
+        (node as any).nativeNoHostileContact=request.noHostileContact===true;
         prepareUtility(session,node);
         if (request.dsrColor === true) {
             const actionId = actionData(session.game.job, action)?.id;
@@ -786,6 +808,7 @@ function execute(request: any, previous?: PriorityRead) {
         preparePetCommand(session,node,request);
         prepareSourceHealingMagic(node,request);
         prepareDeathProtection(session,node);prepareReceivedHealing(node,request);prepareVital(session,node,request);
+        preparePepsis(session,node,request);
         session.nodes.set(request.sequence,node);
         node.setHealTargetCount(healTargetCount);
         prepareFieldInput(session,node,request);
@@ -798,6 +821,8 @@ function execute(request: any, previous?: PriorityRead) {
             else session.game.useSkill(action, node, session.actions++);
         }
         catch(error) { session.faulted=true;throw error; }
+        if (session.game.nativePartyOwned && action === "HYPERCHARGE")
+            session.hyperchargeLock = session.game.resources.get("NOT_ANIMATION_LOCKED").pendingChange;
         if(availability.instantCast)(node as any).nativeConfirmed=true;
         if(session.game.nativePartyOwned && [80,90,100].includes(session.game.config.level) &&
             session.game.skillsList.get(action).cdName === "cd_GCD")

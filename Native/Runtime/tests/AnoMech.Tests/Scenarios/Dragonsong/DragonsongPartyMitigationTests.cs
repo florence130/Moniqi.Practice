@@ -112,5 +112,9 @@ public class DragonsongPartyMitigationTests
         fight.OnPlayerAction(new(PlayerActionStep.Resolved, ActionType.Action, 7535,
             thordan.GameObjectId.Id), game.World);
         Assert.That(((IDutyNumbers)fight).EnemyDebuffs(helper), Does.Contain((ushort)1193));
+        thordan.AddStatus(860, 10f);
+        Assert.That(((IDutyNumbers)fight).EnemyDebuffs(thordan), Does.Contain((ushort)860));
+        Assert.That(((IDutyNumbers)fight).EnemyDebuffs(helper), Does.Not.Contain((ushort)860),
+            "Reprisal must not spread a single-target Dismantle to unrelated actors.");
     }
 }

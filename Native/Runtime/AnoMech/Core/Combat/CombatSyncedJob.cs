@@ -36,7 +36,7 @@ internal sealed class CombatSyncedJob
         if (contract.IsLevel80() ? numeric.Level != 80 || frame != null && CombatJobContracts.ForEquipment80(frame) != contract
             : contract.IsLevel90() ? numeric.Level != 90 || frame != null && CombatJobContracts.ForEquipment90(frame) != contract
                 || contract == CombatJobSync.Level90Item635V1 && frame == null
-            : contract != CombatJobSync.Level100Item735V1 || numeric.Level != 100)
+            : !contract.IsLevel100() || numeric.Level != 100)
             throw new InvalidOperationException("Selected equipment must match the combatant's level and item sync.");
         Attributes = attributes;
         this.formula = formula;
@@ -90,25 +90,21 @@ internal sealed class CombatSyncedJob
             enableMedicine: false, player);
     }
 
-    internal static CombatSyncedJob Preset100(CombatJobIdentity job, bool player)
+    internal static CombatSyncedJob Preset100(CombatJobIdentity job, bool player,
+        CombatJobSync contract = CombatJobSync.Level100Item735V1)
     {
-        var gear = CombatGear100.For(job.JobId);
-        var pet = job.Key switch
-        {
-            "SMN" => CombatGear100.SummonerOwner,
-            "MCH" => CombatGear100.MachinistQueenOwner,
-            "DRK" => CombatGear100.DarkKnightShadowOwner,
-            _ => null
-        };
-        return Gear100(job.JobId, CombatGear100.Numeric(gear),
-            new(gear.CriticalHit, gear.DirectHit, gear.Determination, gear.SkillSpeed, gear.SpellSpeed),
-            CombatGear100.Weapon(gear), gear.Piety, gear.MedicineItem, pet, player);
+        var gear = CombatGear100.For(job.JobId, contract);
+        return Gear100(job.JobId, CombatGear100.Numeric(gear), gear.Hits,
+            CombatGear100.Weapon(gear), gear.Piety, gear.MedicineItem, CombatGear100.PetOwner(gear), player, contract);
     }
 
     internal static CombatSyncedJob Gear100(uint job, CombatNumericProfile numeric, CombatHitAttributes attributes,
-        CombatAutoAttackProfile? weapon, int piety, uint medicineItem, CombatPetOwnerStats? petOwner, bool player)
+        CombatAutoAttackProfile? weapon, int piety, uint medicineItem, CombatPetOwnerStats? petOwner, bool player,
+        CombatJobSync contract = CombatJobSync.Level100Item735V1)
     {
-        if (numeric.Level != 100 || numeric.WeaponDamage != 146 ||
+        var raid = contract == CombatJobSync.Level100Raid790V1;
+        if (!contract.IsLevel100() || numeric.Level != 100 || numeric.WeaponDamage != (raid ? 158 : 146) ||
+            raid != numeric.Source.StartsWith(CombatGear100.RaidVersion + ";", StringComparison.Ordinal) ||
             weapon != null && (weapon.PhysicalDamage != numeric.WeaponDamage || weapon.DelayMilliseconds <= 0) ||
             (petOwner != null && (petOwner.Job != job || !CombatPetSettlement.OwnerMatches(numeric, petOwner, 100) ||
                 petOwner.PartyPercent == null)) ||
@@ -116,7 +112,7 @@ internal sealed class CombatSyncedJob
             throw new InvalidOperationException("The level 100 gear and pet owner must match the selected job.");
         var formula = CombatJobCatalog.Find(job)?.Role is "healer" or "caster" ? DirectFormula.CasterDamage : DirectFormula.PhysicalDamage;
         var medicine = medicineItem == 0 ? null : new CombatMedicineProfile(numeric, attributes, job, medicineItem, petOwner);
-        return new(CombatJobSync.Level100Item735V1, job, numeric, attributes, formula, weapon, player, medicine, piety: piety, petOwner: petOwner);
+        return new(contract, job, numeric, attributes, formula, weapon, player, medicine, piety: piety, petOwner: petOwner);
     }
 
     // Obtain each stream once. Stream names and seeds stay with the run, including old replays.
@@ -179,7 +175,7 @@ internal sealed class CombatSyncedJob
     internal CombatJobModelBridge Create(Func<object, JsonElement> dispatch, ICombatResolutionTransport transport,
         Func<uint, CombatJobActionMetadata?> metadata, Action<CombatResolutionResult> completed, string id,
         CombatActorToken source, CombatJobNativeData data, bool localPlayer, Func<string, Rng> stream,
-        Func<long> revision, string? targetProfile = null, double? targetOrigin = null)
+        Func<long> revision, string? targetProfile = null, double? targetOrigin = null, bool prepareNpc = false)
     {
         var job = Job.Key;
         var sync = Synced90 || Synced80;
@@ -209,6 +205,6 @@ internal sealed class CombatSyncedJob
             selectedDsrCaster: Synced90, remotePlayer90: Synced90 && player && !localPlayer,
             remotePlayer100: !sync && player && !localPlayer, edenSheltronProfile: !sync && job == "PLD" ? CombatJobModelBridge.HolySheltron100 : null,
             bardProfile: !sync && job == "BRD" ? CombatBardSongPolicy.Level100 : null,
-            jobRotationProfile: sync ? null : CombatJobActionPolicy.Level100Rotation(job));
+            jobRotationProfile: sync ? null : CombatJobActionPolicy.Level100Rotation(job), prepareNpc: prepareNpc);
     }
 }

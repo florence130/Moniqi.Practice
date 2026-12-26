@@ -55,32 +55,44 @@ internal sealed class TopControlDuty(Game game, uint? openingHealth = null) : IC
         _ => Opening
     };
 
-    private TopRun? CreateRun(string id) => id switch
-    {
-        Opening => new(openingHealth),
-        StackChasesFire => new(openingHealth, TopRoute.StackChasesFire),
-        FireChasesStack => new(openingHealth, TopRoute.FireChasesStack),
-        PantokratorStack => new(openingHealth, TopRoute.StackChasesFire, startAtPantokrator: true),
-        PantokratorFire => new(openingHealth, TopRoute.FireChasesStack, startAtPantokrator: true),
-        Twins => new(openingHealth, startAtTwins: true),
-        Intermission => new(openingHealth, checkpoint: TopCheckpoint.Intermission),
-        HelloWorld => new(openingHealth, checkpoint: TopCheckpoint.HelloWorld),
-        Monitors => new(openingHealth, checkpoint: TopCheckpoint.Monitors),
-        P4 => new(openingHealth, checkpoint: TopCheckpoint.P4),
-        P5 => new(openingHealth, checkpoint: TopCheckpoint.P5),
-        P6 => new(openingHealth, checkpoint: TopCheckpoint.P6),
-        _ when TopP5Practice.All.FirstOrDefault(p => p.Id == id) is { } practice =>
-            new(openingHealth, checkpoint: practice.Checkpoint),
-        _ => null
-    };
+    private sealed class RoomRun(TopRoute? route, bool pantokrator, bool twins, TopCheckpoint checkpoint)
+        : TopRun(TopRun.BeetleHealth, route, pantokrator, twins, checkpoint), Multiplayer.IRoomScaledEncounter;
 
-    private PhaseInfo Entry(string id, string name, string strategy = "莫古力") =>
-        new() { id = id, name = name, strategy = strategy, available = true, validation = Scope };
+    private TopRun? CreateRun(string id) => CreateRun(id, openingHealth);
+    internal static TopRun? CreateRun(string id, uint? openingHealth, bool room = false)
+    {
+        TopRun Start(TopRoute? route = null, bool pantokrator = false, bool twins = false, TopCheckpoint checkpoint = TopCheckpoint.Opening)
+            => room ? new RoomRun(route, pantokrator, twins, checkpoint) : new TopRun(openingHealth, route, pantokrator, twins, checkpoint);
+        return id switch
+        {
+            Opening => Start(),
+            StackChasesFire => Start(TopRoute.StackChasesFire),
+            FireChasesStack => Start(TopRoute.FireChasesStack),
+            PantokratorStack => Start(TopRoute.StackChasesFire, pantokrator: true),
+            PantokratorFire => Start(TopRoute.FireChasesStack, pantokrator: true),
+            Twins => Start(twins: true),
+            Intermission => Start(checkpoint: TopCheckpoint.Intermission),
+            HelloWorld => Start(checkpoint: TopCheckpoint.HelloWorld),
+            Monitors => Start(checkpoint: TopCheckpoint.Monitors),
+            P4 => Start(checkpoint: TopCheckpoint.P4),
+            P5 => Start(checkpoint: TopCheckpoint.P5),
+            P6 => Start(checkpoint: TopCheckpoint.P6),
+            _ when TopP5Practice.All.FirstOrDefault(p => p.Id == id) is { } practice => Start(checkpoint: practice.Checkpoint),
+            _ => null
+        };
+    }
 
     public DutyInfo Describe() => new()
     {
         id = "top", name = "欧米茄绝境验证战", available = true, validation = Scope,
-        phases =
+        phases = Entries(Scope)
+    };
+
+    internal static PhaseInfo[] Entries(string scope)
+    {
+        PhaseInfo Entry(string id, string name, string strategy = "莫古力") =>
+            new() { id = id, name = name, strategy = strategy, available = true, validation = scope };
+        return
         [
             Entry(Opening, "P1 循环程序 · 单练"),
             Entry(StackChasesFire, "P1 从头 · 分摊追火", "莫古力 · 分摊追火"),
@@ -95,8 +107,8 @@ internal sealed class TopControlDuty(Game game, uint? openingHealth = null) : IC
             Entry(P5, "P5 德尔塔至盲信", "原打法（近禁 1、远禁 2，二三运 Standard）或莫灵喵＋莫古力无脑塔"),
             .. TopP5Practice.All.Select(p => Entry(p.Id, p.Name, "原打法（" + p.Strategy + "）或莫灵喵＋莫古力无脑塔")),
             Entry(P6, "P6 宇宙记忆至最终狂暴", "莫古力八方 · 流星 MT 与 D3 换位 · Standard 极限技")
-        ]
-    };
+        ];
+    }
 
     public void Enter(Action<ControlOutcome> completed) => Enter(Opening, completed);
 
@@ -125,21 +137,26 @@ internal sealed class TopControlDuty(Game game, uint? openingHealth = null) : IC
         if (string.IsNullOrEmpty(phaseId)) phaseId = Opening;
         if (CreateRun(phaseId) is not { } run) { completed(new(false, "未开放的绝欧练习起点。")); return; }
         if (OwnsCurrentSession && game.ZoneReady) { completed(new(true, "已进入绝欧场地。")); return; }
-        game.EnterPractice(run.Phase, error => completed(new(error == null, error ?? "已进入绝欧场地。")));
+        game.EnterPractice(run.Phase, error => completed(new(error == null, error ?? "已进入绝欧场地。")),
+            expectsPlayerJob: Numerical);
     }
 
-    public void Start(string phaseId, int seed, Action<ControlOutcome> completed)
+    public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed, seed == 0);
+
+    internal void Start(string? phaseId, int seed, Action<ControlOutcome> completed, bool rerollOnRetry)
     {
+        phaseId ??= Selected is { } selected ? OpeningId(selected) : "";
         if (CreateRun(phaseId) is not { } run) { completed(new(false, "未开放的绝欧练习起点。")); return; }
         if (!OwnsCurrentSession || !game.ZoneReady) { completed(new(false, "请先进入绝欧场地。")); return; }
+        var openingSeed = Game.ResolvePracticeSeed(seed);
         RunScenarioParams Create()
         {
             var next = CreateRun(phaseId)!;
             if (Numerical && Plugin.Config?.TopP5Mlm == true) next.PrepareP5Strategy(TopP5Strategy.Mlm);
-            return new(next, new Party(NpcControlService.For(game).CreateLocalParty()), 0, 0, seed);
+            return new(next, new Party(NpcControlService.For(game).CreateLocalParty()), 0, 0, openingSeed);
         }
         game.SelectPractice(Create, error => completed(new(error == null, error ??
-            (game.Opening == null ? $"已开始{run.Name}。" : game.OpeningNotice))));
+            (game.Opening == null ? $"已开始{run.Name}。" : game.OpeningNotice))), rerollOnRetry || seed == 0);
     }
 
     public void Restart(int seed, Action<ControlOutcome> completed) =>

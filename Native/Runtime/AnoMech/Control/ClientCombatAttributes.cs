@@ -41,8 +41,8 @@ public sealed partial class ClientCombatRuntime
         80 => 80, 90 => 90, _ => 100
     };
 
-    private bool SelectedTrainingRun => game.Mode == Core.Game.SessionMode.Local &&
-        game.Zone == Scenarios.Training.TrainingZone.Instance && game.ActiveScenario is Scenarios.Training.TrainingScenario { UsesSelectedProfile: true };
+    private bool SelectedTrainingRun => (game.Mode == Core.Game.SessionMode.Local || SharedRoomModel) &&
+        game.Zone == Scenarios.Training.TrainingZone.Instance && game.CombatSession?.Scenario is Scenarios.Training.TrainingScenario { UsesSelectedProfile: true };
 
     internal bool TrainingPlayerReady => game.ActiveScenario is Scenarios.Training.TrainingScenario &&
         (game.PartyCombat is { } party ? party.OwnsPlayerJobState

@@ -42,7 +42,8 @@ internal sealed class ConfirmedEnemyDamage
         BeforePartyDefense = beforePartyDefense;
         hasSnapshotHpFloor = admitTankProtection && this.target.Statuses.Any(IncomingDamage.GivesHpFloor);
         this.resolveProtectionAtImpact = resolveProtectionAtImpact;
-        Immune = admitTankProtection && (target.ResurrectionActionLocked || RoomProtection(target)?.Mode == "immune");
+        Immune = target.ResurrectionActionLocked || target.PracticeProtected ||
+            admitTankProtection && RoomProtection(target)?.Mode == "immune";
         if (admitTankProtection && world.PrepareEnemyDamageAbsorption?.Target is OwnedWorldCombatTransport owned && owned.HasDeathProtection(target))
         {
             protection = owned;
@@ -71,7 +72,8 @@ internal sealed class ConfirmedEnemyDamage
     internal uint ApplyHealth(uint currentHp, uint action, Guid execution, SimCharacter? damageSource, out uint effective, string? explanation = null)
     {
         // An immune snapshot has already prevented the entire hit before shield consumption.
-        if (Immune) { effective = 0; return 0; }
+        if (Immune || target.Actor.ResurrectionActionLocked || target.Actor.PracticeProtected)
+        { Immune = true; effective = 0; return 0; }
         effective = DamageAtImpact(currentHp);
         if (protection != null && !target.Actor.PracticeProtected)
         {
@@ -95,6 +97,8 @@ internal sealed class ConfirmedEnemyDamage
                     effective = currentHp > 0 ? currentHp - 1 : 0;
             }
         }
+        if (currentHp != 0 && effective >= currentHp && world.Numbers?.ConsumeLethalProtection(target.Actor) == true)
+            effective = currentHp - 1;
         return target.Actor.ApplyDamage(effective, action, explanation ?? $"受到 {effective} 点伤害", damageSource, execution);
     }
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game.Ai;
@@ -19,6 +20,15 @@ internal sealed class TopHelloWorldAi : IScenarioAi<TopHelloWorldState>
     private const float StackAngle = 156;
     private const float OverflowLane = 12.1f;
     private const float SynchronizationLane = 8.8f;
+    private sealed class CarrierTurn(SimCharacter actor, Vector3[] path)
+    {
+        internal readonly SimCharacter Actor = actor;
+        internal readonly long Life = actor.LifeRevision;
+        internal readonly Vector3[] Path = path;
+        internal int Leg;
+    }
+
+    private readonly List<CarrierTurn> turns = new(4);
     private static bool ReverseCarriers(TopHelloWorldState state, int round) =>
         Math.Abs(state.Axes[round] - (round == 0 ? 0 : state.Axes[round - 1])) == 4;
 
@@ -89,7 +99,77 @@ internal sealed class TopHelloWorldAi : IScenarioAi<TopHelloWorldState>
         });
     }
 
-    public void Run(TopHelloWorldState state, SimWorld world) => Schedule(state, new(world), world.Party);
+    public void Run(TopHelloWorldState state, SimWorld world) => Schedule(state, new(world), world);
+
+    private void ScheduleApproach(TopHelloWorldState state, SimWorld world, AiManager ai, int round, float hit)
+    {
+        var depart = FirstTowers + Interval * round + .1f;
+        var delta = Math.Abs(state.Axes[round] - (round == 0 ? 0 : state.Axes[round - 1]));
+        var legs = Math.Min(3, Math.Min(delta, 8 - delta));
+        var staging = Turn(state, round, 0);
+        var bends = legs <= 1 ? Array.Empty<IAiMove>() :
+            Enumerable.Range(1, legs).Select(i => Turn(state, round, (float)i / legs)).ToArray();
+        var spots = TowerSpots(state, round);
+        var carriers = new Vector2?[8];
+        var lines = new Vector2?[8];
+        var paths = new Dictionary<PartyRole, Vector3[]>(4);
+        var longest = 0f;
+        foreach (var role in TopMoogleAi.Priority)
+        {
+            var slot = (int)role;
+            if (Duty(state, role, round) is Local or Remote)
+            {
+                lines[slot] = spots[slot];
+                continue;
+            }
+            var path = bends.Append(spots).Select(move => move[slot]!.Value)
+                .Select(p => new Vector3(p.X, 0, p.Y)).ToArray();
+            paths.Add(role, path);
+            carriers[slot] = new(path[0].X, path[0].Z);
+            var from = staging[slot]!.Value;
+            var length = Vector3.Distance(new(from.X, 0, from.Y), path[0]);
+            for (var i = 1; i < path.Length; ++i) length += Vector3.Distance(path[i - 1], path[i]);
+            longest = Math.Max(longest, length);
+        }
+
+        var departCarriers = AiMove.Create(carriers).NaturalOrder();
+        var departLines = AiMove.Create(lines).NaturalOrder();
+        ai.Move(depart, () => departCarriers, jitter: 0, precise: true);
+        world.Events.Add(depart, () =>
+        {
+            turns.Clear();
+            foreach (var (role, path) in paths)
+            {
+                if (world.Party.Get(role) is not { } member || !member.IsAlive()) continue;
+                if (member is SimPlayer) world.Teaching.Point(role, path[^1], world.Events.Elapsed + hit - depart);
+                if (path.Length > 1 && world.Party.IsBotDriven(member)) turns.Add(new(member, path));
+            }
+        });
+        var lineStart = Math.Clamp(depart + longest / AiManager.RunSpeed + .35f, hit - 7f, hit - 4.65f);
+        ai.Move(lineStart, () => departLines, jitter: 0, precise: true);
+        world.Events.Add(hit, turns.Clear);
+    }
+
+    internal void AdvanceTurns(SimWorld world)
+    {
+        for (var i = turns.Count - 1; i >= 0; --i)
+        {
+            var turn = turns[i];
+            var member = turn.Actor;
+            var bend = turn.Path[turn.Leg];
+            if (!member.IsAlive() || member.LifeRevision != turn.Life || !world.Party.IsBotDriven(member) ||
+                member is SimPartyNpc { NavigationEnabled: false } || member.IsForcedMoving ||
+                member.MoveDestination is { } destination && destination != bend)
+            {
+                turns.RemoveAt(i);
+                continue;
+            }
+            if (member.MovementLocked || Vector3.DistanceSquared(member.Position, bend) > 1f) continue;
+            var next = turn.Path[++turn.Leg];
+            member.MovePreciselyTo(next, AiManager.TravelSpeed(world, member, Vector3.Distance(member.Position, next), false));
+            if (turn.Leg == turn.Path.Length - 1) turns.RemoveAt(i);
+        }
+    }
 
     internal static bool ReturnsToCenter(TopHelloWorldState state, PartyRole role, float elapsed)
     {
@@ -97,8 +177,9 @@ internal sealed class TopHelloWorldAi : IScenarioAi<TopHelloWorldState>
         return round is >= 0 and < 3 && Duty(state, role, round) is Overflow or Synchronization;
     }
 
-    internal static void Schedule(TopHelloWorldState state, AiManager ai, SimParty party)
+    internal void Schedule(TopHelloWorldState state, AiManager ai, SimWorld world)
     {
+        turns.Clear();
         void Move(float at, IAiMove move, float? deadline = null) =>
             ai.Move(at, () => move, _ => deadline, jitter: 0, arrivalTime: deadline, precise: true);
         Move(.1f, Turn(state, 0, 0));
@@ -107,9 +188,7 @@ internal sealed class TopHelloWorldAi : IScenarioAi<TopHelloWorldState>
             var index = round;
             var hit = FirstBlast + Interval * round;
             var axis = state.Axes[round] * 45;
-            for (var step = 1; step <= 4; ++step)
-                Move(hit - 9.65f + (step - 1) * 1.23f, Turn(state, round, step / 4f));
-            Move(hit - 4.65f, TowerSpots(state, round), hit - 1.35f);
+            ScheduleApproach(state, world, ai, round, hit);
             if (round == 3)
             {
                 Move(hit + .55f, Formation(state, round, (kind, side) =>
@@ -118,7 +197,7 @@ internal sealed class TopHelloWorldAi : IScenarioAi<TopHelloWorldState>
                     kind == Remote ? Point(axis + side * 123, 9) : null));
                 continue;
             }
-            ai.Move(hit + .94f, () => Collect(state, party, index), jitter: 0, precise: true);
+            ai.Move(hit + .94f, () => Collect(state, world.Party, index), jitter: 0, precise: true);
             Move(hit + 2.05f, Formation(state, round, (kind, side) =>
                 kind == Remote ? Point(axis + side * 122, 11) : null));
             // Break the close tether off the carrier's radial path. Once

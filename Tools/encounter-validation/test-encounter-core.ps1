@@ -15,6 +15,9 @@ if (Test-Path -LiteralPath $trx) { throw "A result already exists in $out. Choos
 # Selections are checked against actual TRX results. A renamed fixture cannot silently drop coverage.
 $selection = @(
     'TrainingUnificationSmokeTests', 'EncounterPresentationTests', 'PracticeMarkerTests', 'PracticeMarkerRoomTests',
+    'RoomClockTests', 'LanSceneTests', 'DragonsongRoomPlaysEveryPhaseOnOneHostRun', 'OnlyHostCanPullAndWipeRearmsBothSeats',
+    'LanRepairThenEdenTransitionAndRetryKeepOneHostTimeline', 'ResentCastKeepsItsHostDeadlineThroughModelLoading',
+    'LanNativeSignsRemapSeatsAndBossWithoutEchoingOrTouchingWaymarks',
     'EdenControlTransferPreservesTheSeatAndMedicineCooldown', 'DragonsongHandoverFinishesAnAcceptedCastOnItsOriginalOwner',
     'CombatAllJobsManualInputTests', 'CombatManualFollowupTests', 'ManualRecastTests',
     'IndependentArenaRunsTheSelectedBardThroughItsSongCycle', 'SharedAttackTargetRechecksTheCurrentRosterAndWeaponReach',

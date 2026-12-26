@@ -4,6 +4,23 @@
 
 ## Concrete API
 
+**Exit restoration, 2026-12-26 JST.** `UserActions.OnSessionEnd` cancels
+pending practice input and gives the active override its pre-entry gauge
+snapshot. The packet must match the original job. An in-place restoration
+uses the override's original capture. A stay without an active override still
+uses `JobGaugeEdit.Restore` for its own entry snapshot. [REMOVED] A second
+unverified gauge write after a successful override restoration.
+
+Restoration checks the framework thread, containment, captured player and
+native managers before clearing the queued action. It restores class, stats,
+vitals and recasts before delivering the original gauge packet. If the
+original job is confirmed on the character, UI and gauge manager and the
+job's mapped fields still differ, it retries that same packet once.
+`[PracticeGauge]` records the expected and observed payloads, field mask,
+jobs and pending input before delivery, on a retry and after delivery.
+The final readback and containment guard remain mandatory. The live gauge
+mirror uses the same mapped fields when the complete payload differs.
+
 - Constructor `PracticeJobOverride(Func<bool> readyContained)`; static `Current` is assigned when a captured operation first owns native restoration.
 - `CanApply(uint jobId, int level, out string reason)` and `Apply(uint jobId, int level = 90)`.
 - `Restore()` and `RestorationBlockedReason()`; restore requires containment and the captured local player but does not require Ready, a live party or an active scenario.
@@ -15,7 +32,7 @@ Apply captures the original Ready state once, before any write. Re-selecting whi
 
 Apply invokes only already-bound local delivery entries: UpdateClassInfo, preserved-status Character job/level, the ActorGauge cross-job branch, mapped PlayerStats, preserved-status HP/MP, and the existing recast clear. The explicit practice benchmark changes MND/VIT/DET/TEN/SPS/SKS/PIE and AttackMagicPotency/HealingMagicPotency. HP/maxHP and MP/maxMP use the reviewed PracticeJobProfile. Crit/DH, armor, weapon damage/delay, equipment identity and all other unmodelled attributes remain original; that retained mixture is not presented as a full synchronized equipment profile. The numerical resolver uses the separately labelled benchmark profile, not the original SCH weapon as a WHM equipment claim.
 
-If any application/readback fails after native mutation begins, Apply immediately attempts Restore and still throws a rejected result. A successful rollback retains the last rejection for observation. A failed rollback retains the original snapshot and blocks release; it never discards restoration responsibility. Restore first returns the original Ready job, levels/EXP, gauge, stats, HP/MP and cooldown state. Cooldowns advance by elapsed wall time instead of restoring an expired cooldown or preserving practice cooldowns. All mapped attributes, base attributes, identity/row, arrays, gauge packet bytes and vitals are checked; each written recast is checked immediately. Only after that may the existing LevelSync restore the original inn state. `UserActions.OnSessionEnd` must call this Restore before its existing original-gauge Restore, and the containment lift guard must check RestorationBlockedReason.
+If any application or readback fails after native mutation begins, `Apply` immediately attempts `Restore` and still reports the rejection. A successful rollback retains the last rejection for observation. A failed rollback retains the original snapshot and blocks release. Cooldowns advance by elapsed wall time. Restoration checks mapped attributes, base attributes, identity, class row, level and experience arrays, mapped gauge fields and vitals. Each written recast is checked immediately. Only after that may `LevelSync` restore the original inn state. The containment guard checks `RestorationBlockedReason`.
 
 ## Fixed CN evidence
 

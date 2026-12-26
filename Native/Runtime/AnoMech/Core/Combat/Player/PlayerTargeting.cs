@@ -31,12 +31,11 @@ public static class PlayerTargeting
     internal static CombatJobActionMetadata WithWeaponRange(CombatJobActionMetadata row, uint job,
         CombatJobSync contract = CombatJobSync.Standalone)
     {
-        // The i735 practice preset uses its existing 3y melee action reach.
-        // Do not substitute the i605 auto-attack reach for an i735 action.
+        // Both level 100 sets use the action's 3y melee reach, independently of weapon damage.
         var range = row.Range >= 0 ? row.Range :
             contract == CombatJobSync.Level80Item475V1 && row.Range == -1 ? CombatGear475.WeaponRange(job) :
             contract == CombatJobSync.Level90Item635V1 && row.Range == -1 ? CombatGear635.WeaponRange(job) :
-            contract == CombatJobSync.Level100Item735V1 && job is not (23 or 31 or 38)
+            contract.IsLevel100() && job is not (23 or 31 or 38)
                 ? 3 : CombatAutoAttackProfiles.Find(job)?.Range ?? 3;
         var attackType = row.AttackType is >= 1 and <= 6 ? row.AttackType : (byte)1;
         return row.Range == range && row.AttackType == attackType ? row : row with { Range = range, AttackType = attackType };
@@ -46,10 +45,12 @@ public static class PlayerTargeting
 
     internal static SimCharacter? FindSelected(IEnumerable<SimCharacter> candidates, ulong id)
     {
-        if (id is 0 or CombatPlannedNativeInput.GroundTarget) return null;
+        if (MissingSelection(id)) return null;
         var matches = candidates.Where(a => a.GameObjectId.Id == id).Distinct().Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }
+
+    internal static bool MissingSelection(ulong id) => id is 0 or CombatPlannedNativeInput.GroundTarget or ulong.MaxValue;
 
     internal static bool IsResurrectionCandidate(SimCharacter actor, SimCharacter target) =>
         actor is ISimPartyMember && !actor.ResurrectionActionLocked && target is (SimPartyNpc or SimPlayer or SimNetworkPuppet) &&
@@ -97,10 +98,7 @@ public static class PlayerTargeting
         }
         if (row.CanTargetSelf && !row.CanTargetParty && !row.CanTargetAlly && !row.CanTargetHostile)
         {
-            var damagingArea = row.Range == 0 && row.EffectRange > 0 && row.CastType is 2 or 7 &&
-                (skill.DamagePotency > 0 || skill.OverTime.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                    skill.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()));
-            return new ManualTarget(actor, damagingArea);
+            return new ManualTarget(actor, AllowsEmptyAttack(skill, row));
         }
         if (selected == null) return noSelection && row.CanTargetSelf ? new ManualTarget(actor, false) : null;
         if (ReferenceEquals(actor, selected)) return row.CanTargetSelf ? new ManualTarget(actor, false) : null;
@@ -124,11 +122,13 @@ public static class PlayerTargeting
     internal static bool AllowsEmptyCircle(CombatJobModelAction skill, CombatJobActionMetadata row) =>
         IsDotonCircle(skill, row) || IsSaltCircle(skill, row) || IsDualEffectCircle(skill, row) || AllowsEmptyAttack(skill, row);
 
-    // These caster-only attacks can consume a GCD and change form without a hit.
-    // Do not extend this to combo or gauge generators that require a successful hit.
+    // A caster-only area consumes its cast even when its effect intersects no enemy.
+    // Hostile-targeted actions still require a living primary.
     internal static bool AllowsEmptyAttack(CombatJobModelAction skill, CombatJobActionMetadata row) =>
-        row.IsSelfCenteredCircle && !row.CanTargetHostile && skill.DamagePotency > 0 &&
-        skill.ActionId is 25767 or 16473 or 70 or 25860 or 25866 or 24315;
+        row is { Range: 0, CanTargetSelf: true, CanTargetHostile: false, CanTargetParty: false, CanTargetAlly: false } &&
+        EffectArea(row).Active && !IsDotonInput(skill) && !IsSaltInput(skill) &&
+        (skill.DamagePotency > 0 || skill.OverTime.ValueKind == System.Text.Json.JsonValueKind.Array &&
+            skill.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()));
 
     // Both buttons target the caster. Only placement can collect nearby enemies at input.
     internal static bool IsSaltInput(CombatJobModelAction skill) =>
@@ -192,6 +192,12 @@ public static class PlayerTargeting
         if (hostile || skill.PetCommandEffectActionId != 0 || skill.MultiCenterHealing || skill.DynamicAuraHealing)
             return (primary, Tokens(party));
         if (ground || !skill.AoeHeal || row.EffectRange == 0) return (primary, primary);
+        // A cast can start outside a moving ally's range. Keep stable indices
+        // until release selects the living party members inside the shield.
+        if (transport.JobSync.IsSynchronized() && row.IsSelfCenteredCircle &&
+            (skill.LayeredBarrier || transport.UsesLevel90Rules && skill.ActionId is (3540 or 7388) ||
+                actor.Proxy is { } caster && CombatHealerBarrierRules.LoadEmbedded().ContainsAction(caster.ClassJob, skill.ActionId)))
+            return (primary, Tokens(party));
         var centre = row.Range == 0 ? actor : target;
         if (manual)
         {

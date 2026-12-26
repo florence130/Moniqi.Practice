@@ -196,8 +196,8 @@ public sealed class CombatManualFollowupTests
             ally.SetPosition(player.Position);
             Press(17215, dummy, 3);
             Press(16545, dummy, 3);
-            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(15));
-            var seraph = model.LocalScholarPet!.Pawn!.EntityId;
+            Assert.That(model.LocalCommandPet?.PetRow, Is.EqualTo(15));
+            var seraph = model.LocalCommandPet!.Pawn!.EntityId;
             Assert.That(model.SelectManualAction(16543, allowQueue: false), Is.Null);
             Assert.That(model.SelectManualAction(7437, allowQueue: false), Is.Null);
             Press(16538, dummy);
@@ -215,7 +215,7 @@ public sealed class CombatManualFollowupTests
                 p.Effect.ActionId is 16547 or 16550 or 16551).Select(p => p.Effect.ActionId);
             Assert.That(helpers, Is.EqualTo(new uint[] { 16551, 16550, 16547, 16547 }));
             Wait(14);
-            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(6), model.SummonReason);
+            Assert.That(model.LocalCommandPet?.PetRow, Is.EqualTo(6), model.SummonReason);
             Assert.That(model.SelectManualAction(16546, allowQueue: false), Is.Null);
         }
         else if (support == 17215)
@@ -223,7 +223,7 @@ public sealed class CombatManualFollowupTests
             Press(17215, dummy, 3);
             var pet = model.Summons.Single();
             Assert.That(pet.State, Is.EqualTo("ready"), pet.Reason);
-            Assert.That(model.LocalScholarPet, Is.EqualTo(pet));
+            Assert.That(model.LocalCommandPet, Is.EqualTo(pet));
             Press(16538, dummy);
             Assert.That(player.FindStatus(317, player.GameObjectId), Is.Not.Null, model.PetCommandReason);
             Press(16537, dummy);
@@ -243,11 +243,11 @@ public sealed class CombatManualFollowupTests
                 string.Join(", ", union.Select(r => $"{r.ActionId} {r.State} {r.Reason}")));
             Assert.That(model.Resource("FAERIE_GAUGE"), Is.Zero);
             Press(16545, dummy, 3);
-            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(15));
+            Assert.That(model.LocalCommandPet?.PetRow, Is.EqualTo(15));
             Wait(22);
-            Assert.That(model.LocalScholarPet?.PetRow, Is.EqualTo(6), model.SummonReason);
-            Assert.That(model.LocalScholarPet?.Pawn, Is.Not.EqualTo(pet.Pawn));
-            var returned = model.LocalScholarPet!.Pawn!;
+            Assert.That(model.LocalCommandPet?.PetRow, Is.EqualTo(6), model.SummonReason);
+            Assert.That(model.LocalCommandPet?.Pawn, Is.Not.EqualTo(pet.Pawn));
+            var returned = model.LocalCommandPet!.Pawn!;
             Wait(95);
             Press(16538, dummy);
             Assert.That(tank.FindStatus(317, player.GameObjectId), Is.Not.Null);
@@ -290,6 +290,11 @@ public sealed class CombatManualFollowupTests
                 var flame = Press(7418, player, 3.1).Where(r => r.ActionId == 7418 && r.AppliedDelta > 0).ToArray();
                 Assert.That(flame, Has.Length.GreaterThanOrEqualTo(2));
                 foreach (var tick in flame) CheckDelta(tick, dummy);
+                var flameRelease = fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == 7418).Effect;
+                Assert.That(flameRelease.AnimationTarget?.Id, Is.EqualTo(player.GameObjectId.Id));
+                Assert.That(flameRelease.Targets!.Single().Effects, Is.EqualTo(new[] { ActionEffectEntry.StatusGain(1205) }));
+                Assert.That(player.FindStatus(1205, player.GameObjectId), Is.Not.Null);
+                Assert.That(dummy.FindStatus(1205, player.GameObjectId), Is.Null);
                 var remaining = dummy.Health;
                 dummy.SetPosition(player.Position - forward * 7);
                 Wait(1.2);
@@ -302,6 +307,7 @@ public sealed class CombatManualFollowupTests
                 Wait(1.2);
                 Assert.That(dummy.Health, Is.EqualTo(remaining));
                 Assert.That(model.Resource("FLAMETHROWER"), Is.Zero);
+                Assert.That(player.FindStatus(1205, player.GameObjectId), Is.Null);
                 One(Press(7411, dummy), 7411, dummy);
                 break;
             case "WHM":

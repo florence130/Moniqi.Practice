@@ -109,6 +109,8 @@ internal sealed class TopP4(SimWorld world, SimEnemy boss, bool numerical, Actio
 
     private void MarkOrStack(int round, bool mark)
     {
+        if (mark) TopP4Ai.MarkStacks(world, State, round);
+        else world.Party.ClearOwnedMarks(State);
         var pair = State.Marked(round);
         void Beam(PartyRole role, SimEnemy helper)
         {
@@ -149,6 +151,7 @@ internal sealed class TopP4(SimWorld world, SimEnemy boss, bool numerical, Actio
 
     internal void Retire()
     {
+        world.Party.ClearOwnedMarks(State);
         boss.RemoveStatus(StatusId.BeyondLimits);
         foreach (var helper in helpers) helper.Despawn();
         helpers.Clear();

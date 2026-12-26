@@ -86,6 +86,14 @@ internal sealed record ManualCombatInput(CombatJobModelAction Skill, CombatJobAc
         // A self-centered action has no client-selected enemy. Prefer an
         // admissible hit for full potency, keeping immune contacts in the area.
         var primary = requested as SimEnemy;
+        if (ReferenceEquals(requested, actor) && area.SelfCentred && !reach.IsSelfCenteredCircle && actor.Proxy is { } caster)
+        {
+            // A cone/line issued on the caster follows its facing, never a nearby enemy's bearing.
+            var contacts = enemies.Where(e => e.Proxy is { Exists: true } other &&
+                area.Hits(caster.Position, caster.Rotation, caster.Position, other.Position, other.HitboxRadius, caster.HitboxRadius))
+                .Select(e => transport.TryBind(e, out var token) ? token : null).OfType<CombatActorToken>().Take(16).ToArray();
+            return contacts.Length == 0 || precast ? contacts : model.ReachableHostileTargets(contacts[0], contacts, reach);
+        }
         if (reach.IsSelfCenteredCircle)
         {
             primary = transport.Encounter90 is { } encounter

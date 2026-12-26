@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Moniqi.Desktop"
+        xmlns:protocol="clr-namespace:Moniqi.Control.Protocol"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="塔塔露帮手"
         Icon="pack://application:,,,/MoniqiConsole;component/TataruHelper.ico"
@@ -474,6 +475,28 @@
    </Setter>
   </Style>
 
+  <DataTemplate x:Key="RoomGuideTemplate">
+   <StackPanel Margin="10,2,10,8">
+    <StackPanel.Resources>
+     <Style TargetType="TextBlock">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="LineHeight" Value="21"/>
+      <Setter Property="Margin" Value="0,2,0,0"/>
+     </Style>
+    </StackPanel.Resources>
+    <TextBlock Text="{x:Static protocol:RoomGuide.Local}"/>
+    <TextBlock Text="{x:Static protocol:RoomGuide.DifferentIp}" FontWeight="SemiBold"/>
+    <TextBlock Text="方式一 · 网易 UU 云联机" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" Margin="0,10,0,0"/>
+    <TextBlock Text="{x:Static protocol:RoomGuide.UuHost}"/>
+    <TextBlock Text="{x:Static protocol:RoomGuide.UuGuest}"/>
+    <TextBlock Text="{x:Static protocol:RoomGuide.UuAddress}"/>
+    <TextBlock Text="方式二 · Radmin" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" Margin="0,10,0,0"/>
+    <TextBlock Text="{x:Static protocol:RoomGuide.Radmin}"/>
+    <TextBlock Text="回到模拟器" Foreground="{DynamicResource Gold}" FontWeight="SemiBold" Margin="0,10,0,0"/>
+    <TextBlock Text="{Binding}"/>
+   </StackPanel>
+  </DataTemplate>
+
   <!-- ComboBox -->
   <Style TargetType="ComboBox">
    <Setter Property="MinHeight" Value="33"/>
@@ -562,6 +585,30 @@
    </Setter>
   </Style>
 
+  <Style TargetType="PasswordBox">
+   <Setter Property="MinHeight" Value="33"/>
+   <Setter Property="Background" Value="{DynamicResource InputBg}"/>
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+   <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Padding" Value="10,4"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="PasswordBox">
+      <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
+       <ScrollViewer x:Name="PART_ContentHost" Margin="2,0"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource LineStrong}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <!-- TextBox -->
   <Style TargetType="TextBox">
    <Setter Property="MinHeight" Value="33"/>
@@ -735,12 +782,6 @@
         </StackPanel>
        </Border>
 
-       <Button x:Name="HudSpeedButton" Style="{StaticResource PillButton}" shell:WindowChrome.IsHitTestVisibleInChrome="True" Margin="8,0,0,0" Padding="8,2.5" Click="ResetSpeedClicked" ToolTip="点击恢复 1.0x 原速">
-        <StackPanel Orientation="Horizontal">
-         <Image Width="12" Height="12" Source="/MoniqiConsole;component/UiIcons/ic_speed.png" Margin="0,0,4,0" RenderOptions.BitmapScalingMode="HighQuality"/>
-         <TextBlock x:Name="HudSpeedText" Text="1.00x" FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" FontWeight="SemiBold" TextWrapping="NoWrap"/>
-        </StackPanel>
-       </Button>
       </StackPanel>
       <Image x:Name="ChristmasLights" Style="{StaticResource Stationery}" Source="/MoniqiConsole;component/UiIcons/christmas_ornaments.png"
              MaxWidth="260" Margin="8,0" Visibility="{DynamicResource ChristmasVisibility}" VerticalAlignment="Top"/>
@@ -834,6 +875,12 @@
            </Grid>
           </Border>
 
+          <Border x:Name="UmadCredit" Visibility="Collapsed" Margin="0,0,0,10" CornerRadius="6" Padding="12,8" Background="#FF253249" BorderBrush="#FFD4AA63" BorderThickness="1">
+           <StackPanel>
+            <TextBlock Foreground="#FFFFD480" FontWeight="Bold" FontSize="14" TextWrapping="Wrap">感谢ulab妖星项目作者<Hyperlink Foreground="#FF87E4DA" Click="OpenUmadAuthor" ToolTip="访问阪鈴的哔哩哔哩主页">阪鈴</Hyperlink>对塔塔露的支持！</TextBlock>
+            <TextBlock Foreground="#FFFFEBD8" Margin="0,3,0,0" TextWrapping="Wrap">本妖星副本由<Hyperlink Foreground="#FF87E4DA" Click="OpenUmadAuthor" ToolTip="访问阪鈴的哔哩哔哩主页">阪鈴</Hyperlink>制作。</TextBlock>
+           </StackPanel>
+          </Border>
           <!-- Both clients show one list of openings, with a separate resume group when available. -->
           <Grid Margin="0,0,0,10">
            <Grid.ColumnDefinitions>
@@ -924,7 +971,7 @@
          </StackPanel>
         </local:ConsoleCard>
 
-        <!-- Card 2: Tactical Switches & Speed -->
+        <!-- Card 2: Practice controls -->
         <local:ConsoleCard Style="{StaticResource PanelCard}">
          <StackPanel>
           <TextBlock Text="辅助开关" Style="{StaticResource Head}" Margin="0,0,0,10"/>
@@ -937,24 +984,10 @@
           </UniformGrid>
           <Button x:Name="Briefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="在聊天栏提示已编写简述的机制，不影响场地指引。"/>
 
-          <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,11"/>
+          <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,10"/>
 
-          <DockPanel Margin="0,0,0,6">
-           <TextBlock x:Name="SpeedValueText" DockPanel.Dock="Right" Text="1.00x" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
-           <WrapPanel VerticalAlignment="Center">
-            <TextBlock Text="倍速" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center"/>
-            <Button x:Name="SpeedPreset05" Style="{StaticResource PillButton}" Content="0.5x" Tag="0.5" Click="SpeedPresetClicked"/>
-            <Button x:Name="SpeedPreset075" Style="{StaticResource PillButton}" Content="0.75x" Tag="0.75" Click="SpeedPresetClicked"/>
-            <Button x:Name="SpeedPreset10" Style="{StaticResource PillButton}" Content="1.0x" Tag="1.0" Click="SpeedPresetClicked"/>
-            <Button x:Name="SpeedPreset15" Style="{StaticResource PillButton}" Content="1.5x" Tag="1.5" Click="SpeedPresetClicked"/>
-            <Button x:Name="SpeedPreset20" Style="{StaticResource PillButton}" Content="2.0x" Tag="2.0" Click="SpeedPresetClicked"/>
-           </WrapPanel>
-          </DockPanel>
-          <Slider x:Name="SpeedSlider" Style="{StaticResource TacticalSlider}" Minimum="0.20" Maximum="3.00" Value="1.00" TickFrequency="0.05" IsSnapToTickEnabled="True" ValueChanged="SpeedSliderValueChanged" PreviewMouseLeftButtonUp="SpeedSliderCommitted" LostKeyboardFocus="SpeedSliderCommitted"/>
-
-          <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,10"/>
-
-          <DockPanel Margin="0,0,0,2">
+          <ContentControl x:Name="LocalLimitBreak" HorizontalContentAlignment="Stretch">
+          <DockPanel x:Name="LimitBreakPanel" Margin="0,0,0,2">
            <TextBlock x:Name="LbValueText" DockPanel.Dock="Right" Text="0/3 格" FontFamily="Consolas, Microsoft YaHei UI" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Gold}" VerticalAlignment="Center"/>
            <WrapPanel VerticalAlignment="Center">
             <TextBlock Text="LB" ToolTip="极限技" FontSize="13" FontWeight="SemiBold" Margin="0,0,7,0" VerticalAlignment="Center"/>
@@ -966,6 +999,7 @@
             <Button x:Name="LbNoBotBtn" Style="{StaticResource PillButton}" Content="禁AI" Click="LimitBreakReserveClicked" ToolTip="禁止 AI 队友自动消耗极限技，留给玩家释放"/>
            </WrapPanel>
           </DockPanel>
+          </ContentControl>
          </StackPanel>
         </local:ConsoleCard>
        </StackPanel>
@@ -1057,7 +1091,7 @@
            </StackPanel>
           </Expander>
 
-          <Expander x:Name="LocalAppearance" Header="角色外观" FontSize="12" Margin="0,6,0,0" IsExpanded="False">
+          <Expander x:Name="LocalAppearance" Header="本人名称与外观" FontSize="12" Margin="0,6,0,0" IsExpanded="False">
            <StackPanel>
             <Grid>
              <Grid.ColumnDefinitions>
@@ -1068,7 +1102,7 @@
              <Button x:Name="ApplyLook" Grid.Column="1" Content="应用" Tag="setPresentation" Click="Command" Margin="8,0,0,0"/>
             </Grid>
             <CheckBox x:Name="Outfit" Margin="0,9,0,4">
-             <TextBlock Text="本地职业装（仅练习期间替换五件防具外观，保留种族和武器）" TextWrapping="Wrap"/>
+             <TextBlock Text="本人职业装（仅练习期间替换本人的五件防具，保留种族和武器）" TextWrapping="Wrap"/>
             </CheckBox>
             <TextBlock Text="练习名同步头顶和小队列表" Style="{StaticResource Caption}"/>
             <TextBlock x:Name="LookState" Style="{StaticResource Caption}" Foreground="{DynamicResource Gold}"/>
@@ -1076,6 +1110,61 @@
           </Expander>
          </StackPanel>
         </local:ConsoleCard>
+
+        <Decorator x:Name="LocalAiBonusSlot">
+        <local:ConsoleCard x:Name="AiBonusCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
+         <StackPanel>
+          <DockPanel Margin="0,0,0,8">
+           <Button x:Name="SaveAiBonusButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="保存设置" Padding="12,5.5" Margin="6,0,0,0" Click="SaveAiBonuses"/>
+           <Button x:Name="ResetAiBonusButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Content="恢复默认" Margin="0" Click="ResetAiBonuses"/>
+           <TextBlock Text="AI 设置" Style="{StaticResource Head}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <Grid>
+           <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="54"/>
+           </Grid.ColumnDefinitions>
+           <Grid.RowDefinitions>
+            <RowDefinition Height="30"/>
+            <RowDefinition Height="30"/>
+           </Grid.RowDefinitions>
+           <TextBlock Text="DPS 提升" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+           <Slider x:Name="AiDamageBonus" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 伤害增益百分比"/>
+           <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=AiDamageBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+           <TextBlock Grid.Row="1" Text="治疗提升" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+           <Slider x:Name="AiHealingBonus" Grid.Row="1" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 治疗量增益百分比"/>
+           <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=AiHealingBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+          </Grid>
+          <StackPanel x:Name="AiAdvanced">
+           <DockPanel Margin="0,5,0,7">
+            <TextBlock DockPanel.Dock="Left" Text="AI 治疗优先级" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=AiHealingPriority, StringFormat='{}{0:0} 档'}" Width="54" TextAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+            <Slider x:Name="AiHealingPriority" Style="{StaticResource TacticalSlider}" Minimum="0" Maximum="4" SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" ToolTip="0 档沿用原策略。1～4 档会更早安排补血。&#x0a;生命值加有效护盾降到最大生命值的 75%、82%、89%、95% 时开始考虑治疗。&#x0a;遇到即将到来的伤害仍会提前处理，施法受距离、冷却和蓝量限制。" AutomationProperties.Name="AI 治疗优先级"/>
+           </DockPanel>
+           <WrapPanel Margin="0,3,0,8">
+            <CheckBox x:Name="AiAutoStop" Content="自动停手" Click="AiOptionChanged" Margin="0,0,18,4" ToolTip="首领血量较低时暂停 AI 攻击，按剩余时间提前恢复输出。不会阻止治疗、复活和真人操作。"/>
+            <CheckBox x:Name="AiMuteVoices" Content="AI 叫喊声静音" Click="AiOptionChanged" Margin="0,0,0,4" ToolTip="仅影响本机的 AI 队友语音。"/>
+           </WrapPanel>
+           <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Text="AI 模型" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <ComboBox x:Name="AiModel" SelectionChanged="AiModelChanged" AutomationProperties.Name="AI 模型" ToolTip="仅影响本机的 AI 队友。下次组队或返回开局时应用，战斗中保留现有角色和状态。">
+             <ComboBoxItem Content="默认造型 · 职业装"/>
+             <ComboBoxItem Content="冒险者 · 职业装"/>
+             <ComboBoxItem Content="我的角色 · 职业装"/>
+             <ComboBoxItem Content="本机 NPC · 职业装"/>
+            </ComboBox>
+           </DockPanel>
+           <StackPanel x:Name="AiNpcFields" Visibility="Collapsed" Margin="0,8,0,0">
+            <TextBlock Text="NPC 全名或 ENpcBase 编号" Style="{StaticResource FieldLabel}"/>
+            <TextBox x:Name="AiNpcQuery" MaxLength="64" TextChanged="AiNpcChanged" Margin="0,4"/>
+            <TextBlock Text="使用本机可用的人形外观。同名时选编号最大的可用造型。保存后下次组队生效，仅影响本机 AI 队友。" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
+           </StackPanel>
+          </StackPanel>
+          <TextBlock x:Name="AiBonusHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+         </StackPanel>
+        </local:ConsoleCard>
+        </Decorator>
 
         <!-- Card 4: 8-Person Party Formation -->
         <local:ConsoleCard x:Name="FormationCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
@@ -1107,36 +1196,6 @@
           </Grid>
          </StackPanel>
         </local:ConsoleCard>
-
-        <Decorator x:Name="LocalAiBonusSlot">
-        <local:ConsoleCard x:Name="AiBonusCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
-         <StackPanel>
-          <DockPanel Margin="0,0,0,8">
-           <Button x:Name="SaveAiBonusButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="保存增益" Padding="12,5.5" Margin="6,0,0,0" Click="SaveAiBonuses"/>
-           <Button x:Name="ResetAiBonusButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Content="恢复默认" Margin="0" Click="ResetAiBonuses"/>
-           <TextBlock Text="AI 增益" Style="{StaticResource Head}" VerticalAlignment="Center"/>
-          </DockPanel>
-          <Grid>
-           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="Auto"/>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="54"/>
-           </Grid.ColumnDefinitions>
-           <Grid.RowDefinitions>
-            <RowDefinition Height="30"/>
-            <RowDefinition Height="30"/>
-           </Grid.RowDefinitions>
-           <TextBlock Text="伤害" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-           <Slider x:Name="AiDamageBonus" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 伤害增益百分比"/>
-           <TextBlock Grid.Column="2" Text="{Binding Value, ElementName=AiDamageBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
-           <TextBlock Grid.Row="1" Text="治疗量" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
-           <Slider x:Name="AiHealingBonus" Grid.Row="1" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 治疗量增益百分比"/>
-           <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=AiHealingBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
-          </Grid>
-          <TextBlock x:Name="AiBonusHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-         </StackPanel>
-        </local:ConsoleCard>
-        </Decorator>
 
         <!-- Card 5: Live Party Vitals & Bot AI -->
         <local:ConsoleCard x:Name="LivePartyCard" Style="{StaticResource PanelCard}" Visibility="Collapsed">
@@ -1177,7 +1236,9 @@
          <Expander x:Name="RoomMeter" Margin="0,0,0,10" Visibility="Collapsed">
           <TextBlock x:Name="RoomMeterRows" Margin="4,6,0,0" LineHeight="21" TextWrapping="Wrap"/>
          </Expander>
-         <Button x:Name="RoomBriefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="仅对本人生效，在聊天栏提示已编写简述的机制。"/>
+         <Button x:Name="RoomBriefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,6" ToolTip="仅对本人生效，在聊天栏提示已编写简述的机制。"/>
+         <Button x:Name="RoomPersonalProtection" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="只保护自己，仍记录失误。请先选择站位。"/>
+         <ContentControl x:Name="RoomLimitBreak" HorizontalContentAlignment="Stretch" Margin="0,0,0,10" ToolTip="队伍共享极限技设置，调整后由房主同步。"/>
 
          <Border Style="{StaticResource SubtleCard}" Margin="0,0,0,10" Padding="12,10">
           <StackPanel>
@@ -1191,95 +1252,45 @@
           </StackPanel>
          </Border>
 
+         <Expander x:Name="RoomHelp" Header="联机教学" Margin="0,0,0,10" IsExpanded="False"
+                   ContentTemplate="{StaticResource RoomGuideTemplate}" Content="{x:Static protocol:RoomGuide.Practice}"/>
          <StackPanel x:Name="RoomSetup" Margin="0,2,0,4">
-          <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10" TextWrapping="Wrap" Text="请全队使用同一份安装包。普通房间的通信经过内置第三方中继，邀请码只私发给可信队友。"/>
+          <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,10" Text="异地联机请先加入同一 UU 房间或 Radmin 网络。每台电脑的 IP 可以不同。"/>
           <Grid>
           <Grid.ColumnDefinitions>
            <ColumnDefinition Width="*"/>
            <ColumnDefinition Width="12"/>
            <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <Border Style="{StaticResource SubtleCard}" Padding="15,13">
-           <StackPanel>
-            <TextBlock Text="创建房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,10"/>
-            <TextBlock x:Name="RoomCreateHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12" Text="创建后，把 6 位邀请码发给队友。副本和阶段由房主选择。"/>
-            <Button x:Name="CreateRoom" Style="{StaticResource PrimaryButton}" Content="创建房间" Tag="createRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
-            <Expander x:Name="RoomAdvanced" Header="高级选项 · 直连建房" Margin="0,14,0,0" IsExpanded="False">
-             <StackPanel Margin="0,10,0,0">
-            <TextBlock Text="联机方式" Style="{StaticResource FieldLabel}"/>
-            <ComboBox x:Name="RoomNetwork" SelectedIndex="0" Margin="0,0,0,10" SelectionChanged="RoomNetworkChanged">
-             <ComboBoxItem>局域网 / 虚拟局域网</ComboBoxItem>
-             <ComboBoxItem x:Name="RoomUpnpMode" Tag="upnp">公网自动映射（UPnP）</ComboBoxItem>
-             <ComboBoxItem x:Name="RoomManualMode" Tag="manual">公网已手动映射</ComboBoxItem>
-             <ComboBoxItem x:Name="RoomIPv6Mode" Tag="ipv6">IPv6 直连（无需映射）</ComboBoxItem>
-            </ComboBox>
-            <StackPanel x:Name="RoomIPv6Fields" Visibility="Collapsed" Margin="0,0,0,10">
-             <TextBlock Text="本机 IPv6 地址" Style="{StaticResource FieldLabel}"/>
-             <ComboBox x:Name="RoomIPv6Address" SelectionChanged="RoomNetworkChanged" ToolTip="{Binding SelectedItem, RelativeSource={RelativeSource Self}}">
-              <ComboBox.ItemTemplate>
-               <DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Margin="0,3"/></DataTemplate>
-              </ComboBox.ItemTemplate>
-             </ComboBox>
+          <Border Style="{StaticResource SubtleCard}" Padding="14,12">
+           <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="房主虚拟 IP" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6"/>
+            <StackPanel DockPanel.Dock="Bottom">
+             <TextBox x:Name="RoomVirtualIp" MaxLength="64" AutomationProperties.Name="房主虚拟 IP" Margin="0,0,0,10" TextChanged="ClearRoomInputError" ToolTip="请填写房主自己的虚拟 IP 或局域网 IPv4。同机双开请填 127.0.0.1。"/>
+             <Button x:Name="CreateRoom" Style="{StaticResource PrimaryButton}" Content="创建房间" Tag="createRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
             </StackPanel>
-            <Grid Margin="0,0,0,12">
-             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="1.65*"/>
-              <ColumnDefinition Width="8"/>
-              <ColumnDefinition Width="1*"/>
-             </Grid.ColumnDefinitions>
-             <StackPanel x:Name="RoomIPv4Fields">
-              <TextBlock Text="本机 IPv4 地址" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-              <TextBox x:Name="RoomAddress" MaxLength="32" TextChanged="RoomNetworkChanged"/>
-             </StackPanel>
-             <Button x:Name="RefreshRoomIPv6" Content="重新检测地址" Click="RefreshRoomIPv6Clicked" Visibility="Collapsed" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0"/>
-             <StackPanel Grid.Column="2">
-              <TextBlock Text="本机 TCP 端口" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-              <TextBox x:Name="RoomPort" MaxLength="5" TextChanged="RoomNetworkChanged"/>
-             </StackPanel>
-            </Grid>
-            <Grid x:Name="PublicRoomFields" Visibility="Collapsed" Margin="0,0,0,10">
-             <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="1.65*"/>
-              <ColumnDefinition Width="8"/>
-              <ColumnDefinition Width="1*"/>
-             </Grid.ColumnDefinitions>
-             <StackPanel>
-              <TextBlock Text="公网 IPv4 地址" Style="{StaticResource FieldLabel}"/>
-              <TextBox x:Name="RoomWanAddress" MaxLength="15" TextChanged="RoomNetworkChanged"/>
-              <TextBlock x:Name="RoomWanAutomatic" Style="{StaticResource Caption}" Text="建房时从路由器获取" VerticalAlignment="Center" Margin="1,7,0,0"/>
-             </StackPanel>
-             <StackPanel Grid.Column="2">
-              <TextBlock Text="公网端口" Style="{StaticResource FieldLabel}"/>
-              <TextBox x:Name="RoomWanPort" MaxLength="5" TextChanged="RoomNetworkChanged" ToolTip="留空使用本机 TCP 端口"/>
-             </StackPanel>
-            </Grid>
-            <TextBlock x:Name="RoomNetworkHint" Style="{StaticResource Caption}" Margin="0,0,0,10" LineHeight="18"/>
-            <Button x:Name="CreateDirectRoom" Content="创建直连房间" Tag="createDirectRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
-             </StackPanel>
-            </Expander>
-           </StackPanel>
+            <TextBlock x:Name="RoomCreateHint" Style="{StaticResource Caption}" Margin="0,0,0,10" VerticalAlignment="Top"/>
+           </DockPanel>
           </Border>
 
-          <Border Grid.Column="2" Style="{StaticResource SubtleCard}" Padding="15,13">
-           <StackPanel>
-            <TextBlock Text="加入房间" FontWeight="Bold" FontSize="14" Margin="0,0,0,10"/>
-            <TextBlock Text="输入 6 位邀请码，或粘贴完整直连邀请码" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
-            <TextBox x:Name="PeerInvite" MaxLength="96" Margin="0,0,0,12"/>
-            <Button x:Name="JoinRoom" Content="加入房间" Tag="joinRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
-            <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0" TextWrapping="Wrap" Text="入房后选好职业并锁定站位，等待房主带队入场。"/>
-           </StackPanel>
+          <Border Grid.Column="2" Style="{StaticResource SubtleCard}" Padding="14,12">
+           <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="队员 · 小队密钥" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6"/>
+            <StackPanel DockPanel.Dock="Bottom">
+             <PasswordBox x:Name="PeerInvite" MaxLength="256" AutomationProperties.Name="小队密钥" Margin="0,0,0,10" PasswordChanged="ClearRoomInputError"/>
+             <Button x:Name="JoinRoom" Content="加入房间" Tag="joinRoom" Click="RoomCommand" HorizontalAlignment="Left" Margin="0"/>
+            </StackPanel>
+            <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Top" Margin="0,0,0,10" Text="只需粘贴房主发来的小队密钥。UU 房间 ID 只在 UU 里使用。"/>
+           </DockPanel>
           </Border>
           </Grid>
+          <TextBlock x:Name="RoomInputError" Visibility="Collapsed" Foreground="{DynamicResource DangerInk}" Margin="0,8,0,0" TextWrapping="Wrap"/>
          </StackPanel>
 
-         <StackPanel x:Name="HostInvitation" Margin="0,10,0,0">
-          <TextBlock Text="房间邀请码" Style="{StaticResource FieldLabel}"/>
-          <DockPanel>
-           <Button DockPanel.Dock="Right" x:Name="CopyInvite" Style="{StaticResource PrimaryButton}" Content="复制邀请码" Click="CopyRoomInvite" Margin="8,0,0,0"/>
-           <TextBox x:Name="FullInvite" IsReadOnly="True" FontFamily="Consolas, Microsoft YaHei UI"/>
-          </DockPanel>
-          <TextBlock x:Name="RoomInviteHint" Style="{StaticResource Caption}" Margin="0,6,0,0" TextWrapping="Wrap"/>
-         </StackPanel>
+         <DockPanel x:Name="HostInvitation" Margin="0,2,0,0" Visibility="Collapsed">
+          <Button DockPanel.Dock="Left" x:Name="CopyInvite" Style="{StaticResource PrimaryButton}" Content="复制小队密钥" Click="CopyRoomInvite" Margin="0,0,12,0"/>
+          <TextBlock Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0" Text="密钥包含房主地址和加入凭据，请只私发给队员。房主 IP 变化后请重新建房并分享新密钥。"/>
+         </DockPanel>
 
          <TextBlock x:Name="RoomMemberSummary" Margin="0,10,0,2" FontWeight="SemiBold"/>
          <TextBlock x:Name="RoomMembers" TextWrapping="Wrap" LineHeight="21" Margin="0,0,0,6"/>
@@ -1298,10 +1309,19 @@
           </WrapPanel>
           <WrapPanel x:Name="RoomHostActions" Margin="0,6,0,4">
            <TextBlock Text="副本 / 阶段" Style="{StaticResource FieldLabel}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+           <ComboBox x:Name="RoomDutyGroup" SelectionChanged="RoomDutyChanged" MinWidth="135" Margin="0,0,8,0"/>
            <ComboBox x:Name="RoomScenario" SelectionChanged="RoomScenarioChanged" MinWidth="230" MaxWidth="390" Margin="0,0,8,0"/>
            <Button x:Name="RoomStart" Style="{StaticResource PrimaryButton}" Content="全队入场" Tag="roomStart" Click="RoomCommand" ToolTip="全队入场后，由房主在游戏内开始倒计时。"/>
-           <Button x:Name="RoomStop" Content="停止" Tag="roomStop" Click="RoomCommand"/>
+           <Button x:Name="RoomStop" Content="返回开局" Tag="roomStop" Click="RoomCommand"/>
+           <Button x:Name="RoomReopenSetup" Content="换副本 / 阶段" Tag="roomSetup" Click="RoomCommand" Visibility="Collapsed"
+                   ToolTip="结束本轮，保留场地和房间。全队可重新选择职业和位置，房主可修改起点和点名。"/>
           </WrapPanel>
+          <Border x:Name="RoomUmadCredit" Visibility="Collapsed" Margin="0,0,0,10" CornerRadius="6" Padding="12,8" Background="#FF253249" BorderBrush="#FFD4AA63" BorderThickness="1">
+           <StackPanel>
+            <TextBlock Foreground="#FFFFD480" FontWeight="Bold" FontSize="14" TextWrapping="Wrap">感谢ulab妖星项目作者<Hyperlink Foreground="#FF87E4DA" Click="OpenUmadAuthor" ToolTip="访问阪鈴的哔哩哔哩主页">阪鈴</Hyperlink>对塔塔露的支持！</TextBlock>
+            <TextBlock Foreground="#FFFFEBD8" Margin="0,3,0,0" TextWrapping="Wrap">本妖星副本由<Hyperlink Foreground="#FF87E4DA" Click="OpenUmadAuthor" ToolTip="访问阪鈴的哔哩哔哩主页">阪鈴</Hyperlink>制作。</TextBlock>
+           </StackPanel>
+          </Border>
           <TextBlock x:Name="RoomStartFailure" Foreground="#E47756" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,4,0,4" Visibility="Collapsed"/>
           <local:DragonsongTargetEditor x:Name="RoomTargets" Visibility="Collapsed" Margin="0,4,0,6" MaxWidth="520" HorizontalAlignment="Left" Width="{Binding ActualWidth, ElementName=RoomHostActions}"/>
           <TextBlock x:Name="RoomSelectionHint" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
@@ -1442,6 +1462,34 @@
           <TextBox x:Name="GamePath" FontFamily="Consolas, Microsoft YaHei UI" TextChanged="NewsSourceChanged"/>
          </DockPanel>
 
+         <Expander x:Name="LauncherPaths" Header="卫月启动器与下载位置" IsExpanded="True" Margin="0,0,0,12">
+          <StackPanel Margin="0,6,0,0">
+           <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6"
+                      Text="已有卫月可选对应的 XIVLauncherCN.exe。自动检测找不到可用的启动器时，才会下载正式版。"/>
+           <Grid>
+            <Grid.ColumnDefinitions>
+             <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
+             <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBlock Text="蓝月启动器" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox Grid.Column="1" x:Name="BlueLauncherPath" IsReadOnly="True" AutomationProperties.Name="蓝月启动器路径" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <Button Grid.Column="2" Tag="Blue" Content="浏览…" Click="BrowseLauncherPath" Margin="8,2,4,2" AutomationProperties.Name="选择蓝月启动器"/>
+            <Button Grid.Column="3" Tag="Blue" Content="恢复自动" Click="ResetLauncherPath" AutomationProperties.Name="自动检测蓝月启动器"/>
+            <TextBlock Grid.Row="1" Text="橙月启动器" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox Grid.Row="1" Grid.Column="1" x:Name="SoilLauncherPath" IsReadOnly="True" AutomationProperties.Name="橙月启动器路径" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <Button Grid.Row="1" Grid.Column="2" Tag="Soil" Content="浏览…" Click="BrowseLauncherPath" Margin="8,2,4,2" AutomationProperties.Name="选择橙月启动器"/>
+            <Button Grid.Row="1" Grid.Column="3" Tag="Soil" Content="恢复自动" Click="ResetLauncherPath" AutomationProperties.Name="自动检测橙月启动器"/>
+            <TextBlock Grid.Row="2" Text="下载位置" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox Grid.Row="2" Grid.Column="1" x:Name="StoragePath" IsReadOnly="True" AutomationProperties.Name="下载与练习数据目录" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            <Button Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="2" Content="选择文件夹…" Click="BrowseStorage" Margin="8,2,0,2" AutomationProperties.Name="选择下载和练习数据目录"/>
+           </Grid>
+           <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,5,0,0"
+                      Text="下载、临时文件和独立练习环境统一放在所选文件夹的 MoniqiData 内。更新或移动帮手后沿用此位置。"/>
+           <TextBlock x:Name="LauncherPathStatus" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+          </StackPanel>
+         </Expander>
+
          <Grid x:Name="LoginChoices" Margin="0,0,0,9">
           <Grid.ColumnDefinitions>
            <ColumnDefinition Width="*"/>
@@ -1510,23 +1558,6 @@
            <Button x:Name="CleanPrevious" Click="CleanPreviousClicked" Content="清理所选环境的旧副本" HorizontalAlignment="Left"
                    ToolTip="只清理上次迁移后与当前组件完全相同的旧文件。保留个人设置、练习记录和官方配置。"/>
           </StackPanel>
-         </Expander>
-         <Expander Header="自定义更新源（选填）" FontSize="12" Margin="0,2,0,0" IsExpanded="False">
-          <Grid>
-           <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="10"/>
-            <ColumnDefinition Width="*"/>
-           </Grid.ColumnDefinitions>
-           <StackPanel>
-            <TextBlock Text="更新源（留空默认）" Style="{StaticResource FieldLabel}"/>
-            <TextBox x:Name="UpdateSource" TextChanged="NewsSourceChanged"/>
-           </StackPanel>
-           <StackPanel Grid.Column="2">
-            <TextBlock Text="插件包地址（选填）" Style="{StaticResource FieldLabel}"/>
-            <TextBox x:Name="PluginUrl" TextChanged="NewsSourceChanged"/>
-           </StackPanel>
-          </Grid>
          </Expander>
         </StackPanel>
        </local:ConsoleCard>
@@ -1627,6 +1658,9 @@
           <CheckBox x:Name="OpenOnInnCheck" IsChecked="True" Margin="0,0,0,9" Click="PracticeOptionClicked"
                     Content="进入旅馆自动打开连接小窗"
                     ToolTip="角色进入旅馆房间时自动弹出游戏内练习连接状态窗口"/>
+          <CheckBox x:Name="ReturnAfterVictoryCheck" Margin="0,0,0,9" Click="PracticeOptionClicked"
+                    Content="单人全通 8 秒后自动返回旅馆"
+                    ToolTip="默认停留在通关场地。开启后适用于从头开始的龙诗、伊甸、欧米茄和妖星单人练习。"/>
           <CheckBox x:Name="EventLoggingCheck" Margin="0,0,0,2" Click="PracticeOptionClicked"
                     Content="记录本地诊断日志"
                     ToolTip="输出机制与战斗结算日志，排查问题时开启"/>
@@ -1658,7 +1692,7 @@
        <TextBlock x:Name="CopyErrorStatus" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" FontSize="12"/>
       </DockPanel>
       <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" Style="{StaticResource Caption}" TextWrapping="Wrap"
-                 Text="仅复制上方内容，不会自动上传。反馈时可补充出错前的操作和练习阶段，请勿附上账号、邀请码或完整日志。"/>
+                 Text="仅复制上方内容，不会自动上传。反馈时可补充出错前的操作和练习阶段，请勿附上账号、联机密钥或完整日志。"/>
       <TextBox x:Name="ErrorReport" AutomationProperties.Name="错误报告正文" IsReadOnly="True" MinHeight="180" MaxHeight="250"
                TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" Padding="12,10"
                FontSize="13" TextBlock.LineHeight="22" Background="{DynamicResource HeaderBg}" Foreground="{DynamicResource Ink}"/>

@@ -326,18 +326,41 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
 {
     private sealed record Binding(CombatActorToken Token, SimCharacter Actor, IBattleCharaProxy Proxy);
     private readonly Dictionary<Guid, Binding> bindings = [];
+    private readonly Dictionary<SimCharacter, Binding> lastBinding = new(ReferenceEqualityComparer.Instance);
     public bool IsFrameworkThread => frameworkThread();
     public bool Ready => IsFrameworkThread && activeOwnedWorld() && world.Map.IsInInstance;
-    private bool Contains(SimCharacter actor) => world.Party.AllMembers().Any(a => ReferenceEquals(a, actor)) || world.Children.Any(a => ReferenceEquals(a, actor));
+    private bool Contains(SimCharacter actor)
+    {
+        if (world.Party.ContainsActor(actor)) return true;
+        foreach (var child in world.Children)
+            if (ReferenceEquals(child, actor)) return true;
+        return false;
+    }
+
+    private static bool Matches(Binding binding, IBattleCharaProxy proxy, long currentGeneration) =>
+        ReferenceEquals(binding.Proxy, proxy) && binding.Token.Generation == currentGeneration &&
+        binding.Token.EntityId == proxy.EntityId && binding.Token.GameObjectId == proxy.GameObjectId.Id;
+
     public bool TryBind(SimCharacter actor, out CombatActorToken? token)
     {
         token = null;
         if (!Ready || !Contains(actor) || actor.Proxy is not { Exists: true } proxy || proxy.EntityId is 0 or 0xE0000000 || proxy.GameObjectId.Type != 0) return false;
-        var existing = bindings.Values.FirstOrDefault(b => ReferenceEquals(b.Actor, actor) && ReferenceEquals(b.Proxy, proxy)
-            && b.Token.Generation == generation() && b.Token.EntityId == proxy.EntityId && b.Token.GameObjectId == proxy.GameObjectId.Id);
-        if (existing != null) { token = existing.Token; return true; }
-        token = new(worldId, generation(), Guid.NewGuid(), proxy.EntityId, proxy.GameObjectId.Id);
-        bindings.Add(token.InstanceId, new(token, actor, proxy)); return true;
+        var currentGeneration = generation();
+        if (lastBinding.TryGetValue(actor, out var latest))
+        {
+            if (Matches(latest, proxy, currentGeneration)) { token = latest.Token; return true; }
+            // A previously seen proxy may return. Preserve its original token.
+            foreach (var binding in bindings.Values)
+                if (ReferenceEquals(binding.Actor, actor) && Matches(binding, proxy, currentGeneration))
+                {
+                    lastBinding[actor] = binding;
+                    token = binding.Token;
+                    return true;
+                }
+        }
+        token = new(worldId, currentGeneration, Guid.NewGuid(), proxy.EntityId, proxy.GameObjectId.Id);
+        bindings.Add(token.InstanceId, lastBinding[actor] = new(token, actor, proxy));
+        return true;
     }
     private Binding? CurrentProxyBinding(CombatActorToken token) =>
         bindings.TryGetValue(token.InstanceId, out var binding) && binding.Token == token &&
@@ -358,7 +381,7 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
         {
             var b = Get(token); var who = b.Actor; var proxy = b.Proxy;
             actor = new(token, who is SimPlayer, who is ISimPartyMember, who is SimEnemy enemy && enemy.SpawnConfig.IsHostile,
-                !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable, who.PracticeProtected,
+                !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable, who.PracticeProtected || who.ResurrectionActionLocked,
                 proxy.Health, proxy.MaxHealth, proxy.Position, proxy.Rotation, proxy.HitboxRadius)
                 { HealthFloor = who is SimEnemy bounded ? Math.Min(proxy.Health, bounded.HealthFloor) : 0,
                   TimersHeld = who.TimersHeld };
@@ -382,6 +405,9 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
     }
     public uint ApplyDamage(CombatActorToken source, CombatActorToken target, uint amount, uint actionId, Guid executionId)
         => ApplyAdmittedDamage(QuoteDamage(source,target,actionId,CombatDamageCategory.Direct),amount,executionId);
+    internal Func<SimCharacter, int>? EncounterHealingPercent { get; set; }
+    internal int HealingPercent(CombatActorToken target) =>
+        Math.Clamp(EncounterHealingPercent?.Invoke(Get(target).Actor) ?? 100, 0, 100);
     public uint ApplyHealing(CombatActorToken target, uint amount) => Get(target).Actor.ApplyHealing(amount);
     public void Confirm(CombatActorToken target, uint sequence, byte targetIndex, uint health) => Get(target).Proxy.ReceiveEffectResult(sequence, targetIndex, health);
 }

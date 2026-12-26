@@ -16,6 +16,14 @@
     "DNC-owned-original-aura-refresh-sites",
     "DRK-carve-pet-uses-installed-native-action-id",
     "DRK-flood-pet-uses-installed-native-action-id",
+    "MCH-CN-dismantle-status",
+    "MCH-CN-roller-dash",
+    "MCH-dismantle-duration",
+    "MCH-owned-dismantle-target",
+    "MCH-owned-empty-wildfire-expiry",
+    "MCH-owned-overdrive",
+    "MCH-owned-overdrive-window",
+    "MCH-owned-queen-deployment",
     "MNK-meditation-downgrade-base-not-self",
     "MNK-native90-no-unconditional-riddle-heal",
     "MNK-native90-reply-resolve-potency",
@@ -45,7 +53,9 @@
     "SCH-owned-angels-whisper-keeps-original-pet-normalization",
     "SCH-physick-cost-400",
     "SCH-recitation-only-authorized-spells-crit",
-    "SGE-owned80-preserve-recurring-addersgall",
+    "SGE-owned-pepsis-confirmed-layers",
+    "SGE-owned-pepsis-direct-recipient-potency",
+    "SGE-owned-preserve-recurring-addersgall",
     "SGE-physis-does-not-mutate-shared-definitions",
     "SGE-physis-duration-is-session-local",
     "SMN-owned-physick-16230",
@@ -74,6 +84,10 @@
     "bridge-dot-exclusion-by-effect",
     "bridge-dot-expiry-by-effect",
     "bridge-dot-refresh-by-effect",
+    "bridge-empty-area-ability-autos",
+    "bridge-empty-area-combat",
+    "bridge-empty-area-spell-autos",
+    "bridge-empty-area-spell-combat",
     "bridge-explicit-CN-potency-hook",
     "bridge-healing-confirm",
     "bridge-known-healing-critical-amounts",
@@ -284,7 +298,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/pet-numeric.ts",
-      "sha256": "f57d9e12a6d7b56ff2b44624b93469d1564a049daf25a9c1c6260cd00702e1de"
+      "sha256": "481ee8b492184d350c23db0763f19f6ef1c4485a10ff6117a84095a08038376f"
     },
     {
       "path": "Tools/JobEngineBuild/headless/encounter-target-effects.ts",
@@ -379,6 +393,30 @@
       "sha256": "4b074391ecc5a390e22cc40af9f09e89b208718c539d1c8d4182f2c7cd68f6cc"
     },
     {
+      "path": "Tools/JobEngineBuild/headless/dsr-war-shake.ts",
+      "sha256": "75561653db160d67eefb49179cdce41ce4795c49d927015f9cf70a9ff3577ebe"
+    },
+    {
+      "path": "Sources/Combat/Rules/cn-2026.10.06/healing-payloads-v2.json",
+      "sha256": "1f4959c9a31afd5402df419fcecfbf55f9a4b8dd3ca062412e093a543e7a33bd"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/healing-payloads.ts",
+      "sha256": "0a5ad17a330bd431173d58308db4b20fb7887b6cae272ad67b0f2525e587e6fa"
+    },
+    {
+      "path": "Sources/Combat/cn-sge-traits-20261026.json",
+      "sha256": "e850ef078b820099b430b0a5d0ba281af985698154adb2b2ed3e1a07a99592db"
+    },
+    {
+      "path": "Sources/Combat/Rules/cn-2026.10.06/combo-barriers.json",
+      "sha256": "d0d2213aa3ca3a599a38f187e529a62cdc9d01c5e7d2ff9dcf46b28395c18db6"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/shield-reactions.ts",
+      "sha256": "6d1c6340e2df30f1d2e0cf47b97ec180cd7038c5dcea3d2cfc0da11af72c6dea"
+    },
+    {
       "path": "Sources/Combat/Rules/cn-2026.10.06/ground-effects.json",
       "sha256": "92b4f5d7815f9e053533780dcba81c560f8fd4d407e250c9d5f469288c0a4b48"
     },
@@ -400,7 +438,7 @@
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/dispel.json",
-      "sha256": "bcc4a33ea2fd339f086850027d49ce129bf2b549074ba9e55f0757326b1488ad"
+      "sha256": "1cf1d9da97f19ea9975c2386fe020a01c5fea13bab933158e6f1ffa22ed11a5e"
     },
     {
       "path": "Tools/JobEngineBuild/headless/dispel.ts",
@@ -421,10 +459,6 @@
     {
       "path": "Tools/JobEngineBuild/headless/layered-barriers.ts",
       "sha256": "1bdb56bf26c3534b2908d4acf08458dda989b1a21dd77318692d30d9e1442c85"
-    },
-    {
-      "path": "Sources/Combat/Rules/cn-2026.10.06/combo-barriers.json",
-      "sha256": "d0d2213aa3ca3a599a38f187e529a62cdc9d01c5e7d2ff9dcf46b28395c18db6"
     },
     {
       "path": "Tools/JobEngineBuild/headless/combo-healing.ts",
@@ -449,18 +483,6 @@
     {
       "path": "Tools/JobEngineBuild/headless/friendly-links.ts",
       "sha256": "76b9db40f192873acd4b21b116283eebc6734c99cdaa763b634f47d29c1c82f0"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/dsr-war-shake.ts",
-      "sha256": "75561653db160d67eefb49179cdce41ce4795c49d927015f9cf70a9ff3577ebe"
-    },
-    {
-      "path": "Sources/Combat/Rules/cn-2026.10.06/healing-payloads-v2.json",
-      "sha256": "1f4959c9a31afd5402df419fcecfbf55f9a4b8dd3ca062412e093a543e7a33bd"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/healing-payloads.ts",
-      "sha256": "0a5ad17a330bd431173d58308db4b20fb7887b6cae272ad67b0f2525e587e6fa"
     },
     {
       "path": "Tools/JobEngineBuild/headless/ground-fields.ts",
@@ -560,7 +582,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/controller.ts",
-      "sha256": "3ea9507272a3e4ecbfbeec3526c439066c35af2da277672697938b27cecd6cf4"
+      "sha256": "3dfb8cc9d30b57c9d0eb8a1dc39e2a945b9c1c2a34e4fa98d6f53f0761b3a2c9"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Resources.ts",
@@ -581,6 +603,10 @@
     {
       "path": "Tools/JobEngineBuild/headless/persistent-pets.ts",
       "sha256": "6a6e60f9bbb914e2588895268fdcc2fadb530112db8f82a841941ca4cb0cdda6"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/machinist.ts",
+      "sha256": "5ed616e545cb58c18e5accfb6d8984a2fcc9743c3371d8765f1edf61762e0c41"
     },
     {
       "path": "Tools/JobEngineBuild/vendor/seedrandom/lib/alea.js",
@@ -743,14 +769,6 @@
       "sha256": "29cee41e55ecacb3262dcb005be6933ab2e235a0fb1ccc0978850fb0e42f49e8"
     },
     {
-      "path": "Sources/Combat/cn-sge-traits-20261026.json",
-      "sha256": "e850ef078b820099b430b0a5d0ba281af985698154adb2b2ed3e1a07a99592db"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/shield-reactions.ts",
-      "sha256": "98ca08290ce819ac7eadc01ce9924b625b1041aeb1bd3761143cf1e485b24825"
-    },
-    {
       "path": "Sources/Combat/cn-mnk-traits-20261026.json",
       "sha256": "69a9ad168a9c17e429441f5d4533e9c0a58e3d57cdbe9f57b90124488b27c53a"
     },
@@ -784,12 +802,12 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/entry.ts",
-      "sha256": "55e5ad419c52a984bf653371078750a3117b5985307d481045167bc76e3806a6"
+      "sha256": "0fefc4f83cefd27dc20c3ff498f90c280b96275723e301e66b1a08075b53353f"
     },
     {
       "path": "Tools/JobEngineBuild/source-fixes.cjs",
-      "sha256": "11968b470260e9d1911c5f7ff6fe5f547f582977911053afa320f14c668544c3"
+      "sha256": "705b41e471116ab6568e6b1fe5a4061b3a09f7fc0a9cf33b516ff8a3b1f743a7"
     }
   ],
-  "bundleSha256": "369b1915857719d03ba4e395b6bc43f1543ab5cf514ee12f62f4452f9e2ad8f7"
+  "bundleSha256": "fe725dab0bf05f703a66db6d744da83f7bf2a0f7c265a151b24e20463932e2d0"
 }

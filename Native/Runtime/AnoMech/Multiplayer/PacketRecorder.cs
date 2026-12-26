@@ -17,11 +17,12 @@ namespace AnoMech.Multiplayer;
 // on its own. Installed over Natives for the multiplayer stay; every call reaches the real client
 // first. Recording starts with the first run: the zone-in each client makes for itself (zone,
 // spawn wall, first phase, party seating) is not the host's to send.
-internal sealed class PacketRecorder
+internal sealed partial class PacketRecorder
 {
     private const uint NoTarget = 0xE0000000;
 
     private readonly IBattleCharas realCharas;
+    internal IRoomEmotes? RoomEmotes => realCharas as IRoomEmotes;
     private readonly IEventObjects realObjects;
     private readonly IMapEffects realMap;
     private readonly IInstanceContentDirector realDirector;
@@ -96,6 +97,10 @@ internal sealed class PacketRecorder
 
     private sealed class RecordingGround(PacketRecorder recorder) : IGroundVfx
     {
+        // The cast packet already owns this tell on every client.
+        public ICircleOmen? PlaceCircleOmen(string name, Vector3 worldPosition, float radius)
+            => recorder.realGround.PlaceCircleOmen(name, worldPosition, radius);
+
         public IDisposable? Place(uint vfxRow, Vector3 worldPosition)
         {
             var local = recorder.realGround.Place(vfxRow, worldPosition);
@@ -185,7 +190,9 @@ internal sealed class PacketRecorder
 
     private void Add(GamePacket packet)
     {
-        if (Recording) pending.Add(shownBy is { } seat ? packet with { ShownBy = seat } : packet);
+        if (!Recording) return;
+        if (shownBy is { } seat) packet = packet with { ShownBy = seat };
+        pending.Add(scene == null ? packet : scene.Track(packet));
     }
 
     // What `show` sends is the seat's own action, which its client showed already: tagged so that
@@ -311,7 +318,7 @@ internal sealed class PacketRecorder
             SimAssets.WarnIfUnplayable(cast.ActionId, "cast");
             return new CastPacket(actor, cast.ActionId, cast.ActionType, cast.CastTime, cast.OmenDelay,
                 cast.Interruptible, cast.Rotation, cast.Position.X, cast.Position.Y, cast.Position.Z, ActorOf(cast.Target), ActorOf(cast.Ballista))
-                { RequiresModel = PacketActor.IsSpawned(actor) && proxy.IsModelReady };
+                { RequiresModel = PacketActor.IsSpawned(actor) && proxy.IsModelReady, CastRevision = cast.CastRevision };
         });
 
     // SourceSequence is local. The host can subsequently associate a verified peer release with its request.
@@ -330,19 +337,19 @@ internal sealed class PacketRecorder
         CombatVitalWrite? write = null)
         => Record(proxy, Delivery.Everyone, (actor, _) =>
         {
-            var slots = new List<StatusSlotPacket>();
-            for (var i = 0; i < statuses.Count; i++)
-                if (statuses[i] is { StatusId: not 0 } s)
-                    slots.Add(new StatusSlotPacket((byte)i, s.StatusId, s.Param, s.RemainingTime, SourceOf(s.SourceEntityId)));
-            var packet = new StatusListPacket(actor, slots, health, proxy.MaxHealth, mana, shield);
-            if (write == null || !PacketActor.IsSeat(actor, out var targetRole) ||
-                !PacketActor.IsSeat(ActorOf(write.SourceEntityId), out var sourceRole) ||
-                Plugin.Game.World.Party.Get(sourceRole) is not { } source ||
-                Plugin.Game.World.Party.Get(targetRole) is not { } target) return packet;
+            var packet = StatusPacket(actor, statuses, health, proxy.MaxHealth, mana, shield);
+            if (scene == null && write == null || !PacketActor.IsSeat(actor, out var recipient) ||
+                Plugin.Game?.World.Party is not { } party || party.Get(recipient) is not { } member ||
+                !ReferenceEquals(member.Proxy, proxy))
+                return packet;
+            if (scene != null)
+                packet = packet with { SeatLife = member.LifeRevision, TimerHoldSlot = member.TimerHoldSlot };
+            if (write == null || !PacketActor.IsSeat(ActorOf(write.SourceEntityId), out var sourceRole) ||
+                party.Get(sourceRole) is not { } source) return packet;
             return packet with
             {
                 Vital = new(write.MutationId, write.Identity.LeaseId, PacketActor.Seat(sourceRole),
-                    source.LifeRevision, target.LifeRevision, write.StatusId, write.BaselineMaximum,
+                    source.LifeRevision, member.LifeRevision, write.StatusId, write.BaselineMaximum,
                     write.ExpectedMaximum, write.ConfirmedGlobalSequence, write.Retirement, write.Release)
             };
         });
@@ -366,7 +373,8 @@ internal sealed class PacketRecorder
     internal void RecordOpening(SimWorld world)
     {
         foreach (var enemy in world.Children.OfType<SimEnemy>())
-            if (enemy.IsActive && enemy.IsOpeningTarget && world.HasStagedEnemy(enemy.BNpcBaseId))
+            if (enemy.IsActive && (enemy.IsOpeningTarget && world.HasStagedEnemy(enemy.BNpcBaseId) ||
+                enemy.SpawnConfig.PetOwnership is { } pet && pet.OwnerEntityId == world.Party.Player?.EntityId))
                 RecordSpawn(enemy.SpawnConfig, world.Coordinates.ToGlobal(enemy.SpawnConfig.Placement), enemy.ExpectedPacketEntityId);
     }
 
@@ -441,6 +449,9 @@ internal sealed class PacketRecorder
             ?? new(ownerEntityId, null, false, null, null, null, null, "Pet observation unavailable.");
 
         public IBattleCharaProxy LocalPlayer => recorder.localPlayer;
+        public PartyAppearance? ReadPartyAppearance() => recorder.realCharas.ReadPartyAppearance();
+        public void UpdateDoppelVoice(int slot, uint entityId, bool mute, ref ushort? original)
+            => recorder.realCharas.UpdateDoppelVoice(slot, entityId, mute, ref original);
 
         public IBattleCharaProxy? SpawnBattleNpcFromPacket(EnemySpawnConfig config, Placement placement, out uint entityId)
             => recorder.SpawnNpc(config, placement, out entityId);
@@ -625,6 +636,8 @@ internal sealed class PacketRecorder
         public bool Apply(uint packetFlags, byte index)
         {
             if (!recorder.realMap.Apply(packetFlags, index)) return false;
+            if (recorder.scene?.Arena is { } resting && index < resting.Length)
+                resting[index] = (ushort)packetFlags;
             recorder.RecordWorld(new MapEffectPacket(packetFlags, index));
             return true;
         }
@@ -632,6 +645,11 @@ internal sealed class PacketRecorder
         public bool ApplySnapshot(ReadOnlySpan<ushort> states, bool zoneIn)
         {
             if (!recorder.realMap.ApplySnapshot(states, zoneIn)) return false;
+            if (recorder.scene is { } scene && states.Length <= NetGuard.MaxMapEffectSlots)
+            {
+                scene.Arena = new ushort[NetGuard.MaxMapEffectSlots];
+                states.CopyTo(scene.Arena);
+            }
             recorder.RecordWorld(new MapEffectSnapshotPacket(states.ToArray(), zoneIn));
             return true;
         }
@@ -695,7 +713,7 @@ internal sealed class PacketRecorder
             return true;
         }
 
-        public void LinkedTimelines(uint requiredModel, float start, float latestStart, Action submit)
+        public void LinkedTimelines(uint requiredModel, float start, float latestStart, Action submit, bool requireAllModels)
         {
             var first = recorder.pending.Count;
             submit();
@@ -714,7 +732,7 @@ internal sealed class PacketRecorder
             var required = recorder.ActorOf(requiredModel);
             if (tracks.Count is < 2 or > 8 || !tracks.Any(t => t.Actor == required)) return;
             recorder.pending.RemoveRange(first, tracks.Count);
-            recorder.RecordWorld(new LinkedTimelinesPacket(required, start, latestStart, tracks));
+            recorder.RecordWorld(new LinkedTimelinesPacket(required, start, latestStart, tracks, requireAllModels));
         }
 
         public void Commence()

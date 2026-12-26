@@ -13,7 +13,8 @@ public sealed class CombatJobNativeData
     private static readonly CombatJobActionMetadata SaltHelper = new(SaltHelperActionId, 100, 5, CanTargetSelf: true, CanTargetHostile: false, CastType: 2, EffectRange: 5, HasTargetPermissions: true);
     private readonly Dictionary<uint,CombatJobActionMetadata> actions=[];
     private readonly Dictionary<(string Job,string Resource),ushort> statuses=[];
-    internal const string Level100Inputs = "cn-2026.10.06-100-i735-inputs-v2";
+    // The action rules depend on job level. Equipment belongs to the encounter.
+    internal const string Level100Inputs = "cn-2026.10.06-100-inputs-v2";
     internal string? JobInputProfile { get; private set; }
     internal bool ProjectSummonerFavors { get; private set; }
     internal ushort? MedicineParameter { get; private set; }
@@ -71,7 +72,10 @@ public sealed class CombatJobNativeData
         2263 => 18807,
         _ => null
     };
-    public CombatJobActionMetadata? Action(uint id)=>actions.GetValueOrDefault(id);
+    // CN 2026.11.25 Action 17206 is a pet helper absent from the original shell export.
+    private static readonly CombatJobActionMetadata RollerDash = new(17206, 30, 3, CanTargetSelf: false,
+        CanTargetHostile: true, CastType: 1, HasTargetPermissions: true);
+    public CombatJobActionMetadata? Action(uint id)=>actions.GetValueOrDefault(id) ?? (id == 17206 ? RollerDash : null);
     private CombatJobNativeData(CombatJobNativeData original,bool earth,bool melee)
     {
         ProjectSummonerFavors = original.ProjectSummonerFavors;
@@ -129,6 +133,9 @@ public sealed class CombatJobNativeData
     {
         var copy = new CombatJobNativeData(this, false, false);
         copy.statuses[("MCH", "OVERHEATED")] = 2688;
+        copy.statuses[("MCH", "DISMANTLE")] = 860;
+        copy.statuses[("MCH", "WILDFIRE_TARGET")] = 861;
+        copy.statuses[("MCH", "FLAMETHROWER")] = 1205;
         if (includeFollowUps)
         {
             copy.statuses[("MCH", "REASSEMBLED")] = 851;
@@ -312,6 +319,10 @@ public sealed class CombatJobNativeData
                 if (level == 100) Map("READY_TO_RAZE", 3839);
                 break;
             case "SCH":
+                Map("SWIFTCAST", 167);
+                // The CN sheet contains two Chain Stratagem rows. The shared
+                // PvE buff catalog identifies the enemy debuff as 1221.
+                Map("CHAIN_STRATAGEM", 1221);
                 Map("RECITATION", 1896);
                 Map("DISSIPATION", 791);
                 break;

@@ -129,6 +129,7 @@ public sealed class TopEntryIntegrationTests
         Frames(5);
         Assert.That(game.Opening, Is.Not.Null);
         Assert.That(response, Is.Null, "A staged opening must not confirm equipment while the arena is still loading.");
+        Assert.That(runtime.OwnsJobState, Is.False);
         game.OpeningPrepared -= LoadingArena;
         fake.Zone.DelayLoad = false;
         Frames(5);
@@ -150,11 +151,20 @@ public sealed class TopEntryIntegrationTests
         Frames(4);
         Assert.That(controls.SelectedPhase, Is.EqualTo(TopControlDuty.Twins));
         Assert.That(GameRuntimeControlAdapter.DutyComplete(first, SessionStatus.Succeeded), Is.False);
+        uint? restoredMaximum = null;
+        game.RunRetired += ended =>
+        {
+            if (ended.Scenario == first) restoredMaximum = fake.BattleCharas.Player.MaxHealth;
+        };
+        var previousModel = runtime.RoomPlayerModel;
         Command("returnToOpening", panel: true);
         Assert.That(game.Opening!.Parameters.Seed, Is.EqualTo(635));
         Assert.That(controls.SelectedPhase, Is.EqualTo(TopControlDuty.PantokratorFire));
         Assert.That(game.Opening.Parameters.Scenario, Is.Not.SameAs(first));
-        Assert.That(fake.BattleCharas.Player.MaxHealth, Is.EqualTo(150000));
+        Assert.That(restoredMaximum, Is.EqualTo(150000));
+        Assert.That(runtime.RoomPlayerModel, Is.Not.Null.And.Not.SameAs(previousModel));
+        Assert.That(fake.BattleCharas.Player.MaxHealth, Is.EqualTo(
+            ((TopControlDuty)registry.Active!).PracticeEquipment(22)!.Practice.MaxHealth));
         Command("setPlayerAi");
         Command("jump", TopControlDuty.Twins, 889);
         Assert.That(game.Opening!.Parameters.Seed, Is.EqualTo(889));
@@ -198,6 +208,7 @@ public sealed class TopEntryIntegrationTests
         Command("jump", TopControlDuty.P5, panel: true);
         Assert.That(((TopRun)game.Opening!.Parameters.Scenario).P5Strategy, Is.EqualTo(TopP5Strategy.Standard));
         Command("leave");
+        Assert.That(fake.BattleCharas.Player.MaxHealth, Is.EqualTo(150000));
         Assert.That(controls.SelectTopP5Strategy(TopP5Strategy.Mlm), Is.False);
         Assert.That(registry.Active, Is.Null);
         Assert.That(game.ActiveScenario, Is.Null);

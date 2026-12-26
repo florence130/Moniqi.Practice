@@ -11,15 +11,17 @@ namespace AnoMech.Multiplayer;
 
 internal sealed partial class PacketReplay
 {
-    // Host and guest clocks can have different origins. Measure local waiting
-    // time against the last ordered host batch, never wall time while paused.
+    // Before clock sync only the receipt time is known. After sync a resent
+    // batch may already be seconds old when it reaches the native model queue.
     private float hostTime, observedAt;
     private float HostNow => hostTime + Math.Max(0, world.Events.Elapsed - observedAt);
-    internal void ObserveHostTime(float elapsed)
+    internal float ObserveHostTime(float elapsed, float? presentationTime)
     {
-        if (!float.IsFinite(elapsed) || elapsed < hostTime) return;
+        if (!float.IsFinite(elapsed) || elapsed < hostTime) return 0;
         hostTime = elapsed;
-        observedAt = world.Events.Elapsed;
+        var age = presentationTime is { } now && float.IsFinite(now) ? Math.Max(0, now - elapsed) : 0;
+        observedAt = world.Events.Elapsed - age;
+        return age;
     }
 
     // Entity creation is an ordering barrier. Streaming the mesh is not: HP,
@@ -65,10 +67,16 @@ internal sealed partial class PacketReplay
     {
         var packet = item.Packet;
         var actor = ActorOf(packet);
+        if (packet is StatusListPacket)
+        {
+            Play(packet, Math.Max(0, world.Events.Elapsed - item.At));
+            return;
+        }
         if (!spawned.TryGetValue(actor, out var copy) || copy.Enemy == null ||
             copy.Enemy.SpawnConfig.Visibility == SpawnVisibility.InvisibleHelper || Readiness(actor) != true)
         {
-            Play(packet);
+            if (packet is CastPacket && PacketActor.IsSpawned(actor)) PlayCue(item, followed: false);
+            else Play(packet);
             return;
         }
         if (modelCues.TryGetValue(actor, out var pending))
@@ -168,14 +176,17 @@ internal sealed partial class PacketReplay
         if (Character(cue.Actor) is not { Exists: true } speaker) return;
         switch (cue.Kind)
         {
-            case SpeechKind.Voice when !Plugin.Config.SuppressBgm: Natives.Bgm.PlayVoice(cue.Row); break;
+            case SpeechKind.Voice when !Plugin.Config.SuppressBgm:
+                if (!PacketActor.IsSeat(cue.Actor, out var role) || !world.Party.MutedBot(world.Party.Get(role)))
+                    Natives.Bgm.PlayVoice(cue.Row);
+                break;
             case SpeechKind.Yell: natives.RealDirector.ProcessNpcYell(speaker.EntityId, cue.Row, cue.Name); break;
             case SpeechKind.Balloon: natives.RealDirector.OpenYellBalloon(speaker.EntityId, cue.Row); break;
         }
     }
 
-    // Explicit groups wait outside the per-actor stream. Only the arriving
-    // model is a readiness dependency; departing actors can already be hidden.
+    // Eden's paired actions share one start, even when the other model arrives late.
+    // TOP only depends on the arriving model because the departing actors may already be hidden.
     private readonly List<LinkedTimelinesPacket> linked = [];
 
     private void QueueTimelines(LinkedTimelinesPacket group)
@@ -202,9 +213,9 @@ internal sealed partial class PacketReplay
                 DiagnosticLog.Warn("[Multiplayer] Linked timelines retired after spawn loss or a missed performance window.");
                 continue;
             }
-            if (HostNow < group.Start || group.Tracks.Any(t => Readiness(t.Actor) != true || waiting.ContainsKey(t.Actor)) ||
-                modelCues.ContainsKey(group.RequiredModel) ||
-                Character(group.RequiredModel) is not { IsModelReady: true })
+            if (HostNow < group.Start || group.Tracks.Any(t => Readiness(t.Actor) != true || waiting.ContainsKey(t.Actor) ||
+                (group.RequireAllModels || t.Actor == group.RequiredModel) &&
+                (modelCues.ContainsKey(t.Actor) || Character(t.Actor) is not { IsModelReady: true })))
             {
                 i++;
                 continue;

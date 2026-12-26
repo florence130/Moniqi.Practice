@@ -46,6 +46,7 @@ public sealed partial class CombatJobModelBridge
                 if(resource.ValueKind!=JsonValueKind.Object||!resource.TryGetProperty("grant",out var grant)||grant.ValueKind!=JsonValueKind.Object||
                     grant.GetProperty("sequence").GetString()!=origin)continue;
                 percentInputs.Remove(origin);
+                if (previousLifeInputs.Contains(origin)) continue;
                 if(pending.Rule.Conversion!=null)
                 {ApplyPercentBarrierConversion(origin,pending.Rule,resource);continue;}
                 var execution=Guid.NewGuid();var issued=false;uint response=0;
@@ -61,31 +62,41 @@ public sealed partial class CombatJobModelBridge
                         continue;
                     }
                     var prepared=new List<(CombatNativePercentBarrierPlan Plan,CombatActorState Target)>();
-                    foreach(var recipient in pending.Targets)
+                    var independent = pending.Rule.PartyRadius > 0 && transport is OwnedWorldCombatTransport owner &&
+                        owner.JobSync.IsSynchronized();
+                    var candidates = pending.Targets.Where(t => SameRecipientLife(origin, t)).ToArray();
+                    foreach(var recipient in candidates)
                     {
                         if(!transport.TryRead(recipient,out var targetState,out _)||targetState is not{Alive:true})
-                        {reason="A frozen percent barrier recipient is no longer alive.";break;}
+                        {reason="A frozen percent barrier recipient is no longer alive.";if (independent) continue;break;}
                         var plan=barrier.PreparePercentBarrier(source,recipient,pending.Rule.Job,pending.Rule.Action,profile.Level,remaining,out reason,Guid.NewGuid());
-                        if(plan==null)break;
+                        if(plan==null)
+                        {
+                            if (!independent) break;
+                            RejectedBarriers++;
+                            completed(new(Guid.NewGuid(),"rejected",reason,ActionId:pending.Rule.Action,SourceEntityId:source.EntityId,TargetEntityId:recipient.EntityId));
+                            continue;
+                        }
                         plan.SetPercent(pending.Percent);prepared.Add((plan,targetState));
                     }
-                    if(prepared.Count!=pending.Targets.Count)
+                    if(prepared.Count == 0 || !independent && prepared.Count != candidates.Length)
                     {
                         RejectedBarriers++;BarrierReason=reason;
                         completed(new(execution,"rejected",reason,ActionId:pending.Rule.Action,SourceEntityId:source.EntityId,TargetEntityId:source.EntityId));
                         continue;
                     }
+                    var recipients = prepared.Select(item => item.Target.Token).ToArray();
                     transport.TryRead(source,out var actor,out _);
                     var native=localPlayer&&nativeSequences.TryGetValue(origin,out var request)?request:(ushort)0;
                     issued=true;
                     response=EmitInputEffect(origin, source,new(pending.Rule.Action,ActionType.Action,0,(ushort)pending.Rule.Action,0,0,actor!.Rotation,actor.Position,
                         AnimationTarget:new GameObjectId{Id=source.GameObjectId},
-                        Targets:pending.Targets.Select(token=>new ActionEffectTarget(new GameObjectId{Id=token.GameObjectId},[ActionEffectEntry.ActionMarker(pending.Rule.Action)])).ToArray(),SourceSequence:native));
+                        Targets:recipients.Select(token=>new ActionEffectTarget(new GameObjectId{Id=token.GameObjectId},[ActionEffectEntry.ActionMarker(pending.Rule.Action)])).ToArray(),SourceSequence:native));
                     if(response==0)throw new InvalidOperationException("Source percent barrier release was not emitted.");
                     releasedSequences.Add(origin);
                     for(byte index=0;index<prepared.Count;index++)
                     {
-                        var (plan,target)=prepared[index];var recipient=pending.Targets[index];
+                        var (plan,target)=prepared[index];var recipient=recipients[index];
                         transport.Confirm(recipient,response,index,target.Health);
                         if(!transport.TryRead(recipient,out var after,out _)||after?.Health!=target.Health)
                             throw new InvalidOperationException("Source percent barrier confirmation did not preserve readable HP.");

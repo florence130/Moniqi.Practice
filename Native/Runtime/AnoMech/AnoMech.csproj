@@ -20,6 +20,7 @@
     <EmbeddedResource Include="../../../Sources/Encounters/Fru/party-100-v1.json" LogicalName="Moniqi.Fru.Party100.v1.json" />
     <EmbeddedResource Include="../../../Sources/Encounters/Fru/party-inputs-100-v1.json.gz" LogicalName="Moniqi.Fru.Inputs100.v1.gz" />
     <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/equipment-100-i735-v1.json" LogicalName="Moniqi.Combat.Equipment100.v1.json" />
+    <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/equipment-100-raid790-v1.json" LogicalName="Moniqi.Combat.Equipment100.Raid790.v1.json" />
     <EmbeddedResource Include="../../../Sources/Combat/all-jobs-npc605-profiles-v4.json" LogicalName="Moniqi.Combat.Preset605Equipment.json" />
     <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/attributes.json" LogicalName="Moniqi.Combat.Attributes.json" />
     <EmbeddedResource Include="../../../Sources/Combat/Rules/cn-2026.10.06/bunshin-timing.json" LogicalName="Moniqi.Combat.Bunshin.json" />
@@ -41,6 +42,7 @@
     <Compile Include="../../Shared/ControlProtocol/PracticeAct.cs" Link="Control/Protocol/PracticeAct.cs" />
     <Compile Include="../../Shared/ControlProtocol/PracticeFault.cs" Link="Control/Protocol/PracticeFault.cs" />
     <Compile Include="../../Shared/ControlProtocol/RoomIPv6.cs" Link="Control/Protocol/RoomIPv6.cs" />
+    <Compile Include="../../Shared/ControlProtocol/RoomLan.cs" Link="Control/Protocol/RoomLan.cs" />
     <Compile Include="../../Shared/ControlProtocol/DragonsongTargeting.cs" Link="Control/Protocol/DragonsongTargeting.cs" />
     <Compile Include="../../Shared/ControlProtocol/FruTargeting.cs" Link="Control/Protocol/FruTargeting.cs" />
     <Compile Include="../../Shared/ControlProtocol/FormationRecommendation.cs" Link="Control/Protocol/FormationRecommendation.cs" />

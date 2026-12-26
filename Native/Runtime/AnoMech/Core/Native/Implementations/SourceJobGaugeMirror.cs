@@ -40,8 +40,8 @@ internal static unsafe class SourceJobGaugeMirror
         byte OriginalOrder,
         byte OriginalStance,
         bool AdoptedArenaPet,
-        uint ScholarEntity = 0,
-        byte ScholarRow = 0);
+        uint CommandEntity = 0,
+        byte CommandRow = 0);
 
     private static MirroredBuddyPetLease? mirroredBuddyPet;
 
@@ -51,7 +51,7 @@ internal static unsafe class SourceJobGaugeMirror
     internal static bool IsMirroredArenaBuddyPet(uint ownerEntityId, uint petEntityId) =>
         mirroredBuddyPet is { AdoptedArenaPet: true } lease &&
         lease.OwnerEntityId == ownerEntityId && petEntityId is not (0 or 0xE0000000) &&
-        (lease.ScholarEntity == 0 || lease.ScholarEntity == petEntityId);
+        (lease.CommandEntity == 0 || lease.CommandEntity == petEntityId);
 
     internal static byte ExpectedSummonerBuddyPetRow(JsonElement snapshot, string? localGaugeProfile = null)
     {
@@ -138,28 +138,29 @@ internal static unsafe class SourceJobGaugeMirror
             AdoptArenaPet(buddy, ref order, ref stance, pet, expected, petHealth, petMaxHealth);
     }
 
-    internal static void SyncScholarBuddyPetBuffer(Buddy.BuddyMember* buddy, ref byte order, ref byte stance,
-        uint owner, CombatPetIdentity? lookup, uint health, uint maxHealth, CombatSummonView? summon)
+    internal static void SyncCommandBuddyPetBuffer(Buddy.BuddyMember* buddy, ref byte order, ref byte stance,
+        uint owner, uint jobId, CombatPetIdentity? lookup, uint health, uint maxHealth, CombatCommandPet? summon)
     {
         if (buddy == null) return;
         // The spell, a timer or a native pet alone cannot establish ownership.
-        var ready = summon is { State: "ready", Pawn: { } pawn } &&
-            (summon.Resource, summon.PetRow, summon.ModelCharaId) is
-                ("MONIQI_PERSISTENT_EOS", 6, 407) or ("SERAPH_SUMMON_TIMER", 15, 2619) &&
+        var ready = summon != null &&
+            (jobId, summon.Resource, summon.PetRow, summon.ModelCharaId) is
+                (28, "MONIQI_PERSISTENT_EOS", 6, 407) or (28, "SERAPH_SUMMON_TIMER", 15, 2619) or
+                (31, "QUEEN", 18, 2618) &&
             lookup is { SubKind: 2, EntityId: not (0 or 0xE0000000) } &&
-            lookup.OwnerEntityId == owner && lookup.EntityId == pawn.EntityId &&
+            lookup.OwnerEntityId == owner && lookup.EntityId == summon.EntityId &&
             lookup.ModelCharaId == summon.ModelCharaId && health > 0 && health <= maxHealth;
         if (mirroredBuddyPet is { } lease)
         {
-            if (lease.OwnerEntityId != owner || lease.ScholarEntity == 0) return;
-            if (ready && lease.ScholarEntity == lookup!.EntityId && lease.ScholarRow == summon!.PetRow &&
-                (buddy->EntityId == lease.ScholarEntity || buddy->EntityId is 0 or 0xE0000000) &&
-                (buddy->DataId == lease.ScholarRow || buddy->DataId == 0))
+            if (lease.OwnerEntityId != owner || lease.CommandEntity == 0) return;
+            if (ready && lease.CommandEntity == lookup!.EntityId && lease.CommandRow == summon!.PetRow &&
+                (buddy->EntityId == lease.CommandEntity || buddy->EntityId is 0 or 0xE0000000) &&
+                (buddy->DataId == lease.CommandRow || buddy->DataId == 0))
             {
                 // Native UI refreshes can clear individual Buddy fields while the
-                // same owned Eos or Seraph is still present in CharacterManager.
-                buddy->EntityId = lease.ScholarEntity;
-                buddy->DataId = lease.ScholarRow;
+                // same owned command pet is still present in CharacterManager.
+                buddy->EntityId = lease.CommandEntity;
+                buddy->DataId = lease.CommandRow;
                 buddy->CurrentHealth = health;
                 buddy->MaxHealth = maxHealth;
                 if (order == 0) order = 2;
@@ -168,21 +169,25 @@ internal static unsafe class SourceJobGaugeMirror
             }
             RestoreSummonerBuddyPetBuffer(buddy, ref order, ref stance, lookup);
         }
-        if (ready && (buddy->EntityId is 0 or 0xE0000000 || buddy->EntityId == lookup!.EntityId) &&
-            (buddy->DataId == 0 || buddy->DataId == summon!.PetRow))
-            AdoptArenaPet(buddy, ref order, ref stance, lookup!, (byte)summon!.PetRow, health, maxHealth, scholar: true);
+        var entry = ready && jobId == 28 && summon!.EntryEos is { ModelCharaId: 407, SubKind: 2 } eos &&
+            eos.OwnerEntityId == owner && eos.EntityId != lookup!.EntityId &&
+            buddy->EntityId == eos.EntityId && buddy->DataId == 6;
+        if (ready && (entry || (buddy->EntityId is 0 or 0xE0000000 || buddy->EntityId == lookup!.EntityId) &&
+            (buddy->DataId == 0 || buddy->DataId == summon!.PetRow)))
+            AdoptArenaPet(buddy, ref order, ref stance, lookup!, (byte)summon!.PetRow, health, maxHealth,
+                bindIdentity: true, preserveEntry: entry);
     }
 
     private static void AdoptArenaPet(Buddy.BuddyMember* buddy, ref byte order, ref byte stance,
-        CombatPetIdentity pet, byte row, uint health, uint maxHealth, bool scholar = false)
+        CombatPetIdentity pet, byte row, uint health, uint maxHealth, bool bindIdentity = false, bool preserveEntry = false)
     {
         // A partially published practice pawn is already temporary. Saving its ID
         // as the previous pet would put a retired Eos back over the next Seraph.
-        var temporary = scholar && (buddy->EntityId == pet.EntityId || buddy->DataId == row);
-        mirroredBuddyPet = new(pet.OwnerEntityId, scholar && buddy->EntityId == pet.EntityId ? 0xE0000000u : buddy->EntityId,
+        var temporary = bindIdentity && !preserveEntry && (buddy->EntityId == pet.EntityId || buddy->DataId == row);
+        mirroredBuddyPet = new(pet.OwnerEntityId, bindIdentity && buddy->EntityId == pet.EntityId ? 0xE0000000u : buddy->EntityId,
             temporary ? 0 : buddy->CurrentHealth, temporary ? 0 : buddy->MaxHealth,
             temporary ? (byte)0 : buddy->DataId, buddy->Synced, order, stance, true,
-            scholar ? pet.EntityId : 0, scholar ? row : (byte)0);
+            bindIdentity ? pet.EntityId : 0, bindIdentity ? row : (byte)0);
         buddy->EntityId = pet.EntityId;
         buddy->CurrentHealth = Math.Max(1u, health);
         buddy->MaxHealth = Math.Max(1u, maxHealth);
@@ -203,10 +208,16 @@ internal static unsafe class SourceJobGaugeMirror
         if (buddy == null) return;
         if (lease.AdoptedArenaPet)
         {
-            if (lease.ScholarEntity != 0 &&
-                (buddy->EntityId != lease.ScholarEntity && buddy->EntityId is not (0 or 0xE0000000) ||
-                 buddy->DataId != lease.ScholarRow && buddy->DataId != 0))
+            if (lease.CommandEntity != 0 &&
+                (buddy->EntityId != lease.CommandEntity && buddy->EntityId is not (0 or 0xE0000000) ||
+                 buddy->DataId != lease.CommandRow && buddy->DataId != 0))
                 return; // A native Buddy has replaced the practice pet.
+            if (lease.CommandEntity != 0 && lease.OriginalDataId == 6 &&
+                Natives.BattleCharas is ICombatPetRegistry registry &&
+                registry.ReadOwnedPets(lease.OwnerEntityId) is { } owned &&
+                !owned.Contains(new CombatPetIdentity(lease.OriginalEntityId, lease.OwnerEntityId, 407, 2)))
+                lease = lease with { OriginalEntityId = 0xE0000000, OriginalDataId = 0,
+                    OriginalCurrentHealth = 0, OriginalMaxHealth = 0, OriginalSynced = 0 };
             buddy->EntityId = lease.OriginalEntityId;
             buddy->CurrentHealth = lease.OriginalCurrentHealth;
             buddy->MaxHealth = lease.OriginalMaxHealth;
@@ -223,7 +234,7 @@ internal static unsafe class SourceJobGaugeMirror
     }
 
     private static void SyncBuddyPet(uint sourceEntityId, uint jobId, JsonElement snapshot, string? localGaugeProfile,
-        bool hasOwnedArenaSummon, CombatSummonView? scholarPet)
+        bool hasOwnedArenaSummon, CombatCommandPet? commandPet)
     {
         var ui = UIState.Instance();
         var manager = CharacterManager.Instance();
@@ -233,10 +244,38 @@ internal static unsafe class SourceJobGaugeMirror
         Interfaces.CombatPetIdentity? identity = pet == null
             ? null
             : new(pet->EntityId, pet->OwnerId, (uint)pet->ModelContainer.ModelCharaId, (byte)pet->BattleNpcSubKind);
-        if (jobId == 28)
+        if (jobId is 28 or 31)
         {
-            SyncScholarBuddyPetBuffer(ui->Buddy.PetInfo.Pet, ref ui->Buddy.PetInfo.Order, ref ui->Buddy.PetInfo.Stance,
-                sourceEntityId, identity, pet == null ? 0u : pet->Health, pet == null ? 0u : pet->MaxHealth, scholarPet);
+            var health = pet == null ? 0u : pet->Health;
+            var maximum = pet == null ? 0u : pet->MaxHealth;
+            // LookupPetByOwnerObject can keep returning the inn Eos while
+            // the owned slot has switched to Seraph. Resolve only the exact
+            // confirmed practice pawn. Never write either character.
+            if (jobId == 28 && commandPet is { EntryEos: { } entry } && identity == entry)
+            {
+                for (var i = 0; i < manager->BattleCharas.Length; ++i)
+                {
+                    var candidate = manager->BattleCharas[i].Value;
+                    if (candidate == null || candidate->EntityId != commandPet.EntityId || candidate->OwnerId != sourceEntityId ||
+                        (byte)candidate->BattleNpcSubKind != 2 || (uint)candidate->ModelContainer.ModelCharaId != commandPet.ModelCharaId)
+                        continue;
+                    identity = new(candidate->EntityId, sourceEntityId, commandPet.ModelCharaId, 2);
+                    health = candidate->Health;
+                    maximum = candidate->MaxHealth;
+                    break;
+                }
+            }
+            SyncCommandBuddyPetBuffer(ui->Buddy.PetInfo.Pet, ref ui->Buddy.PetInfo.Order, ref ui->Buddy.PetInfo.Stance,
+                sourceEntityId, jobId, identity, health, maximum, commandPet);
+            var buddy = ui->Buddy.PetInfo.Pet;
+            if (jobId == 28 && buddy != null && health > 0 && health <= maximum &&
+                commandPet is { Movement: FairyOrder.Follow or FairyOrder.Place or FairyOrder.Stay } fairy &&
+                identity?.EntityId == fairy.EntityId && buddy->EntityId == fairy.EntityId && buddy->DataId == fairy.PetRow &&
+                IsMirroredArenaBuddyPet(sourceEntityId, fairy.EntityId))
+            {
+                ui->Buddy.PetInfo.Order = (byte)fairy.Movement.Value;
+                ui->Buddy.PetInfo.Stance = (byte)(fairy.Waiting ? FairyOrder.Wait : FairyOrder.Guard);
+            }
             return;
         }
         SyncSummonerBuddyPetBuffer(
@@ -279,7 +318,7 @@ internal static unsafe class SourceJobGaugeMirror
             identity);
     }
 
-    internal static bool TryApply(uint sourceEntityId, uint jobId, JsonElement snapshot, out string reason, string? dragoon90Profile = null, bool samuraiFollowUps = false, byte? returnPet = null, string? localGaugeProfile = null, bool hasOwnedArenaSummon = false, CombatSummonView? scholarPet = null)
+    internal static bool TryApply(uint sourceEntityId, uint jobId, JsonElement snapshot, out string reason, string? dragoon90Profile = null, bool samuraiFollowUps = false, byte? returnPet = null, string? localGaugeProfile = null, bool hasOwnedArenaSummon = false, CombatCommandPet? commandPet = null)
     {
         reason = "A live owned local-player source session is required for global job gauge presentation.";
         if (ZoneControl.Current?.IsContained != true || !Plugin.Framework.IsInFrameworkUpdateThread) return false;
@@ -289,7 +328,7 @@ internal static unsafe class SourceJobGaugeMirror
         var synced80 = player?.Level == 80 && PracticeJobOverride.Current?.ConfirmedEquipment80 is { } gear &&
             gear.Practice.JobId == jobId && gear.Sync.IsLevel80();
         if (player?.Level == 80 && !synced80) return false;
-        if (Plugin.Game.ActiveScenario == null || Plugin.Game.LastRun is not { Ended: false } ||
+        if (Plugin.Game.CombatSession is not { Ended: false } ||
             player == null || player.EntityId != sourceEntityId || player.ClassJob.RowId != jobId ||
             Plugin.Game.Player?.Proxy?.EntityId != sourceEntityId || live == null ||
             live->CurrentGauge == null || live->ClassJobId != jobId) return false;
@@ -302,10 +341,12 @@ internal static unsafe class SourceJobGaugeMirror
                 Project(edit.Gauge, jobId, snapshot, localGaugeProfile == null ? PracticeJobOverride.Current?.ConfirmedMnk100 : null,dragoon90Profile,samuraiFollowUps,returnPet,localGaugeProfile,synced80);
                 expected = new ReadOnlySpan<byte>((byte*)edit.Gauge + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength).ToArray();
             }
-            if (!expected.AsSpan().SequenceEqual(new ReadOnlySpan<byte>((byte*)live + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength)))
+            var actual = new ReadOnlySpan<byte>((byte*)live + ActorGaugePacket.ManagerValuesOffset, ActorGaugePacket.ValuesLength);
+            if (live->CurrentGauge == null || live->ClassJobId != jobId ||
+                !expected.AsSpan().SequenceEqual(actual) && !PracticeJobOverride.GaugePacketMatches(jobId, expected, actual))
             { reason = "The source job gauge did not read back after its native packet."; return false; }
-            if (jobId == 27 || jobId == 28 && (scholarPet != null || mirroredBuddyPet != null))
-                SyncBuddyPet(sourceEntityId, jobId, snapshot, localGaugeProfile, hasOwnedArenaSummon, scholarPet);
+            if (jobId == 27 || jobId is 28 or 31 && (commandPet != null || mirroredBuddyPet != null))
+                SyncBuddyPet(sourceEntityId, jobId, snapshot, localGaugeProfile, hasOwnedArenaSummon, commandPet);
             else if (mirroredBuddyPet != null) RestoreSummonerBuddyPet();
             reason = "Source resource values mirrored to the owned local player's gauge; packed visual mappings require per-job client acceptance.";
             return true;

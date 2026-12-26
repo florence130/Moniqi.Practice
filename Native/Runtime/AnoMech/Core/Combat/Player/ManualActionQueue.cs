@@ -13,18 +13,30 @@ namespace AnoMech.Core.Combat.Player;
 // A second issued action must not overwrite the first action's response.
 internal sealed class ManualActionQueue
 {
-    internal readonly record struct Retry(string Key, uint ActionId, SimCharacter Target, int Attempts, Vector3? Ground = null);
+    internal readonly record struct Retry(string Key, uint ActionId, SimCharacter Target, int Attempts,
+        Vector3? Ground = null, double Deadline = 0);
 
     private readonly record struct Slot(ManualActionOrigin Origin, uint ResolvedAction, Vector3? Ground);
 
     private sealed class Entry(PlayerAction input, Slot slot)
     {
         internal readonly PlayerAction Input = input;
-        internal readonly Slot Slot = slot;
+        internal Slot Slot = slot;
         internal PlayerAction? Resolution;
     }
     private readonly Dictionary<ushort, Entry> pending = [];
     internal bool HasPending => pending.Count != 0;
+    internal bool HasCommittedRelease(uint action, ulong target, bool selfOnly)
+    {
+        foreach (var entry in pending.Values)
+            if (entry.Resolution != null && entry.Slot.ResolvedAction == action && entry.Slot.Ground == null &&
+                entry.Slot.Origin is { CanRelease: true } origin &&
+                (selfOnly ? ReferenceEquals(origin.Source.Actor, origin.Target.Actor) :
+                    !PlayerTargeting.MissingSelection(target) &&
+                    (target == origin.Target.GameObjectId || target == origin.Target.EntityId)))
+                return true;
+        return false;
+    }
     internal bool Contains(ushort sequence) => pending.ContainsKey(sequence);
     internal bool Matches(PlayerAction action) => pending.TryGetValue(action.SourceSequence, out var entry) &&
         ManualActionSeat.SameRequest(entry.Input, action);
@@ -35,11 +47,17 @@ internal sealed class ManualActionQueue
         if (skill.Ready || skill.ResolvedKey != skill.Key || skill.Kind == "limitbreak" ||
             skill.Availability.ValueKind != JsonValueKind.Object ||
             !skill.Availability.TryGetProperty("timeTillAvailable", out var time) || !time.TryGetSingle(out var wait) ||
-            wait is not (> 0 and <= .5f)) return false;
+            wait is not (> 0 and <= .7f)) return false;
+        // Only a charged button waiting on the previous action's lock can use
+        // the full lock window. A secondary charge can hide a rolling primary CD.
+        if (wait > .5f && (skill.SecondaryCooldownKey != null ||
+            !skill.Availability.TryGetProperty("stacksAvailable", out var stacks) ||
+            !stacks.TryGetInt32(out var available) || available <= 0)) return false;
         var reasons = skill.Availability.GetProperty("status").GetProperty("unavailableReasons");
         if (reasons.GetArrayLength() == 0) return false;
         foreach (var reason in reasons.EnumerateArray())
-            if (reason.GetString() is not ("blocked by CD, animation lock or caster tax" or "blocked by secondary CD")) return false;
+            if (!reason.ValueEquals("blocked by CD, animation lock or caster tax") &&
+                (wait > .5f || !reason.ValueEquals("blocked by secondary CD"))) return false;
         delay = wait;
         return true;
     }
@@ -47,12 +65,17 @@ internal sealed class ManualActionQueue
     internal bool Hold(SimWorld world, PlayerAction action, SimCharacter source, SimCharacter target,
         CombatJobModelAction skill, Retry? previous, Action<Retry, PlayerAction?> retry)
     {
-        if (source.ResurrectionActionLocked || !TryDelay(skill, out var delay) || previous is { } prior && (prior.Attempts >= 3 || delay > .05f) ||
+        if (source.ResurrectionActionLocked || !TryDelay(skill, out var delay) ||
             action.Step is not (PlayerActionStep.Resolved or PlayerActionStep.CastStarted) || action.SourceSequence == 0 ||
             ManualActionOrigin.Capture(world, source, target, skill.Resurrection) is not { } origin) return false;
+        // The native release and model clocks can straddle several frames.
+        // A retry cannot extend the first press's deadline or wait out a new recast.
+        var due = world.Events.CombatElapsed + delay;
+        var deadline = previous?.Deadline ?? due + .15;
+        if (previous is { Attempts: >= 8 } || due > deadline) return false;
         var entry = new Entry(action, new(origin, skill.ActionId, action.GroundPosition));
         if (!pending.TryAdd(action.SourceSequence, entry)) return Matches(action);
-        var next = new Retry(skill.Key, skill.ActionId, target, (previous?.Attempts ?? 0) + 1, action.GroundPosition);
+        var next = new Retry(skill.Key, skill.ActionId, target, (previous?.Attempts ?? 0) + 1, action.GroundPosition, deadline);
 
         // A fixed margin can miss the first frame that is already off cooldown.
         // Even a sub-ULP residual must wake on a later clock tick, never spin through
@@ -67,7 +90,7 @@ internal sealed class ManualActionQueue
             // request without a matching commit must expire without spending resources.
             if (release == null && action.Step != PlayerActionStep.CastStarted)
                 ManualActionSeat.Decline(action, "queued instant expired without release");
-            else if (!origin.CanRelease)
+            else if (!entry.Slot.Origin.CanRelease)
                 ManualActionSeat.Decline(action, "queued actor or damage window changed");
             else retry(next, release);
         });
@@ -76,20 +99,21 @@ internal sealed class ManualActionQueue
 
     internal bool TryCommit(PlayerAction action)
     {
-        if (action.Step != PlayerActionStep.Resolved || !Matches(action) || pending[action.SourceSequence].Resolution != null) return false;
+        if (action.Step != PlayerActionStep.Resolved || !Matches(action)) return false;
         var entry = pending[action.SourceSequence];
         if (!entry.Slot.Origin.CanRelease)
         {
             pending.Remove(action.SourceSequence);
             return false;
         }
-        // Reserve on commit so an abandoned press cannot suppress a valid replacement.
+        if (entry.Resolution != null) return true;
+        // A duplicate native receipt is owned here. Only the first committed
+        // request can fire, and its timer and response address stay intact.
         foreach (var other in pending.Values)
         {
             if (other.Resolution == null || other.Slot != entry.Slot) continue;
             pending.Remove(action.SourceSequence);
-            ManualActionSeat.Decline(action, "duplicate queued release");
-            return false;
+            return true;
         }
         entry.Resolution = action;
         return true;
@@ -98,6 +122,12 @@ internal sealed class ManualActionQueue
     internal void Cancel(PlayerAction action)
     {
         if (Matches(action)) pending.Remove(action.SourceSequence);
+    }
+
+    internal void EnterEncounter()
+    {
+        foreach (var entry in pending.Values)
+            entry.Slot = entry.Slot with { Origin = entry.Slot.Origin.EnterEncounter() };
     }
 
     internal void Clear() => pending.Clear();

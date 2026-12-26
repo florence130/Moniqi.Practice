@@ -16,8 +16,9 @@ public sealed partial class OwnedWorldCombatTransport:ICombatGroundFieldTranspor
     }
     public void RemoveGroundFieldStatus(CombatActorToken source,CombatActorToken target,ushort status)
     {
+        var active = PeriodicStatusState(source, target, status) == CombatPeriodicStatusState.Active;
         RemovePeriodicStatus(source,target,status);
-        if(Ready&&TryRead(source,out _,out _)&&TryRead(target,out _,out _))CommitGroundFieldStatuses(source,target,status,false);
+        if(active&&Ready&&TryRead(source,out _,out _)&&TryRead(target,out _,out _))CommitGroundFieldStatuses(source,target,status,false);
     }
     private void CommitGroundFieldStatuses(CombatActorToken source,CombatActorToken target,ushort status,bool present)
     {

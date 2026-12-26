@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
@@ -17,6 +18,21 @@ internal sealed class PracticeOpening(RunScenarioParams parameters)
     internal int Seconds { get; set; } = PullCountdown.Seconds;
     internal float? Remaining { get; set; }
     internal Action<string?>? Resolved { get; set; }
+    internal ScenarioSession? Session { get; init; }
+    internal bool PlayerModelReady { get; set; }
+    private double pendingSeconds;
+
+    // Match the active party cadence. Input, queued releases and the pull must
+    // see the exact time since the previous dispatch, including a partial batch.
+    internal double TakePlayerTime(CombatJobModelBridge model, float delta, bool queued)
+    {
+        pendingSeconds += delta;
+        if (delta > 0 && !queued && pendingSeconds < CombatAutomaticInput.ModelBatchSeconds - 1e-6 &&
+            !model.EventDue(pendingSeconds)) return 0;
+        var seconds = pendingSeconds;
+        pendingSeconds = 0;
+        return seconds;
+    }
 }
 
 public sealed partial class Game
@@ -26,13 +42,40 @@ public sealed partial class Game
     internal bool ManualPulls { get; init; }
     internal Func<bool>? PreparingCombatEngine { get; init; }
     internal PracticeOpening? Opening { get; private set; }
+    // Only the combat owner can see the seated session. The encounter, results and
+    // AI still begin at StartScenarioNow, even after a long wait in the arena.
+    internal ScenarioSession? CombatSession => run ?? Opening?.Session;
+    internal event Action<float>? PreparingPlayer;
+    internal bool OpeningEnginePending => Opening is { PlayerModelReady: false } && PreparingCombatEngine?.Invoke() == true;
     internal event Action? OpeningPrepared;
     internal event Action? OwnerReset;
+
+    internal void PreparePartyCombat()
+    {
+        if (Mode is SessionMode.Local or SessionMode.Host &&
+            Opening?.Session is { Scenario: ICombatEncounter100 encounter } session)
+            PartyCombat ??= encounter.CreateCombat(World, () => ReferenceEquals(CombatSession, session) && !session.Ended);
+    }
+
+    private void TickPreparation(PracticeOpening opening, float delta)
+    {
+        if (!OpeningEnginePending) PreparingPlayer?.Invoke(delta);
+        if (opening.PlayerModelReady) Events.TickPreparation(delta);
+    }
+
+    internal void PreparePlayerInput()
+    {
+        // An issued input can reach us before the first ready framework tick.
+        if (Opening != null) PreparingPlayer?.Invoke(0);
+    }
+
     private Func<RunScenarioParams>? localEntry;
     private int? retrySeed;
     internal bool RerollOnRetry { get; private set; }
     internal bool CanSetRetrySeed => Mode == SessionMode.Local && ZoneReady && localEntry != null &&
-        (Zone == DragonsongZone.Instance || Zone == Scenarios.Fru.FruZone.Instance);
+        (Zone == DragonsongZone.Instance || Zone == Scenarios.Fru.FruZone.Instance || Zone == Scenarios.Umad.UmadZone.Instance || Zone == Scenarios.Top.TopZone.Instance);
+
+    internal static int ResolvePracticeSeed(int seed) => seed == 0 ? Random.Shared.Next(1, int.MaxValue) : seed;
 
     // Change only the next retry. The active pull keeps its RNG and target assignments.
     internal bool SetRetrySeed(int seed)
@@ -56,10 +99,17 @@ public sealed partial class Game
             ? "队伍已就位，可开启倒计时或直接攻击首领开战。" : "队伍已就位，可以开始倒计时。";
 
     // The entrance is already editable, before the player confirms a party or starts a countdown.
-    internal void EnterPractice(IPhase preview, Action<string?> resolved)
+    internal bool WaitingForPartySelection => ManualPulls && CombatSession == null &&
+        instance is { Mode: SessionMode.Local, ExpectsPlayerJob: true };
+
+    internal void EnterPractice(IPhase preview, Action<string?> resolved, bool expectsPlayerJob = false)
         => ZoneIn(preview.Zone, SessionMode.Local, error =>
         {
-            if (error == null && ManualPulls) World.Waymarks.Prepare(preview);
+            if (error == null && ManualPulls && instance is { } stay)
+            {
+                stay.ExpectsPlayerJob = expectsPlayerJob;
+                World.Waymarks.Prepare(preview);
+            }
             resolved(error);
         });
 
@@ -115,13 +165,39 @@ public sealed partial class Game
         if (Mode != SessionMode.Local || Opening is not { Requested: false } || localEntry == null) return;
         var updated = localEntry();
         if (RerollOnRetry || retrySeed.HasValue) updated = updated with { Seed = Opening.Parameters.Seed };
+        RetirePreparation();
         World.Reseed(updated.Seed!.Value);
-        World.SeatParty(updated.Party.Roster(Natives.BattleCharas.LocalPlayer.ClassJob));
-        Opening = new(updated) { Ready = true };
+        var roster = updated.Party.Roster(Natives.BattleCharas.LocalPlayer.ClassJob);
+        World.Party.ActionLevelCap = updated.Party.ActionLevelCap;
+        try
+        {
+            World.SeatParty(roster);
+            Opening = new(updated) { Ready = true, Session = new(World, instance!, updated, roster) };
+        }
+        catch
+        {
+            World.Party.ActionLevelCap = null;
+            throw;
+        }
+        World.Party.DancePartnerSeat = updated.Party.DancePartnerSeat;
+        Natives.UserActions.PrepareScenarioStart();
+    }
+
+    private void RetirePreparation()
+    {
+        if (Opening?.Session is not { } session) return;
+        Natives.UserActions.CancelPendingForPracticeJob();
+        RetireCombat(session);
+        Events.Clear();
+        World.Party.ActionLevelCap = null;
+        World.Party.DancePartnerSeat = -1;
+        if (Opening.PlayerModelReady)
+            foreach (var member in World.Party.AllMembers()) member.ClearRunState();
     }
 
     private void ClearOpening()
     {
+        RetirePreparation();
         Opening = null;
         World.ClearStagedEnemies();
     }
@@ -135,7 +211,7 @@ public sealed partial class Game
     {
         if (!ManualPulls || Mode is not (SessionMode.Local or SessionMode.Host) ||
             Opening == null && run?.AttackPull == null || !ZoneReady || Paused ||
-            EncounterScenePlaying?.Invoke() == true || PreparingCombatEngine?.Invoke() == true ||
+            EncounterScenePlaying?.Invoke() == true || OpeningEnginePending ||
             Player is not { Dead: false, ActionsLocked: false } ||
             !World.Children.OfType<SimEnemy>().Any(e => e.IsOpeningTarget && e.IsActive && !e.PacketSpawnPending &&
                 !e.Dead && e.Targetable && e.SpawnConfig.IsHostile && (ulong)e.GameObjectId == targetId)) return false;
@@ -172,7 +248,7 @@ public sealed partial class Game
         opening.Seconds = PullCountdown.Clamp(seconds);
         opening.Resolved = resolved;
         if (!opening.Parameters.Scenario.IncludesPullCountdown) opening.Remaining = opening.Seconds;
-        else if (PreparingCombatEngine?.Invoke() != true) LaunchOpening(opening);
+        else if (!OpeningEnginePending) LaunchOpening(opening);
         return true;
     }
 
@@ -209,7 +285,7 @@ public sealed partial class Game
         if (Opening is { Requested: true, Remaining: null } queued && Mode != SessionMode.Peer &&
             queued.Parameters.Scenario.IncludesPullCountdown)
         {
-            if (PreparingCombatEngine?.Invoke() != true) LaunchOpening(queued);
+            if (!OpeningEnginePending) LaunchOpening(queued);
             return;
         }
         if (Opening is not { Remaining: float remaining } opening) return;

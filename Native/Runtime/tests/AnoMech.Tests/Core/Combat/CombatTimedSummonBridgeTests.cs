@@ -103,7 +103,35 @@ public sealed partial class CombatTimedSummonBridgeTests
         model!.Advance(.1);Assert.That(model.Summons,Is.Empty);fake.BattleCharas.ActorAt(caster.Proxy.Slot)!.Health=caster.MaxHealth;
         Advance(8);Assert.That(fake.BattleCharas.ReadOwnedPets(source.EntityId),Is.Empty);Assert.That(results.Any(r=>r.ActionId==7428),Is.False);
     }
-    [Test]public void QueenUsesOriginalBatteryFivePunchTwoFinisherLifecycle()
+    [Test]
+    public void QueenPlaysDeploymentOnceThenApproachesBeforeTheFirstHit()
+    {
+        Create("MCH",31);
+        foreach (var key in new[]{"AIR_ANCHOR","CHAIN_SAW","HEATED_SPLIT_SHOT","HEATED_SLUG_SHOT","HEATED_CLEAN_SHOT"})
+        { Press(key, key); Advance(3); }
+        results.Clear();
+        enemy.SetPosition(caster.Position + Vector3.UnitX * 18);
+        model!.SetAutoTarget(target);
+        Press("AUTOMATON_QUEEN", "open", true);
+        var emitter = model.Summons.Single().Pawn!.EntityId;
+        var pawn = game.World.Children.OfType<SimEnemy>().Single(p => p.EntityId == emitter);
+        int Deployments() => fake.Timeline.Rows.Count(r => r["actor"] == emitter.ToString("X8") &&
+            r["id"] == "0x197" && r["p"] == SimTimeline.Params(3205));
+        Assert.That(Deployments(), Is.EqualTo(1));
+        Assert.That(model.LocalCommandPet, Is.Null, "An NPC must never publish the player's Buddy.");
+        var initial = pawn.Position;
+        Advance(4.6);
+        Assert.That(pawn.Position, Is.EqualTo(initial));
+        Advance(.6);
+        Assert.That(Vector3.Distance(pawn.Position, enemy.Position), Is.LessThan(Vector3.Distance(initial, enemy.Position)));
+        Assert.That(results.Any(r => r.ActionId == 17206), Is.False);
+        Advance(.4);
+        Assert.That(results.Count(r => r.ActionId == 17206 && r.NativeEmitterEntityId == emitter && r.State == "applied"), Is.EqualTo(1));
+        Advance(16);
+        Assert.That(Deployments(), Is.EqualTo(1));
+        Assert.That(model.Summons, Is.Empty);
+    }
+    [Test]public void QueenDashesPunchesThreeTimesAndFinishesOnTheOriginalTarget()
     {
         Create("MCH",31);
         foreach(var key in new[]{"AIR_ANCHOR","CHAIN_SAW","HEATED_SPLIT_SHOT","HEATED_SLUG_SHOT","HEATED_CLEAN_SHOT"}){Press(key,key);Advance(3);}
@@ -115,10 +143,40 @@ public sealed partial class CombatTimedSummonBridgeTests
         var pet=model.Summons.Single();Assert.That(pet.ModelCharaId,Is.EqualTo(2618));
         caster.SetPosition(new Vector3(100,0,0));Advance(22);
         Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.Resource("BATTERY_GAUGE"),Is.Zero);
-        Assert.That(results.Count(r=>r.ActionId==16504&&r.State=="applied"),Is.EqualTo(5));
-        Assert.That(results.Count(r=>r.ActionId==16503&&r.State=="applied"),Is.EqualTo(1));Assert.That(results.Count(r=>r.ActionId==25787&&r.State=="applied"),Is.EqualTo(1));
+        Assert.That(results.Where(r=>r.State=="applied").Select(r=>r.ActionId),
+            Is.EqualTo(new uint[]{17206,16504,16504,16504,16503,25787}));
+        Assert.That(fake.Timeline.Rows.Count(r => r["actor"] == pet.Pawn!.EntityId.ToString("X8") &&
+            r["id"] == "0x197" && r["p"] == SimTimeline.Params(3206)), Is.EqualTo(1));
         Assert.That(results.Where(r=>r.State=="applied").All(r=>r.NativeEmitterEntityId==pet.Pawn!.EntityId&&r.TargetEntityId==secondTarget!.EntityId),Is.True);
         Assert.That(model.Summons,Is.Empty);
+    }
+    [TestCase(1, 0)]
+    [TestCase(9, 2)]
+    [TestCase(12, 4)]
+    public void QueenOverdriveSkipsOnlyOutstandingStrikesAndDepartsOnce(double at, int completed)
+    {
+        Create("MCH",31);
+        foreach(var key in new[]{"AIR_ANCHOR","CHAIN_SAW","HEATED_SPLIT_SHOT","HEATED_SLUG_SHOT","HEATED_CLEAN_SHOT"}){Press(key,key);Advance(3);}
+        results.Clear();
+        Press("AUTOMATON_QUEEN","queen",true);
+        var emitter = model!.Summons.Single().Pawn!.EntityId;
+        Advance(at);
+        Assert.That(results.Count(r => r.State == "applied"), Is.EqualTo(completed));
+        Press("QUEEN_OVERDRIVE","finish",true);
+        Advance(.1);
+        Assert.That(results.Last(r => r.State == "applied").ActionId, Is.EqualTo(16503));
+        Advance(2);
+        Assert.That(results.Last(r => r.State == "applied").ActionId, Is.EqualTo(25787));
+        Assert.That(model.Summons.Single().Pawn!.EntityId, Is.EqualTo(emitter));
+        Advance(20);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        var hits = results.Where(r => r.State == "applied").ToArray();
+        Assert.That(hits.Select(r => r.ActionId), Is.EqualTo(new uint[]{17206,16504,16504,16504}
+            .Take(completed).Concat(new uint[]{16503,25787})));
+        Assert.That(hits.All(r => r.NativeEmitterEntityId == emitter), Is.True);
+        Assert.That(fake.Timeline.Rows.Count(r => r["actor"] == emitter.ToString("X8") &&
+            r["id"] == "0x197" && r["p"] == SimTimeline.Params(3206)), Is.EqualTo(1));
+        Assert.That(model.Summons, Is.Empty);
     }
     [Test]public void PhoenixUsesItsOwnVerifiedModelAndOriginalAutoCallbacks()
     {
@@ -142,12 +200,31 @@ public sealed partial class CombatTimedSummonBridgeTests
         Create("MCH",31);
         foreach(var key in new[]{"AIR_ANCHOR","CHAIN_SAW","HEATED_SPLIT_SHOT","HEATED_SLUG_SHOT","HEATED_CLEAN_SHOT"}){Press(key,key);Advance(3);}
         fake.BattleCharas.PacketSpawnFrames=(4,4);Press("AUTOMATON_QUEEN","late-queen",true);model!.Advance(6);
-        Assert.That(results.Count(r=>r.ActionId==16504),Is.Zero);Assert.That(model.PendingSummonEvents,Is.EqualTo(1));
+        Assert.That(results.Count(r=>r.ActionId==17206),Is.Zero);Assert.That(model.PendingSummonEvents,Is.EqualTo(1));
         Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Effect.ActionId==16501),Is.EqualTo(1));
         for(var frame=0;frame<5;frame++)fake.Frame(.016f,game.World.Tick);model.Advance(.01);
-        Assert.That(results.Count(r=>r.ActionId==16504&&r.State=="applied"),Is.EqualTo(1));
-        model.Advance(.01);Assert.That(results.Count(r=>r.ActionId==16504&&r.State=="applied"),Is.EqualTo(1));
+        Assert.That(results.Count(r=>r.ActionId==17206&&r.State=="applied"),Is.EqualTo(1));
+        Assert.That(fake.Timeline.Rows.Any(r => r["actor"] == model.Summons.Single().Pawn!.EntityId.ToString("X8") &&
+            r["id"] == "0x197" && r["p"] == SimTimeline.Params(3205)), Is.False, "Late spawn must not restart deployment over the dash.");
+        model.Advance(.01);Assert.That(results.Count(r=>r.ActionId==17206&&r.State=="applied"),Is.EqualTo(1));
         Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Effect.ActionId==16501),Is.EqualTo(1));
+    }
+    [Test]
+    public void QueenOverdriveDiscardsAnUndeliveredDashBeforeThePawnArrives()
+    {
+        Create("MCH",31);
+        foreach(var key in new[]{"AIR_ANCHOR","CHAIN_SAW","HEATED_SPLIT_SHOT","HEATED_SLUG_SHOT","HEATED_CLEAN_SHOT"}){Press(key,key);Advance(3);}
+        results.Clear();
+        fake.BattleCharas.PacketSpawnFrames=(4,4);
+        Press("AUTOMATON_QUEEN","late-queen",true);
+        model!.Advance(6);
+        Assert.That(model.PendingSummonEvents, Is.EqualTo(1));
+        Press("QUEEN_OVERDRIVE","early-finish",true);
+        Assert.That(model.PendingSummonEvents, Is.Zero);
+        Advance(18);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        Assert.That(results.Where(r=>r.State=="applied").Select(r=>r.ActionId), Is.EqualTo(new uint[]{16503,25787}));
+        Assert.That(model.Summons, Is.Empty);
     }
     [Test]public void ActualPlayerSourceSequenceIsAcknowledgedOnceAndNeverCopiedOntoPetHelpers()
     {

@@ -19,7 +19,10 @@ public sealed partial class CombatJobModelBridge
     private bool HostileGrantBlocked(JsonElement resource)
     {
         if (!resource.TryGetProperty("grant", out var grant) || grant.ValueKind != JsonValueKind.Object ||
-            grant.GetProperty("sequence").GetString() is not { } origin || !hostileDamageInputs.Contains(origin) ||
+            grant.GetProperty("sequence").GetString() is not { } origin) return false;
+        // Dismantle has an application delay but never produces a damage event.
+        if (job == "MCH" && grant.GetProperty("actionId").GetUInt32() == 2887) return !IsInputCurrent(origin);
+        if (!hostileDamageInputs.Contains(origin) ||
             !enemies.TryGetValue(resource.GetProperty("target").GetInt32(), out var target)) return false;
         try
         {

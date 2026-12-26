@@ -73,7 +73,7 @@ public sealed class TopP5DeltaState
                           .FirstOrDefault(0);
     }
 
-    public TopP5DeltaState(Rng rng, TopP5DeltaStateOverrides overrides, PartyRole playerRole)
+    public TopP5DeltaState(Rng rng, TopP5DeltaStateOverrides overrides, PartyRole playerRole, bool dutyRoll = false)
     {
         var roles = ShuffleRoles(rng);
 
@@ -103,11 +103,7 @@ public sealed class TopP5DeltaState
         var arms = ShuffleSides(rng);
         ArmHandedness = overrides.ArmHandedness ?? arms;
 
-        var colors = new uint[8];
-        var first = ShuffleInPlace(new[] { BNpcBaseId.RocketPunchYellow, BNpcBaseId.RocketPunchYellow, BNpcBaseId.RocketPunchBlue, BNpcBaseId.RocketPunchBlue }, rng);
-        var second = ShuffleInPlace(new[] { BNpcBaseId.RocketPunchYellow, BNpcBaseId.RocketPunchYellow, BNpcBaseId.RocketPunchBlue, BNpcBaseId.RocketPunchBlue }, rng);
-        Array.Copy(first, 0, colors, 0, 4);
-        Array.Copy(second, 0, colors, 4, 4);
+        var colors = dutyRoll ? RollDutyFists(rng) : RollExerciseFists(rng);
         FistColors = overrides.FistColors ?? colors;
 
         SwivelCannonSide = overrides.SwivelCannonSide ?? RandomSide(rng);
@@ -119,7 +115,10 @@ public sealed class TopP5DeltaState
         PlayerMonitorIndex = PickCloseSlot(rng, roles, monitors);
 
         var near = PickCloseSlot(rng, roles, wantsNear);
-        var far  = PickCloseSlot(rng, roles, wantsFar, near);
+        // The two Remote Regression pairs carry one world each. The standalone
+        // exercise also supports explicitly pinned combinations for drills.
+        var far = dutyRoll ? PickCloseSlot(rng, roles, wantsFar, near, near ^ 1)
+            : PickCloseSlot(rng, roles, wantsFar, near);
         NearWorldTetherIndex = near;
         FarWorldTetherIndex  = far;
         NearWorldRole = TetherOrder[near];
@@ -128,6 +127,33 @@ public sealed class TopP5DeltaState
         // Only one player eats it, so the earliest seat that asked for it wins.
         ForcedBeyondDefenceRole = beyond.Where(r => r.Value).OrderBy(r => (int)r.Key).Select(r => (PartyRole?)r.Key).FirstOrDefault();
         BeyondDefenceExcluded = beyond.Where(r => !r.Value).Select(r => r.Key).ToList();
+    }
+
+    private static uint[] RollDutyFists(Rng rng)
+    {
+        const uint yellow = BNpcBaseId.RocketPunchYellow, blue = BNpcBaseId.RocketPunchBlue;
+        // One tether group has two monochrome pairs and the other two mixed
+        // pairs. Either group can be mixed, with independent pair orientations.
+        var solid = rng.NextBool() ? 0 : 4;
+        var mixed = 4 - solid;
+        var colors = new uint[8];
+        var yellowPair = solid + 2 * rng.Next(2);
+        colors[yellowPair] = colors[yellowPair + 1] = yellow;
+        colors[yellowPair ^ 2] = colors[(yellowPair ^ 2) + 1] = blue;
+        for (var pair = mixed; pair < mixed + 4; pair += 2)
+        {
+            var slot = pair + rng.Next(2);
+            colors[slot] = yellow;
+            colors[slot ^ 1] = blue;
+        }
+        return colors;
+    }
+
+    private static uint[] RollExerciseFists(Rng rng)
+    {
+        uint[] Half() => ShuffleInPlace(new[] { BNpcBaseId.RocketPunchYellow, BNpcBaseId.RocketPunchYellow,
+            BNpcBaseId.RocketPunchBlue, BNpcBaseId.RocketPunchBlue }, rng);
+        return [.. Half(), .. Half()];
     }
 
     private static Dictionary<PartyRole, T> Requests<T>(PerRoleSetting<T> setting, PartyRole playerRole) where T : struct
@@ -207,7 +233,7 @@ public sealed class TopP5DeltaState
     // starts null -- not knowable at run start, set later via TopP5DeltaBeyondDefenseUpdateMessage
     // (same pattern as Umad P2 Forsaken's P2LockonsUpdateMessage). Side/NorthSouth/ArmRotation are
     // carried as bools (two named static instances each, no delegate). ArmHandedness/
-    // NearWorldTetherIndex/Beyond Defence requests are harmless placeholders -- only the scenario's own host-only resolution reads them.
+    // Beyond Defence requests are host-only. Both world indices follow the transmitted seats.
     private TopP5DeltaState(
         PartyRole[] tetherOrder, uint[] fistColors, int playerMonitorIndex,
         bool playerMonitorSideIsLeft, bool omegaMonitorSideIsLeft, bool eyeSpawnIsNorth,
@@ -223,7 +249,7 @@ public sealed class TopP5DeltaState
         OmegaMonitorSide = omegaMonitorSideIsLeft ? Side.Left : Side.Right;
         PlayerMonitorSide = playerMonitorSideIsLeft ? Side.Left : Side.Right;
         PlayerMonitorIndex = playerMonitorIndex;
-        NearWorldTetherIndex = 0;
+        NearWorldTetherIndex = Array.IndexOf(tetherOrder, nearWorldRole);
         FarWorldTetherIndex = farWorldTetherIndex;
         ForcedBeyondDefenceRole = null;
         BeyondDefenceExcluded = [];

@@ -70,7 +70,8 @@ public sealed partial class CombatTimedSummonBridgeTests
         model!.SetPartyEffects([new(141,0,0,100,null)]);SummonNumerical(job);Advance(24);
         Assert.That(model.Faulted,Is.False,model.Failure);
         var hits=results.Where(r=>r.FormulaRevision==CombatPetSettlement.Revision).ToArray();
-        Assert.That(hits,Has.Length.EqualTo(job=="MCH"?7:5));Assert.That(rolls,Is.EqualTo(hits.Length));Assert.That(model.SettledPetHits,Is.EqualTo(hits.Length));
+        Assert.That(hits,Has.Length.EqualTo(job=="MCH"?6:5));Assert.That(rolls,Is.EqualTo(hits.Length));Assert.That(model.SettledPetHits,Is.EqualTo(hits.Length));
+        if(job=="MCH")Assert.That(hits.Select(h=>h.ActionId),Is.EqualTo(new uint[]{17206,16504,16504,16504,16503,25787}));
         foreach(var hit in hits)
         {
             Assert.That(hit.State,Is.EqualTo("applied"));Assert.That(hit.HealthBefore-hit.HealthAfter,Is.EqualTo(hit.NominalAmount));
@@ -112,7 +113,7 @@ public sealed partial class CombatTimedSummonBridgeTests
     {
         NumericalPet(job,90,()=>throw new InvalidOperationException("Unselected pet RNG"),enabled:false);SummonNumerical(job);Advance(24);
         Assert.That(model!.Faulted,Is.False,model.Failure);Assert.That(model.SettledPetHits,Is.Zero);
-        Assert.That(model.DeferredNumericComponents["pet"],Is.EqualTo(job=="MCH"?7:5));
+        Assert.That(model.DeferredNumericComponents["pet"],Is.EqualTo(job=="MCH"?6:5));
     }
 
     [Test] public void Numerical100ContractDoesNotBypassOriginalNativeQueenLevelGuard()

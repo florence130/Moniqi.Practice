@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Text.Json;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
@@ -8,6 +9,33 @@ namespace AnoMech.Tests;
 
 public class RoomPrivacyTests
 {
+    [Test]
+    public void ANewClientReusesTheSavedAliasUntilAnExplicitRenameOrClear()
+    {
+        using var scope = new TestClient.RoomScope();
+        var clock = new TestRelay(634, _ => TestRelay.Perfect);
+        var first = new TestClient("Host", PartyRole.MainTank, 634, clock, true, 0, (0, 0));
+        first.Do(() => first.Multiplayer.SetRoomAlias("  青叶  "));
+        var saved = JsonSerializer.Serialize(first.Config);
+        var second = new TestClient("Guest", PartyRole.OffTank, 634, clock, false, 19, (0, 0));
+        second.Do(() =>
+        {
+            var config = JsonSerializer.Deserialize<Configuration>(saved)!;
+            DalamudServices.Install(nameof(Plugin.Config), config);
+            var mp = second.Multiplayer;
+            mp.SetRoomAlias(null);
+            Assert.That(mp.DisplayName, Is.EqualTo("青叶"));
+            Assert.Throws<ArgumentException>(() => mp.SetRoomAlias("甲|乙"));
+            Assert.That(config.SavedRoomAlias, Is.EqualTo("青叶"));
+            Assert.That(mp.DisplayName, Is.EqualTo("青叶"));
+            mp.SetRoomAlias("");
+            var anonymous = config.SavedRoomAlias;
+            Assert.That(anonymous, Does.Match("^冒险者[0-9a-f]{6}$"));
+            mp.SetRoomAlias(null);
+            Assert.That(mp.DisplayName, Is.EqualTo(anonymous));
+        });
+    }
+
     [Test]
     public void EmptyAliasesAreAnonymousAndWireNamesHaveAStableFallback()
     {

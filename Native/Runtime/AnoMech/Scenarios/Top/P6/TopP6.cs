@@ -351,11 +351,23 @@ internal sealed partial class TopP6(SimWorld world, SimEnemy boss, bool numerica
             lost.Holder.IsAlive()) lost.Holder.Die(ActionId.MagicNumber, "魔数结束前未受到治疗三级极限技。");
     }
 
-    internal void Victory()
+    internal void Victory(bool preview = false)
     {
+        if (Cleared) return;
         Cleared = true;
         Retire();
         world.SimEvents.Meter.Finish();
+        world.Events.AddUnowned(SimEnemy.DefaultCorpseFadeDelay, () =>
+        {
+            if (!Plugin.Config.SuppressBgm) world.FadeOutBgm(SimEnemy.CorpseFadeDuration);
+        });
+        world.Events.AddUnowned(SimEnemy.DefaultCorpseFadeDelay + SimEnemy.CorpseFadeDuration, () =>
+        {
+            if (boss.IsActive) boss.Despawn();
+            world.Map.AddEffect(0x00080004, 0);
+            world.Map.SetPhaseWeather(TopZone.P6.Weather, false);
+            DutyVictory.Present(world, TopZone.Instance.TerritoryId, preview);
+        });
     }
 
     internal void Retire()

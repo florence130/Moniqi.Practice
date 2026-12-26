@@ -78,10 +78,9 @@ internal partial class CombatParty100
         foreach (var (actor, model) in models)
         {
             if (model.Faulted || !actor.IsAlive()) continue;
-            var grants = model.ConfirmedGrants().Where(g => buffStatuses.Contains(g.StatusId) ||
-                g.StatusId == CombatMantraRules.Embedded.Rule.StatusId ||
-                g.Scope == "party" && g.StatusId is 1826 or 1934 or 1951 or 1894 or 2707 or 2711 or 2712).ToArray();
-            transport.SynchronizePartyEffects(model.SourceActor, grants, id => Metadata(actor, id));
+            // The transport already owns the status catalog for this level
+            // and job. A second list here dropped grants at the pull boundary.
+            transport.SynchronizePartyEffects(model.SourceActor, model.ConfirmedGrants(), id => Metadata(actor, id));
         }
         partyEffectObservations.Clear();
         foreach (var actor in world.Party.ActiveMembers().Concat<SimCharacter>(arena.DamageTargets))

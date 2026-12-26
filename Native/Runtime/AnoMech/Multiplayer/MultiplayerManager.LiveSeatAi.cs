@@ -24,8 +24,11 @@ public sealed partial class MultiplayerManager
 
     internal bool CanChangeLiveSeatAi => liveSeatAi && running && Session.Started && Session.PullId != Guid.Empty &&
         IsConnected && !IsReconnecting && !IsHostStale && !IsVersionMismatched(MyPeerId) && !IsVersionMismatched(Session.HostId) &&
-        MyClaimedRole != null && SupportsSeatAi(currentRoomRun) && ReferenceEquals(Plugin.Game.ActiveScenario, currentRoomRun) &&
-        (IsHost ? hostScenarioStarted : PeerInRun && peerRunStarted && !peerRunStartPending);
+        MyClaimedRole != null && SupportsSeatAi(currentRoomRun) &&
+        (ReferenceEquals(Plugin.Game.ActiveScenario, currentRoomRun) &&
+            (IsHost ? hostScenarioStarted : PeerInRun && peerRunStarted && !peerRunStartPending) ||
+         Plugin.Game.ZoneReady && Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters.Scenario, currentRoomRun) &&
+            (IsHost ? pendingEntered == null : peerEnteredInstance));
 
     internal bool UsesLiveSeat(Guid owner) => IsHost && liveSeatAi && Session.Started && owner != MyPeerId &&
         Session.ClaimedBy.ContainsValue(owner);
@@ -45,18 +48,22 @@ public sealed partial class MultiplayerManager
 
     private void ResetLiveSeatAi()
     {
+        ResetRoomEmotes();
         ResetSeatViews();
         ResetRoomShields();
         ResetRoomFeedback();
         liveSeatAi = false;
         localSeatReserved = false;
+        waitingForCombat.Clear();
+        refreshRoomPlan = refreshRoomShields = false;
         ownerCombatPull = ownershipPull = Guid.Empty;
-        if (peerNatives != null) peerNatives.LocalOwnsCombat = false;
+        if (peerNatives != null) peerNatives.LocalOwnsCombat = peerNatives.LocalCombatReserved = false;
         ownershipNatives = null;
         ownerCombatPeers.Clear();
         pendingSeatAi = ownSeatRevision = Guid.Empty;
         seatRevisions.Clear();
         peerButtons.Clear();
+        utilityReleases.Clear();
         manualTargets.Clear();
         forcedSeatFollows.Clear();
         seatAiSentAt = 0;
@@ -66,7 +73,13 @@ public sealed partial class MultiplayerManager
         nextSprintAttempt = 0;
         sentPoseFrame = 0;
         receivedPoseFrames.Clear();
+        moveRevisions.Clear();
+        pendingRoomMoves.Clear();
+        teleports.Clear();
         lastSelfPose = null;
+        ownLastPosition = null;
+        ownLastDelta = 0;
+        ownVelocity = default;
         ClearSeatWalk();
     }
 
@@ -156,6 +169,7 @@ public sealed partial class MultiplayerManager
     {
         bot.SimulatedWalk?.AssignNavigation(DelegatedSeat(owner) && OwnerCombat(owner));
         var enabled = DelegatedSeat(owner) && !OwnerCombat(owner);
+        if (enabled) bot.SimulatedWalk?.EndOwnerWalk();
         if (bot.AiEnabled == enabled) return;
         bot.AiEnabled = enabled;
         if (enabled) return;

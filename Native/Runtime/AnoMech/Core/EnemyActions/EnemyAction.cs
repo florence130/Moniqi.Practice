@@ -65,6 +65,8 @@ public sealed record CastSpec
 
     // Turns the omen, the animation and the area from the caster's facing, in radians.
     public float Rotation { get; init; }
+    // Some back cleaves use a rear-facing area but the release animation keeps the actor's heading.
+    internal float? EffectRotation { get; init; }
 
     // False for an action retail fires at a target without turning the caster to it.
     public bool FaceTarget { get; init; } = true;
@@ -100,6 +102,9 @@ public sealed record AreaSpec
     // The reach that lands where the sheet's EffectRange differs (DSR's Dimensional Collapse grows
     // from 3y to 9y before it goes off).
     public float? Range { get; init; }
+    public int CircleOmenSteps { get; init; }
+    internal (float Radius, int Steps)? CircleGrowth =>
+        CircleOmenSteps > 0 && Range is { } radius ? (radius, CircleOmenSteps) : null;
 
     // Spares the one character on caster's spot.
     public bool ExcludeCaster { get; init; }

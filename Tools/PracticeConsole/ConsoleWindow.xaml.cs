@@ -28,9 +28,6 @@ namespace Moniqi.Desktop
             {
                 System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
                 EnvironmentInstaller.CleanupReplacedConsoleFiles(AppDomain.CurrentDomain.BaseDirectory);
-                var temp = Directory.CreateDirectory(Path.Combine(EnvironmentInstaller.CachePath, "temp")).FullName;
-                Environment.SetEnvironmentVariable("TEMP", temp);
-                Environment.SetEnvironmentVariable("TMP", temp);
             }
             catch (Exception error)
             {
@@ -86,12 +83,11 @@ namespace Moniqi.Desktop
         public bool christmasThemeApplied { get; set; }
         public string alias { get; set; } = "冒险者";
         public string game { get; set; } = "";
-        public string updateSource { get; set; } = "";
-        public string url { get; set; } = "";
-        public string soilUrl { get; set; } = "";
         public string launcher { get; set; } = "";
         public string blueLauncher { get; set; } = "";
         public string soilLauncher { get; set; } = "";
+        public string preferredBlueLauncher { get; set; } = "";
+        public string preferredSoilLauncher { get; set; } = "";
         public bool soilLogin { get; set; }
         public int seedMode { get; set; }
         public int fixedSeed { get; set; } = 2026;
@@ -165,10 +161,7 @@ namespace Moniqi.Desktop
             CancelNewsCheck();
             ClearNewsOffer();
             inbox = null;
-            // An override points at one specific plugin archive. Keep the old blue preference intact.
-            if (settings.soilLogin) settings.soilUrl = PluginUrl.Text;
-            else settings.url = PluginUrl.Text;
-            PluginUrl.Text = SelectedChannel == PracticeChannel.Soil ? settings.soilUrl : settings.url;
+            ShowLauncherPaths();
             practiceLoadFailure = null;
             ReadInstalledBuild();
             Save();
@@ -178,7 +171,7 @@ namespace Moniqi.Desktop
         private void SetInstalling(bool busy)
         {
             installing = busy;
-            LoginChoices.IsEnabled = UpdateChannel.IsEnabled = Install.IsEnabled = LocalLogin.IsEnabled = CleanPrevious.IsEnabled = !busy;
+            LauncherPaths.IsEnabled = LoginChoices.IsEnabled = UpdateChannel.IsEnabled = Install.IsEnabled = LocalLogin.IsEnabled = CleanPrevious.IsEnabled = !busy;
         }
 
         private RuntimeSnapshot current;
@@ -204,9 +197,7 @@ namespace Moniqi.Desktop
         public ConsoleWindow(bool launchPractice = false, bool launchSoil = false)
         {
             InitializeComponent();
-            StorageSummary.Text = "独立练习环境　" + EnvironmentInstaller.ManagedDataPath +
-                "\n下载和临时文件　" + EnvironmentInstaller.CachePath +
-                "\n已使用本机橙月时，官方配置和卫月仍保存在橙月原目录。";
+            ShowStorage();
             AiDamageBonus.Maximum = AiHealingBonus.Maximum = AiBonusSettings.Maximum;
             ReadInstalledBuild();
             var releaseVer = UpdateInspection.Display(typeof(ConsoleWindow).Assembly.GetName().Version.ToString());
@@ -258,8 +249,7 @@ namespace Moniqi.Desktop
                 Alias.Text = settings.alias;
                 UpdateChannel.SelectedIndex = settings.soilLogin ? 1 : 0;
                 GamePath.Text = settings.game;
-                PluginUrl.Text = settings.soilLogin ? settings.soilUrl : settings.url;
-                UpdateSource.Text = settings.updateSource;
+                ShowLauncherPaths();
                 FixedSeedCheck.IsChecked = settings.seedMode == 1;
                 SeedInput.Text = (settings.fixedSeed > 0 ? settings.fixedSeed : 2026).ToString(CultureInfo.InvariantCulture);
                 SeedInput.Opacity = FixedSeedCheck.IsChecked == true ? 1.0 : 0.78;
@@ -328,7 +318,9 @@ namespace Moniqi.Desktop
                         : ControlContract.TeachingFeature;
                 if (current?.capabilities?.Contains("command.setPartySetup") == true)
                     request.queryCommandId += "+" + ControlContract.FormationFeature;
-                if (current?.capabilities?.Contains(ControlContract.AiBonusesFeature) == true)
+                if (current?.capabilities?.Contains(ControlContract.AiSettingsFeature) == true)
+                    request.queryCommandId += "+" + ControlContract.AiSettingsFeature;
+                else if (current?.capabilities?.Contains(ControlContract.AiBonusesFeature) == true)
                     request.queryCommandId += "+" + ControlContract.AiBonusesFeature;
                 if (current?.capabilities?.Contains("command.setCasterMobileCast") == true)
                     request.queryCommandId += "+" + ControlContract.CasterMobileCastFeature;
@@ -354,7 +346,13 @@ namespace Moniqi.Desktop
             var body = (Dictionary<string, object>)writer.DeserializeObject(text);
             var fields = (Dictionary<string, object>)body["command"];
             if (request.command.action != "setPartySetup") { fields.Remove("partyJobs"); fields.Remove("dancePartnerSeat"); }
-            if (request.command.action != "setAiBonuses") fields.Remove("aiBonuses");
+            if (request.command.action != "setAiBonuses" && request.command.action != "setAiPresentation") fields.Remove("aiBonuses");
+            else if (fields["aiBonuses"] is Dictionary<string, object> legacy)
+            {
+                if (request.command.aiBonuses?.npc == null) legacy.Remove("npc");
+                if (current?.capabilities?.Contains(ControlContract.AiSettingsFeature) != true)
+                    foreach (var field in new[] { "healingPriority", "autoStop", "muteVoices", "model", "npc" }) legacy.Remove(field);
+            }
             if (request.command.action != "setPresentation" && !UsesRoomAlias(request.command.action)) fields.Remove("playerAlias");
             if (request.command.action != "setPracticeOptions") fields.Remove("practiceOptions");
             if (request.command.action != "setLimitBreak") fields.Remove("limitBreakControl");
@@ -379,9 +377,6 @@ namespace Moniqi.Desktop
             settings.christmasThemeApplied = true;
             settings.alias = Alias.Text.Trim();
             settings.game = GamePath.Text;
-            if (SelectedChannel == PracticeChannel.Soil) settings.soilUrl = PluginUrl.Text;
-            else settings.url = PluginUrl.Text;
-            settings.updateSource = UpdateSource.Text.Trim();
             settings.soilLogin = SelectedChannel == PracticeChannel.Soil;
             settings.seedMode = FixedSeedCheck.IsChecked == true ? 1 : 0;
             if (int.TryParse(SeedInput.Text.Trim(), out var parsedSeed) && parsedSeed > 0)
@@ -580,7 +575,7 @@ namespace Moniqi.Desktop
         {
             if (!initialized) return;
             ApplyThemePalette(Theme.SelectedIndex);
-            foreach (var b in new[] { Autoplay, CasterMobileCast, God, Teaching, Briefing, RoomBriefing })
+            foreach (var b in new[] { Autoplay, CasterMobileCast, God, Teaching, Briefing, RoomBriefing, RoomPersonalProtection })
                 if (b != null) b.DataContext = null;
             formationKey = null;
             displayedRun = null;
@@ -632,11 +627,19 @@ namespace Moniqi.Desktop
             return duty.name;
         }
 
+        private void OpenUmadAuthor(object sender, RoutedEventArgs e)
+        {
+            e.Handled = true;
+            try { using (Process.Start(new ProcessStartInfo(PracticeEntry.UmadAuthorPage) { UseShellExecute = true })) { } }
+            catch (Exception) { Notice.Text = "无法打开作者主页，请检查默认浏览器。"; }
+        }
+
         private void UpdateDutyBanner()
         {
             if (DutyBannerBrush == null) return;
             var dutyId = Id(Duty) ?? current?.dutyId ?? "";
             string key = string.IsNullOrEmpty(dutyId) ? "workshop" : dutyId;
+            if (UmadCredit != null) UmadCredit.Visibility = key == "umad" ? Visibility.Visible : Visibility.Collapsed;
             if (key != lastBannerKey)
             {
                 lastBannerKey = key;
@@ -653,6 +656,12 @@ namespace Moniqi.Desktop
                 if (DutyBannerCategory != null) DutyBannerCategory.Text = "ULTIMATE RAID · 绝龙诗 DSR";
                 DutyBannerTitle.Text = "幻想龙诗绝境战";
                 DutySyncBadge.Text = "Lv.90 · i605 满嵌食物同步";
+            }
+            else if (key == "umad")
+            {
+                if (DutyBannerCategory != null) DutyBannerCategory.Text = "ULTIMATE RAID · 绝妖星 UMAD";
+                DutyBannerTitle.Text = "绝妖星乱舞";
+                DutySyncBadge.Text = PracticeEntry.UmadEquipment + " · 国服野队";
             }
             else if (key == "fru")
             {
@@ -1128,7 +1137,7 @@ namespace Moniqi.Desktop
             UpdatePhases(followRuntime);
 
             var jobs = current?.practiceJob?.supportedJobs ?? new PracticeJobOption[0];
-            var edenCombat = Id(Duty) == "fru" && Id(Phase)?.StartsWith("FruEncounterScenario", StringComparison.Ordinal) == true;
+            var edenCombat = Id(Duty) == "umad" || Id(Duty) == "fru" && Id(Phase)?.StartsWith("FruEncounterScenario", StringComparison.Ordinal) == true;
             RenderFormation(view, edenCombat);
             Options(Job, jobs.Where(j => j.available && (!edenCombat || j.level == 100) &&
                     (current?.dutyId != "top" || j.level == 90) && (current?.dutyId != "tea" || j.level == 80))
@@ -1136,7 +1145,7 @@ namespace Moniqi.Desktop
                 current?.practiceJob?.effectiveJob + "/" + current?.practiceJob?.effectiveLevel);
 
             bool preparingSummoner = !RoomDisplay.InRoom(current) && (current?.state == "offline" || current?.state == "ready") &&
-                (Id(Duty) == "dragonsong" || Id(Duty) == "fru" || Id(Duty) == "top" || Id(Duty) == "tea" || Id(Duty) == "training" || Id(Duty) == "actionlab") &&
+                (Id(Duty) == "dragonsong" || Id(Duty) == "fru" || Id(Duty) == "umad" || Id(Duty) == "top" || Id(Duty) == "tea" || Id(Duty) == "training" || Id(Duty) == "actionlab") &&
                 (Id(Job)?.StartsWith("27/", StringComparison.Ordinal) == true || current?.practiceJob?.effectiveJob == 27);
             SummonerEntryHint.Visibility = preparingSummoner ? Visibility.Visible : Visibility.Collapsed;
             if (preparingSummoner)
@@ -1259,19 +1268,17 @@ namespace Moniqi.Desktop
             Autoplay.ToolTip = roomAi ? RoomAiHint.Text : "由 AI 接管主控角色走位与输出";
             bool casterMobile = current?.casterMobileCast != false;
             StyleIconToggle(CasterMobileCast, view.Can("setCasterMobileCast"), casterMobile, "ic_mobilecast.png", "移动施法");
-            StyleIconToggle(God, view.Can("setInvincible"), current?.invincible == true, "ic_invincible.png", "无敌模式");
+            var protection = roomAi ? current?.room?.host == true ? "自己和 AI 无敌" : "个人无敌" : "无敌模式";
+            StyleIconToggle(God, view.Can("setInvincible"), current?.invincible == true, "ic_invincible.png", protection);
             StyleIconToggle(Teaching, view.Can("setTeaching"), current?.teachingEnabled == true, "ic_guide.png", "场地指引");
             var canBrief = view.Can("setBriefing");
             var briefEnabled = current?.briefingEnabled == true;
             StyleIconToggle(Briefing, canBrief, briefEnabled, "ic_guide.png", "机制简述");
             StyleIconToggle(RoomBriefing, canBrief, briefEnabled, "ic_guide.png", "个人机制简述");
-
-            bool canSpeed = view.Can("setSpeed");
-            SpeedSlider.IsEnabled = canSpeed;
-            HudSpeedButton.IsEnabled = canSpeed;
-            float liveSpeed = current?.speed > 0 ? current.speed : 1.0f;
-            HudSpeedText.Text = liveSpeed.ToString("0.00", CultureInfo.InvariantCulture) + "x";
-            HudSpeedButton.SetResourceReference(BorderBrushProperty, Math.Abs(liveSpeed - 1.0f) > 0.02f ? "Gold" : "Line");
+            RoomPersonalProtection.Visibility = RoomDisplay.InRoom(current) ? Visibility.Visible : Visibility.Collapsed;
+            StyleIconToggle(RoomPersonalProtection, view.Can("setInvincible"), current?.invincible == true, "ic_invincible.png", protection);
+            RoomPersonalProtection.ToolTip = God.ToolTip = roomAi ? current?.room?.host == true
+                ? "保护自己和 AI 队友，不影响其他玩家。" : "只保护自己，仍记录失误。" : "致死伤害免死";
 
             RenderLimitBreakControls(view);
 
@@ -1293,15 +1300,11 @@ namespace Moniqi.Desktop
             syncingOptions = true;
             try
             {
-                if (!SpeedSlider.IsMouseCaptureWithin)
-                {
-                    SpeedSlider.Value = Math.Max(0.20, Math.Min(3.00, Math.Round(liveSpeed * 20.0) / 20.0));
-                    UpdateSpeedLabel(SpeedSlider.Value);
-                }
                 if (opts != null)
                 {
                     SafeModeCheck.IsChecked = opts.safeMode;
                     OpenOnInnCheck.IsChecked = opts.openOnInn;
+                    ReturnAfterVictoryCheck.IsChecked = opts.returnAfterVictory;
                     EventLoggingCheck.IsChecked = opts.eventLogging;
                     EdenFullCheck.IsChecked = opts.edenFullPractice;
                 }
@@ -1372,68 +1375,17 @@ namespace Moniqi.Desktop
             button.Content = grid;
         }
 
-        private void UpdateSpeedLabel(double val)
-        {
-            if (SpeedValueText == null) return;
-            SpeedValueText.Text = val.ToString("0.00", CultureInfo.InvariantCulture) + "x";
-            var presets = new[]
-            {
-                new KeyValuePair<Button, double>(SpeedPreset05, 0.5),
-                new KeyValuePair<Button, double>(SpeedPreset075, 0.75),
-                new KeyValuePair<Button, double>(SpeedPreset10, 1.0),
-                new KeyValuePair<Button, double>(SpeedPreset15, 1.5),
-                new KeyValuePair<Button, double>(SpeedPreset20, 2.0)
-            };
-            foreach (var p in presets)
-            {
-                if (p.Key == null) continue;
-                bool match = Math.Abs(val - p.Value) < 0.015;
-                p.Key.SetResourceReference(BackgroundProperty, match ? "AccentSoft" : "CardAlt");
-                p.Key.SetResourceReference(BorderBrushProperty, match ? "Accent" : "Line");
-                p.Key.SetResourceReference(ForegroundProperty, match ? "Gold" : "Ink");
-            }
-        }
-
-        private void SubmitSpeed(double speed)
-        {
-            if (!client.View.Can("setSpeed")) return;
-            float clamped = (float)Math.Max(0.2, Math.Min(3.0, Math.Round(speed * 20.0) / 20.0));
-            client.Submit(new ControlCommand { action = "setSpeed", speed = clamped });
-            Refresh();
-        }
-
-        private void SpeedPresetClicked(object sender, RoutedEventArgs e)
-        {
-            if (!double.TryParse((string)((Button)sender).Tag, NumberStyles.Float, CultureInfo.InvariantCulture, out var val)) return;
-            syncingOptions = true;
-            try { SpeedSlider.Value = val; UpdateSpeedLabel(val); }
-            finally { syncingOptions = false; }
-            SubmitSpeed(val);
-        }
-
-        private void ResetSpeedClicked(object sender, RoutedEventArgs e)
-        {
-            syncingOptions = true;
-            try { SpeedSlider.Value = 1.0; UpdateSpeedLabel(1.0); }
-            finally { syncingOptions = false; }
-            SubmitSpeed(1.0);
-        }
-
-        private void SpeedSliderValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-        {
-            if (!initialized) return;
-            UpdateSpeedLabel(e.NewValue);
-        }
-
-        private void SpeedSliderCommitted(object sender, EventArgs e)
-        {
-            if (!initialized || syncingOptions) return;
-            SubmitSpeed(SpeedSlider.Value);
-        }
-
         private void RenderLimitBreakControls(ControlClientView view)
         {
             if (LbSet0Btn == null) return;
+            bool inRoom = RoomDisplay.InRoom(current);
+            var destination = inRoom ? RoomLimitBreak : LocalLimitBreak;
+            if (destination.Content != LimitBreakPanel)
+            {
+                (inRoom ? LocalLimitBreak : RoomLimitBreak).Content = null;
+                destination.Content = LimitBreakPanel;
+            }
+            RoomLimitBreak.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             var lb = current?.limitBreak;
             bool canLb = view.Can("setLimitBreak") && lb?.canAdjust != false;
             LbSet0Btn.IsEnabled = LbSet1Btn.IsEnabled = LbSet2Btn.IsEnabled = LbSet3Btn.IsEnabled = canLb;
@@ -1464,7 +1416,7 @@ namespace Moniqi.Desktop
         {
             if (!client.View.Can("setLimitBreak"))
             {
-                Notice.Text = "进入练习场地后可手动调整极限技（联机仅房主可调）。";
+                Notice.Text = "进入练习场地并完成站位同步后可调整极限技。";
                 return;
             }
             if (client.Submit(new ControlCommand { action = "setLimitBreak", limitBreakControl = options }) == null)
@@ -1496,6 +1448,7 @@ namespace Moniqi.Desktop
             var baseOpts = current?.practiceOptions?.Copy() ?? new PracticeOptionsSnapshot { slidecastWindow = 0.5f, tankMitigation = true };
             baseOpts.safeMode = SafeModeCheck.IsChecked == true;
             baseOpts.openOnInn = OpenOnInnCheck.IsChecked == true;
+            baseOpts.returnAfterVictory = ReturnAfterVictoryCheck.IsChecked == true;
             baseOpts.eventLogging = EventLoggingCheck.IsChecked == true;
             baseOpts.edenFullPractice = EdenFullCheck.IsChecked == true;
             return baseOpts;
@@ -1525,7 +1478,8 @@ namespace Moniqi.Desktop
             var playerActor = RoomDisplay.SelfActor(current);
             if (current == null || c == null || (c.level <= 0 && c.mainStat <= 0))
             {
-                ProfileScopeText.Text = current?.dutyId == "fru" ? "Lv.100 · i735 满嵌食物同步"
+                ProfileScopeText.Text = current?.dutyId == "umad" ? PracticeEntry.UmadEquipment
+                    : current?.dutyId == "fru" ? "Lv.100 · i735 满嵌食物同步"
                     : current?.dutyId == "top" ? "Lv.90 · i635 练习配装 · 等待确认队伍"
                     : current?.dutyId == "tea" ? "Lv.80 · i475 练习配装 · 等待确认队伍"
                     : current?.dutyId == "uwu" ? "Lv.70 · i375 满嵌食物同步"
@@ -1597,6 +1551,30 @@ namespace Moniqi.Desktop
         }
 
         private bool updatingRoomScenario;
+        private static string RoomGroup(string id) => (id ?? "").Split('.')[0];
+        private static string RoomGroupName(string key)
+        {
+            switch (key)
+            {
+                case "dragonsong": return "龙诗绝境战";
+                case "fru": return "伊甸绝境战";
+                case "umad": return "绝妖星乱舞";
+                case "top": return "欧米茄绝境验证战";
+                case "tea": return "绝亚历山大";
+                case "training": return "木人练习场";
+                default: return key;
+            }
+        }
+        private void RoomDutyChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (updatingRoomScenario || !RoomDutyGroup.IsEnabled || current?.room?.host != true) return;
+            var group = Id(RoomDutyGroup);
+            var first = current.room.scenarios?.FirstOrDefault(id => RoomGroup(id) == group);
+            if (first == null || group == RoomGroup(current.room.selectedScenario)) return;
+            if (client.Submit(new ControlCommand { action = "roomSelect", roomOptions = new RoomOptions { scenario = first } }) == null)
+                Notice.Text = "房间状态变化中，请稍后重试。";
+            Refresh();
+        }
         private void RoomScenarioChanged(object sender, SelectionChangedEventArgs e)
         {
             var id = Id(RoomScenario);
@@ -1622,7 +1600,7 @@ namespace Moniqi.Desktop
             if (OpenLobby(room)) return !string.IsNullOrEmpty(room.selectedScenario) &&
                 snapshot.capabilities.Contains(ControlContract.RoomSelectionFeature);
             // The lobby stays locked throughout combat. Only the personal command can be available.
-            if (!RoomBattle(snapshot) || !IsRoomSeat(room.mySeat)) return false;
+            if (room.state != "running" || !IsRoomSeat(room.mySeat)) return false;
             var self = RoomDisplay.Member(room, room.mySeat);
             return room.roster == null || room.roster.Length == 0 || (self?.self == true && !self.disconnected);
         }
@@ -1770,7 +1748,7 @@ namespace Moniqi.Desktop
         }
 
         private string roomRuntime;
-        private bool wasInRoom;
+        private string lastRoomAlias;
         private void RenderRoom(ControlClientView view)
         {
             EnsureRunHistoryLoaded();
@@ -1783,18 +1761,15 @@ namespace Moniqi.Desktop
             if (runtimeChanged)
             {
                 roomRuntime = runtime;
-                RoomAddress.Text = room?.address ?? "";
-                RoomPort.Text = room?.port.ToString(CultureInfo.InvariantCulture) ?? "";
-                RoomAdvanced.IsExpanded = false;
-                RoomNetwork.SelectedIndex = 0;
-                RoomIPv6Address.ItemsSource = null;
-                RoomWanAddress.Clear();
-                RoomWanPort.Clear();
+                RoomVirtualIp.Clear();
                 PeerInvite.Clear();
+                RoomInputError.Visibility = Visibility.Collapsed;
             }
             var idle = room?.state == "idle";
+            if (!idle && RoomSetup.Visibility == Visibility.Visible) PeerInvite.Clear();
             RoomSetup.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
-            RenderRoomNetwork(room, idle);
+            RoomMappingStatus.Text = room?.mappingDetail ?? "";
+            RoomMappingStatus.Visibility = RoomMappingStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             var stage = current?.capabilities?.Contains(ControlContract.CountingDown) == true ? "倒计时中" :
                 current?.capabilities?.Contains(ControlContract.WaitingForPull) == true ? "等待开场" : "练习中";
             RoomStatus.Text = room == null ? "等待游戏连接" : idle ? "联机房间" :
@@ -1812,14 +1787,14 @@ namespace Moniqi.Desktop
             LocalAppearance.Visibility = LocalRoleControls.Visibility = inRoom ? Visibility.Collapsed : Visibility.Visible;
             RoomRoleSummary.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             RoomRoleSummary.Text = inRoom ? JobName(RoomDisplay.Job(current)) + " · " + SeatLabel(current) : "";
-            if (wasInRoom && (!inRoom || runtimeChanged)) RoomAliasBox.Clear();
-            wasInRoom = inRoom;
+            if (runtimeChanged) lastRoomAlias = null;
+            if (room != null && lastRoomAlias != (room.savedAlias ?? "") && !RoomAliasBox.IsKeyboardFocusWithin)
+                RoomAliasBox.Text = lastRoomAlias = room.savedAlias ?? "";
             bool supported = SupportsRoomAlias;
-            CreateRoom.IsEnabled = supported && view.Can("createRoom") && SupportsRoomRelay;
-            RoomCreateHint.Text = !SupportsRoomRelay && view.Can("createRoom") ? UpdateRoomsHint :
-                "创建后，把 6 位邀请码发给队友。副本和阶段由房主选择。";
-            CreateDirectRoom.IsEnabled = supported && view.Can("createRoom") && (MappingMode != "ipv6" || RoomIPv6Address.SelectedItem != null);
-            JoinRoom.IsEnabled = supported && view.Can("joinRoom");
+            CreateRoom.IsEnabled = supported && view.Can("createRoom") && SupportsRoomLan;
+            RoomCreateHint.Text = !SupportsRoomLan && view.Can("createRoom") ? UpdateRoomsHint :
+                "从 UU 或 Radmin 复制自己的 IP。同机双开填 127.0.0.1。";
+            JoinRoom.IsEnabled = supported && view.Can("joinRoom") && SupportsRoomLan;
             ApplyRoomAlias.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             ApplyRoomAlias.IsEnabled = supported && OpenLobby(room) && view.Can("roomAlias");
             RoomAliasBox.IsEnabled = !inRoom || ApplyRoomAlias.IsEnabled;
@@ -1827,42 +1802,55 @@ namespace Moniqi.Desktop
             RoomAliasHint.Text = !supported && (view.Can("createRoom") || view.Can("joinRoom") || inRoom)
                 ? "当前插件不支持匿名联机，请更新并重载插件后再创建或加入房间。"
                 : inRoom ? "队友会看到此角色名。开战前可修改，留空改为随机名。"
-                : "创建或加入时使用此名，留空随机生成。队友可见，请勿填写真实游戏 ID。";
-            var invite = room?.invite ?? "";
-            if (FullInvite.Text != invite) FullInvite.Text = invite;
-            RoomInviteHint.Text = invite.Length == 6 ? "请把这 6 位邀请码私发给可信队友，重建房间后请使用新码。" :
-                "邀请码包含房主的网络地址和端口，房间直连未加密。请只私发给可信队友。";
-            HostInvitation.Visibility = invite.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                : "自动记住上次使用的昵称，清空后将随机生成。队友可见，请勿填写真实游戏 ID。";
+            HostInvitation.Visibility = room?.host == true && !string.IsNullOrEmpty(room.invite) ? Visibility.Visible : Visibility.Collapsed;
             LeaveRoom.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             LeaveRoom.Content = room?.state == "joining" || room?.state == "creating" ? "取消" : room?.host == true ? "解散房间" : "离开房间";
             RoomPartyActions.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
             RoomHostActions.Visibility = inRoom && room.host ? Visibility.Visible : Visibility.Collapsed;
             RoomStart.IsEnabled = OpenLobby(room) && view.Can("roomStart"); RoomStop.IsEnabled = view.Can("roomStop");
+            bool arranging = OpenLobby(room) && current.state == "ready";
+            RoomStart.Content = arranging ? "全队就位" : "全队入场";
+            RoomReopenSetup.Visibility = current?.capabilities?.Contains("command.roomSetup") == true ? Visibility.Visible : Visibility.Collapsed;
+            RoomReopenSetup.IsEnabled = view.Can("roomSetup");
             RenderRoomSeats(view, runtimeChanged);
             bool sync = (current?.capabilities ?? new string[0]).Contains(ControlContract.RoomSelectionFeature);
             updatingRoomScenario = true;
             try
             {
-                Options(RoomScenario, (room?.scenarios ?? new string[0]).Select((id, i) => new Option(id, room.scenarioTitles?.ElementAtOrDefault(i) ?? id)));
+                var choices = (room?.scenarios ?? new string[0]).Select((id, i) => new Option(id, room.scenarioTitles?.ElementAtOrDefault(i) ?? id)).ToArray();
+                var group = RoomGroup(room?.selectedScenario);
+                RoomUmadCredit.Visibility = group == "umad" ? Visibility.Visible : Visibility.Collapsed;
+                Options(RoomDutyGroup, choices.Select(o => RoomGroup(o.Id)).Distinct().Select(k => new Option(k, RoomGroupName(k))),
+                    group, sync && !view.CommandPending);
+                Options(RoomScenario, choices.Where(o => !sync || RoomGroup(o.Id) == Id(RoomDutyGroup)));
                 if (sync && room?.host == true && !view.CommandPending && Id(RoomScenario) != room.selectedScenario)
                     RoomScenario.SelectedItem = RoomScenario.Items.OfType<Option>().FirstOrDefault(o => o.Id == room.selectedScenario);
             }
             finally { updatingRoomScenario = false; }
             RoomScenario.IsEnabled = OpenLobby(room) && view.Can(sync ? "roomSelect" : "roomStart");
+            RoomDutyGroup.Visibility = sync ? Visibility.Visible : Visibility.Collapsed;
+            RoomDutyGroup.IsEnabled = RoomScenario.IsEnabled && sync;
             UpdateRoomTargetEditor(room);
             RoomSelectionHint.Text = !sync || idle ? "" : room?.host == true ? "选择副本或阶段后自动同步给全队" : "副本和阶段跟随房主";
+            if (arranging) RoomSelectionHint.Text = "当前可调整职业、位置和起点。更换到另一个副本时全队需要切换场地。";
+            else if (room?.state == "running") RoomSelectionHint.Text = room.host
+                ? "点击「换副本 / 阶段」可重新选择起点、职业、位置和点名，保留当前房间。"
+                : "需要更换职业或位置时，请房主开启「场内调整」。";
             RenderRoomCombat(view, sync);
             bool isFruRoom = sync ? room?.selectedScenario?.StartsWith("fru.", StringComparison.Ordinal) == true :
                 Id(RoomScenario)?.StartsWith("fru.", StringComparison.Ordinal) == true || room?.selectedDuty?.Contains("伊甸") == true;
-            if (isFruRoom)
+            var roomId = sync ? room?.selectedScenario : Id(RoomScenario);
+            if (isFruRoom || roomId?.StartsWith("training.100.", StringComparison.Ordinal) == true)
             {
                 Options(RoomJob, new[] { new Option("0", "当前 100 级职业") });
-                RoomJobLabel.Text = "绝伊甸使用当前装备的 100 级职业（空位自动补 AI）";
+                RoomJobLabel.Text = "使用当前装备的 100 级职业（空位自动补 AI）";
             }
             else
             {
+                var level = roomId?.StartsWith("tea.", StringComparison.Ordinal) == true || roomId?.StartsWith("training.80.", StringComparison.Ordinal) == true ? 80 : 90;
                 Options(RoomJob, new[] { new Option("0", "当前职业") }.Concat((current?.practiceJob?.supportedJobs ?? new PracticeJobOption[0])
-                    .Where(j => j.level == 90 && j.jobId > 0).Select(j => new Option(j.jobId.ToString(), j.name))));
+                    .Where(j => j.level == level && j.jobId > 0).Select(j => new Option(j.jobId.ToString(), j.name))));
                 RoomJobLabel.Text = (room?.selectedJob > 0 ? "已选：" + JobName(room.selectedJob) : "当前职业") + "（空位自动补 AI）";
             }
             ApplyRoomJob.IsEnabled = OpenLobby(room) && view.Can("roomJob");
@@ -1871,28 +1859,21 @@ namespace Moniqi.Desktop
 
         private void RoomCommand(object sender, RoutedEventArgs e)
         {
-            if (TrySubmitRoomCommand((string)((Button)sender).Tag)) Refresh();
+            var action = (string)((Button)sender).Tag;
+            if (action == "roomSetup" && MessageBox.Show(this, "结束本轮并留在场内调整队伍？\n房间和当前站位会保留，调整完再让全队就位。",
+                "场内调整", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+            if (TrySubmitRoomCommand(action)) Refresh();
         }
 
         private bool TrySubmitRoomCommand(string action)
         {
-            bool direct = action == "createDirectRoom";
-            if (direct) action = "createRoom";
             var command = new ControlCommand { action = action };
             if (UsesRoomAlias(action))
             {
                 if (!SupportsRoomAlias) { Notice.Text = "请先更新并重载支持联机角色名的插件。"; return false; }
                 command.playerAlias = RoomAliasBox.Text.Trim();
             }
-            if (direct)
-            {
-                if (!RoomAdvanced.IsExpanded || !TryReadHostOptions(out command.roomOptions)) return false;
-            }
-            else if (action == "createRoom")
-            {
-                if (!SupportsRoomRelay) { Notice.Text = UpdateRoomsHint; return false; }
-                command.roomOptions = new RoomOptions { address = RoomOptions.BuiltInRelay };
-            }
+            if (action == "createRoom" && !TryReadLanOptions(out command.roomOptions)) return false;
             if (action == "setPlayerAi") return TrySubmitPlayerAi(true);
             if (action == "roomJob" && int.TryParse(Id(RoomJob), out var job)) command.playerJob = job;
             if (action == "roomSeat")
@@ -1910,33 +1891,33 @@ namespace Moniqi.Desktop
             if (action == "roomStart") command.roomOptions = new RoomOptions { scenario = Id(RoomScenario) };
             if (action == "joinRoom")
             {
-                var invite = PeerInvite.Text.Trim();
-                if (invite.Length == 6 && !SupportsRoomRelay) { Notice.Text = UpdateRoomsHint; return false; }
-                if (invite.Length != 6 && !invite.StartsWith("MQ1-", StringComparison.OrdinalIgnoreCase) &&
-                    !invite.StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase))
+                var invite = PeerInvite.Password.Trim();
+                if (!SupportsRoomLan) return RejectRoomInput(UpdateRoomsHint);
+                if (!RoomLanKey.TryDecode(invite, RoomOptions.LanKeyPrefix, out _, out _, out _) &&
+                    !(invite.Length == RoomOptions.LanInviteLength && invite.StartsWith(RoomOptions.LanInvitePrefix, StringComparison.OrdinalIgnoreCase)))
                 {
-                    Notice.Text = "请输入房主发来的 6 位邀请码或完整直连邀请码。";
-                    return false;
-                }
-                if (invite.StartsWith("MQ6-", StringComparison.OrdinalIgnoreCase) && !SupportsRoomIPv6)
-                {
-                    Notice.Text = "这是 IPv6 邀请码，请先更新并重载支持 IPv6 直连的练习插件。";
-                    return false;
+                    PeerInvite.Focus();
+                    PeerInvite.SelectAll();
+                    return RejectRoomInput(RoomGuide.KeyHint);
                 }
                 command.roomOptions = new RoomOptions { invite = invite };
             }
             if (!PrepareDragonsongTargets(command)) return false;
-            if (client.Submit(command) != null) return true;
+            if (client.Submit(command) != null)
+            {
+                RoomInputError.Visibility = Visibility.Collapsed;
+                return true;
+            }
             Notice.Text = "房间状态变化中，请稍后重试。";
             return false;
         }
 
         private void CopyRoomInvite(object sender, RoutedEventArgs e)
         {
-            var invite = client.View.Snapshot?.room?.invite;
-            if (string.IsNullOrEmpty(invite)) return;
-            try { Clipboard.SetText(invite); Notice.Text = "已复制房间邀请码。"; }
-            catch (System.Runtime.InteropServices.ExternalException) { FullInvite.Focus(); FullInvite.SelectAll(); Notice.Text = "请按 Ctrl+C 复制邀请码。"; }
+            var snapshot = client.View.Snapshot;
+            if (snapshot?.runtimeId != roomRuntime || snapshot?.room?.host != true || string.IsNullOrEmpty(snapshot.room.invite)) return;
+            try { Clipboard.SetText(snapshot.room.invite); Notice.Text = "已复制小队密钥，请私发给队员。"; }
+            catch (System.Runtime.InteropServices.ExternalException) { Notice.Text = "剪贴板正忙，请稍后重新点击「复制小队密钥」。"; }
         }
 
         private static string SeatLabel(RuntimeSnapshot snapshot)
@@ -2219,6 +2200,107 @@ namespace Moniqi.Desktop
             if (d.ShowDialog(this) == true) { GamePath.Text = d.FileName; Save(); }
         }
 
+        private void ShowStorage()
+        {
+            var selected = EnvironmentInstaller.HasStorageChoice;
+            StoragePath.Text = selected ? EnvironmentInstaller.StorageFolder : "未选择，首次登录或安装时选择";
+            StorageSummary.Text = (selected ? "独立练习环境　" + EnvironmentInstaller.ManagedDataPath +
+                "\n下载和临时文件　" + EnvironmentInstaller.CachePath : "尚未选择下载和练习数据目录。") +
+                "\n已使用本机橙月时，官方配置和卫月仍保存在橙月原目录。";
+        }
+
+        private void BrowseStorage(object sender, RoutedEventArgs e) => PickStorage();
+
+        private bool PickStorage()
+        {
+            if (installing) return false;
+            CancelNewsCheck();
+            using (var dialog = new System.Windows.Forms.FolderBrowserDialog
+            {
+                Description = "选择下载和练习数据的存放位置。帮手将在所选文件夹内使用 MoniqiData，保留原目录。",
+                SelectedPath = EnvironmentInstaller.StorageFolder,
+                ShowNewFolderButton = true
+            })
+            {
+                if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
+                {
+                    InstallStatus.Text = EnvironmentInstaller.HasStorageChoice ? "下载位置未更改。" : "尚未选择下载位置，操作已取消。";
+                    return false;
+                }
+                try { EnvironmentInstaller.SelectStorageFolder(dialog.SelectedPath); }
+                catch (Exception ex)
+                {
+                    InstallStatus.Text = "下载位置未保存。 " + ex.Message;
+                    return false;
+                }
+            }
+            ClearNewsOffer();
+            ShowStorage();
+            ReadInstalledBuild();
+            InstallStatus.Text = "已保存下载位置。登录或更新时会按需复制原练习环境，保留原目录。";
+            return true;
+        }
+
+        private bool EnsureStorageSelected()
+        {
+            if (EnvironmentInstaller.HasStorageChoice) return true;
+            SelectPage(2);
+            LauncherPaths.IsExpanded = true;
+            return PickStorage();
+        }
+
+        private void ShowLauncherPaths()
+        {
+            string Display(string path) => string.IsNullOrWhiteSpace(path) ? "自动检测" : path;
+            BlueLauncherPath.Text = Display(settings.preferredBlueLauncher);
+            SoilLauncherPath.Text = Display(settings.preferredSoilLauncher);
+            var used = SelectedChannel == PracticeChannel.Soil ? settings.soilLauncher : settings.blueLauncher;
+            LauncherPathStatus.Text = string.IsNullOrWhiteSpace(used) ? "" : ChannelName(SelectedChannel) + "上次使用的启动器 · " + used;
+        }
+
+        private void BrowseLauncherPath(object sender, RoutedEventArgs e)
+        {
+            if (installing) return;
+            var type = (string)((Button)sender).Tag;
+            var dialog = new OpenFileDialog
+            {
+                Title = "选择" + (type == "Soil" ? "橙月" : "蓝月") + "启动器",
+                Filter = "卫月启动器|XIVLauncherCN.exe",
+                CheckFileExists = true
+            };
+            if (dialog.ShowDialog(this) != true) return;
+            var path = EnvironmentInstaller.ResolvePreferredFile(dialog.FileName);
+            if (path == null)
+            {
+                LauncherPathStatus.Text = "请选择启动器目录或其 current 子目录下的 XIVLauncherCN.exe。";
+                return;
+            }
+            SetLauncherPath(type, path);
+        }
+
+        private void ResetLauncherPath(object sender, RoutedEventArgs e)
+        {
+            if (!installing) SetLauncherPath((string)((Button)sender).Tag, "");
+        }
+
+        private void SetLauncherPath(string type, string path)
+        {
+            CancelNewsCheck();
+            ClearNewsOffer();
+            if (type == "Soil") settings.preferredSoilLauncher = path;
+            else settings.preferredBlueLauncher = path;
+            UpdateChannel.SelectedIndex = type == "Soil" ? 1 : 0;
+            ShowLauncherPaths();
+            InstallStatus.Text = !Save() ? "路径仅在本次打开期间生效，无法保存设置。" :
+                (path.Length == 0 ? "已恢复自动检测。" : "已保存首选路径。") + "下次检查更新或登录时将核验版本和文件。";
+        }
+
+        private void ApplyLauncherPaths(EnvironmentInstaller installer, PracticeChannel channel)
+        {
+            installer.PreviousLauncher = LastLauncher(channel);
+            installer.PreferredLauncher = channel == PracticeChannel.Soil ? settings.preferredSoilLauncher : settings.preferredBlueLauncher;
+        }
+
         private void CreateLoginShortcut(object sender, RoutedEventArgs e)
         {
             try
@@ -2242,7 +2324,7 @@ namespace Moniqi.Desktop
 
         private async void LocalLoginClicked(object sender, RoutedEventArgs e)
         {
-            if (installing) return;
+            if (installing || !EnsureStorageSelected()) return;
             CancelNewsCheck();
             SetInstalling(true);
             try
@@ -2250,7 +2332,8 @@ namespace Moniqi.Desktop
                 UpdateChannel.SelectedIndex = 0;
                 Save();
                 var progress = new Progress<string>(text => InstallStatus.Text = text);
-                var pid = await LocalPracticeWorld.Launch(GamePath.Text.Trim(), UpdateSource.Text.Trim(), PluginUrl.Text.Trim(), progress);
+                var pid = await LocalPracticeWorld.Launch(GamePath.Text.Trim(), "", "", progress,
+                    installer => ApplyLauncherPaths(installer, PracticeChannel.Blue));
                 ReadInstalledBuild();
                 nextConnect = DateTime.MinValue;
                 InstallStatus.Text = "免登录客户端与卫月练习环境已启动（PID " + pid + "）。";
@@ -2265,14 +2348,12 @@ namespace Moniqi.Desktop
 
         private async Task OpenPracticeLogin(PracticeChannel channel)
         {
-            if (installing) return;
+            if (installing || !EnsureStorageSelected()) return;
             CancelNewsCheck();
             SetInstalling(true);
             UpdateChannel.SelectedIndex = channel == PracticeChannel.Soil ? 1 : 0;
             Save();
             var game = GamePath.Text.Trim();
-            var source = UpdateSource.Text.Trim();
-            var zipOverride = PluginUrl.Text.Trim();
             var name = ChannelName(channel) + "登录";
             SelectPage(2);
             InstallStatus.Text = name + " · 正在核对游戏客户端与练习组件…";
@@ -2280,8 +2361,8 @@ namespace Moniqi.Desktop
             try
             {
                 var installer = await Task.Run(() => EnvironmentInstaller.PrepareForChannel(channel, ReleaseInfo.Read(), progress));
-                installer.PreviousLauncher = LastLauncher(channel);
-                var start = await Task.Run(() => installer.PreparePracticeLogin(game, source, zipOverride, progress));
+                ApplyLauncherPaths(installer, channel);
+                var start = await Task.Run(() => installer.PreparePracticeLogin(game, "", "", progress));
                 using (Process.Start(start)) { }
                 RememberLauncher(channel, start.FileName);
                 Save();
@@ -2317,9 +2398,14 @@ namespace Moniqi.Desktop
         private async void CleanPreviousClicked(object sender, RoutedEventArgs e)
         {
             if (installing) return;
+            if (!EnvironmentInstaller.HasStorageChoice)
+            {
+                InstallStatus.Text = "请先选择下载位置，并登录或更新一次以完成迁移。";
+                return;
+            }
             var channel = SelectedChannel;
             var label = ChannelName(channel);
-            if (MessageBox.Show(this, "清理上次迁移后，旧盘里与当前" + label + "练习环境内容完全相同的组件？\n\n" +
+            if (MessageBox.Show(this, "清理上次迁移后，原文件夹里与当前" + label + "练习环境内容完全相同的组件？\n\n" +
                 "保留设置、插件、练习进度和官方目录。旧版控制台再次使用这些组件时可能需要重新下载。",
                 "清理" + label + "旧副本", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             CancelNewsCheck();
@@ -2347,18 +2433,16 @@ namespace Moniqi.Desktop
             settings.launcher = path;
             if (channel == PracticeChannel.Soil) settings.soilLauncher = path;
             else settings.blueLauncher = path;
+            ShowLauncherPaths();
         }
 
         private async Task RunInstallation(ReleaseInfo expected)
         {
-            if (installing) return;
+            if (installing || !EnsureStorageSelected()) return;
             CancelNewsCheck();
             SetInstalling(true);
             Save();
             var path = GamePath.Text.Trim();
-            var url = PluginUrl.Text.Trim();
-
-            var source = UpdateSource.Text;
             var channel = SelectedChannel;
             var label = ChannelName(channel);
             var profile = EnvironmentInstaller.ProfileFor(channel);
@@ -2366,8 +2450,8 @@ namespace Moniqi.Desktop
             try
             {
                 var installer = await Task.Run(() => EnvironmentInstaller.PrepareForChannel(channel, ReleaseInfo.Read(), progress));
-                installer.PreviousLauncher = LastLauncher(channel);
-                var ready = await Task.Run(() => installer.CheckAndUpdate(path, source, url, false, progress, expected));
+                ApplyLauncherPaths(installer, channel);
+                var ready = await Task.Run(() => installer.CheckAndUpdate(path, "", "", false, progress, expected));
                 nextConnect = DateTime.MinValue;
                 if (!ready)
                 {
@@ -2380,15 +2464,17 @@ namespace Moniqi.Desktop
                 ClearNewsOffer();
                 var restart = client.View.State == "connected" && LoadedPluginDiffers(current)
                     ? " 请重启练习客户端使安装版本生效。" : "";
+                if (!installer.ConsoleUpdatedPendingRestart && installer.ResolvedLauncher != null)
+                {
+                    RememberLauncher(channel, installer.ResolvedLauncher);
+                    Save();
+                }
                 if (installer.AlreadyCurrent)
                 {
                     InstallStatus.Text = installer.CurrentStatus + restart;
                     return;
                 }
                 var availability = InstalledFor(channel)?.PracticeAvailability;
-                var launcher = installer.LauncherPath;
-                RememberLauncher(channel, launcher);
-                Save();
                 var desktopDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 var desktop = Path.Combine(desktopDir, "塔塔露帮手 · " + label + "登录.lnk");
                 if (channel == PracticeChannel.Blue)

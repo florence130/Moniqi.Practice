@@ -100,7 +100,8 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
                 original.AddStatusParam(FruConstants.TransfigurationStatus, FruConstants.UsurperLightTransformation);
             }
         }
-        gaia = SpawnGaia(actors);
+        gaia = SpawnGaia(actors, arriving: true);
+        actors.PlayTracks(1.25f, (gaia, FruConstants.TimelineId.GaiaArrival));
         Receipts.BindGaia(gaia);
         FruZone.BattleTalk(world, 18, FruConstants.RyneBattleTalk);
         At(2.31f, () =>
@@ -113,16 +114,11 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
             world.Map.AddEffect(FruConstants.MapEffect.IceShow, FruConstants.MapEffect.IceCenterPiece);
             centerIce = CenterIce.Intact;
         });
-        At(4.5f, () =>
-        {
-            gaia.WhenSpawned(() => gaia.PlayActionTimeline(FruConstants.TimelineId.GaiaArrival));
-            GaiaTalk(19);
-        });
+        At(4.5f, () => GaiaTalk(19));
         At(10f, () => GaiaTalk(20));
         At(15f, () =>
         {
             GaiaTalk(21);
-            gaia.PlayActionTimeline(FruConstants.TimelineId.GaiaTimeMagic);
             world.Map.SetWeather(FruConstants.WeatherId.TimeStop, .8f);
         });
         At(19f, SpawnCrystals);
@@ -143,8 +139,9 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         At(62.07f, Icecrusher);
     }
 
-    internal static SimEnemy SpawnGaia(FruMechanicActors owner) => owner.Spawn(new(17830,
+    internal static SimEnemy SpawnGaia(FruMechanicActors owner, bool arriving = false) => owner.Spawn(new(17830,
         NameId: FruConstants.GaiaBattleTalk, Level: 100, IsHostile: false, Engaged: false,
+        Visibility: arriving ? SpawnVisibility.HiddenUntilShown : SpawnVisibility.Visible,
         EnemyList: EnemyListMode.Never, Placement: new(new Vector3(0, 0, 10), MathF.PI)));
 
     // A presentation actor only. The Veil owns the center hitbox and every damage receipt.
@@ -169,6 +166,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         RegroupForJunction();
         ClearCenterIce();
         usurper.RemoveStatus(1150);
+        world.Map.AddEffect(FruConstants.MapEffect.ThawFloor, FruConstants.MapEffect.P2Platform);
         actors.Release(gaia);
         actors.Release(usurper);
         return (gaia, usurper);
@@ -200,6 +198,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
 
     private void SpawnCrystals()
     {
+        FruMechanicActors.Reveal(gaia);
         veil = Crystal(EdenActor.Veil, Vector3.Zero);
         veil.AddStatus(775, 0f);
         world.Map.SetWeather(FruConstants.WeatherId.IceVeil, 1.0f);
@@ -222,6 +221,7 @@ internal sealed class FruIceSequence : IWorldEventListener, IDisposable
         });
         GaiaTalk(22);
         FruZone.PlayMusic(world, FruConstants.BgmId.Ice);
+        FruEncounterScenario.NotifyRoomCue("IceBgm");
         movement?.Move(role => role switch
         {
             // Assize reaches the four lights before the healer moves out to bait Blizzard.

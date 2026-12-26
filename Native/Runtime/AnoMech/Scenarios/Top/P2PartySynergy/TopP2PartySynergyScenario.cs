@@ -87,9 +87,10 @@ public sealed class TopP2PartySynergyScenario : IMultiplayerReplayable
         Run_InstanceEvents();
         Run_PlayerTethers(solo);
         Run_PlayerLockons(solo);
-        if (strategy is TopP2PartySynergyMoogleAi moogle)
+        if (strategy is TopP2PartySynergyMoogleAi || male != null)
         {
-            world.Events.Add(7.93f, () => moogle.MarkRows(world.Party, this));
+            var moogle = strategy as TopP2PartySynergyMoogleAi ?? new TopP2PartySynergyMoogleAi();
+            world.Events.Add(7.93f, () => moogle.MarkRows(world.Party, this, state));
             world.Events.Add(34.93f, () => world.Party.ClearOwnedMarks(this));
         }
     }

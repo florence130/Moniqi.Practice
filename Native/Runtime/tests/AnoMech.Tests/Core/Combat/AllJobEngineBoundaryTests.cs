@@ -5,7 +5,7 @@ namespace AnoMech.Tests;
 public sealed class AllJobEngineBoundaryTests
 {
     [Test]
-    public void ReleaseGritCorrectionIsLimitedToOwnedLevel90And100Sessions()
+    public void ReleaseGritCorrectionIsLimitedToOwnedLevel80And90And100Sessions()
     {
         using var engine = new EmbeddedJobEngine();
         foreach (var level in new[] { 70, 80, 90, 100 })
@@ -17,7 +17,7 @@ public sealed class AllJobEngineBoundaryTests
                 .GetProperty("accepted").GetBoolean();
             Assert.That(Press("GRIT"), Is.True, id);
             engine.Dispatch(new { op = "advance", id, seconds = 3 });
-            Assert.That(Press("RELEASE_GRIT"), Is.EqualTo(ownedTankStance && level >= 90), id);
+            Assert.That(Press("RELEASE_GRIT"), Is.EqualTo(ownedTankStance && level is 80 or 90 or 100), id);
         }
     }
 
@@ -99,7 +99,7 @@ public sealed class AllJobEngineBoundaryTests
         using var engine = new EmbeddedJobEngine();
         var catalog=engine.Dispatch(new {op="catalog"});
         Assert.That(catalog.GetProperty("jobs").GetArrayLength(),Is.EqualTo(21));
-        Assert.Throws<InvalidOperationException>(()=>engine.Dispatch(new {op="create",id="limited",job="BLU",level=80}));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(()=>engine.Dispatch(new {op="create",id="limited",job="BLU",level=80}));
         engine.Dispatch(new {op="create",id="one",job="WAR"});
         engine.Dispatch(new {op="create",id="two",job="WAR"});
         var first=engine.Dispatch(new {op="press",id="one",action="HEAVY_SWING",sequence="1"});
@@ -107,7 +107,7 @@ public sealed class AllJobEngineBoundaryTests
         var second=engine.Dispatch(new {op="snapshot",id="two"});
         Assert.That(second.GetProperty("time").GetDouble(),Is.Zero);
         Assert.That(second.GetProperty("cooldowns").EnumerateArray().Single(c=>c.GetProperty("key").GetString()=="cd_GCD").GetProperty("stacks").GetDouble(),Is.EqualTo(1));
-        Assert.Throws<InvalidOperationException>(()=>engine.Dispatch(new {op="press",id="one",action="MAIM",sequence="1"}));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(()=>engine.Dispatch(new {op="press",id="one",action="MAIM",sequence="1"}));
     }
 
     [TestCase(90)]
@@ -158,7 +158,12 @@ public sealed class AllJobEngineBoundaryTests
             var seats = engine.Dispatch(new { op = "seatCandidates", id }).GetProperty("keys");
             Assert.That(seats.EnumerateArray().Any(k => k.GetString() == "PHYSICK"), Is.EqualTo(owned));
             if (owned) Assert.That(rows[0].GetProperty("availability").GetProperty("capturedManaCost").GetInt32(), Is.EqualTo(400));
-            else Assert.Throws<InvalidOperationException>(() => engine.Dispatch(new { op = "press", id, action = "PHYSICK", sequence = "1" }));
+            else
+            {
+                var refusal = Assert.Throws<EmbeddedJobEngine.RequestFailure>(() =>
+                    engine.Dispatch(new { op = "press", id, action = "PHYSICK", sequence = "1" }));
+                Assert.That(refusal!.Message, Does.Contain("(press): Unknown action for this job"));
+            }
         }
     }
 
@@ -167,9 +172,9 @@ public sealed class AllJobEngineBoundaryTests
     {
         using var engine = new EmbeddedJobEngine();
         engine.Dispatch(new {op="create",id="owned",job="WHM"});
-        Assert.Throws<InvalidOperationException>(()=>engine.Dispatch(new {op="press",id="owned",action="HEAVY_SWING",sequence="1"}));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(()=>engine.Dispatch(new {op="press",id="owned",action="HEAVY_SWING",sequence="1"}));
         engine.Dispatch(new {op="dispose",id="owned"});
-        Assert.Throws<InvalidOperationException>(()=>engine.Dispatch(new {op="snapshot",id="owned"}));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(()=>engine.Dispatch(new {op="snapshot",id="owned"}));
     }
 
     [Test]

@@ -276,10 +276,23 @@ public sealed class DragonsongP6TouchdownScenario : DragonsongP6ScenarioBase
             hraesvelgr?.Cast(Actions.CauterizeLaneHraesvelgr);
             nidhogg?.Cast(Actions.CauterizeLaneNidhogg);
         });
-        // The front tank of each lane takes about 230k: an invulnerability in all three kills, 0.6-4.6s
-        // before the dives land (Living Dead 147.3-148.6, Holmgang 150.0, Superbolide 150.1-151.2).
-        DragonsongFight.Plan(world, CauterizeBothCastAt + 1.8f - Clock, PartyRole.MainTank, DragonsongFight.Move.Invulnerability, () => nidhogg);
-        DragonsongFight.Plan(world, CauterizeBothCastAt + 1.8f - Clock, PartyRole.OffTank, DragonsongFight.Move.Invulnerability, () => hraesvelgr);
+        foreach (var role in new[] { PartyRole.MainTank, PartyRole.OffTank })
+        {
+            Func<SimEnemy?> dragon = role == PartyRole.MainTank ? () => nidhogg : () => hraesvelgr;
+            var cast = CauterizeBothCastAt - Clock;
+            if (!P7DragonKing.DragonsongP7MoguAi.SaveDiveInvulnerability(world, role))
+            {
+                DragonsongFight.Plan(world, cast + 1.8f, role, DragonsongFight.Move.Invulnerability, dragon);
+                continue;
+            }
+            DragonsongFight.Plan(world, cast - .5f, role, DragonsongFight.Move.Bulwark, dragon, patience: 4f);
+            DragonsongFight.Plan(world, cast - .5f, role, DragonsongFight.Move.ThrillOfBattle, dragon, patience: 4f);
+            DragonsongFight.Plan(world, cast + .5f, role, DragonsongFight.Move.SecondaryDefense, dragon, patience: 2.5f);
+            DragonsongFight.Plan(world, cast + 2.3f, role, DragonsongFight.Move.Short, dragon, patience: 2.1f);
+            DragonsongFight.Plan(world, cast + .3f, PartyRole.RegenHealer, DragonsongFight.Move.TankShield, dragon, role, patience: 3.5f);
+            DragonsongFight.Plan(world, cast + 1.1f, PartyRole.ShieldHealer, DragonsongFight.Move.TankCooldown, dragon, role, patience: 3f);
+            DragonsongFight.Plan(world, cast + 1.8f, PartyRole.RegenHealer, DragonsongFight.Move.TankCooldown, dragon, role, patience: 2.6f);
+        }
         // Both land (27968's show/mon_sp001 starts them unseen; Nidhogg's from the stage cue), moved
         // there just before: Hraesvelgr south facing north, Nidhogg in the middle facing south.
         At(TouchdownAt - 0.1f, () =>

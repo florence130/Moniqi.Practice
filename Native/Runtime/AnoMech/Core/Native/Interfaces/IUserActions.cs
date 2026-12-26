@@ -11,7 +11,10 @@ public interface IUserActions : IDisposable
 
     // A true zone entry: snapshots the real job gauge for OnSessionEnd to restore.
     void OnSessionStart();
-    void OnScenarioStart();
+    // Interactive practice resets before its countdown. The run start can then
+    // preserve resources, statuses and recasts produced during that countdown.
+    void PrepareScenarioStart();
+    void OnScenarioStart(bool preservePreparationState = false);
     void CancelPendingForPracticeJob() { }
     void OnSessionEnd();
 

@@ -342,12 +342,19 @@ public abstract class DragonsongP6ScenarioBase : IScenario
             if (role == solo || glow == DragonGlow.Both && (second || !majorReady && !rampartReady)) exposed.Add(tank);
             // The incoming breath follows the mechanic seat even when its tank is manually controlled.
             if (DragonsongFight.AutomaticPartyMember(world, role) == null) continue;
-            if (majorReady)
+            var saveDive = second && P7DragonKing.DragonsongP7MoguAi.SaveDiveInvulnerability(world, role);
+            if (majorReady && saveDive)
+                DragonsongFight.Plan(world, 6.75f, role, DragonsongFight.Move.Major, dragon, patience: 1.2f);
+            else if (majorReady)
                 DragonsongFight.Plan(world, 0, role, DragonsongFight.Move.Major, dragon, patience: 5f);
             if (rampartReady && (!majorReady || second))
                 DragonsongFight.Plan(world, majorReady ? 3.8f : 0f, role, DragonsongFight.Move.Rampart, dragon,
                     patience: majorReady ? 3f : 5f);
-            if (solo is { } recipient && role != recipient && tank.Proxy?.ClassJob is 19 or 21 &&
+            if (saveDive)
+            {
+                DragonsongFight.Plan(world, 5f, role, DragonsongFight.Move.SecondaryDefense, dragon, patience: 1.5f);
+            }
+            else if (solo is { } recipient && role != recipient && tank.Proxy?.ClassJob is 19 or 21 &&
                 !fight.RechargingAt(tank, DragonsongFight.Move.TankCover, now + 6f))
             {
                 // Keep the eight-second Intervention on the bait through both the breath and the next claw.

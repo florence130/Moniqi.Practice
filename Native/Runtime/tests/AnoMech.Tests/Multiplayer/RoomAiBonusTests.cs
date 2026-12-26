@@ -31,6 +31,7 @@ public sealed class RoomAiBonusTests
         {
             message with { AiDamageBonusPercent = null }, message with { AiHealingBonusPercent = null },
             message with { AiDamageBonusPercent = -1 }, message with { AiHealingBonusPercent = 101 },
+            message with { AiHealingPriority = -1 }, message with { AiHealingPriority = 5 },
             message with { AiDamageBonusPercent = null, AiHealingBonusPercent = null },
         })
         {
@@ -97,6 +98,51 @@ public sealed class RoomAiBonusTests
         peer.Config.SaveAiBonuses(Settings(86, 93));
         run.Lobby(host, [guest]);
         return run;
+    }
+
+    [Test, Category("InstalledClientIntegration")]
+    public void HostChangesSharedPolicyAndGuestsKeepTheirOwnLookAndVoiceOnReconnect()
+    {
+        var sheets = new DelegatedManualTests();
+        sheets.InstallNativeSheets();
+        try { CheckSharedPolicy(); }
+        finally { sheets.RestoreNativeSheets(); }
+    }
+
+    private static void CheckSharedPolicy()
+    {
+        using var scope = new TestClient.RoomScope();
+        var run = Lobby();
+        var peer = run.Peers.Single();
+        static void SettingsCommand(TestClient client, string action, AiBonusSettings settings) => WithConsole(client, adapter =>
+        {
+            Assert.That(adapter.Capture().capabilities, Does.Contain(ControlContract.AiSettingsFeature));
+            ControlOutcome? result = null;
+            adapter.Begin(new() { action = action, aiBonuses = settings }, value => result = value);
+            Assert.That(result?.Succeeded, Is.True);
+        });
+        peer.Do(() => SettingsCommand(peer, "setAiPresentation", new()
+            { damagePercent = 8, healingPercent = 4, model = 2, muteVoices = true, healingPriority = 1, autoStop = true }));
+        Assert.That(peer.Config.ReadAiBonuses() is
+            { damagePercent: 86, healingPercent: 93, model: 2, muteVoices: true, autoStop: false, healingPriority: 0 }, Is.True);
+        run.Host.Do(() => SettingsCommand(run.Host, "setAiBonuses", new()
+            { damagePercent = 4, healingPercent = 17, healingPriority = 4, autoStop = true, model = 1 }));
+        run.RunUntil(() => peer.Multiplayer.Session.AiBonuses is
+            { damagePercent: 4, healingPercent: 17, healingPriority: 4, autoStop: true }, 3, "shared policy");
+        Assert.That(peer.Multiplayer.Session.AiBonuses!.model, Is.Zero, "Local cosmetics are absent from room policy.");
+        peer.Do(() => WithConsole(peer, adapter => Assert.That(adapter.Capture().aiBonuses is
+            { healingPriority: 4, autoStop: true, model: 2, muteVoices: true }, Is.True)));
+        run.Relay.Schedule(1, run.Relay.Now + .1, new LinkDrops(.3));
+        run.RunUntil(() => peer.Multiplayer.IsReconnecting, 3, "disconnect");
+        run.Host.Do(() => SettingsCommand(run.Host, "setAiBonuses", new()
+            { damagePercent = 4, healingPercent = 17, healingPriority = 0, autoStop = false, model = 1 }));
+        run.RunUntil(() => !peer.Multiplayer.IsReconnecting && peer.Multiplayer.IsConnected &&
+            peer.Multiplayer.Session.AiBonuses is { healingPriority: 0, autoStop: false }, 10, "restored policy");
+        peer.Do(() => WithConsole(peer, adapter => Assert.That(adapter.Capture().aiBonuses is
+            { healingPriority: 0, autoStop: false, model: 2, muteVoices: true }, Is.True)));
+        Assert.That(run.Host.Config.ReadAiBonuses() is { model: 1, muteVoices: false }, Is.True);
+        peer.Do(peer.Multiplayer.LeaveSession);
+        run.Host.Do(run.Host.Multiplayer.LeaveSession);
     }
 
     [Test]

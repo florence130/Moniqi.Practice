@@ -53,7 +53,7 @@ public sealed partial class CombatJobModelBridge
                 if (transport is not OwnedWorldCombatTransport party || payload.GetProperty("kind").GetString() != "direct")
                     throw new InvalidOperationException("Divine Veil requires its original direct recovery.");
                 var plan = party.PrepareDivineVeil90(source, target, receipt.ExecutionId, out var reason);
-                if (plan == null) throw new InvalidOperationException(reason);
+                if (plan == null) return DeclineAreaShield(receipt, reason);
                 var result = party.CommitPercentBarrier(plan, receipt);
                 if (result.State != "registered") throw new InvalidOperationException(result.Reason);
                 input.Shielded.Add(target);
@@ -70,7 +70,7 @@ public sealed partial class CombatJobModelBridge
                     transport is not ICombatDsrShakeTransport shield||transport is not ICombatPercentBarrierTransport native)
                     throw new InvalidOperationException("Shake lost its confirmed original resource consumption.");
                 var plan=shield.PrepareDsrShake(source,target,DsrShakeProfile,profile.Level,percent,remaining,receipt.ExecutionId,out var reason);
-                if(plan==null)throw new InvalidOperationException(reason);
+                if(plan==null)return DeclineAreaShield(receipt, reason);
                 var result=native.CommitPercentBarrier(plan,receipt);
                 if(result.State!="registered")throw new InvalidOperationException(result.Reason);
                 input.Shielded.Add(target);AppliedBarriers++;
@@ -80,13 +80,21 @@ public sealed partial class CombatJobModelBridge
         }
         return receipt;
     }
-    private void AttachAreaHealingStatuses(JsonElement row,AreaHealingInput input)
+    private CombatResolutionResult DeclineAreaShield(CombatResolutionResult receipt, string reason)
+    {
+        if (transport is not OwnedWorldCombatTransport owner || !owner.JobSync.IsSynchronized())
+            throw new InvalidOperationException(reason);
+        RejectedBarriers++;
+        BarrierReason = reason;
+        return receipt with { Reason = $"Recovery confirmed without a new barrier on this recipient. {reason}" };
+    }
+    private void AttachAreaHealingStatuses(JsonElement row,AreaHealingInput input,string origin)
     {
         if(transport is not ICombatHealingPayloadTransport native)return;
         var latest=snapshot.GetProperty("healingPayloads").EnumerateArray().FirstOrDefault(r=>r.GetProperty("instance").GetString()==input.Instance);
         if(latest.ValueKind==JsonValueKind.Object)row=latest;
         foreach(var target in input.Confirmed.Except(input.Retired))
-            if(transport.TryRead(target,out var actor,out _)&&actor is{Alive:true,Hostile:false,PartyMember:true})
+            if(SameRecipientLife(origin,target)&&transport.TryRead(target,out var actor,out _)&&actor is{Alive:true,Hostile:false,PartyMember:true})
                 AttachHealingPayloadStatuses(row,new(input.Rule,target,input.Instance),native);
     }
     private bool ApplyAreaHealingApplication(JsonElement emitted)
@@ -94,20 +102,21 @@ public sealed partial class CombatJobModelBridge
         var p=emitted.GetProperty("args")[0];var row=p.GetProperty("healingPayload");
         var input=AreaHealingIdentity(Origin(emitted),row,p.GetProperty("actionId").GetUInt32());
         if(cancelledInputs.Contains(Origin(emitted)!)||retiredHealingPayloads.Contains(input.Instance))return false;
-        AttachAreaHealingStatuses(row,input);return input.Confirmed.Count>0;
+        AttachAreaHealingStatuses(row,input,Origin(emitted)!);return input.Confirmed.Count>0;
     }
     private void SynchronizeAreaHealingStatuses(JsonElement row)
     {
         var input=AreaHealingIdentity(row.GetProperty("origin").GetString(),row,row.GetProperty("actionId").GetUInt32());
-        if(!row.GetProperty("retired").GetBoolean())AttachAreaHealingStatuses(row,input);
+        if(!row.GetProperty("retired").GetBoolean()&&!retiredHealingPayloads.Contains(input.Instance))
+            AttachAreaHealingStatuses(row,input,row.GetProperty("origin").GetString()!);
     }
     private void ValidateAreaHealingTargets()
     {
         var ownerAlive=transport.TryRead(source,out var owner,out _)&&owner is{Alive:true};
-        foreach(var input in areaHealingInputs.Values)
+        foreach(var (origin,input) in areaHealingInputs)
         {
             foreach(var target in input.Targets)
-                if(!ownerAlive&&input.Confirmed.Count==0||!transport.TryRead(target,out var actor,out _)||actor is not{Alive:true,Hostile:false,PartyMember:true})
+                if(!SameRecipientLife(origin,target)||!ownerAlive&&input.Confirmed.Count==0||!transport.TryRead(target,out var actor,out _)||actor is not{Alive:true,Hostile:false,PartyMember:true})
                 {
                     input.Retired.Add(target);
                     foreach(var status in healingPayloadStatuses.Where(p=>p.Key.Target==target&&p.Value==input.Instance).Select(p=>p.Key).ToArray())
