@@ -3,6 +3,7 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Top;
 using AnoMech.Scenarios.Top.P5;
 using AnoMech.Scenarios.Top.P5Delta;
@@ -16,8 +17,8 @@ public sealed class TopMlmTests
 {
     private static readonly Sign[] Clockwise =
     [
-        Sign.Attack4, Sign.Attack3, Sign.Attack2, Sign.Attack1,
-        Sign.Bind1, Sign.Bind2, Sign.Bind3, Sign.Circle
+        Sign.Bind1, Sign.Bind2, Sign.Bind3, Sign.Circle,
+        Sign.Attack4, Sign.Attack3, Sign.Attack2, Sign.Attack1
     ];
 
     private static SimCharacter Marked(SimParty party, Sign sign) =>
@@ -64,6 +65,48 @@ public sealed class TopMlmTests
                     var party = probe.World.Party;
                     var monitor = party.Get(state.PlayerMonitorRole)!;
                     var encounter = (ICombatEncounter90)run;
+                    if (probe.Crossed(18.8f))
+                    {
+                        var mul = state.EyeSpawn.Mul;
+                        var far = party.Get(state.FarWorldRole)!;
+                        var near = party.Get(state.NearWorldRole)!;
+                        Assert.That(far.Position.X * mul, Is.EqualTo(-9.5f).Within(.7f), $"far line, seed {seed}");
+                        Assert.That(near.Position.X * mul, Is.EqualTo(-11.5f).Within(.7f), $"near line, seed {seed}");
+                        Assert.That(MathF.Abs(far.Position.Z), Is.EqualTo(10f).Within(.7f), $"far span, seed {seed}");
+                        Assert.That(MathF.Abs(near.Position.Z), Is.EqualTo(3.5f).Within(.7f), $"near span, seed {seed}");
+                        Assert.That(far.Position.Z * mul, Is.GreaterThan(0), $"far away from eye, seed {seed}");
+                        Assert.That(near.Position.Z * mul, Is.GreaterThan(0), $"near away from eye, seed {seed}");
+                        Assert.That(party.Get(state.TetherOrder[state.FarWorldTetherIndex ^ 1])!.Position.Z * mul,
+                            Is.LessThan(0), $"far partner eye side, seed {seed}");
+                        foreach (var (slot, x) in new[] { (4, 12f), (5, 12f), (6, 9f), (7, 9f) })
+                        {
+                            var member = party.Get(state.TetherOrder[slot])!;
+                            Assert.That(member.Position.X * mul, Is.EqualTo(x).Within(.7f), $"slot{slot} line, seed {seed}");
+                            Assert.That(MathF.Abs(member.Position.Z), Is.EqualTo(10f).Within(.7f), $"slot{slot} span, seed {seed}");
+                        }
+                        Assert.That(party.Get(state.TetherOrder[6])!.Position.Z * mul, Is.GreaterThan(0), $"slot6 away, seed {seed}");
+                        Assert.That(party.Get(state.TetherOrder[7])!.Position.Z * mul, Is.LessThan(0), $"slot7 eye, seed {seed}");
+                        ++checks;
+                    }
+                    if (probe.Crossed(39.0f))
+                    {
+                        var mul = state.EyeSpawn.Mul;
+                        var four = party.Get(state.TetherOrder[4])!;
+                        var five = party.Get(state.TetherOrder[5])!;
+                        var six = party.Get(state.TetherOrder[6])!;
+                        var seven = party.Get(state.TetherOrder[7])!;
+                        Assert.That(four.Position.X * mul, Is.EqualTo(10f).Within(.6f), $"slot4 x, seed {seed}");
+                        Assert.That(five.Position.X * mul, Is.EqualTo(10f).Within(.6f), $"slot5 x, seed {seed}");
+                        Assert.That(MathF.Abs(six.Position.X), Is.LessThan(.6f), $"slot6 x, seed {seed}");
+                        Assert.That(MathF.Abs(seven.Position.X), Is.LessThan(.6f), $"slot7 x, seed {seed}");
+                        Assert.That(MathF.Abs(MathF.Abs(four.Position.Z) - 12f), Is.LessThan(.6f), $"slot4 z, seed {seed}");
+                        Assert.That(MathF.Abs(MathF.Abs(five.Position.Z) - 12f), Is.LessThan(.6f), $"slot5 z, seed {seed}");
+                        Assert.That(MathF.Abs(MathF.Abs(six.Position.Z) - 12f), Is.LessThan(.6f), $"slot6 z, seed {seed}");
+                        Assert.That(MathF.Abs(MathF.Abs(seven.Position.Z) - 12f), Is.LessThan(.6f), $"slot7 z, seed {seed}");
+                        Assert.That(six.Position.Z * mul, Is.GreaterThan(0), $"slot6 away, seed {seed}");
+                        Assert.That(seven.Position.Z * mul, Is.LessThan(0), $"slot7 eye, seed {seed}");
+                        ++checks;
+                    }
                     if (probe.Crossed(39.75f))
                     {
                         Assert.That(monitor.HasStatus(state.PlayerMonitorSide.MonitorDebuffId), Is.True);
@@ -76,7 +119,7 @@ public sealed class TopMlmTests
                         layouts.Add((state.EyeSpawn.Mul, state.OmegaMonitorSide.Mul, state.PlayerMonitorSide.Mul));
                         Assert.That(party.AllMembers().Where(m => encounter.HoldsFacing(m, 0)),
                             Is.EquivalentTo(party.IsBotDriven(monitor) ? new[] { monitor } : Array.Empty<SimCharacter>()));
-                        var dx = state.EyeSpawn.Mul * state.OmegaMonitorSide.Mul * state.PlayerMonitorSide.Mul;
+                        var dx = -state.EyeSpawn.Mul * state.OmegaMonitorSide.Mul * state.PlayerMonitorSide.Mul;
                         Assert.That(MathF.Sin(monitor.Rotation) * dx, Is.GreaterThan(.99f), $"seed {seed}");
                         ++checks;
                     }
@@ -89,7 +132,7 @@ public sealed class TopMlmTests
                 }
             });
             Assert.That(result.Passed, Is.True, () => $"seed {seed}: {result}");
-            Assert.That(checks, Is.EqualTo(3));
+            Assert.That(checks, Is.EqualTo(5));
         }
         Assert.That(layouts, Has.Count.EqualTo(8));
     }
@@ -175,11 +218,10 @@ public sealed class TopMlmTests
                         var b = state.SecondMissing / 2;
                         layouts.Add((Math.Min(a, b), Math.Max(a, b), far, state.TowerNorthFlipped));
                         norths.Add(state.NewNorthA.Index());
-                        CheckBaits(probe.World, Sign.Circle, Sign.Attack4, seed);
+                        CheckBaits(probe.World, Sign.Attack1, Sign.Bind1, seed);
                         for (var slot = 0; slot < 8; ++slot)
                         {
                             var role = ((ISimPartyMember)spread[slot]).Role;
-                            Assert.That(state.WaveCannonTargets.Contains(role), Is.EqualTo(slot is not (0 or 7)));
                             var expected = state.NewNorthA.RotateRad((slot * 2 + 1) * MathF.PI / 8).Apply(-Vector3.UnitZ);
                             Assert.That(Vector3.Distance(Vector3.Normalize(spread[slot].Position), expected), Is.LessThan(.02f));
                             var partner = state.Order.List.ToList().IndexOf(role) ^ 1;
@@ -272,6 +314,16 @@ public sealed class TopMlmTests
                         layouts.Add((state.MonitorSide.Mul, state.BettleSpawnDirection.Index()));
                         Assert.That(Baits(), Is.EquivalentTo(state.MonitorTargets.List.Select(role => party.Get(role))));
                         Assert.That(Baits().All(m => m.HasStatus(StatusId.MagicVulnerabilityUp)), Is.True);
+                        var beetle = state.BettleSpawnDirection.Apply(new Vector3(0, 0, -1));
+                        float Along(SimCharacter member) => member.Position.X * beetle.X + member.Position.Z * beetle.Z;
+                        var near = party.Get(state.HelloWorldTargets[0])!;
+                        var far = party.Get(state.HelloWorldTargets[1])!;
+                        Assert.That(Along(near), Is.GreaterThan(0), $"near side, seed {seed}");
+                        Assert.That(Along(far), Is.LessThan(0), $"far side, seed {seed}");
+                        Assert.That(Baits().Select(Along), Is.All.GreaterThan(0), $"monitor side, seed {seed}");
+                        Assert.That(near.Position.Length(), Is.GreaterThan(13.63f), $"near outside, seed {seed}");
+                        Assert.That(far.Position.Length(), Is.LessThan(13.63f), $"far inside, seed {seed}");
+                        Assert.That(Baits().Count(m => m.Position.Length() < 13.63f), Is.EqualTo(1), $"monitor spacing, seed {seed}");
                         ++checks;
                     }
                     if (probe.Crossed(57.45f))
@@ -281,6 +333,11 @@ public sealed class TopMlmTests
                             .Where(t => t.IsActive && t.TetherId == TetherId.PassableTether);
                         Assert.That(Baits(), Is.EquivalentTo(triples));
                         Assert.That(tethers.Select(t => t.A), Is.EquivalentTo(Baits()), $"Blaster, seed {seed}");
+                        var omegaM = probe.World.Children.OfType<SimEnemy>().Single(enemy => enemy.BNpcBaseId == BNpcBaseId.OmegaMDynamis);
+                        var north = new Direction(MathF.Atan2(omegaM.Position.X, -omegaM.Position.Z));
+                        var expected = north.Apply(new Vector3(-10.4f, 0, -15.8f));
+                        var actual = party.Get(state.HelloWorld2![2])!.Position;
+                        Assert.That(Vector3.Distance(actual, expected), Is.LessThan(.25f), $"M north, seed {seed}");
                         ++checks;
                     }
                     if (probe.Crossed(58.45f))

@@ -199,7 +199,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
             EnemyList: EnemyListMode.OnlyWhenVisible,
             Visibility: SpawnVisibility.HiddenUntilShown,
             LayoutId: BNpcLayoutId.BeetleHelper,
-            Placement: new Placement(new Vector3(-20f, 0f, 0f) * state.EyeSpawn.Mul, MathF.PI / 2f * state.EyeSpawn.Mul)));
+            Placement: new Placement(new Vector3(20f, 0f, 0f) * state.EyeSpawn.Mul, -MathF.PI / 2f * state.EyeSpawn.Mul)));
 
         finalHelper = objects.SpawnEnemy(new EnemySpawnConfig(
             BNpcBaseId: BNpcBaseId.FinalHelper,
@@ -209,7 +209,7 @@ public sealed class TopP5DeltaScenario : IMultiplayerReplayable
             EnemyList: EnemyListMode.OnlyWhenVisible,
             Visibility: SpawnVisibility.HiddenUntilShown,
             LayoutId: BNpcLayoutId.FinalHelper,
-            Placement: new Placement(new Vector3(20f, 0f, 0f) * state.EyeSpawn.Mul, -MathF.PI / 2f * state.EyeSpawn.Mul)));
+            Placement: new Placement(new Vector3(-20f, 0f, 0f) * state.EyeSpawn.Mul, MathF.PI / 2f * state.EyeSpawn.Mul)));
     }
 
     private void RevealDeltaAdds()

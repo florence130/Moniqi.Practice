@@ -73,11 +73,11 @@ public sealed class TopP5OmegaScenario : IMultiplayerReplayable
 
         Run_Omega_M_4000A63C(boss, holder);
         Run_Omega_F_4000A72A();
-        if(!solo) Run_Omega_4000A72E();
+        if(!solo) Run_Omega_4000A72E(strategy == TopP5Strategy.Mlm);
         Run_Omega_4000A72F(solo);
         Run_Omega_4000A40B_1();
         Run_Omega_F_4000A40B_2(solo);
-        if(!solo) Run_Omega_4000A409_1();
+        if(!solo) Run_Omega_4000A409_1(strategy == TopP5Strategy.Mlm);
         Run_InstanceEvents();
         if (!solo) Run_OtherDebuffs(boss == null);
     }
@@ -237,7 +237,7 @@ public sealed class TopP5OmegaScenario : IMultiplayerReplayable
 
 
 
-    private void Run_Omega_4000A72E()
+    private void Run_Omega_4000A72E(bool useAssignedTargets)
     {
         SimEnemy? omega_4000A72E = null;
         SimTether? tether1 = null;
@@ -247,6 +247,13 @@ public sealed class TopP5OmegaScenario : IMultiplayerReplayable
         world.Events.Add(41.29f, () => omega_4000A72E?.PlayActionTimeline(ActionTimelineId.WarpEnd));
         world.Events.Add(45.35f, () => tether1 = world.Tether(End.Passable(state.BlasterTetherTargets.Get(0)), omega_4000A72E, TetherId.PassableTether));
         world.Events.Add(45.35f, () => tether2 = world.Tether(End.Passable(state.BlasterTetherTargets.Get(1)), omega_4000A72E, TetherId.PassableTether));
+        if (useAssignedTargets) world.Events.Add(46.1f, () =>
+        {
+            tether1?.Despawn();
+            tether2?.Despawn();
+            tether1 = world.Tether(party.Get(state.HelloWorld2![2]), omega_4000A72E, TetherId.PassableTether);
+            tether2 = world.Tether(party.Get(state.HelloWorld2![3]), omega_4000A72E, TetherId.PassableTether);
+        });
         world.Events.Add(45.43f, () => omega_4000A72E?.Cast(ActionId.Blaster, animationLock: 0.2f));
         world.Events.Add(57.53f, () => omega_4000A72E?.Cast(ActionId.BlasterEffect, animationLock: 3.1f));
         world.Events.Add(60.65f, () => omega_4000A72E?.PlayActionTimeline(ActionTimelineId.WarpStart));
@@ -299,7 +306,7 @@ public sealed class TopP5OmegaScenario : IMultiplayerReplayable
         }
     }
 
-    private void Run_Omega_4000A409_1()
+    private void Run_Omega_4000A409_1(bool useAssignedTargets)
     {
         SimEnemy? omega_4000A409_1 = null;
         SimEnemy? omega_4000A40A_1 = null;
@@ -308,7 +315,9 @@ public sealed class TopP5OmegaScenario : IMultiplayerReplayable
         world.Events.Add(41.74f, () =>
         {
             // Both picked before the first circle lands, so a death can't change the second pick.
-            var targets = party.Find.OnSideN(world.Rng, new Placement(new(0, 0, 0), MathF.PI), state.MonitorSide.Mul, 2);
+            var targets = useAssignedTargets
+                ? state.MonitorTargets.List.Select(role => party.Get(role)).OfType<SimCharacter>().ToList()
+                : party.Find.OnSideN(world.Rng, new Placement(new(0, 0, 0), MathF.PI), state.MonitorSide.Mul, 2);
             if (targets.Count > 0)
                 omega_4000A409_1?.Cast(Actions.OversampledWaveCannon, targets[0]);
             if (targets.Count > 1)

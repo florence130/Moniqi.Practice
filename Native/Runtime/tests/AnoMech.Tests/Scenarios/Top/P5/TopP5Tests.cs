@@ -36,9 +36,11 @@ public sealed class TopP5Tests
                     int Count() => party.AllMembers().Count(m => Enum.GetValues<Sign>().Any(sign => party.HasMark(sign, m)));
                     if (probe.Crossed(10.5f))
                     {
-                        Assert.That(Count(), Is.EqualTo(2));
+                        Assert.That(Count(), Is.EqualTo(6));
                         Assert.That(Marked(Sign.Bind1).HasStatus(StatusId.HelloDistantWorld), Is.True);
                         Assert.That(Marked(Sign.Bind2).HasStatus(StatusId.HelloNearWorld), Is.True);
+                        Assert.That(new[] { Sign.Attack1, Sign.Attack2, Sign.Attack3, Sign.Attack4 }
+                            .Select(Marked).Distinct().Count(), Is.EqualTo(4));
                         ++checks;
                     }
                     if (probe.Crossed(55.16f))

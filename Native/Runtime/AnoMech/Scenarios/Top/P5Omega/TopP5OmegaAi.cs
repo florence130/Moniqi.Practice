@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AnoMech.Core;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
@@ -14,6 +15,7 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
     public string Name => "Standard";
 
     private TopP5OmegaState state = null!;
+    private SimWorld simWorld = null!;
 
     private RoleList? helloWorld1;
     private bool mlm;
@@ -24,6 +26,7 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
         TopP5Strategy strategy = TopP5Strategy.Standard, bool moveParty = true)
     {
         state = s;
+        simWorld = world;
         mlm = continuous && strategy == TopP5Strategy.Mlm;
         helloWorld1 = solveHelloWorld1(world.Party);
         var ai = new AiManager(world);
@@ -98,11 +101,10 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
     {
         if (mlm)
         {
-            var monitorNorth = state.MonitorSide == MonitorSide.Left ? Direction.W : Direction.E;
             return AiMove.Create(
-                new(-5.8f, 17), new(-8.8f, 2.6f), new(-9, -9), new(9, -9),
-                new(-18.6f, 2.6f), new(18.6f, 2.6f), new(2.7f, 11.6f), new(4.6f, 17.6f)
-            ).Assignments(helloWorld1?.List).ApplyPositions(monitorNorth.Apply);
+                new(-5.8f, -17), new(-8.8f, 2.6f), new(12, -4), new(12, -12),
+                new(-19, 0), new(19, 0), new(2.7f, -11.6f), new(4.6f, -17.6f)
+            ).Assignments(helloWorld1?.List).ApplyPositions(state.BettleSpawnDirection.Apply);
         }
         return AiMove.Create(
             new(10f, 0),
@@ -143,7 +145,7 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
             return AiMove.Create(
                 new(-6, 17.2f), new(-9.9f, 1.5f), new(-10.4f, -15.8f), new(10.7f, -15.6f),
                 new(-18.9f, 1.5f), new(19, .6f), new(2.7f, 11.5f), new(5.2f, 17.6f)
-            ).Assignments(state.HelloWorld2).ApplyPositions(state.BettleSpawnDirection.Apply);
+            ).Assignments(state.HelloWorld2).ApplyPositions(OmegaMNorth().Apply);
         }
         return AiMove.Create(
             new (0, 10),
@@ -157,6 +159,12 @@ public class TopP5OmegaAi : IScenarioAi<TopP5OmegaState>
         )
         .Assignments(state.HelloWorld2)
         .ApplyPositions(state.BettleSpawnDirection.Apply);
+    }
+
+    private Direction OmegaMNorth()
+    {
+        var omegaM = simWorld.Children.OfType<SimEnemy>().Single(enemy => enemy.BNpcBaseId == TopConstants.BNpcBaseId.OmegaMDynamis);
+        return new(MathF.Atan2(omegaM.Position.X, -omegaM.Position.Z));
     }
 
     Action<IAiPositions> AdjustSafeCardinal(int attack)

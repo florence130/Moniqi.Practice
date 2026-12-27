@@ -15,11 +15,11 @@ namespace AnoMech.Tests;
 //   28.1  RH-SH's blue tether is already stretched and breaks; MT-OT's breaks on the way out at 31.2.
 //   30.1  fists land on MT+RH (-10,-3), OT+SH (-10,3), M1+R (8.5/9.5,-10), M2+C (8.5/9.5,10).
 //   31.2  MT (0,-6), OT (0,6); RH SH M1 M2 R C bait the arms NW SW N S NE SE.
-//   35.3  Beyond Defense on MT, who leaves for (13,-1); OT RH stack at (0,-1), SH (the monitor) at (1.2,-3).
-//   40.5  Omega's monitor takes M2 (-10,12) and C (10,12); SH, facing east, takes M1 (-10,-12) and R (10,-12).
+//   35.3  Beyond Defense on MT, who leaves for (13,1); OT RH stack at (0,1), SH (the monitor) at (-1.2,3).
+//   40.5  Omega's monitor takes M1 (-10,-12) and R (10,-12); SH, facing west, takes M2 (-10,12) and C (10,12).
 //   41.0  Pile Pitch on OT RH SH.
-//   50    M1 rescued from the cone to (-9.5,3.5), breaking M1-M2's green tether.
-//   53.2  Hello World: near OT (0,6) -> M1 and M2 in either order, far MT (0,19) -> R (-19,1) -> C (16,10).
+//   50    M2 rescued from the cone to (9.5,-3.5), breaking M1-M2's green tether.
+//   53.2  Hello World: near OT (0,-6) -> M2 and M1 in either order, far MT (0,-19) -> R (19,-1) -> C (-16,-10).
 //   61    R and C meet to break the last green tether, once the jump targets' vulns are gone.
 public class TopP5DeltaScenarioTests
 {
@@ -141,7 +141,7 @@ public class TopP5DeltaScenarioTests
                 o.BeyondDefence[RegenHealer] = true;
             })
             .TeleportAt(31.6f, to: new(0, 1))
-            .TeleportAt(36.2f, to: new(0, -1))
+            .TeleportAt(36.2f, to: new(0, 1))
             .ShouldKill(ActionId.HwTetherFail, PerRole.All);
 
     [Test]
@@ -171,7 +171,7 @@ public class TopP5DeltaScenarioTests
     [Test]
     public void BeyondDefenseTargetDiesInPilePitch()
         => Delta(MainTank)
-            .TeleportAt(36.5f, to: new(0, -1))
+            .TeleportAt(36.5f, to: new(0, 1))
             .ShouldKill(ActionId.PilePitch, MainTank)
             .ShouldKill(ActionId.HelloWorldFail, AllBut(MainTank));
 
@@ -186,20 +186,20 @@ public class TopP5DeltaScenarioTests
     [Test]
     public void BeyondDefenseTargetDiesToOmegaMonitor()
         => Delta(MainTank)
-            .TeleportAt(40.45f, to: new(10, 12))
-            .MoveBotAt(40.45f, CasterDps, to: new(5, -1))
+            .TeleportAt(40.45f, to: new(10, -12))
+            .MoveBotAt(40.45f, PhysRangedDps, to: new(5, 1))
             .ShouldKill(ActionId.OversampledWaveCannonAoe, MainTank)
             .ShouldKill(ActionId.HelloWorldFail, AllBut(MainTank));
 
-    // Faces north at x = -7, so only M1 and M2 are on its monitor's side; M2 is also Omega's.
-    // Away from the stack, SH leaves Pile Pitch to OT and RH, who die before M2's tether wipes.
+    // Faces north at x = -7, so only M1 and M2 are on its monitor's side; M1 is also Omega's.
+    // Away from the stack, SH leaves Pile Pitch to OT and RH, who die before M1's tether wipes.
     [Test]
     public void PlayerMonitorOnOmegaMonitorTargetKillsThem()
         => Delta(ShieldHealer)
-            .TeleportAt(40.45f, to: new(-7, -1), facing: FacingNorth)
-            .ShouldKill(ActionId.OversampledWaveCannonAoe, MeleeDpsB)
+            .TeleportAt(40.45f, to: new(-7, 1), facing: FacingNorth)
+            .ShouldKill(ActionId.OversampledWaveCannonAoe, MeleeDpsA)
             .ShouldKill(ActionId.PilePitch, OffTank, RegenHealer)
-            .ShouldKill(ActionId.HwTetherFail, AllBut(MeleeDpsB, OffTank, RegenHealer));
+            .ShouldKill(ActionId.HwTetherFail, AllBut(MeleeDpsA, OffTank, RegenHealer));
 
     // Turned around, the monitor picks two of OT, RH, MT and Omega's targets at random. Every pick
     // kills: Omega's targets are hit twice, MT still has Twice Come Ruin, and OT and RH share a spot,
@@ -207,7 +207,7 @@ public class TopP5DeltaScenarioTests
     [Test]
     public void PlayerMonitorFacingAwayKillsSomeone()
         => Delta(ShieldHealer)
-            .TeleportAt(40.45f, to: new(1.2f, -3), facing: FacingWest)
+            .TeleportAt(40.45f, to: new(-1.2f, 3), facing: MathF.PI / 2)
             .ShouldKillSomeone(ActionId.OversampledWaveCannonAoe);
 
     // Monitor targets still have Magic Vulnerability Up, the Pile Pitch stack Twice Come Ruin; MT's
@@ -233,21 +233,21 @@ public class TopP5DeltaScenarioTests
                 o.EyeSpawn = eye;
                 o.SwivelCannonSide = side;
             })
-            .TeleportAt(52f, to: new(9.5f * eye.Mul, -5f * eye.Mul * side.Mul))
+            .TeleportAt(52f, to: new(-9.5f * eye.Mul, 5f * eye.Mul * side.Mul))
             .ShouldKill(side.SwivelCannonActionId, RegenHealer);
     }
 
     [Test]
     public void BystanderInFirstNearWorldWipes()
         => Delta(RegenHealer)
-            .TeleportAt(52.5f, to: new(1, 9))
+            .TeleportAt(52.5f, to: new(1, -9))
             .ShouldKill(ActionId.HelloWorldFail, PerRole.All);
 
-    // Beside M1, whose jump comes first or second depending on the AI's jitter.
+    // Beside M2, whose jump comes first or second depending on the AI's jitter.
     [Test]
     public void BystanderInNearWorldJumpWipes()
         => Delta(RegenHealer)
-            .TeleportAt(54f, to: new(-9.5f, 2))
+            .TeleportAt(54f, to: new(9.5f, -2))
             .ShouldKill(ActionId.HelloWorldFail, PerRole.All);
 
     // With M2 gone the near jumps go OT -> M1 -> OT again, still vulnerable from the first hit. R
@@ -255,8 +255,8 @@ public class TopP5DeltaScenarioTests
     [Test]
     public void NearWorldJumpingBackToFirstTargetWipes()
         => Delta(MeleeDpsB)
-            .TeleportAt(53.6f, to: new(8, -5))
-            .MoveBotAt(53.6f, PhysRangedDps, to: new(-19, -3))
+            .TeleportAt(53.6f, to: new(-8, 2))
+            .MoveBotAt(53.6f, PhysRangedDps, to: new(19, -3))
             .ShouldKill(ActionId.HelloNearWorldJump, OffTank)
             .ShouldKill(ActionId.HelloWorldFail, AllBut(OffTank));
 
@@ -265,7 +265,7 @@ public class TopP5DeltaScenarioTests
     [Test]
     public void BreakingLastGreenTetherEarlyKillsHelloWorldJumpTargets()
         => Delta(PhysRangedDps)
-            .TeleportAt(59.4f, to: new(2, 3))
+            .TeleportAt(59.4f, to: new(-2, 3))
             .ShouldKill(ActionId.HwTetherBreak, MeleeDpsA, MeleeDpsB, PhysRangedDps, CasterDps);
 
     // R stays put when it should walk in to C.

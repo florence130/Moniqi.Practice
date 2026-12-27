@@ -341,7 +341,7 @@ internal sealed class TopP5(SimWorld world, SimEnemy boss, bool numerical, bool 
         {
             case TopP5DeltaScenario { LastState: { } delta }:
                 Call(10.5f, "一运 · 连线", role => delta.TetherOrder.Take(4).Contains(role)
-                    ? "蓝线，看眼睛分组" : "红绿线，看眼睛分组");
+                    ? "蓝线（远），看眼睛分组" : "绿线（近），看眼睛分组");
                 Call(19.2f, "一运 · 火箭飞拳", _ => "看拳头颜色，调整站位");
                 Call(30.7f, "一运 · 小电视", role => role == delta.PlayerMonitorRole
                     ? "你带小电视，注意朝向" : "躲拳头，准备引导手臂");
