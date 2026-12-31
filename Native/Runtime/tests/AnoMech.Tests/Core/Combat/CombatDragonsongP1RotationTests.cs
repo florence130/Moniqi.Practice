@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Numerics;
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -21,10 +22,10 @@ public sealed partial class CombatJobModelBridgeTests
     [TestCase(.94, false, false)][TestCase(.5, false, false)]
     public void StardiverFitsItsLockOnlyWhenTheLateWeaveIsAskedFor(double remaining, bool p1Fits, bool lateFits)
     {
-        Assert.That(CombatDragonsongP1Offense.OriginalAbilityFits("DRG", "STARDIVER", remaining), Is.EqualTo(p1Fits));
-        Assert.That(CombatDragonsongP1Offense.OriginalAbilityFits("DRG", "STARDIVER", remaining, lateStardiver: true), Is.EqualTo(lateFits));
-        Assert.That(CombatDragonsongP1Offense.OriginalAbilityFits("DRG", "HIGH_JUMP", .9, lateStardiver: true), Is.True);
-        Assert.That(CombatDragonsongP1Offense.OriginalAbilityFits("WAR", "ONSLAUGHT", .8, lateStardiver: true), Is.False);
+        Assert.That(CombatWeave90.Fits("DRG", "STARDIVER", remaining), Is.EqualTo(p1Fits));
+        Assert.That(CombatWeave90.Fits("DRG", "STARDIVER", remaining, lateStardiver: true), Is.EqualTo(lateFits));
+        Assert.That(CombatWeave90.Fits("DRG", "HIGH_JUMP", .9, lateStardiver: true), Is.True);
+        Assert.That(CombatWeave90.Fits("WAR", "ONSLAUGHT", .8, lateStardiver: true), Is.False);
     }
 
     [TestCase("WAR", "HEAVY_SWING")][TestCase("PLD", "FAST_BLADE")]
@@ -171,7 +172,7 @@ public sealed partial class CombatJobModelBridgeTests
         ushort sequence = 1;
         for (var i = 0; i < 3; i++)
         {
-            var spell = P1Action(model, 2, held: a => a.Kind == "ability" || AnoMech.Control.ClientCombatRuntime.SavesGaugeForThordan(a.Key));
+            var spell = P1Action(model, 2, held: a => a.Kind == "ability" || AnoMech.Scenarios.Dragonsong.DragonsongOffenseWindow.SavesGauge(a.Key));
             Assert.That(spell?.Key, Is.EqualTo(i == 0 ? "DIA" : "GLARE_III"));
             AcceptPlayerPolicyAction(model, spell!, sequence++);
             model.Advance(2.5, false);
@@ -193,7 +194,7 @@ public sealed partial class CombatJobModelBridgeTests
             AcceptPlayerPolicyAction(model, model.Actions().Single(a => a.Key == key), sequence++);
             model.Advance(2.5, false);
         }
-        model.BossModWindow = new(Phase: phase, DowntimeIn: left);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, DowntimeIn: left));
         var branch = P1Action(model, 2, held: action => action.Kind == "ability");
         Assert.That(branch?.Key, Is.EqualTo(expected));
         AcceptPlayerPolicyAction(model, branch!, sequence++);
@@ -268,7 +269,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void P1UnreviewedJobsKeepTheirOriginalPolicy(string job)
     {
         var model = PlayerPolicyModel(job, new ObserveTransport(transport));
-        Assert.That(CombatDragonsongP1Offense.UsesOriginalWeavePolicy(job), Is.False);
+        Assert.That(CombatWeave90.Supports(job), Is.False);
         var before = model.Snapshot.GetRawText();
         Assert.That(P1Action(model, 2)?.Key, Is.EqualTo(PlayerPolicyAction(model)?.Key));
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
@@ -278,8 +279,8 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var action = new CombatJobModelAction("SELF_CIRCLE", 3571, true, 0, 0, 0, default, Kind: "ability", DamagePotency: 400);
         var metadata = new CombatJobActionMetadata(3571, 0, 5, CanTargetSelf: true, CastType: 2, EffectRange: 20);
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(action, metadata, Vector3.Zero, .5f, new(distance, 0, 0), 2, false), Is.EqualTo(expected));
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(action, metadata with { Range = 3, CastType = 1 },
+        Assert.That(CombatAttackTarget.CanSubmit(action, metadata, Vector3.Zero, .5f, new(distance, 0, 0), 2, false), Is.EqualTo(expected));
+        Assert.That(CombatAttackTarget.CanSubmit(action, metadata with { Range = 3, CastType = 1 },
             Vector3.Zero, .5f, new(5.5f, 0, 0), 2, false), Is.True, "Ordinary targeted range still includes both hitboxes.");
     }
 
@@ -308,15 +309,15 @@ public sealed partial class CombatJobModelBridgeTests
         model.Advance(3, false);
         SpendOriginalP1ScholarMana(model, ref sequence);
         var before = model.Snapshot.GetRawText();
-        var lucid = CombatDragonsongP1Offense.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => true, true);
+        var lucid = CombatWeave90.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => true, true);
         Assert.That(lucid?.Key, Is.EqualTo("LUCID_DREAMING"));
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
-        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => false, true), Is.Null,
+        Assert.That(CombatWeave90.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => false, true), Is.Null,
             "An unreachable or otherwise illegal GCD is not proof that mana alone blocks output.");
         AcceptPlayerPolicyAction(model, model.Actions(166).Single(a => a.Key == "AETHERFLOW"), sequence++);
         model.Advance(.75, false);
         Assert.That(model.Resource("MANA"), Is.GreaterThanOrEqualTo(2000));
-        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => true, true), Is.Null,
+        Assert.That(CombatWeave90.SelectUtility(model, null, id => P1Metadata(model, id), _ => true, _ => true, true), Is.Null,
             "Low mana is insufficient while an original offensive GCD remains usable, even if a caller did not select one.");
     }
 
@@ -324,7 +325,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void P1UtilityAdmissionCannotEnterOtherOriginalLevels(int level)
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport), level);
-        Assert.That(CombatDragonsongP1Offense.SelectUtility(model, null, model.NativeMetadata, _ => true, _ => true, true), Is.Null);
+        Assert.That(CombatWeave90.SelectUtility(model, null, model.NativeMetadata, _ => true, _ => true, true), Is.Null);
     }
 
 }

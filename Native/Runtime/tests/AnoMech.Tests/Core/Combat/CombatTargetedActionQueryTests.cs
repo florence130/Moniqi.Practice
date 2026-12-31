@@ -53,7 +53,7 @@ public sealed class CombatTargetedActionQueryTests
         engine.Dispatch(new { op = "create", id = "query", job = "SCH", level = 90 });
         var before = engine.Dispatch(new { op = "snapshot", id = "query" }).GetRawText();
         foreach (var actionId in new object?[] { null, 0, -1, .5, "188", 4294967296L })
-            Assert.Throws<InvalidOperationException>(() => engine.Dispatch(new { op = "actions", id = "query", actionId }));
+            Assert.Throws<EmbeddedJobEngine.RequestFailure>(() => engine.Dispatch(new { op = "actions", id = "query", actionId }));
         Assert.That(engine.Dispatch(new { op = "snapshot", id = "query" }).GetRawText(), Is.EqualTo(before));
     }
 

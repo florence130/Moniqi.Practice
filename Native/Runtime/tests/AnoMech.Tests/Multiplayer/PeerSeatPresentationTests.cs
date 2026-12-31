@@ -10,6 +10,66 @@ namespace AnoMech.Tests;
 
 public sealed partial class PeerCombatFeedbackTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    [TestCase(true, 0.25f)]
+    [TestCase(true, 2f)]
+    public void HostFeintReplacesNpcOnBothNativeBossLists(bool eden, float priorDuration = 0)
+    {
+        const PartyRole host = PartyRole.MeleeDpsA, npc = PartyRole.MeleeDpsB;
+        static void Check(TestClient c, PartyRole provider)
+        {
+            var boss = Boss(c);
+            var expected = c.Game.World.Party.Get(provider)!;
+            var slots = c.Fake.BattleCharas.Find(boss.EntityId)!.Statuses.Values.Where(s => s.StatusId == 1195).ToArray();
+            Assert.That(slots, Has.Length.EqualTo(1), $"{c.Seat} expects Feint from {provider}");
+            Assert.That(slots[0].SourceEntityId, Is.EqualTo(expected.EntityId), $"{c.Seat} expects Feint from {provider}");
+            Assert.That(slots[0].RemainingTime, Is.Positive);
+        }
+        var sheets = eden ? null : new DelegatedManualTests();
+        try
+        {
+            sheets?.InstallNativeSheets();
+            CheckRoom(eden, [(PartyRole.CasterDps, 25)],
+            [
+                (23, 0, c =>
+                {
+                    var boss = Boss(c);
+                    c.Game.Player!.SetPosition(boss.Position);
+                    if (!eden)
+                        CombatAllJobsManualInputTests.BindPreset(c.Multiplayer.PeerCombatRuntime!, c.Game.Player!, 34, out _);
+                    boss.AddStatus(1195, 4, sourceObject: c.Game.World.Party.Get(npc)!.GameObjectId);
+                }),
+                (24, 0, c => Check(c, npc)),
+                (24, 1, c => Check(c, npc)),
+                (24.3, 0, c =>
+                {
+                    if (priorDuration > 0)
+                    {
+                        Boss(c).AddStatus(1195, priorDuration, sourceObject: c.Game.Player!.GameObjectId);
+                        return;
+                    }
+                    var input = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 7549, Boss(c).GameObjectId.Id, 0, 171);
+                    var runtime = c.Multiplayer.PeerCombatRuntime!;
+                    runtime.ObserveAccepted(input);
+                    Assert.That(runtime.Prepare(input)?.Commit(), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+                }),
+                (24.95, 0, c => { if (eden && priorDuration == 0) Check(c, host); }),
+                (25.1, 0, c =>
+                {
+                    Check(c, priorDuration > 0 ? npc : host);
+                    if (eden) Assert.That(c.Fake.BattleCharas.ActionEffects.Count(e =>
+                        e.Source == c.Game.World.Party.Get(npc)!.EntityId && e.Effect.ActionId == 7549), Is.EqualTo(1));
+                }),
+                (26, 0, c => Check(c, priorDuration > 0 ? npc : host)),
+                (26, 1, c => Check(c, priorDuration > 0 ? npc : host)),
+                (28, 0, c => Check(c, priorDuration > 0 ? npc : host)),
+                (28, 1, c => Check(c, priorDuration > 0 ? npc : host))
+            ], hostRuntime: true, hostSeat: host, hostJob: 34);
+        }
+        finally { sheets?.RestoreNativeSheets(); }
+    }
+
     [Test]
     public void DelegatedScholarSummonsOnceAndManualHandoverKeepsTheSameFairy()
     {
@@ -124,10 +184,12 @@ public sealed partial class PeerCombatFeedbackTests
     [TestCase(false, true)]
     [TestCase(true, false)]
     [TestCase(true, true)]
-    public void EarthlyStarDetonatesOnceForTheOwnerHostAndObserver(bool eden, bool automatic)
+    [TestCase(false, false, true)]
+    [TestCase(true, false, true)]
+    public void EarthlyStarDetonatesOnceForTheOwnerHostAndObserver(bool eden, bool automatic, bool localCommand = false)
     {
-        var expected = automatic ? 7441u : 7440u;
-        var end = automatic ? 46 : 29;
+        var expected = automatic || localCommand ? 7441u : 7440u;
+        var end = automatic ? 46 : localCommand ? 40 : 29;
         var point = Vector3.Zero;
         List<(double At, int Client, Action<TestClient> Input)> inputs =
         [
@@ -138,7 +200,27 @@ public sealed partial class PeerCombatFeedbackTests
                     CombatDsrLeyLinesRules.GroundTarget, 0, 181, point));
             })
         ];
-        if (!automatic)
+        static void CheckStar(TestClient c, ushort expectedStatus)
+        {
+            var member = c.Game.World.Party.Get(PartyRole.RegenHealer)!;
+            foreach (ushort status in new ushort[] { 1224, 1248 })
+                Assert.That(member.FindStatus(status, member.GameObjectId) != null, Is.EqualTo(status == expectedStatus),
+                    $"{c.Name} status {status}, expected {expectedStatus}");
+        }
+        foreach (var client in new[] { 0, 1, 2 })
+        {
+            inputs.Add((24.5, client, c => CheckStar(c, 1224)));
+            if (automatic || localCommand) inputs.Add((35, client, c => CheckStar(c, 1248)));
+            inputs.Add((end - 1, client, c => CheckStar(c, 0)));
+        }
+        if (localCommand)
+            inputs.Add((36, 1, c =>
+            {
+                var model = LocalModel(c);
+                Assert.That(model.DetonatePracticeStar(c.Game), Is.Null);
+                Assert.That(model.DetonatePracticeStar(c.Game), Is.Not.Null);
+            }));
+        else if (!automatic)
             inputs.Add((25, 1, c => c.Fake.UserActions.Act(new(PlayerActionStep.Resolved, ActionType.Action, 8324,
                 c.Game.Player!.GameObjectId.Id, 0, 182))));
         var run = CheckRoom(eden, [(PartyRole.RegenHealer, 33), (PartyRole.CasterDps, 27)], inputs, end: end);

@@ -37,11 +37,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Models().Remove(source);
         bridge.Dispose();
         var models = new List<CombatJobModelBridge>();
-        var factory = typeof(ClientCombatRuntime).GetMethod("Model", Private)!;
+
         foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())
         {
-            NpcCombatPresets.TryGet(bot.ClassJob, out var npc);
-            models.Add((CombatJobModelBridge)factory.Invoke(runtime, [bot, npc])!);
+            var npc = NpcCombatFixture.Preset(bot.ClassJob);
+            models.Add(runtime.GetOrCreateNpcModel(bot, npc)!);
         }
         Assert.That(models.Count, Is.EqualTo(7));
         Assert.That(owned.TryBind(game.Player!, out var player), Is.True);
@@ -49,12 +49,18 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         CombatJobModelBridge Player(bool selected) => runtime.CreatePlayerModel(player!, CombatJobCatalog.Find(22)!,
             preset!, preset!.Profile, actual: null, mnk100: null, selectedDsr90: selected);
         using (var unselected = Player(false))
-            Assert.Throws<InvalidOperationException>(() => CombatJobModelBridge.EnterThordanOpening([..models, unselected]));
+            Assert.Throws<InvalidOperationException>(() => ThordanOpening.ApplyToParty([..models, unselected]));
         using var benchmark = Player(true);
         models.Add(benchmark);
         Assert.That(benchmark.EncounterTargetProfile, Is.EqualTo(CombatEncounterTargetGrant.Profile90));
-        Assert.DoesNotThrow(() => CombatJobModelBridge.EnterThordanOpening(models));
-        Assert.Throws<InvalidOperationException>(() => CombatJobModelBridge.EnterThordanOpening(models));
+        var originalTimes = models.Select(m => m.Snapshot.GetProperty("time").GetDouble()).ToArray();
+        Assert.Throws<InvalidOperationException>(() => ThordanOpening.ApplyToParty(models.Take(7).ToArray()));
+        Assert.Throws<InvalidOperationException>(() => ThordanOpening.ApplyToParty([..models.Take(7), models[0]]));
+        Assert.Throws<InvalidOperationException>(() => ThordanOpening.ApplyToParty([], remoteSeats: 8));
+        Assert.Throws<InvalidOperationException>(() => ThordanOpening.ApplyToParty(models, remoteSeats: -1));
+        Assert.DoesNotThrow(() => ThordanOpening.ApplyToParty(models));
+        Assert.That(models.Select(m => m.Snapshot.GetProperty("time").GetDouble()), Is.EqualTo(originalTimes));
+        Assert.Throws<InvalidOperationException>(() => ThordanOpening.ApplyToParty(models));
         foreach (var npc in models.Take(7)) npc.Dispose();
     }
 
@@ -77,8 +83,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         fight.SourceOwnsP1Support = true;
         Models().Remove(source); bridge.Dispose();
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.EncounterTargetProfile, Is.EqualTo(continuous ? CombatEncounterTargetGrant.Profile90 : null));
         // Same original offense/support scheduler as the real-cadence comparator. This fixture
         // replaces only client/native execution with fakes; it does not prime an instant GCD,

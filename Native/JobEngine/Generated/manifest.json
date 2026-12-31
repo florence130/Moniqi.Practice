@@ -7,6 +7,7 @@
   "esbuild": "0.25.12",
   "seedrandom": "3.0.5",
   "localFixes": [
+    "AST-owned-collective-reserves-channel-ticks",
     "AST-owned-collective-unconscious-party-size",
     "AST-owned-collective-unconscious-starts-party-hot",
     "BLM-umbral-ice-paradox-restores-mana",
@@ -117,36 +118,189 @@
     "bridge-versioned-healing-resource-admission",
     "bridge-versioned-thrill-received-healing-identity",
     "melee-owned-arms-length-CN-six-seconds",
+    "owned-cooldown-idle-match",
     "owned-tanks-release-active-grit",
     "owned80-hold-job-recasts-during-stasis",
     "role-owned-surecast90-CN-six-seconds",
     "scope-excludes-blue-mage-construction",
-    "scope-excludes-blue-mage-import"
+    "scope-excludes-blue-mage-import",
+    "skip-full-owned-cooldown-restores",
+    "snapshot-cooldown-replacement",
+    "snapshot-debuff-replacement",
+    "snapshot-resource-replacement"
   ],
   "inputs": [
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Common.ts",
-      "sha256": "82d8666b46d6f35556cb30496d990f984cd5a64064512ca71bcaa578459de195"
+      "sha256": "cf76cea53978a59671e592031ce692624f48dbd6359c2b7f2064b791032b5419"
     },
     {
-      "path": "Tools/JobEngineBuild/headless/numeric-timing.ts",
-      "sha256": "6c7a0255329974d22a1c0d115f7d2e29ed65a974112a3706c8583b4679b65e60"
+      "path": "Sources/Combat/External/xivintheshell/src/utilities.ts",
+      "sha256": "a1f14b58bb21306483cf88c033c14c4107b8ac6265b856db32cd1ad92ff69992"
     },
     {
-      "path": "Tools/JobEngineBuild/headless/dsr-blm-ley-lines.ts",
-      "sha256": "25985d98f0aa4dc9f3534fd2200258e5b478ed569a1a05bddc47893af70398cd"
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/AST.ts",
+      "sha256": "ace85b7005989668e677a88903cdc8d2d767aa5f016400f4e73a92443d480562"
     },
     {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/XIVMath.ts",
-      "sha256": "df66238fa87d9329cb8fcda909dde6c197667960466bbd7f89a6a34b16d52a54"
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/BLM.ts",
+      "sha256": "860b508301a0c0a6e11c5661df3ee54b81571a89ba2d8aa0026b745ff29e24f8"
     },
     {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Potency.ts",
-      "sha256": "e1d66a5cd23726f3ca8c87b4c983c3ea52c2a924516bb1978c2c57b69e24961e"
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/BRD.ts",
+      "sha256": "7ff3538798c73a652b4494e0e2a7e350a042395a555420d4f85bcf8b113057a4"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/DNC.ts",
+      "sha256": "cd308643f763a69fde1bfdef4389a995d8d5873bd8cf0f4e42088eb501a1bfa6"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/DRG.ts",
+      "sha256": "a400646c39094ebc2fafd7ef05206cc9beaf1018eae6501211e8356c277a1824"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/DRK.ts",
+      "sha256": "57b6deb26e94528c40b0637ba7092012cabaf5b7a720b0ddac234c1582224415"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/GNB.ts",
+      "sha256": "f9d608fc02c1235f1825685888239252f37b49b36b974d6f9fe9eb64fee3b770"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/MCH.ts",
+      "sha256": "7be304a83a3cc494f8313a41eb29e7fb8dc70284a62d8df791a7371d13eae17c"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/MNK.ts",
+      "sha256": "910c54fab9cf7a4028f3c3b5a108f430b813b84eb725115cc7a5778e7424258f"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/NIN.ts",
+      "sha256": "ef534c9336ec5b8d94f67b690363dec0334835c37f496fe16d0bd81c950d26b6"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/PCT.ts",
+      "sha256": "b3508d85f87714a056899f92c9ccd325d024cc698a04b01b306e068c4510de4a"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/PLD.ts",
+      "sha256": "fccb159b57abb20b05d67ea2fc27b1b83ebe427b2b1f9c2c0ea4b468182d7ce5"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/RDM.ts",
+      "sha256": "5f43d21c36e43ed68d422fc64dc4cfb0b32591a5d25bc152ac85ec56f0469363"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/RPR.ts",
+      "sha256": "86730d10940515a8b1e27efbccad3013e3d51e8bc4410e1fb1145a609bd5eb88"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SAM.ts",
+      "sha256": "005868a552785c0983720ea1af267baf1bd83668b360cd5ed6272abe0929d93e"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SCH.ts",
+      "sha256": "ff725f3003c369dbcf93ec0f107088171bd6f9f4a812730d6b1ff0c95c38c374"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SGE.ts",
+      "sha256": "5937784e5f67d1e91a70b52b5e31301e10d346c4505e713844dd39318e20f035"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SMN.ts",
+      "sha256": "2003b52201fc0362f2411ce22c80f448f6cb0926c35f257332b8c639c2f2ee62"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/VPR.ts",
+      "sha256": "81ddfcb2f172cf6af84f0469635926eb3f260cc9e54a9ad459d3f1979478a8fb"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/WAR.ts",
+      "sha256": "4da49de7ea57263a3d338c1d62c57dfcaff364498c0da3bd0d07a693cb32e981"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/WHM.ts",
+      "sha256": "3445bb51298dfbd44a6c6e2990efefd6b06abc313c664bf419fb281335a75d6a"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/BLU.ts",
+      "sha256": "1b02eae22766799cb9fac831b3df8967447daceb0a0c0a9bd9a9e6b74e9825b1"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Shared/Common.ts",
+      "sha256": "3e3d4ded8085b9c46ff5d101685e86a65dde91cf08f70b9cf1ee99f2d1ff569b"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Shared/LimitBreak.ts",
+      "sha256": "4860abe067b68218a57914fddcea8a53712088b49fd9b2f4ce6aa782f9707cec"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Shared/Role.ts",
+      "sha256": "f0fe414fa575226ab203267f567980bfd32693105d85d8baae0a0638003d6515"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/index.ts",
+      "sha256": "41aca091b6f66a2abfc879370ec6bb0580dd6e76c84653e997117c846f4233dd"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/action-data.ts",
+      "sha256": "67dafaae8450355b68b91dbed37768ab8866a65ea968f0f7c0fd0b2046c6aab7"
+    },
+    {
+      "path": "Sources/Combat/Rules/cn-2026.10.06/ground-effects.json",
+      "sha256": "92b4f5d7815f9e053533780dcba81c560f8fd4d407e250c9d5f469288c0a4b48"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/ground-fields.json",
       "sha256": "786139c541dd1d72f571193182ebb38c5a57ffa5588348899877eae40705f640"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/ground-effects.ts",
+      "sha256": "f77a0ef3e8bc9a72953491d602805b10cfd3fcab42eaf203ad7740a67809c70c"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/numeric-timing.ts",
+      "sha256": "c4a89a1c42b5d5b51d979cb538366690ad5ba5472c7927076dbd4f7a9ffb7887"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/XIVMath.ts",
+      "sha256": "c552916c54c8aea5a02c712cd4c3a97e4cd021b5c2f7444e89bd7cff40cfc236"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Potency.ts",
+      "sha256": "312ecf633535a09de6cfa3ba2fb7a40eef5bba095c6e74bae3c2399984e39b43"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs.ts",
+      "sha256": "69d22b4739a7d48e99a85003f8b19bb3f6886ab9227fcf5809146196c6e9fd29"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Buffs.ts",
+      "sha256": "6e2f83114efc15c0158d0371a2f136ef99f79762f3645b8ca00a71f63f077661"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/party-effects.ts",
+      "sha256": "981d227c1a6760e454b86ce08b6ace3ba3fe22efb415b68fd2e0367f8e9e7e43"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/pet-numeric.ts",
+      "sha256": "89bff5db9e990035e571c8dbf3919d64c7897b9816de9ef4ff06286e3595b6ec"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/encounter-target-effects.ts",
+      "sha256": "27a252fd62079e46112f9f2e83152e481ca6ba35ed919d863bc83ac7f0ed757e"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/numeric-inputs.ts",
+      "sha256": "24f56ede5ce0b5c5e1966df053479920fd7143ce5a890c02c4fea9fb7dc1ca47"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/native-grants.ts",
+      "sha256": "f54a260135a522d49ce6922b3b8fedcf2f015452187c5fe6d16b12771b754587"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/dsr-blm-ley-lines.ts",
+      "sha256": "25985d98f0aa4dc9f3534fd2200258e5b478ed569a1a05bddc47893af70398cd"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/max-health.json",
@@ -166,147 +320,15 @@
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Controller/Common.ts",
-      "sha256": "36e9950b45775be2a8a4648336da6a7c1114c5ef6e21c1068c450821dc088012"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/utilities.ts",
-      "sha256": "928e9a773bd8138a2f1a10972eb5ea4da47a0bfe85b0147bd0fa7d0bc1a57765"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/AST.ts",
-      "sha256": "8b9e4c7a9b8ab6989f4cf6e2814774495f1e27a6ea5d96e5a6af62f764e21bac"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/BLM.ts",
-      "sha256": "13acf7099e0298f05c965265b3cd6e3e647d833cc1ea9fde50dda348ba7b1111"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/BRD.ts",
-      "sha256": "2512c8b994ea8c9fc4604f0705b2e2f0d6f7ef89e426c72bd81a8e130342e154"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/DNC.ts",
-      "sha256": "d63de225d351328796ae362602d491a2b0d4cf7c89569b90c107f835387083b9"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/DRG.ts",
-      "sha256": "016d44ae54108fceba0a7d8983f3b3cca820ab770fbea87b5cf32f08ae73a4a4"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/DRK.ts",
-      "sha256": "eee99353010ab56c969c12cb557a63f9f826f3545d1f0a60e5810902b9c6bf0b"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/GNB.ts",
-      "sha256": "02ca9c92bc38c584805d45eb6f6f3db786bc396e3b39c57540ef8fb6ea27994c"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/MCH.ts",
-      "sha256": "aa4be7052266ab603d4746f834acfa457b50c4dcf839d1924cbe3b03c165af91"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/MNK.ts",
-      "sha256": "1f1c92f85ac67890db057820c652051330fde71111be5289741364ab62493a72"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/NIN.ts",
-      "sha256": "f5f2ac57d2219f50f229705f1b8099874aba517ac96da184933918be49e994f4"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/PCT.ts",
-      "sha256": "878074dd57c3dd0dbb2cc44dc70021a600366af2836eedb8b84373e0f6090cc2"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/PLD.ts",
-      "sha256": "190e86f5a286e1df33de207ba2eb2f471f72cd52f0178aa641dc9c06f6c1fe95"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/RDM.ts",
-      "sha256": "f786617cc321fa5b6e6ec315fd95f2b8098b6e4fd74c0c785ea7757a339d44c8"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/RPR.ts",
-      "sha256": "5fd01600b6f431cc9e1d020e6b75375ee101f58c96ac1bac2543004841272e28"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SAM.ts",
-      "sha256": "29abc22d1557c9b365dff56f51109d08c1ca4ab5c47d1805ec829e436d5f0c60"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SCH.ts",
-      "sha256": "433732375cc3e0ffcc884aa02eb3a1ddf9e6f33695582edb96c65b19e234c977"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SGE.ts",
-      "sha256": "086c106a73dd456c19032039b8d6adaa3e2be31716366c95a6988bc04e70b51e"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/SMN.ts",
-      "sha256": "1c367843c76829b3506334d609c4745e48440451fdc8d910cd7a17b8f1468bcd"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/VPR.ts",
-      "sha256": "0661e88545b8322fe9ab7617d23a1138687f0288d7d4197db9962cfc3f49f21a"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/WAR.ts",
-      "sha256": "bddb254805898422571674bed45d8c77846c3eafd514cb329e94bed4aa457c4e"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/WHM.ts",
-      "sha256": "2e6b054dd8f55c5b52198ca0a8f0d741900f9a776e2cd2f58a8936234db252ef"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs/BLU.ts",
-      "sha256": "c80b6d303ea2cbb4d1924292c3b00d4aa9a206e31528c0ed44fdc5fbef5f70ba"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Shared/Common.ts",
-      "sha256": "d96dbc41f1ca6462b1c7a333a01385eff584467915764a101204368835e94fd4"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Shared/LimitBreak.ts",
-      "sha256": "0351c08628701aeee76cf74ca949d2b19616613a46718da85d3bc4369840644a"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Shared/Role.ts",
-      "sha256": "4b9c441899edbedd1c80ba6680d59261b1bb54a5b3ad7f7c69bb0d86e203cd59"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/index.ts",
-      "sha256": "e7a13aea94db2bb996ca5331cf5758a6dec093637612c9af49ff7e963c6a7abf"
+      "sha256": "d005c797128a6b9a99d4ef33e0d588e17b604cad2fed2f95875a812f56ab9bae"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/GameConfig.ts",
-      "sha256": "b22635d186ea4f3c5bf0e96ea8e9f0605bc3c787e03b55fab5ce054c1f671029"
+      "sha256": "946911f4df1a497208770b6a61c7d5b4a01f3970a62d10e1bf49e0dd7196a394"
     },
     {
       "path": "Tools/JobEngineBuild/headless/attribute-timeline.ts",
-      "sha256": "57da3c72c877f37ad513b105626e2991b8e8a90b070451b9335e464d00ae52f5"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Jobs.ts",
-      "sha256": "17535a54d019b5b28bd2d4d64bcfe1cb103155b80c65ec3e1aac76e33a5dd181"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Buffs.ts",
-      "sha256": "a6c5dc22d61390256e3cd47790e8f8c3258d149748ca68d24ca7718b29810700"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/party-effects.ts",
-      "sha256": "9ea05a6905a1f13e42025e83d397b6feba58f7c2bdc0f531e6ee66229889c625"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/pet-numeric.ts",
-      "sha256": "481ee8b492184d350c23db0763f19f6ef1c4485a10ff6117a84095a08038376f"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/encounter-target-effects.ts",
-      "sha256": "27a252fd62079e46112f9f2e83152e481ca6ba35ed919d863bc83ac7f0ed757e"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/numeric-inputs.ts",
-      "sha256": "732550038d2a3fdc5d11e82f2832e8b2c8adb70b295ee4cdb421cbe36ce2616c"
+      "sha256": "3061b58f6f64fac0c1ef8227981f749b426a9f461f78c993cf1de3a607aaae36"
     },
     {
       "path": "Tools/JobEngineBuild/headless/dsr-whm-support.ts",
@@ -315,10 +337,6 @@
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/resurrection.json",
       "sha256": "56492bfe9e043e34b56ba97df2695521825f7a839117dc1b8036d42061187f71"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/action-data.ts",
-      "sha256": "5dff4dd93f5a6c2069c72b8a69f18ebe576c0cbf736751539f3857ac05481861"
     },
     {
       "path": "Tools/JobEngineBuild/headless/resurrection.ts",
@@ -341,14 +359,6 @@
       "sha256": "ffda773e06a39e18f053737ebd1b3e79c81f20ac0ff311a798c200d557a834ab"
     },
     {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Data.ts",
-      "sha256": "aa981ff901f8e2d9216f5ff13f7a74c1615ea4758c6975ccd9e9536fecbf6032"
-    },
-    {
-      "path": "Sources/Combat/External/xivintheshell/src/Game/Skills.ts",
-      "sha256": "ff41505f431d508a2de1a0918af3405c9d858ec510b9c42e96d14d3ac6906e21"
-    },
-    {
       "path": "Tools/JobEngineBuild/headless/death-protection.ts",
       "sha256": "d5c576cdf8b1465da09a7c5d39fca6216df92744e5c6b54899a067a3905f5b51"
     },
@@ -366,11 +376,11 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/pet-commands.ts",
-      "sha256": "ecfb03152f6d86ad2b6971d274598796ffa187f6ded93446083619024a38165d"
+      "sha256": "7a1cbf4653c615f69aae4caf97b96181a2b0944e0d6b49f639d84d39fc3a7f1a"
     },
     {
       "path": "Tools/JobEngineBuild/headless/rule-profile.json",
-      "sha256": "e92f6860c9e28a5dbbfe4d0d5c6be512030d10b671be593f10ee1eb65de3eb11"
+      "sha256": "809409daaa08742cf3a1d02c82fc40db94704fadbaf13b540000d0e7613a4d1c"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/healer-barriers-v2.json",
@@ -378,7 +388,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/native-effects.ts",
-      "sha256": "ee4d01588d86349e22d0843f3fc52d39eeec4d1447ed9c750adfc2f98b0498e3"
+      "sha256": "44e06df1dc858cc729571980db89587926b8cfd1076d8e3b2882c407fea0f39d"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/percent-barriers.json",
@@ -386,11 +396,11 @@
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Controller/Record.ts",
-      "sha256": "7272c50ca72bd6ecc18b04038b36539f7e388284d20784f4e605e6e955588ac6"
+      "sha256": "06806db5fe2b34ff1e19891318c7f224a97e44805ba5a446bbd89c1e464bc115"
     },
     {
       "path": "Tools/JobEngineBuild/headless/shield-healing.ts",
-      "sha256": "4b074391ecc5a390e22cc40af9f09e89b208718c539d1c8d4182f2c7cd68f6cc"
+      "sha256": "1e70894c0bf59b4c92f3cc30d2071783517cde11a4e7e1f7e4cd300f5fe20f47"
     },
     {
       "path": "Tools/JobEngineBuild/headless/dsr-war-shake.ts",
@@ -402,7 +412,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/healing-payloads.ts",
-      "sha256": "0a5ad17a330bd431173d58308db4b20fb7887b6cae272ad67b0f2525e587e6fa"
+      "sha256": "119bbedcbecbae910fc3fa201be827934fa578a0fb9c921d96206449952cb952"
     },
     {
       "path": "Sources/Combat/cn-sge-traits-20261026.json",
@@ -414,15 +424,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/shield-reactions.ts",
-      "sha256": "6d1c6340e2df30f1d2e0cf47b97ec180cd7038c5dcea3d2cfc0da11af72c6dea"
-    },
-    {
-      "path": "Sources/Combat/Rules/cn-2026.10.06/ground-effects.json",
-      "sha256": "92b4f5d7815f9e053533780dcba81c560f8fd4d407e250c9d5f469288c0a4b48"
-    },
-    {
-      "path": "Tools/JobEngineBuild/headless/ground-effects.ts",
-      "sha256": "f77a0ef3e8bc9a72953491d602805b10cfd3fcab42eaf203ad7740a67809c70c"
+      "sha256": "c6da6bc82584fb648d30462ae4cc4507f280e9e1c2de51e610cf4017ed5bc88c"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/conditional-healing.json",
@@ -430,7 +432,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/conditional-healing.ts",
-      "sha256": "c12d29a0b615b60de58abae4d266d0693760e673c9aac96e02db7edea8df868a"
+      "sha256": "73109ab5acd69bab1e1ff92366e55f38b212d3f6d83d5806381e3ec95547fc54"
     },
     {
       "path": "Tools/JobEngineBuild/headless/vital-states.ts",
@@ -450,7 +452,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/absolute-healing.ts",
-      "sha256": "4452cfb61ed9445be8a3a834a73310f95bf3a9bea67d051a3c07e5310bd3b744"
+      "sha256": "401a59faa1cf6ff8f638900852a66e1e9ad889fda68bb7dc0752498907ee8feb"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/layered-barriers.json",
@@ -458,7 +460,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/layered-barriers.ts",
-      "sha256": "1bdb56bf26c3534b2908d4acf08458dda989b1a21dd77318692d30d9e1442c85"
+      "sha256": "05b7f213037ca8ce1b63223eff2bd977902f01b3be4edca2cab9c85d43a41530"
     },
     {
       "path": "Tools/JobEngineBuild/headless/combo-healing.ts",
@@ -474,7 +476,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/hit-recovery.ts",
-      "sha256": "59ac3185e7cedb9301a1cfe4c41cb69b11354623a7a4d9ac8d4ca851f88c81b7"
+      "sha256": "6808c57a77e708df0de6f45a57576ba91c09a25dbb66610462cd599b0a487e9f"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/friendly-links-v3.json",
@@ -534,11 +536,11 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/mnk-earth.ts",
-      "sha256": "472fe30f5e12d9e1e1c7c490fa57274627657a184d3c3a92e142dbd31aba7685"
+      "sha256": "b93f2c4670b5ae76011a1b02d6624a328f922135056572dfb81aa1b649f63620"
     },
     {
       "path": "Tools/JobEngineBuild/headless/reactions.ts",
-      "sha256": "2c52bc97eb8c23bae5523fad3a5e1159b143237c39bc88bc2a3447fccec0d21d"
+      "sha256": "bf03e1d7190003797263010c7110aba7ea80a25fac6ef45c08732aaee1b569ee"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/mnk-brotherhood-lifecycle.json",
@@ -546,27 +548,27 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/mnk-brotherhood.ts",
-      "sha256": "faa6146eba1edf7b19b5ee72da4534a7ab94828aa8427cd8efcd5b24fa17c245"
+      "sha256": "825bef3804cd2e73b3d0ce1f8f70d1d99f9511be97159b98c1533067103a7319"
     },
     {
       "path": "Tools/JobEngineBuild/headless/melee-control.ts",
-      "sha256": "b144645f7e1d8ec871a6552faceae9a384552495ce5293f5cc9dd612fee83cfb"
+      "sha256": "10f154dc43a4685328770fbfbd915b71933af59086af2a9673c4a3aa9e8aafb5"
     },
     {
       "path": "Tools/JobEngineBuild/headless/utility-application.ts",
-      "sha256": "cdec0d425666d8e5aefe51bf25a6cbf1dc4324f9f0c4fdd85e284830410da447"
+      "sha256": "9998ebe2f224bf294ec07ee7cd1dcdd798df09925a0864b6c3d596272dbd335e"
     },
     {
       "path": "Tools/JobEngineBuild/headless/auto-application.ts",
-      "sha256": "bf14886cc5622513dd31a6ad8a7f41d68560f05441c7878e49ae77b1433a3956"
+      "sha256": "2f61dcb9eb0b6652834c18295c95dbe71adfdb31632690a30ade586835eac6fa"
     },
     {
       "path": "Tools/JobEngineBuild/headless/barrage.ts",
-      "sha256": "7451902b5cab288470f83c6357439b40de47ac66f96cd4f6d0156976b2ad5b09"
+      "sha256": "af746c01762a2bc292fb33326ffc62339d5c162792a07c330be40c9b195bd6f1"
     },
     {
       "path": "Tools/JobEngineBuild/headless/dream-within-a-dream.ts",
-      "sha256": "46dc609415b8cfe9714e1dec27c224a7ba66b0bb93afb296048476e3459f8db3"
+      "sha256": "012afc56ce80ba4dfeff1febb1001d0db3dcf7fb10995a67fcbd6564426d5399"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/bunshin-timing.json",
@@ -574,27 +576,47 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/bunshin.ts",
-      "sha256": "3ee83d89c7562341ea7178779c6b7202be0124223b0a4379896edebc37b0d7ec"
+      "sha256": "37d1c1642399bd5677e2cbe9859b804d2b75c1a2e6f2794c3a584c4ee0b6aa5c"
     },
     {
       "path": "Tools/JobEngineBuild/headless/smn-auto-application.ts",
-      "sha256": "2496885684294b413dc9f49259077fa3934de353906e0915862acef6fe51f845"
+      "sha256": "89c3b7ee27a67d6c91be0815c862f6067bc62bac9ba464f3fd294ea7a8ea839b"
     },
     {
       "path": "Tools/JobEngineBuild/headless/controller.ts",
-      "sha256": "3dfb8cc9d30b57c9d0eb8a1dc39e2a945b9c1c2a34e4fa98d6f53f0761b3a2c9"
+      "sha256": "a00d38c1bed02c49e78ae2c10f3dc94ad7e795a47701013c7149cd163791e4ed"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Resources.ts",
-      "sha256": "0f66880c19b50dd684f7c86c57391cfa03450b4142d08a0899330055f24c81cb"
+      "sha256": "c2dbfd4671455e674c049f210b7e80a3d420ef2790cfb10f167f4d059159b8f7"
     },
     {
-      "path": "Tools/JobEngineBuild/headless/native-grants.ts",
-      "sha256": "d96ba6811b258b5648b3ba1212100889a039233d9bd2d0aad814bc2eb59695da"
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Data/Data.ts",
+      "sha256": "ebe8cce0eddfd7aec7c70904b363d6629a81ca8813baf3b81a92a15198ff11e4"
+    },
+    {
+      "path": "Sources/Combat/External/xivintheshell/src/Game/Skills.ts",
+      "sha256": "62630cdec87aa1ea2053cd5a7aff34ad7b83d8b28dc0eee3e9997009fcc93cc8"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/skill-index.ts",
+      "sha256": "0ba29b0eb8d5cdafcad164a20a7528090e0650387db92852eb33da8b7ba5bf18"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/action-rows.ts",
+      "sha256": "5815733f6420630b45d75ed70b8f030da0ec6d97a8243dc480e689b972c70479"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/action-query.ts",
+      "sha256": "3d3bd3ea7a749554df5bdde7a92bfa078b6e84c628a79be3cf78cb5beea31f71"
+    },
+    {
+      "path": "Tools/JobEngineBuild/headless/snapshot-rows.ts",
+      "sha256": "8ae93cb4b8994d2189fc0ebd8b3c9868f8f927446c65d0a92cf1df753a1d446f"
     },
     {
       "path": "Tools/JobEngineBuild/headless/source-life.ts",
-      "sha256": "b5dc43fd09c82ac867ed8fcb008bb6cab46010e3efe146bccf3792bdb4d0d715"
+      "sha256": "a9d7ac063bff3665f98451624f70580dd7ea44e6e1fce8b29b3dab187287ef9c"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/persistent-pets.json",
@@ -606,7 +628,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/machinist.ts",
-      "sha256": "5ed616e545cb58c18e5accfb6d8984a2fcc9743c3371d8765f1edf61762e0c41"
+      "sha256": "e1d50c801cec9412f675366857f7a289db6d2f700af202a47ca0e11b982eeb19"
     },
     {
       "path": "Tools/JobEngineBuild/vendor/seedrandom/lib/alea.js",
@@ -642,111 +664,111 @@
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/GameState.ts",
-      "sha256": "c5dafc8f4e3019c58f6e7060647867d0e28d1fc8e1206cf05e675d92143dd337"
+      "sha256": "0de43a2c63584a5b2b28ba02f8f0dbcd0242bec21bd65b61c239f2cb46e32e6e"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/BLM.ts",
-      "sha256": "df98a442d9cbca8463229e915efd598866aedd4dd6a81b25fbdb1493ba66357f"
+      "sha256": "9373bf92c055d68cc1844d1a97d5061bd3b55efef69bad7b7ec44f65221659b7"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/BRD.ts",
-      "sha256": "d0c24cdde9b75477d82b133fccffead2c23c103122ca03917d43fa8f1266b46d"
+      "sha256": "555e94bdee76c80af7b41123878b4db06a2d97b92695ff6545da8c403a709f09"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/DNC.ts",
-      "sha256": "7d4afd0f7dfad37fb1355c94e7ebb2aa3985ef45aadcafe14eb7575c8f47ec48"
+      "sha256": "f8ce41e63de793c3a8b31869f06283ef1e84ac337de4462600b9559fb6f68fdd"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/DRG.ts",
-      "sha256": "aadf2fc372b2b3589859b8ea4235ba07a6fa8073f6786d59bdbf487d90c81b14"
+      "sha256": "dcd1f29ea8bc87e6e884c62b5d9c5e4f5b60808a63e06658164e4028b3d7b54f"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/GNB.ts",
-      "sha256": "07421e07af34b8f883c8b421337236c3fe84a985b1c5919c41d0a480f44c92a4"
+      "sha256": "5041d853c83f4166bb80d33f059e3574397f85d5ab529d387358a033b9b7c4d7"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/MCH.ts",
-      "sha256": "87b2b371fb8857dafaede162dacd747544df2df4614c0ab8fe09ccd5bc7dfc57"
+      "sha256": "c22483f5ec3c19e2827e1115c457bf62db12b81213b4202abfbc74081938d47c"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/PCT.ts",
-      "sha256": "2af1a31ee9ec86b12257f9df2473b8b3686d2a096958fcbdd913defc9a5bad8c"
+      "sha256": "3d01f97e94c11ccf8bb5e2731b81630c45e6acfc2e5217a2f19f8b7159b81c79"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/RDM.ts",
-      "sha256": "4576566a17a70205df7558b293d85ef44503a3f78d3234ec6a96f12dd7862bbe"
+      "sha256": "60c7a9e2d1dc6c79375be61a9adafcde159f7236fd40bfb4682fc1e5479fa962"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/RPR.ts",
-      "sha256": "9494a35813c983c52316679179d49e5da63659d5c4f14a132a2e747ccd5b1156"
+      "sha256": "9062c5c65fc69ddbad30fc5521c65c4a274d51e02de57452c579369ca78d2c1b"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/SAM.ts",
-      "sha256": "3dbae1b0789afaade746a34a173e58fec88d2238e0a92f7b2cf0966829da12fe"
+      "sha256": "9330662b3cb5284ee7b89bc0c7e3cec63c06df959161ccc68ac0c057047cc319"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/SMN.ts",
-      "sha256": "820b20fd1944ab4f871d30e98bbaf43c724f7a7f2af12c6508ca8433a0e8916c"
+      "sha256": "c9562f286f64c9740dd10382f1da434a82f2c1d204ed4a227b75389e28b48e05"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/SGE.ts",
-      "sha256": "2cf1de743db1a819dd0b926a18cdea73eae7d0e6cedc6ec5ed05108ea9cfe4b6"
+      "sha256": "a291845eef3ad35bb48aebb3b0f6d2512d32d9fc6416c2e14198d673138bd053"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/WAR.ts",
-      "sha256": "b3b8cfb560f2a1839902837b4cc8bc0d52d224f280aeeb11dd63a9aec6c9d527"
+      "sha256": "7f3e594ee319113cb68f711f3d26cafb05f504d5df62151859bf24328108e641"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/PLD.ts",
-      "sha256": "4ad6c760d84d6d8c9313c4ba545ab02d4c2d66a61f440417075fb79bd35c7bcf"
+      "sha256": "db9bf5f67aa52867b0fb8fbd0b9c01ecc5924e4158b4d918fb3869e2364ab187"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/DRK.ts",
-      "sha256": "5295ce28d543be3e2e641c73f92fcf648559cf0db048efde79bb2882eb24e4b8"
+      "sha256": "5fa2e4a2aecf22fe85efb0ec38eb4735ecc057658adaa16696821621fdeeff43"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/AST.ts",
-      "sha256": "3933c0db34591cac8e4edbc6ea7a8d2578f6d9c5a550f78945d70b0e248b3c65"
+      "sha256": "cee3155a4982e050314d4b66ff88df72c05166db7a0e3f92d84b82be1126398f"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/SCH.ts",
-      "sha256": "0648fe0baa374cbe58ebe625cfa4d2fbccd398e8f8f221625a61e9750453b605"
+      "sha256": "ea7d15e6d5300f0ff84d5720899c20d4f21b93900856434df8a3c712946f4aba"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/WHM.ts",
-      "sha256": "95c4ef5af8d49a348f975ae672c44145badde069a0ae10241213dc1483fd0f37"
+      "sha256": "240e8995469003f23fc5a258b86ebdff8d4d0c320fd6c41d3ea076774d7cf667"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/NIN.ts",
-      "sha256": "f427d2857722e06d9377f56a9a1c02ae327e5d3064bac24d9a87ec6cf2faac37"
+      "sha256": "b83664b826ef28ab20cbddce34646a0e69e536d26add7b1cc69710542c06757e"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/MNK.ts",
-      "sha256": "3b78854f888a2ccd126ac6746b5581a3befdbec37d36335806d8478358a03b70"
+      "sha256": "5847f8f20ecd2d95ac1cabcf477d38b48a69e5b76f66173998a4230fa28ef982"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/VPR.ts",
-      "sha256": "a9047236cd33abcf8fd5e7b3135a691f1823f428bdebb7ef94ec6d0605db6424"
+      "sha256": "8bea96372fef77c34b62924a8a2478a7e9a9dd3a55ec782c0e82cfb368dfd94a"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/index.ts",
-      "sha256": "a996456587a10ed008aa6b66c8f526a09b2ee773dbc6cf8967de72d62560c831"
+      "sha256": "1550c240f61201e667920258146ccf06878fa67a168bcbfc8d44eea30f33202c"
     },
     {
       "path": "Tools/JobEngineBuild/headless/action-data-catalog.ts",
-      "sha256": "74357bd511d7316ab1a94a9733e7f326c63d1ea836d8624aba6312a6ae7f8f55"
+      "sha256": "8243704b16cc600531cb295cfa292c4e379066a006f8b79cab0df2d9ce8434eb"
     },
     {
       "path": "Sources/Combat/External/xivintheshell/src/Game/Jobs/RoleActions.ts",
-      "sha256": "6f94a3e2ccc0dd6a970acb00dba4e1d3e3d92191affe63b0886af984ebaae107"
+      "sha256": "f0034a108d4b8f3753391d95cf646ba54def55139568f52e5e8071644bd9b7e8"
     },
     {
       "path": "Tools/JobEngineBuild/headless/level-corrections.json",
-      "sha256": "af74108606c6e1f94036c0d52780dd02ebc7ad1c0e2a22e7ab4cbb1d853ffd7e"
+      "sha256": "4e704994417ef3e250e8298f1f0d1f94d0b979cde61b186c8e478ce6d7db9091"
     },
     {
       "path": "Tools/JobEngineBuild/headless/level-corrections.ts",
-      "sha256": "a4d329a746b5112ab4f9bf2bea5a7af0ca868e96c2a2bb4d11fa7088ed2d15f6"
+      "sha256": "a78aa45c3cd22da9614a83862ec1742ab4f40ca5324845d870ebf5beca2d4868"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/mnk-status-windows.json",
@@ -754,7 +776,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/mnk-status-windows.ts",
-      "sha256": "9f5db20c5035d7e5bedc16d6e0993c56380ca82d9dd4c1a39e761e8cb577a913"
+      "sha256": "e44cf7f97196c830ce7f0220f44a9ce5a613e4dc670c5477af8a0e96abf041ba"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/melee-arms-length.json",
@@ -762,11 +784,11 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/melee-utilities.ts",
-      "sha256": "10d0e46acf4fd8a7ee9256d4299287e4dc9cbc9e605c2a6f18e5aff337e0355a"
+      "sha256": "c769a4e5c03eed340fef834841c376a58184de78a1611b99255f07af6a4e2596"
     },
     {
       "path": "Tools/JobEngineBuild/headless/role-resistance.ts",
-      "sha256": "29cee41e55ecacb3262dcb005be6933ab2e235a0fb1ccc0978850fb0e42f49e8"
+      "sha256": "264db1392ee247e855da7fb507e61e4173167393e374387f8aadc4d02a0fdf43"
     },
     {
       "path": "Sources/Combat/cn-mnk-traits-20261026.json",
@@ -782,7 +804,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/party-reactions.ts",
-      "sha256": "d708cc64d722430dc656bb6defb4a50ecea23680ef5032f9fca5406bc686a861"
+      "sha256": "1130006f2d8a1cff566b1f27b16ad4e6dc703addbfecc044bccdc6adad906226"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/numerical-potencies.json",
@@ -790,7 +812,7 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/cn-potencies.ts",
-      "sha256": "00d66c1a555c63edb1f56d2269d16bbbbbc95e00ea2d523ca51bc82e63ef39b7"
+      "sha256": "39f48aff8f828728e8023836c677eb736abfe23d967dc140651fef34dc2bac58"
     },
     {
       "path": "Sources/Combat/Rules/cn-2026.10.06/conditional-potencies.json",
@@ -798,16 +820,16 @@
     },
     {
       "path": "Tools/JobEngineBuild/headless/cn-conditional-potencies.ts",
-      "sha256": "7669d1e53285ec992f2a3cb80f7ad3ef915c0456a0cef1acc4911d14df83fe87"
+      "sha256": "a495e3a27bc1fa0af5802a8270cf1f31a5cfd6c253ad4886ca46e76f35d8a97e"
     },
     {
       "path": "Tools/JobEngineBuild/headless/entry.ts",
-      "sha256": "0fefc4f83cefd27dc20c3ff498f90c280b96275723e301e66b1a08075b53353f"
+      "sha256": "1b70688d604ce27c6fe8767add1682a63dd8ab7cc86a20041efc81a12e82ad89"
     },
     {
       "path": "Tools/JobEngineBuild/source-fixes.cjs",
-      "sha256": "705b41e471116ab6568e6b1fe5a4061b3a09f7fc0a9cf33b516ff8a3b1f743a7"
+      "sha256": "39aabc078b1bdc591bc9829eb499745bd04119d7a82905455a2fbb85eeb2fd1a"
     }
   ],
-  "bundleSha256": "fe725dab0bf05f703a66db6d744da83f7bf2a0f7c265a151b24e20463932e2d0"
+  "bundleSha256": "8dc6ed51d80cd8dd172073d3381ce6691e858b1916c81e57abef4b929ade0d2e"
 }

@@ -314,7 +314,10 @@ Assert-LoginCheck (!$scan.GetType().GetProperty('NeedsSetup', $instance).GetValu
 $relabelled = Invoke-LoginMember 'ValidateSoilDistribution' @('99-01-02-03',$list,$realFeed)
 Assert-LoginCheck ($verifyHooks.Invoke($relabelled,@($hooks.psobject.BaseObject)) -and
     $relabelled.GetType().GetMethod('DirectoryFor',$instance).Invoke($relabelled,@($soil.psobject.BaseObject)).EndsWith('99-01-02-03')) 'An identical verified distribution under a new label uses the official directory'
-foreach ($case in 'new-launcher','replaced-launcher','new-framework','replaced-framework','empty-feed','invalid-release','release-path') {
+$reissued = Invoke-LoginMember 'ValidateSoilDistribution' @($contract.Release,$list,$realFeed.Replace($fullHash, ('1' * 64)))
+$candidate = $reissued.GetType().GetField('Launcher',$instance).GetValue($reissued)
+Assert-LoginCheck (!$candidate.GetType().GetField('Pinned',$instance).GetValue($candidate)) 'A same-version launcher reissue enters independent package verification'
+foreach ($case in 'new-launcher','new-framework','replaced-framework','empty-feed','invalid-release','release-path') {
     $version = switch ($case) {
         'new-framework' { '99-01-02-03' }
         'invalid-release' { '' }
@@ -323,7 +326,6 @@ foreach ($case in 'new-launcher','replaced-launcher','new-framework','replaced-f
     }
     $feed = switch ($case) {
         'new-launcher' { $realFeed.Replace(']}', ',{"Type":"Full","Version":"99.0.0"}]}') }
-        'replaced-launcher' { $realFeed.Replace($fullHash, ('1' * 64)) }
         'empty-feed' { '{}' }
         default { $realFeed }
     }
@@ -343,6 +345,13 @@ Assert-LoginCheck (!(Invoke-LoginMember 'SupportsSoil' @($soilRelease))) 'A diff
 $soilRelease.soilRelease = $contract.Release
 $badProfile = (New-Item -ItemType Directory -Path (Join-Path $root 'future-v5')).FullName
 $badConfig = Join-Path $badProfile 'launcherConfig.json'
+foreach ($schema in 5,10) {
+    Write-FixtureText $badConfig ('{"SchemaVersion":' + $schema + ',"Game":{},"Dalamud":{},"Unrelated":{"Keep":true}}')
+    Invoke-LoginMember 'EnsureSoilConfig' @($badProfile,$gameFile)
+    $compatible = [IO.File]::ReadAllText($badConfig) | ConvertFrom-Json
+    Assert-LoginCheck ($compatible.SchemaVersion -eq $schema -and $compatible.Unrelated.Keep -and
+        (Invoke-LoginMember 'GameFromLauncherConfig' @($badConfig)) -eq $gameFile) "Preserve compatible launcher schema $schema and unrelated settings"
+}
 foreach ($value in '{"SchemaVersion":5,"Unrelated":true}', '{invalid') {
     Write-FixtureText $badConfig $value
     Assert-LoginCheck ((Invoke-LoginMember 'SelectSoilProfile' @($badProfile,$fallback)) -eq $fallback -and

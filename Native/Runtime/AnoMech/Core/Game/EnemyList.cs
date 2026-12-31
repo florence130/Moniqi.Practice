@@ -19,15 +19,15 @@ public sealed class EnemyList
     private float untilNextSend;
     private bool sentAny;
 
-    public void Tick(IEnumerable<SimEnemy> enemies, float deltaSeconds)
+    public void Tick(IEnumerable<ISimObject> children, float deltaSeconds)
     {
         untilNextSend -= deltaSeconds;
         if (untilNextSend > 0f) return;
         untilNextSend = SendInterval;
 
         haters.Clear();
-        foreach (var enemy in enemies)
-            if (enemy.IsActive && enemy.InEnemyList && enemy.EntityId != 0)
+        foreach (var child in children)
+            if (child is SimEnemy { IsActive: true, InEnemyList: true, EntityId: not 0 } enemy)
                 haters.Add(new Hater(enemy.EntityId, PlayerEnmity));
 
         // Nobody else sends one in the inn, so an empty list only needs sending once.

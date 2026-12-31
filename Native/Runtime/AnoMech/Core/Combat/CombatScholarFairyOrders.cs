@@ -25,10 +25,7 @@ public sealed partial class CombatJobModelBridge
         if (key is "SUMMON_SERAPH" or "DISSIPATION")
             return row == 6;
         if (key == "SERAPHISM") return row != 0;
-        foreach (var rule in CombatPetCommandRules.Embedded.Rules)
-            if (rule.Job == job && rule.InputKey == key && rule.PetRow == row && rule.MinimumLevel <= profile.Level)
-                return true;
-        return false;
+        return CombatPetCommandRules.Embedded.FindVariant(job, key, profile.Level, row) != null;
     }
 
     // Reject an impossible command before the native hotbar starts its recast.
@@ -93,7 +90,7 @@ public sealed partial class OwnedWorldCombatTransport
             !summonedPawns.TryGetValue(owner, out var slot) || slot.Token != pet ||
             Get(owner).Actor is not SimPlayer player || player.ActionsLocked || !ReferenceEquals(world.Party.Player, player))
             return false;
-        if (order is FairyOrder.Place or FairyOrder.Follow && (pawn.MovementLocked || !pawn.IsAlive())) return false;
+        if (order is FairyOrder.Place or FairyOrder.Follow && (slot.Channeling || pawn.MovementLocked || !pawn.IsAlive())) return false;
         switch (order)
         {
             case FairyOrder.Withdraw: return true;

@@ -36,6 +36,7 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
     // The client is sliding the character; a debug driver's walk waits it out.
     private float holdRemaining;
     private Trajectory? skillTravel;
+    private Trajectory? march;
     private float skillFacing;
 
     private SimCharacter? forcedFollowTarget;
@@ -64,11 +65,11 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
     public bool TurnsAlongPath => false;
     public bool SnapsToDestination => false;
 
-    public override bool IsMoving => skillTravel != null || navigator.IsMoving || forcedFollowTarget != null;
+    public override bool IsMoving => march != null || skillTravel != null || navigator.IsMoving || forcedFollowTarget != null;
     public override Vector3? Destination => navigator.Destination;
     public override bool IsIntercepting => navigator.IsIntercepting;
     public bool IsHeld => holdRemaining > 0f;
-    public override bool IsForcedMoving => skillTravel != null || IsHeld;
+    public override bool IsForcedMoving => march != null || skillTravel != null || IsHeld;
 
     public override void SetPosition(Vector3 position)
         => Proxy.SetPos(coordinates.ToGlobal(position), Rotation);
@@ -158,17 +159,31 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
 
     public override void Clear()
     {
+        ReleaseMarch();
         navigator.Clear();
         ForceFollow(null);
         skillTravel = null;
         holdRemaining = 0f;
     }
 
+    private void ReleaseMarch()
+    {
+        if (march == null) return;
+        march = null;
+        Natives.PlayerInput.Steer(null, 0f);
+    }
+
     public override void Force(ForcedMove move)
     {
+        ReleaseMarch();
         skillTravel = null;
         switch (move)
         {
+            case ForcedMove.March walk:
+                navigator.Clear();
+                ForceFollow(null);
+                march = Trajectory.Walk(Position, walk.To, walk.DurationSeconds);
+                break;
             case ForcedMove.Skill skill:
                 navigator.Clear();
                 skillFacing = skill.To.Rotation;
@@ -232,11 +247,19 @@ internal sealed class PlayerMotion : CharacterMotion, INavigated
         holdRemaining = MathF.Max(0f, holdRemaining - deltaSeconds);
         if (!gates.Alive)
         {
+            ReleaseMarch();
             skillTravel = null;
             if (navigator.HasOrders) navigator.Clear();
             ForceFollow(null);
             return;
         }
+        if (march is { Done: false } walk)
+        {
+            walk.Advance(deltaSeconds);
+            Natives.PlayerInput.SteerTo(coordinates.ToGlobal(walk.Position), 6f, .01f);
+            return;
+        }
+        ReleaseMarch();
         if (skillTravel is { } travel)
         {
             travel.Advance(deltaSeconds);

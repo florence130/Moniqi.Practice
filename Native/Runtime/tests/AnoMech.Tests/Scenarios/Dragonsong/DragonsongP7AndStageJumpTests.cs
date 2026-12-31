@@ -10,7 +10,6 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
 using AnoMech.Scenarios.Dragonsong.P7DragonKing;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Lumina;
 using Lumina.Data;
@@ -110,7 +109,7 @@ public sealed class DragonsongP7AndStageJumpTests
         typeof(ClientCombatRuntime).GetField("periodic", Private)!.SetValue(runtime, periodic);
 
         var partyCombat = new DragonsongPartyCombat(runtime, ordinaryDecisionBudget: 2);
-        typeof(ClientCombatRuntime).GetField("dragonsongCombat", Private)!.SetValue(runtime, partyCombat);
+        typeof(ClientCombatRuntime).GetField("partyController", Private)!.SetValue(runtime, partyCombat);
 
         fight.SourceOwnsActions = true;
         fight.SourceOwnsP1Support = true;
@@ -128,12 +127,11 @@ public sealed class DragonsongP7AndStageJumpTests
             botNative.MaxMana = botNative.Mana = 10000;
         }
 
-        var modelFactory = typeof(ClientCombatRuntime).GetMethod("Model", Private)!;
         var models = new List<CombatJobModelBridge>();
         foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())
         {
             Assert.That(NpcCombatPresets.TryGet(bot.ClassJob, out var preset), Is.True);
-            var model = (CombatJobModelBridge?)modelFactory.Invoke(runtime, [bot, preset!]);
+            var model = runtime.GetOrCreateNpcModel(bot, preset!);
             Assert.That(model, Is.Not.Null);
             models.Add(model!);
         }
@@ -197,7 +195,7 @@ public sealed class DragonsongP7AndStageJumpTests
             schModel.Advance(27.0, false);
             schModel.Advance(27.2, false);
             Assert.That(schModel.Resource("AETHERFLOW"), Is.Zero);
-            Assert.That(DragonsongFight.SecondsToSourceCooldown(schModel, "cd_AETHERFLOW"), Is.InRange(1.0, 3.0));
+            Assert.That(schModel.SecondsToNextCharge("cd_AETHERFLOW"), Is.InRange(1.0, 3.0));
         }
 
         var mtLife = mainTank.LifeRevision;
@@ -367,7 +365,7 @@ public sealed class DragonsongP7AndStageJumpTests
             typeof(ClientCombatRuntime).GetField("periodic", Private)!.SetValue(runtime, periodic);
 
             var partyCombat = new DragonsongPartyCombat(runtime, ordinaryDecisionBudget: 2);
-            typeof(ClientCombatRuntime).GetField("dragonsongCombat", Private)!.SetValue(runtime, partyCombat);
+            typeof(ClientCombatRuntime).GetField("partyController", Private)!.SetValue(runtime, partyCombat);
 
             fight.SourceOwnsActions = true;
             fight.SourceOwnsP1Support = true;
@@ -385,12 +383,11 @@ public sealed class DragonsongP7AndStageJumpTests
                 botNative.MaxMana = botNative.Mana = 10000;
             }
 
-            var modelFactory = typeof(ClientCombatRuntime).GetMethod("Model", Private)!;
             var models = new List<CombatJobModelBridge>();
             foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())
             {
                 Assert.That(NpcCombatPresets.TryGet(bot.ClassJob, out var preset), Is.True);
-                models.Add((CombatJobModelBridge)modelFactory.Invoke(runtime, [bot, preset!])!);
+                models.Add(runtime.GetOrCreateNpcModel(bot, preset!)!);
             }
 
             Assert.That(owned.TryBind(game.Player!, out var playerToken), Is.True);
@@ -651,12 +648,11 @@ public sealed class DragonsongP7AndStageJumpTests
         foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>()) pendingVitals.Add(bot);
         typeof(ClientCombatRuntime).GetMethod("InitializeNpcVitals", Private)!.Invoke(runtime, []);
 
-        var modelFactory = typeof(ClientCombatRuntime).GetMethod("Model", Private)!;
         var models = game.World.Party.AllMembers().OfType<SimPartyNpc>()
             .Select(bot =>
             {
                 NpcCombatPresets.TryGet(bot.ClassJob, out var preset);
-                return (CombatJobModelBridge)modelFactory.Invoke(runtime, [bot, preset!])!;
+                return runtime.GetOrCreateNpcModel(bot, preset!)!;
             }).ToArray();
 
         fight.SourceOwnsActions = true;
@@ -674,7 +670,7 @@ public sealed class DragonsongP7AndStageJumpTests
         NpcCombatPresets.TryGet(whm.ClassJob, out var whmPreset);
         object?[] whmArgs = [whm, whmPreset!, null];
         Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, whmArgs)!, Is.True);
-        var whmPlan = (DsrNpcSupportPlan)whmArgs[2]!;
+        var whmPlan = (PartySupportPlan)whmArgs[2]!;
         Assert.That(whmPlan.Target, Is.SameAs(mt));
         Assert.That(whmPlan.Cast.ActionId, Is.EqualTo(140u));
 
@@ -701,7 +697,7 @@ public sealed class DragonsongP7AndStageJumpTests
         NpcCombatPresets.TryGet(sch.ClassJob, out var schPreset);
         object?[] schArgs = [sch, schPreset!, null];
         Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, schArgs)!, Is.True);
-        var schPlan = (DsrNpcSupportPlan)schArgs[2]!;
+        var schPlan = (PartySupportPlan)schArgs[2]!;
         Assert.That(schPlan.Target, Is.SameAs(mt));
         Assert.That(schPlan.Cast.ActionId, Is.EqualTo(185u), "Scholar must heal with Adloquium rather than spending the reserved Sacred Soil stack on Lustrate.");
         Assert.That(schModel.Resource("AETHERFLOW"), Is.EqualTo(1));
@@ -716,12 +712,12 @@ public sealed class DragonsongP7AndStageJumpTests
         {
             object?[] splitArgs = [sch, schPreset!, null];
             Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, splitArgs)!, Is.True);
-            var splitPlan = (DsrNpcSupportPlan)splitArgs[2]!;
+            var splitPlan = (PartySupportPlan)splitArgs[2]!;
             Assert.That(splitPlan.Target, Is.SameAs(ot), "Scholar must heal the uncovered OffTank while WHM is already casting Cure II on MainTank.");
             ot.AddStatus(409, 8f);
             object?[] protectedArgs = [sch, schPreset!, null];
             Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, protectedArgs)!, Is.True);
-            Assert.That(((DsrNpcSupportPlan)protectedArgs[2]!).Target, Is.SameAs(mt), "A protected off-tank can wait through the next cast.");
+            Assert.That(((PartySupportPlan)protectedArgs[2]!).Target, Is.SameAs(mt), "A protected off-tank can wait through the next cast.");
             ot.RemoveStatus(409);
         }
         finally
@@ -741,7 +737,7 @@ public sealed class DragonsongP7AndStageJumpTests
             {
                 object?[] args = [healer, preset!, null];
                 Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!, Is.True);
-                var plan = (DsrNpcSupportPlan)args[2]!;
+                var plan = (PartySupportPlan)args[2]!;
                 Assert.That(plan.Target, Is.SameAs(ot));
                 if (healer == whm) Assert.That(plan.Cast.ActionId, Is.EqualTo(140u));
             }
@@ -766,7 +762,7 @@ public sealed class DragonsongP7AndStageJumpTests
             {
                 object?[] args = [sch, schPreset!, null];
                 Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!, Is.True);
-                var plan = (DsrNpcSupportPlan)args[2]!;
+                var plan = (PartySupportPlan)args[2]!;
                 Assert.That(plan.Cast.ActionId, Is.EqualTo(expected));
                 Assert.That(plan.Target, Is.SameAs(expected == 16542u ? sch : ot));
                 Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("BeginModel", Private)!.Invoke(runtime, [sch, plan.Cast])!, Is.True);

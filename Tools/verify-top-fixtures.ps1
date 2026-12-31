@@ -37,7 +37,7 @@ Assert-TopOrder $seats @('MT','ST','H1','H2','D1','D2','D3','D4') 'seat indices'
 $priority = $seats[$fixture.mglPrioritySlots]
 Assert-TopOrder $priority @('H1','MT','ST','D1','D2','D3','D4','H2') 'MGL priority'
 Assert-TopOrder $fixture.mglSpreadClockwiseFromNorth @('MT','D4','ST','D2','H2','D1','H1','D3') 'arena directions'
-$signSource = Get-Content -LiteralPath "$root/Native/Runtime/AnoMech/Core/Native/Interfaces/Sign.cs" -Raw
+$signSource = Get-Content -LiteralPath "$root/Native/Runtime/AnoMech/Core/Native/Interfaces/Contracts/Sign.cs" -Raw
 $signs = @([regex]::Matches($signSource, '(?m)^\s*(\w+)\s*=\s*(\d+),') | ForEach-Object {
     [pscustomobject]@{name=$_.Groups[1].Value; index=[int]$_.Groups[2].Value}
 } | Sort-Object index)

@@ -183,7 +183,7 @@ public sealed class CombatPriorityActionQueryContractTests
         engine.Dispatch(new { op = "create", id = "invalid", job = "WHM", level });
         var before = Snapshot(engine, "invalid");
         var otherVersion = engine.SessionRevision("unrelated");
-        Assert.Throws<InvalidOperationException>(() => engine.Dispatch(request));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(() => engine.Dispatch(request));
         Assert.That(Snapshot(engine, "invalid"), Is.EqualTo(before));
         Assert.That(engine.SessionRevision("unrelated"), Is.EqualTo(otherVersion));
     }
@@ -267,7 +267,7 @@ public sealed partial class CombatJobModelBridgeTests
             // Explicitly no batch profile here: this is the retained original full-row selector.
             var original = CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata,
                 action => { if (Excluded(action)) return true; originalChecks.Add(action.Key); return Held(action); }, shortCircuitAdmission: true, gcdAware: gcdAware);
-            var selected = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata,
+            var selected = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target, model.NativeMetadata,
                 action => { selectedChecks.Add(action.Key); return Held(action); });
             Assert.That(JsonSerializer.Serialize(selected), Is.EqualTo(JsonSerializer.Serialize(original)), job + "/" + denial);
             Assert.That(selectedChecks, Is.EqualTo(originalChecks), "The candidate query cannot change native admission ordering or short circuit behavior.");

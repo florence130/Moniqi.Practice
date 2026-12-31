@@ -4,7 +4,6 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
-using AnoMech.Scenarios.Dsr;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
 using Fight = AnoMech.Scenarios.Dragonsong.DragonsongFight;
@@ -18,29 +17,7 @@ public sealed partial class ClientCombatRuntime
     private bool UsesP6HealerSupport(SimPartyNpc source, NpcCombatPreset preset)
         => UsesP6SupportPlan(preset) && source.ClassJob is 24 or 28 && Fight.Of(game.World)?.LogTime(game.World) is >= 60f and <= 82.5f;
 
-    private bool CanDeferP6OpeningTankHeal(SimCharacter target, CombatJobModelBridge model, uint action)
-    {
-        if (target is not SimPartyNpc tank || !Core.EnemyActions.DamageCheck.IsTank(tank) ||
-            Fight.Of(game.World) is not { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } fight ||
-            fight.LogTime(game.World) is not { } now || now <= DragonsongP6State.Breaths1At ||
-            now >= DragonsongP6State.AkhAfah1At || game.World.Numbers is not { } numbers) return false;
-        var offTank = tank.Role == Core.Game.Party.PartyRole.OffTank;
-        var claw = offTank ? DragonsongAutoAttack.Id.HraesvelgrP6 : DragonsongAutoAttack.Id.NidhoggP6;
-        var swings = offTank ? DragonsongAutoAttack.Times.P6Hraesvelgr : DragonsongAutoAttack.Times.P6Nidhogg;
-        var lastClaw = swings.Last(t => t < DragonsongP6State.AkhAfah1CastAt) + DragonsongAutoAttack.Swing(claw).Timing.DamageDelay;
-        var damageScale = numbers.HpScale(tank) * (1 + Core.EnemyActions.IncomingDamage.Variance);
-        if (action == 189)
-            return now >= lastClaw - 2.5f && now < lastClaw &&
-                tank.Health > DragonsongNumbers.Unmitigated("P6", claw)!.Value.For(tank) * damageScale &&
-                transport != null && transport.TryBind(tank, out var token) && model.AwaitingExcogitation(token!);
-
-        // After this tank's last claw the only upcoming tank hit is its four-person Akh Afah.
-        var first = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.AkhAfahNidhoggAoe)!.Value.For(tank);
-        var second = DragonsongNumbers.Unmitigated("P6", DragonsongConstants.ActionId.AkhAfahHraesvelgrAoe)!.Value.For(tank);
-        return now > lastClaw + .4f && tank.Health > Math.Ceiling(Math.Max(first, second) * damageScale);
-    }
-
-    private bool TryPreparePostPlumeTankRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPreparePostPlumeTankRecovery(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         if (source.ClassJob is not (24 or 28) || Fight.Of(game.World)?.LogTime(game.World) is not { } now ||
@@ -88,7 +65,7 @@ public sealed partial class ClientCombatRuntime
     // The party can still be hurt from Akh Afah and the third handoff when
     // it splits for the six cones. Do not wait for the Vow holder to drop
     // below the ordinary emergency threshold, by then they can be out of range.
-    private bool TryPrepareBreathAndDiveRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareBreathAndDiveRecovery(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         var world = game.World;
@@ -123,7 +100,7 @@ public sealed partial class ClientCombatRuntime
         return TryPrepareRaidwideRecovery(source, model, patients, out support, splitParty: true, timeToImpact: deadline, coverFirst: true);
     }
 
-    private bool TryPrepareSharedOrbRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareSharedOrbRecovery(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         if (Fight.Of(game.World)?.TankBreathRecovery is not { } window) return false;
@@ -190,7 +167,7 @@ public sealed partial class ClientCombatRuntime
     }
 
     private bool TryPrepareP6InterludeRecovery(SimPartyNpc source, CombatJobModelBridge model,
-        (float At, Core.EnemyActions.IncomingHit Hit) window, out DsrNpcSupportPlan? support)
+        (float At, Core.EnemyActions.IncomingHit Hit) window, out PartySupportPlan? support)
     {
         support = null;
         var world = game.World;
@@ -224,7 +201,7 @@ public sealed partial class ClientCombatRuntime
 
     // The two-person share can leave the next Vow holder below the cost of
     // the remaining claws and the handoff, before the second Akh Afah cast.
-    private bool TryPrepareWrothTankRecovery(SimPartyNpc source, CombatJobModelBridge model, float now, out DsrNpcSupportPlan? support)
+    private bool TryPrepareWrothTankRecovery(SimPartyNpc source, CombatJobModelBridge model, float now, out PartySupportPlan? support)
     {
         support = null;
         var world = game.World;
@@ -254,7 +231,7 @@ public sealed partial class ClientCombatRuntime
         return false;
     }
 
-    private bool TryPrepareAfahRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareAfahRecovery(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         var world = game.World;
@@ -283,7 +260,7 @@ public sealed partial class ClientCombatRuntime
         return TryPrepareRaidwideRecovery(source, model, patients, out support, splitParty: true, timeToImpact: remaining, coverFirst: true);
     }
 
-    private bool TryPrepareTouchdownRecovery(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareTouchdownRecovery(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         var world = game.World;
@@ -341,13 +318,14 @@ public sealed partial class ClientCombatRuntime
         return false;
     }
 
-    private double P6GcdRemaining(CombatJobModelBridge model)
+    private double ProjectedGcdRemaining(CombatJobModelBridge model)
     {
-        var gcd = model.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(c => c.GetProperty("key").GetString() == "cd_GCD");
-        if (gcd.GetProperty("stacks").GetInt32() > 0) return 0;
+        var remaining = model.Cooldowns.Require("cd_GCD").ReadyIn;
+        if (remaining == 0) return 0;
         var age = Math.Max(0, ModelSourceEventTime(model, game.World.Events.Elapsed) - model.Snapshot.GetProperty("time").GetDouble());
-        return Math.Max(0, gcd.GetProperty("nextStack").GetDouble() - age);
+        return Math.Max(0, remaining - age);
     }
+
     internal static bool CanWeaveP6Support(double gcdRemaining, float now, float preferred, float until)
         => double.IsFinite(gcdRemaining) && gcdRemaining >= 0 &&
             (gcdRemaining >= .8 || now >= until - .8f && gcdRemaining > .05);
@@ -382,7 +360,7 @@ public sealed partial class ClientCombatRuntime
             health < .6m && next is >= 0 and <= 1.5f;
     }
 
-    private bool TryPrepareP6HealerSupport(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareP6HealerSupport(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         if (Fight.Of(game.World) is not { } fight) return false;
@@ -393,7 +371,7 @@ public sealed partial class ClientCombatRuntime
             var readiness = fight.EvaluateP6Support(game.World, source, model, entry, now, out var reason);
             if (readiness == Fight.P6SupportReadiness.Skip) { fight.SkipP6Support(entry, reason); continue; }
             if (readiness != Fight.P6SupportReadiness.Ready) continue;
-            var gcdRemaining = P6GcdRemaining(model);
+            var gcdRemaining = ProjectedGcdRemaining(model);
             if (!(groupRecovery && now >= entry.Step.Preferred) &&
                 !CanSubmitP6Support(fight, entry, gcdRemaining, now)) continue;
             var action = model.Actions(entry.Action).FirstOrDefault(a => a.Ready && a.ComboReady && a.Kind == "ability" &&
@@ -435,7 +413,7 @@ public sealed partial class ClientCombatRuntime
         if (source.ClassJob == 28)
         {
             if (model.Resource("AETHERFLOW") != 0 || model.Resource("RECITATION") > 0 ||
-                now > impacts[^1] - 1.5f || Fight.SecondsToSourceCooldown(model, "cd_INDOMITABILITY") > impacts[^1] - now - .7f ||
+                now > impacts[^1] - 1.5f || model.SecondsToNextCharge("cd_INDOMITABILITY") > impacts[^1] - now - .7f ||
                 model.Actions(16542).FirstOrDefault(a => a.Ready) is not { } recitation ||
                 !BuildModelPlan(source, source, model, recitation, true, out var prime)) return false;
             support = ModelSupport(prime!);
@@ -458,7 +436,7 @@ public sealed partial class ClientCombatRuntime
         return true;
     }
 
-    private bool TryPrepareP6Consolation(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareP6Consolation(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         if (Fight.Of(game.World) is not { } fight || model.Resource("SERAPH_SUMMON_TIMER") <= 0 || !model.Summons.Any(p => p.PetRow == 15 && p.State == "ready") ||

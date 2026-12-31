@@ -12,18 +12,27 @@ public readonly record struct RoomGroundView(Guid Instance, uint Action, float X
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public ushort Detonation { get; init; }
 }
-public readonly record struct RoomSummonView(Guid Instance, uint PetRow, float X, float Y, float Z, float Rotation);
+public readonly record struct RoomSummonView(Guid Instance, uint PetRow, float X, float Y, float Z, float Rotation)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public uint UnionTarget { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public long UnionLife { get; init; }
+}
 
 public sealed partial class CombatJobModelBridge
 {
     internal void CollectRoomFields(List<RoomGroundView> views)
     {
+        if (collective is { Channeling: true, Life.IsCurrent: true } cast && cast.BarrierInstance != Guid.Empty)
+            views.Add(new(cast.BarrierInstance, CollectiveAction, cast.Center.X, cast.Center.Y, cast.Center.Z, 0));
         foreach (var placement in groundPlacements.Values)
             if (placement.Presentation is { Disposed: false } field) views.Add(field.RoomView());
         // The star can lose its resource before the source confirms the pop.
         // Keep the same emitter in the room until both potency callbacks finish.
         if (detonatingStar is { RetiredAt: not null, Presentation: { Disposed: false } star })
             views.Add(star.RoomView());
+        if (stellarPlayback is { PlayingDetonation: true } tail) views.Add(tail.RoomView());
         if (pendingStarView is { Detonation: not 0 } pop && !views.Any(v => v.Instance == pop.Instance))
             views.Add(pop);
         pendingStarView = null;

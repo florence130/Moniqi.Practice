@@ -11,6 +11,7 @@ namespace AnoMech.Scenarios.Tea;
 public sealed class TeaZone : IZone
 {
     public static readonly TeaZone Instance = new();
+    internal const int CnWaymark = 1;
 
     public static readonly Phase P1 = new(Instance, "P1", Weather.FairSkies, Bgm.P1);
     public static readonly Phase P2 = new(Instance, "P2", Weather.FairSkies, Bgm.P1);
@@ -19,7 +20,7 @@ public sealed class TeaZone : IZone
     // Arena slot 2 rests on Alexander Prime's floor from Temporal Stasis on.
     public static readonly Phase P3 = new(Instance, "P3", Weather.BeyondTime, Bgm.P3, init: world => world.Map.AddEffect(0x00010001, 2));
 
-    // Only prepare the destination floor. P4 has no encounter objects or timeline.
+    // Restore the complete final floor both on direct entry and after Divine Judgment.
     public static readonly Phase P4 = new(Instance, "P4", Weather.FairSkiesP4, Bgm.P4, init: world =>
     {
         world.Map.AddEffect(0x00080004, 2);

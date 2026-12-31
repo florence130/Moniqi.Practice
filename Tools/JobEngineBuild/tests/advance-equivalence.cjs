@@ -9,15 +9,21 @@ const vm = require('node:vm');
 const bundle = fs.readFileSync(path.resolve(__dirname, '../../../Native/JobEngine/Generated/job-engine.js'), 'utf8');
 const branch = /return state\(session, true\);/g;
 assert.equal(bundle.match(branch)?.length, 1, 'Expected the owned advance path in the generated bundle');
+const restore = 'if (!owned || cd.currentValue < cd.maxValue) cd.restore(deltaTime);';
+assert.equal(bundle.split(restore).length, 2, 'Expected a single owned cooldown fast path');
 const reference = process.argv[2] ? fs.readFileSync(process.argv[2], 'utf8') :
-    bundle.replace(branch, 'return state(session);');
+    bundle.replace(branch, 'return state(session);').replace(restore, 'cd.restore(deltaTime);');
 
 function engine(source) {
     const context = vm.createContext({console: {
         log() {}, debug() {}, warn() {}, error(...args) { throw Error(args.join(' ')); },
         assert(ok, ...args) { if (!ok) throw Error(args.join(' ')); }
     }});
-    vm.runInContext(source, context);
+    // Expose the real maps only inside the isolated test VM. A job can replace a
+    // complete slot (e.g. changing Chakra capacity) without advancing its clock.
+    const hook = 'function select(id) {';
+    assert.equal(source.split(hook).length, 2);
+    vm.runInContext(source.replace(hook, 'globalThis.testGame = id => sessions.get(id).game; ' + hook), context);
     return context;
 }
 const control = engine(reference), candidate = engine(bundle);
@@ -65,7 +71,7 @@ function warm(id) {
 }
 const jobs = call({op:'catalog'}).jobs;
 assert.equal(jobs.length, 21);
-for (const level of [90, 100]) {
+for (const level of [80, 90, 100]) {
     for (const {job} of jobs) {
         const id = `席位"\\${level}-${job}`;
         create(job, level, id);
@@ -101,6 +107,70 @@ for (const id of ['a','b']) call({op:'dispose', id});
 create('WAR', 100, 'a');
 warm('a');
 call({op:'dispose', id:'a'});
+
+// Replace each kind separately. Rebuilding only when a different map changes
+// would otherwise hide stale amounts, recasts or a retired target's debuff.
+create('BRD', 80, 'replace');
+warm('replace');
+for (const vm of [control, candidate]) {
+    const game = vm.testGame('replace');
+    const mana = game.resources.get('MANA');
+    game.resources.set(new mana.constructor('MANA', mana.maxValue, 4513));
+}
+assert.equal(advance('replace', 0).resources.find(r => r.key === 'MANA').value, 4513);
+for (const vm of [control, candidate]) {
+    const game = vm.testGame('replace');
+    const gcd = game.cooldowns.get('cd_GCD');
+    game.cooldowns.set(new gcd.constructor('cd_GCD', 2.123, 1, 1));
+}
+assert.equal(advance('replace', 0).cooldowns.find(c => c.key === 'cd_GCD').currentStackCd, 2.123);
+// Explicit timers are independent of the amount, including at full charge.
+for (const vm of [control, candidate]) vm.testGame('replace').cooldowns.get('cd_GCD').overrideTimeTillNextStack(.875);
+assert.equal(advance('replace', 0).cooldowns.find(c => c.key === 'cd_GCD').nextStack, .875);
+for (const vm of [control, candidate]) vm.testGame('replace').cooldowns.get('cd_GCD').overrideTimeTillNextStack(0);
+assert.equal(advance('replace', 0).cooldowns.find(c => c.key === 'cd_GCD').nextStack, 0);
+assert(call({op:'press', id:'replace', action:'STORMBITE', sequence:'old', targets:[16]}).accepted);
+const effect = advance('replace', 3).debuffs.find(d => d.target === 16 && d.remaining > 0);
+assert(effect);
+for (const vm of [control, candidate]) vm.testGame('replace').debuffs.initialize(effect.key);
+assert(!advance('replace', 0).debuffs.some(d => d.key === effect.key));
+// Dirty amounts and disabled resources must invalidate previously idle rows.
+// Synthetic slots make exact charge boundaries independent of the rotation.
+for (const vm of [control, candidate]) {
+    const game = vm.testGame('replace');
+    const mana = game.resources.get('MANA');
+    mana.overrideCurrentValue(4513);
+    mana.enabled = false;
+    const gcd = game.cooldowns.get('cd_GCD');
+    const charges = new gcd.constructor('cd_GCD', 1.25, 3, 3);
+    charges.useStack(); charges.useStack();
+    game.cooldowns.set(charges);
+}
+const suppressed = advance('replace', 0).resources.find(r => r.key === 'MANA');
+assert.equal(suppressed.value, 4513);
+assert.equal(suppressed.enabled, false);
+for (const [delta, expected, next] of [[.5,1,.75], [.75,2,1.25], [0,2,1.25], [1.25,3,0], [.25,3,0]]) {
+    const cd = advance('replace', delta).cooldowns.find(row => row.key === 'cd_GCD');
+    assert.equal(cd.stacks, expected);
+    assert.equal(cd.nextStack, next);
+}
+for (const vm of [control, candidate]) {
+    const game = vm.testGame('replace');
+    game.resources.get('MANA').enabled = true;
+    const gcd = game.cooldowns.get('cd_GCD');
+    game.cooldowns.set(new gcd.constructor('cd_GCD', 0, 1, 0));
+    for (let target = 1; target <= 16; target++) {
+        const dot = game.debuffs.get(effect.key, target);
+        dot.overrideCurrentValue(1);
+        dot.enabled = target % 2 === 0;
+    }
+}
+const allTargets = advance('replace', 0);
+assert.equal(allTargets.resources.find(r => r.key === 'MANA').enabled, true);
+assert.deepEqual(allTargets.debuffs.filter(d => d.key === effect.key).map(d => d.target),
+    Array.from({length:16}, (_, i) => i + 1));
+assert.equal(advance('replace', .01).cooldowns.find(row => row.key === 'cd_GCD').stacks, 1);
+call({op:'dispose', id:'replace'});
 
 // No row encoding outside the selected owned profiles.
 for (const options of [{level:70}, {level:80}, {level:90, numericProfile:'cn-2026.10.06-numeric90-v1'},

@@ -143,8 +143,9 @@ public sealed class FruMeleeRecoveryTests
         });
     }
 
-    [Test]
-    public void DutyDamageReductionMatchesJobReceiptsAndActualBossHp()
+    [TestCase(0)]
+    [TestCase(15)]
+    public void DutyDamageReductionMatchesJobReceiptsAndActualBossHp(int damageBonus)
     {
         WithParty(35, true, EdenPhase.Fatebreaker, 385, (game, scenario, advance) =>
         {
@@ -158,6 +159,7 @@ public sealed class FruMeleeRecoveryTests
                     hit.AppliedDelta > 0 && hit.CalculationSteps != null) hits.Add(hit);
             };
 
+            var normalizedReductions = 0;
             void CheckWindow(uint tankDivisor, uint partyDivisor)
             {
                 hits.Clear();
@@ -170,13 +172,27 @@ public sealed class FruMeleeRecoveryTests
                     var steps = hit.CalculationSteps!;
                     Assert.That(hit.NominalAmount, Is.EqualTo(hit.AppliedDelta), $"action {hit.ActionId}");
                     Assert.That(hit.HealthBefore - hit.HealthAfter, Is.EqualTo(hit.AppliedDelta));
+                    var bonus = hit.SourceEntityId == game.World.Party.Player!.EntityId ? 0 : damageBonus;
+                    Assert.That(steps.ContainsKey("beforeAiBonus"), Is.EqualTo(bonus != 0));
+                    Assert.That(steps.ContainsKey("aiDamageBonusPercent"), Is.EqualTo(bonus != 0));
+                    var reduced = bonus == 0 ? hit.NominalAmount : (uint)steps["beforeAiBonus"];
                     if (divisor == 1)
-                    {
                         Assert.That(steps.ContainsKey("dutyDamageDivisor"), Is.False);
-                        continue;
+                    else
+                    {
+                        Assert.That(steps.ContainsKey("dutyDamageDivisor"), Is.True,
+                            $"action {hit.ActionId}, {hit.Calibration}, source {hit.SourceEntityId}, expected divisor {divisor}");
+                        if (hit.Calibration == "source-normalized-reference-unvalidated" && hit.SourceEntityId != game.World.Party.Player!.EntityId)
+                            normalizedReductions++;
+                        Assert.That(steps["dutyDamageDivisor"], Is.EqualTo(divisor), $"action {hit.ActionId}");
+                        Assert.That(reduced, Is.EqualTo(Math.Max(1u, (uint)steps["beforeDutyReduction"] / divisor)));
                     }
-                    Assert.That(steps["dutyDamageDivisor"], Is.EqualTo(divisor), $"action {hit.ActionId}");
-                    Assert.That(hit.NominalAmount, Is.EqualTo(Math.Max(1u, (uint)steps["beforeDutyReduction"] / divisor)));
+                    if (bonus != 0)
+                    {
+                        Assert.That(steps["aiDamageBonusPercent"], Is.EqualTo(bonus));
+                        Assert.That(hit.NominalAmount, Is.EqualTo((ulong)reduced * (uint)(100 + bonus) / 100));
+                        Assert.That(steps["finalAmount"], Is.EqualTo(hit.NominalAmount));
+                    }
                 }
             }
 
@@ -187,17 +203,20 @@ public sealed class FruMeleeRecoveryTests
             tank.RemoveStatus(FruMortalityStack.Mark);
             numbers.ClearBlizzardShields();
             CheckWindow(1, 1);
-        });
+            Assert.That(normalizedReductions, Is.Positive, "Expected a reduced source-normalized NPC event.");
+        }, damageBonus);
     }
 
     private static void WithParty(int job, bool assisted, EdenPhase phase, int frames,
-        Action<Game, FruEncounterScenario, Action<int>> check)
+        Action<Game, FruEncounterScenario, Action<int>> check, int? damageBonus = null)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = (byte)job;
         using var game = new Game { GodMode = true };
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
-        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        var config = new Configuration();
+        if (damageBonus.HasValue) config.AiDamageBonusPercent = damageBonus.Value;
+        DalamudServices.Install(nameof(Plugin.Config), config);
         DalamudServices.Install(nameof(Plugin.Game), game);
         var previous = DebugBotControl.Enabled;
         try

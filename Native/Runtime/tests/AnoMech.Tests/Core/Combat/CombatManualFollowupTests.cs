@@ -50,84 +50,24 @@ public sealed class CombatManualFollowupTests
     [TestCase(100, 33u, "AST", -1, TestName = "AutomaticStarMissingProp")]
     public void ManualFollowupSettlesOnce(int level, uint job, string key, int detonateAt, uint support = 0)
     {
-        var fake = FakeGame.Install();
-        var native = fake.BattleCharas.Player;
-        native.ClassJob = (byte)job;
-        native.Level = (byte)level;
-        native.Mana = native.MaxMana = 10000;
-        native.Health = native.MaxHealth = 150000;
-        using var game = new Game();
-        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
-        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
-        DalamudServices.Install(nameof(Plugin.Game), game);
-        using var runtime = new ClientCombatRuntime(game);
-        Action<double>? advance = null;
-        void Wait(double seconds)
-        {
-            while (seconds > .000001)
-            {
-                var step = Math.Min(seconds, .05);
-                fake.Frame((float)step, game.Tick);
-                advance?.Invoke(game.Events.Elapsed);
-                seconds -= step;
-            }
-        }
-
-        game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
-        Wait(.1);
+        using var practice = new ManualJobPractice(level, job, solo: support is not (17215 or 16545 or 3586 or 7537));
+        var game = practice.Game;
+        var fake = practice.Fake;
+        var player = practice.Player;
+        var runtime = practice.Runtime;
+        var dummy = practice.Dummy;
+        var model = practice.Model;
         var sync = level == 90;
-        if (sync)
-            game.StartScenario(new(new TrainingScenario(1, 90) { UsesSelectedProfile = true },
-                new LocalPartyProvider { Solo = support is not (17215 or 16545 or 3586 or 7537) }, null, 0, 7));
-        else
-            game.StartScenario(new(new Training100Scenario(1, false), new LocalPartyProvider { Solo = support is not (17215 or 16545 or 3586 or 7537) }, null, 0, 7));
-        Wait(.5);
-        var dummy = game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive);
-        var player = game.Player!;
-        player.SetPosition(dummy.Position);
-        Wait(.05);
-        var model = sync ? CombatAllJobsManualInputTests.BindPreset(runtime, player, job, out advance) : game.PartyCombat!.Model(player)!;
         Assert.That(game.World.Party.IsBotDriven(player), Is.False, "Manual player seat required");
         Assert.That(runtime.TrainingPlayerReady, Is.True);
         Assert.That(model.NumericProfileId, Is.EqualTo(sync ? CombatHitSettlement.Level90 : CombatHitSettlement.Level100));
         Assert.That(model.Snapshot.GetProperty("level").GetInt32(), Is.EqualTo(level));
         Assert.That(model.BaseNumericProfile.WeaponDamage, Is.EqualTo(sync ? 120 : 146));
-        ushort sequence = 0;
         var firstPacket = fake.BattleCharas.ActionEffects.Count;
-        var issued = new List<(ushort Sequence, uint Action)>();
-
+        var issued = practice.Issued;
+        void Wait(double seconds) => practice.Wait(seconds);
         CombatResolutionResult[] Press(uint button, SimCharacter target, double wait = 2, bool ground = false,
-            uint? replacement = null)
-        {
-            var action = replacement ?? button;
-            var label = $"{key} Lv.{level} #{++sequence} {button} -> {action}";
-            var skill = model.SelectManualAction(button, allowQueue: false)
-                ?? throw new AssertionException($"{label} unavailable: {model.Failure}");
-            Assert.That(skill.ActionId, Is.EqualTo(action), label);
-            var cast = skill.CastSeconds;
-            var input = new PlayerAction(cast > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved,
-                ActionType.Action, button, target.GameObjectId.Id, cast, sequence);
-            if (ground)
-            {
-                var point = player.Proxy!.Position;
-                fake.PlayerInput.AcceptedGroundAction = (sequence, action, point);
-                input = input with { TargetId = CombatDsrLeyLinesRules.GroundTarget, GroundPosition = point };
-            }
-            var previous = runtime.Results.LastOrDefault();
-            Assert.That(runtime.OwnsAction(input), Is.True, label);
-            if (sync) Assert.That(runtime.BeginPlayerModelInput(input, false, () => { }), Is.True, label);
-            else runtime.ObserveAccepted(input);
-            Wait(cast);
-            var release = input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
-            var response = sync ? runtime.CompletePlayerModelInput(release, () => { }) : runtime.Prepare(release)?.Commit();
-            Assert.That(response, Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{label} {model.Failure}");
-            issued.Add((sequence, action));
-            Wait(wait);
-            Assert.That(model.Faulted, Is.False, $"{label} {model.Failure}");
-            // Eight-player regen can fill the rolling 64-result window during one command.
-            var rows = runtime.Results.ToArray();
-            return rows.Skip(Array.FindLastIndex(rows, r => ReferenceEquals(r, previous)) + 1).ToArray();
-        }
+            uint? replacement = null) => practice.Press(button, target, wait, ground, replacement);
 
         void CheckDelta(CombatResolutionResult result, SimCharacter target)
         {
@@ -392,6 +332,15 @@ public sealed class CombatManualFollowupTests
                     Assert.That(explosions[0].Source, Is.EqualTo(emitter));
                     Assert.That(explosions[0].Effect.ActionId, Is.EqualTo(detonateAt == 2 ? 7440 : 7441));
                     Assert.That(explosions[0].Effect.SourceSequence, Is.Zero);
+                    var burst = explosions[0].Effect;
+                    Assert.That(burst.Targets!.Select(t => t.Id.Id), Does.Contain(dummy.GameObjectId.Id));
+                    Assert.That(burst.Targets!.Select(t => t.Id.Id), Does.Contain(player.GameObjectId.Id));
+                    Assert.That(burst.AnimationTarget, Is.EqualTo(burst.Targets![0].Id));
+                    foreach (var target in burst.Targets!)
+                    {
+                        Assert.That(target.Effects![0].Type, Is.EqualTo(target.Id.Id == dummy.GameObjectId.Id ? 3 : 4));
+                        Assert.That(target.Effects![1].Value, Is.EqualTo(burst.ActionId));
+                    }
                 }
                 if (detonateAt <= 0) Assert.That(fake.BattleCharas.ActionEffects.Skip(firstPacket).Any(p => p.Effect.ActionId == 8324), Is.False);
                 One(Press(25871, dummy, 3), 25871, dummy);

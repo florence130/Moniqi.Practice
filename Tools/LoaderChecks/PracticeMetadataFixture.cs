@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 public sealed class PracticeMetadataFixture
 {
-    public string Offer, Orange, OrangeLauncher, Blue, BlueLauncher;
+    public string Offer, Orange, OrangeLauncher, OrangePublication, Blue, BlueLauncher;
     public string BluePortableFeed, BlueLauncherTag, BlueTagPath, BlueFailure;
     public byte[] Files;
     public int FeedCalls, HostCalls, PortableCalls, TagCalls;
@@ -15,6 +16,9 @@ public sealed class PracticeMetadataFixture
     public string PackageUrl;
     public byte[] PackageBytes;
     public int PackageCalls;
+    public long BytesServed;
+    public readonly Dictionary<string, byte[]> Assets = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+    public readonly List<Uri> Requests = new List<Uri>();
     public Func<HttpMessageHandler> PackageFactory { get { return () => new PackageHandler(this); } }
     private sealed class PackageHandler : HttpMessageHandler
     {
@@ -24,9 +28,15 @@ public sealed class PracticeMetadataFixture
         {
             int call = Interlocked.Increment(ref data.PackageCalls);
             data.PackageUrl = request.RequestUri.AbsoluteUri;
-            if (data.PackageBytes != null)
+            lock (data.Requests) data.Requests.Add(request.RequestUri);
+            byte[] payload;
+            if (!data.Assets.TryGetValue(request.RequestUri.AbsolutePath, out payload)) payload = data.PackageBytes;
+            if (payload != null)
+            {
+                Interlocked.Add(ref data.BytesServed, payload.LongLength);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-                    { RequestMessage = request, Content = new ByteArrayContent(data.PackageBytes) });
+                    { RequestMessage = request, Content = new ByteArrayContent(payload) });
+            }
             if (data.PackageFailure == "timeout") throw new TaskCanceledException("Download timeout");
             if (data.PackageFailure == "corrupt" || data.PackageFailure == "mixed" && call == 1)
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
@@ -66,6 +76,8 @@ public sealed class PracticeMetadataFixture
                     if (data.BlueLauncherTag == null) response.StatusCode = HttpStatusCode.NotFound;
                     else response.Content = new StringContent(data.BlueLauncherTag);
                 }
+                else if (path.StartsWith("/repos/Dalamud-DailyRoutines/Dalamud/releases/tags/", StringComparison.Ordinal) &&
+                    data.OrangePublication != null) response.Content = new StringContent(data.OrangePublication);
                 else if (path.EndsWith("/RELEASE")) response.Content = new StringContent(data.Orange);
                 else if (path.EndsWith("/hashes.json")) response.Content = new ByteArrayContent(data.Files);
                 else if (path.EndsWith("/releases.win.json")) response.Content = new StringContent(data.OrangeLauncher);

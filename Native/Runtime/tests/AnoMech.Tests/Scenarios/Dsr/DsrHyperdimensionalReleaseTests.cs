@@ -52,14 +52,14 @@ public sealed class DsrHyperdimensionalReleaseTests
             float.Parse(marker["t"], CultureInfo.InvariantCulture) < 51.1f), Is.True);
     }
 
-    private sealed class Resolver(bool owned) : IDsrNpcCombatResolver, IDsrEncounterIncomingResolver
+    private sealed class Resolver(bool owned) : IPartyCombatResolver, IDsrEncounterIncomingResolver
     {
         internal readonly List<(string Step, float At)> Steps = [];
         public void ConfigurePartyAtStart(SimWorld world)
         {
             foreach (var npc in world.Party.AllMembers().OfType<SimPartyNpc>()) npc.AiEnabled = false;
         }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = null; return false; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid execution) => false;
         public void PrepareEncounterIncoming(DsrScenario scenario, Cue cue, EnemyActionContext context)

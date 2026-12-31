@@ -66,11 +66,14 @@ public sealed class FruLateMechanicTests
         public void Dispose() => Game.Dispose();
     }
 
-    [TestCase(5)]
-    [TestCase(4)]
-    public void OracleStacksShareDamageAndOnlyMarkShortGroups(int required)
+    [TestCase(5, 0)]
+    [TestCase(4, 0)]
+    [TestCase(5, 10)]
+    [TestCase(4, 10)]
+    public void OracleStacksShareDamageAndOnlyMarkShortGroups(int required, int reduction)
     {
         using var pull = new Pull();
+        Plugin.Config.AiTankReductionPercent = reduction;
         pull.Game.GodMode = false;
         var numbers = new FruEncounterNumbers(pull.World);
         pull.World.Numbers = numbers;
@@ -98,6 +101,7 @@ public sealed class FruLateMechanicTests
             foreach (var member in party.Take(count))
             {
                 var scaled = reference.For(member) * required / (float)count;
+                scaled *= 1 - reduction / 100f;
                 Assert.That(before[member] - member.Health, Is.InRange(.949f * scaled, 1.051f * scaled));
             }
             Assert.That(party.Skip(count).All(m => m.Health == before[m]), Is.True);
@@ -197,9 +201,13 @@ public sealed class FruLateMechanicTests
                     Assert.That(carry.EdenRewindPull, Is.Not.EqualTo(Guid.Empty));
                     Assert.That(carry.EdenRewindPull, Is.EqualTo(c.Multiplayer.Session.PullId));
                     Assert.That(Vector3.Distance(player.Position, destination), Is.LessThan(.1f));
-                    var warp = c.Fake.Timeline.Rows.Single(r => r["kind"] is ("ac" or "ac_self") && r["id"] == "0xF1"
-                        && r["actor"] == player.EntityId.ToString("X8"));
-                    Assert.That(Convert.ToUInt32(warp["p"].Split(',')[2], 16), Is.EqualTo(0x10000u | TimelineId.Rewind));
+                    var warps = c.Fake.Timeline.Rows.Where(r => r["kind"] is ("ac" or "ac_self") && r["id"] == "0xF1"
+                        && r["actor"] == player.EntityId.ToString("X8"))
+                        .Select(r => Convert.ToUInt32(r["p"].Split(',')[2], 16)).ToArray();
+                    // The stale pull contributes no warp. The protected peer also received an ordinary carry.
+                    const uint ordinaryWarp = 0x10000u | 6192u;
+                    uint rewind = 0x10000u | TimelineId.Rewind;
+                    Assert.That(warps, Is.EqualTo(protectedPeer ? new[] { ordinaryWarp, rewind } : new[] { rewind }));
                 }),
                 (4.8, 0, c => c.Game.Reset())
             ]);
@@ -286,8 +294,8 @@ public sealed class FruLateMechanicTests
         finally { DebugBotControl.Enabled = previous; }
     }
 
-    [Test]
-    public void OverlappingEruptionReturnsKillBothHoldersAtTheirRecordedPoint()
+    [TestCase(false)] [TestCase(true)]
+    public void OverlappingEruptionReturnsKillBothHoldersAtTheirRecordedPoint(bool protectedRun)
     {
         using var pull = new Pull();
         new FruP3UltimateRelativityScenario().Run(pull.World, null);
@@ -298,17 +306,26 @@ public sealed class FruLateMechanicTests
         foreach (var member in party) member.SetPosition(pair.Contains(member) ? together : new Vector3(-6, 0, 0));
         pull.Step(11.5f);
         foreach (var member in party) member.SetPosition(Vector3.Zero);
-        pull.Step(16.5f);
+        // Protect the deliberately stacked setup until the rewind has finished.
+        pull.Step(16f);
+        pull.Game.GodMode = protectedRun;
+        pull.Step(.5f);
         var spread = pull.Snapshots.Where(e => e.Action.ActionId == ActionId.DarkEruption && e.Origin.Position == together).ToArray();
         Assert.That(spread, Has.Length.EqualTo(2));
         Assert.That(spread[0].Hits, Is.EquivalentTo(pair));
-        Assert.That(spread[1].Killed, Is.EquivalentTo(pair));
+        Assert.That(spread[0].Killed, Is.Empty);
+        Assert.That(spread[1].Hits, Is.EquivalentTo(pair));
+        if (protectedRun) Assert.That(spread[1].Killed, Is.Empty);
+        else Assert.That(spread[1].Killed, Is.EquivalentTo(pair));
+        pull.Step(.75f);
+        Assert.That(pair.All(m => m.IsAlive() == protectedRun), Is.True);
     }
 
-    [TestCase(false)] [TestCase(true)]
-    public void ASecondPathOrWindInTheSameWaveChecksTheFirstMagicVulnerability(bool wind)
+    [Test, Combinatorial]
+    public void ASecondPathOrWindInTheSameWaveChecksTheFirstMagicVulnerability([Values] bool wind, [Values] bool protectedRun)
     {
         using var pull = new Pull();
+        pull.Game.GodMode = protectedRun;
         var action = wind ? FruActions.DarkAero : FruActions.PathOfLight;
         var target = pull.World.Party.ActiveMembers().OfType<SimPartyNpc>().First();
         target.SetPosition(new Vector3(0, 0, 5));
@@ -323,8 +340,12 @@ public sealed class FruLateMechanicTests
         var hits = pull.Snapshots.Where(s => s.Action.ActionId == action.ActionId && s.Hits.Contains(target)).ToArray();
         Assert.That(hits, Has.Length.EqualTo(2));
         Assert.That(hits[0].Killed, Does.Not.Contain(target));
-        Assert.That(hits[1].Killed, Does.Contain(target));
+        Assert.That(target.HasStatus(StatusId.MagicVulnerabilityUp), Is.True);
+        if (protectedRun) Assert.That(hits[1].Killed, Does.Not.Contain(target));
+        else Assert.That(hits[1].Killed, Does.Contain(target));
         if (!wind) Assert.That(pull.Snapshots.Count(s => s.Action.ActionId == ActionId.Lightsteep), Is.EqualTo(1));
+        pull.Step(.75f);
+        Assert.That(target.IsAlive(), Is.EqualTo(protectedRun));
     }
 
     [Test]

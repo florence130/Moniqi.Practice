@@ -1,19 +1,18 @@
 using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
-    private DsrNpcCastPlan? PrepareP1OffensivePath()
+    private PartyCastPlan? PrepareP1OffensivePath()
     {
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         object?[] args = [source, boss, preset, null];
         var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModel", Private)!.Invoke(runtime, args)!;
         Assert.That(accepted, Is.EqualTo(args[3] != null));
-        return (DsrNpcCastPlan?)args[3];
+        return (PartyCastPlan?)args[3];
     }
     private void P1OriginalInput(string key, string sequence, double elapsed)
     {
@@ -83,7 +82,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         source.SetPosition(boss.Position + new Vector3(0, 0, 2));
         P1OriginalInput("DIA", "p1-lucid-dia", elapsed);
         SetP6Clock(5.5f);
-        var remaining = CombatDragonsongP1Offense.GcdRemaining(bridge);
+        var remaining = CombatJobActionPolicy.GcdRemaining(bridge);
         Assert.That(remaining >= .71, Is.EqualTo(fits));
         var support = ReadPreflightSupport();
         if (!fits)

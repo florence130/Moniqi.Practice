@@ -314,7 +314,7 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         world.Teaching.Explain(OrbBirthAt[1] - offset, AkhMornAt[0] - OrbBirthAt[1], "十字火 · 起跑点",
             "避开白龙俯冲和二火所在的半场。", _ => "白龙冲中选黑龙侧。到安全象限场边集合，等第一喷再起跑。", _ => stack[0]);
         world.Teaching.Explain(AkhMornAt[0] - offset, AkhMornAt[3] - AkhMornAt[0], "十字火 · 死亡轮回",
-            "八人一起跑，连续分摊四次。", _ => "先沿场边向外跑，第三喷等一火炸完再拐弯，第四喷后回场中。");
+            "八人一起跑，连续分摊四次。", _ => "第二喷后沿场边跑到拐点，一火判定后立即转向场中，途中接第三喷，第四喷后回中。");
         world.Teaching.Explain(Tail1CastAt - offset, FlamesResolveAt - Tail1CastAt, "十字火 · 分散分摊",
             state.Tail1 ? "辣尾，去对侧外道。" : "辣翅，留在中间安全带。",
             role => state.Spreading.Contains(role) ? "面向回场方向，三火炸完向左分散。" :
@@ -432,7 +432,9 @@ public sealed class DragonsongP6MoguAi(float offset) : IScenarioAi<DragonsongP6S
         List<Vector3> path = [Point(19.8f, 10.2f), Point(17.25f, 14.25f), Point(12.25f, 19.1f), Point(2.4f, 15f), Vector3.Zero];
         var departures = AkhMornAt.Select(t => t + .05f).ToList();
         departures[0] = AkhMornAt[0] + FirstStackDepartureDelay;
-        departures[2] = MathF.Max(departures[2], firstCross + .05f);
+        // The first cross snapshots at 78.87, just before the third stack at 79.06.
+        // Turn together after the cross clears and share the third hit on the move.
+        departures[2] = MathF.Max(departures[1], firstCross + .05f);
         var approach = requireThirdExit ? ThirdStackApproach(path[0], path[1], path[2], path[3], state.Orbs[0]) : null;
         return new(path, departures, FlamesSpots(state, local, emptySide), firstCross, approach);
     }

@@ -84,7 +84,7 @@ if (Test-Path $officialEntry) {
 # This local receipt exercises settings preservation after extracting a full bundle.
 # No old desktop, network offer or historical distribution is required.
 $old = $feedText | ConvertFrom-Json
-foreach ($key in 'soilRelease','soilPlugin','roomBuilds','previousConsoleVersion','latestSourceConsoleVersion','consoleHash','consoleZipHash','consoleZipUrl') { $old.PSObject.Properties.Remove($key) }
+foreach ($key in 'soilRelease','soilPlugin','roomBuilds','previousConsoleVersion','latestSourceConsoleVersion','consoleHash','consoleZipHash','consoleZipUrl','consoleFiles') { $old.PSObject.Properties.Remove($key) }
 $old.version='0.8.7.0'
 $legacyJson = [string](($old | ConvertTo-Json -Depth 8).Replace('"tataruhelper.', '"Moniqi.Practice.'))
 Assert ($null -eq $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($legacyJson.psobject.BaseObject))) 'An archived profile receipt cannot be selected for a new install'
@@ -518,7 +518,7 @@ $failed = $false
 try { Invoke-TestReplacement $bad } catch { $failed = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
 Assert $failed 'Replacement refuses a downgrade'
 Assert-OriginalBundle
-$isFile = $installerType.GetMethod('IsConsoleFile', $static)
+$isFile = $assembly.GetType('Moniqi.Desktop.DesktopPayload', $true).GetMethod('Contains', $static)
 foreach ($name in '.committed','.moniqi-update.lock','MoniqiConsole.exe.previous','player.txt','System.Unrelated.dll','sub\MoniqiConsole.exe','../MoniqiConsole.exe') {
     Assert (!$isFile.Invoke($null, @($name))) "Reject non-distribution entry $name"
 }
@@ -529,6 +529,7 @@ foreach ($extra in 'nested/MoniqiConsole.exe','.committed','System.Unrelated.dll
     try { $null = $archive.CreateEntry('MoniqiConsole.exe'); $null = $archive.CreateEntry($extra) }
     finally { $archive.Dispose() }
     $bad = $releaseType.GetMethod('ParseOffer', $static).Invoke($null, @($feedText))
+    $bad.consoleFiles = $null # Exercise legacy full-ZIP extraction, independent of the file index.
     $bad.consoleZipHash = (Get-FileHash -LiteralPath $badZip).Hash
     $localFeedPath = [string](Join-Path $work 'malformed-bundles')
     $directory = [IO.Directory]::CreateDirectory((Join-Path $localFeedPath ('packages/' + $bad.consoleZipHash.ToLowerInvariant())))
@@ -712,6 +713,7 @@ Assert ($history.Count -eq 8 -and $history[0].Version -eq '9.0.12.0' -and !$newe
 # Use the real feed resolver on a local dummy game image. A changed package must stop before any installer writes.
 [IO.File]::WriteAllText($ver, $local.gameVersion)
 $published = $liveOffer
+$published.PSObject.Properties.Remove('consoleFiles') # A legacy offer with an independently varied plugin hash.
 $published.PSObject.Properties.Remove('latestSourceConsoleVersion')
 $published.gameHash = (Get-FileHash -LiteralPath $game).Hash
 $published.keepaliveReferenceHash = $published.gameHash

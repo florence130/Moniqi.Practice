@@ -49,7 +49,8 @@ namespace Moniqi.Desktop
             return fault.WithDetail(error.Message);
         }
 
-        private void RememberError(PracticeFault fault, DiagnosticSnapshot stamp = null, PracticeChannel? channel = null)
+        private void RememberError(PracticeFault fault, DiagnosticSnapshot stamp = null, PracticeChannel? channel = null,
+            ControlTimeoutStage timeoutStage = ControlTimeoutStage.None)
         {
             stamp = stamp ?? fault.Stamp();
             if (stamp.utcTicks <= 0 || stamp.utcTicks > DateTime.MaxValue.Ticks) return;
@@ -58,6 +59,16 @@ namespace Moniqi.Desktop
             var environment = channel == PracticeChannel.Soil ? "soil" : channel == PracticeChannel.Blue ? "blue" : runtime?.practiceFramework;
             var report = fault.Report(stamp, typeof(ConsoleWindow).Assembly.GetName().Version.ToString(),
                 runtime?.pluginVersion, environment, runtime?.pluginBuildId);
+            var stage = timeoutStage switch
+            {
+                ControlTimeoutStage.Connect => "连接插件管道",
+                ControlTimeoutStage.Hello => "与插件握手",
+                ControlTimeoutStage.Status => "刷新插件状态",
+                ControlTimeoutStage.Command => "等待命令确认",
+                ControlTimeoutStage.Receipt => "查询命令回执",
+                _ => null
+            };
+            if (stage != null) report += Environment.NewLine + "超时阶段  " + stage;
             if (recentErrors.Any(item => item.Code == fault.Code && item.Ticks == stamp.utcTicks)) return;
             if (recentErrors.Count != 0 && recentErrors[0].Code == fault.Code &&
                 Math.Abs(stamp.utcTicks - recentErrors[0].Ticks) < TimeSpan.TicksPerSecond * 30)
@@ -76,7 +87,7 @@ namespace Moniqi.Desktop
                 PracticeFault.Find(pipe.code) is PracticeFault pipeFault)
             {
                 seenPipeFault = pipe.utcTicks;
-                RememberError(pipeFault, pipe);
+                RememberError(pipeFault, pipe, timeoutStage: view.TimeoutStage);
             }
             var item = current?.diagnostic;
             if (item != null && item.utcTicks != seenPluginFault && PracticeFault.Find(item.code) is PracticeFault fault)

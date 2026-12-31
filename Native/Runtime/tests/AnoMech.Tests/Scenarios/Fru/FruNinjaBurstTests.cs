@@ -18,6 +18,39 @@ public sealed class FruNinjaBurstTests
     private const PartyRole Ninja = PartyRole.MeleeDpsA;
 
     [Test]
+    public void CarriedSuitonMovesItsWeavesButNotAnUnrelatedSpender()
+    {
+        (uint Action, int TimeMs)[] inputs =
+        [
+            (2264, 1000), (16492, 2000), (7403, 3500), (18873, 4500), (18877, 5500), (18881, 6500),
+            (7549, 6800), (7402, 7000), (16489, 7304), (36961, 9756), (7402, 11226), (7402, 14000)
+        ];
+        var shifted = CombatRaidBurstPlanner.CarryLevel100Recasts(30, inputs, action => action == 2264 ? (3, 60) : null);
+        Assert.That(shifted, Is.EqualTo(new[] { 3000, 4000, 5500, 6500, 7500, 8500, 6800, 7000, 9304, 11756, 13226, 14000 }));
+        Assert.That(CombatRaidBurstPlanner.CarryLevel100Recasts(30, inputs, _ => null),
+            Is.EqualTo(inputs.Select(r => r.TimeMs)));
+    }
+
+    [Test]
+    public void UsurperReturnsKeepBothPhantomsAndDoNotMoveSupport()
+    {
+        FruPartyProfile.Input[] inputs =
+        [
+            new(43032, Ninja, 25774, 1, 0), new(45000, Ninja, 2259, -5, 0),
+            new(45500, Ninja, 18806, -5, 0), new(46000, Ninja, 2267, 1, 0),
+            new(47500, Ninja, 25778, 1, 0), new(50000, Ninja, 7549, 1, 0),
+            new(73777, Ninja, 2240, 1, 0), new(75895, Ninja, 2242, 1, 0),
+            new(78055, Ninja, 3563, 1, 0), new(132986, Ninja, 25774, 1, 0),
+            new(164416, Ninja, 2240, 1, 0)
+        ];
+        var plan = Plans.AlignUsurperReturns(inputs).OrderBy(r => r.TimeMs).ToArray();
+        Assert.That(plan.Select(r => r.Action), Is.EqualTo(new uint[] { 7549, 25774, 2259, 18806, 2267, 25778, 25774 }));
+        Assert.That(plan.Select(r => r.TimeMs), Is.EqualTo(new[] { 50000, 73777, 75895, 76395, 76895, 78395, 164416 }));
+        Assert.That(Plans.ReserveThrough(EdenPhase.Usurper, 120109), Is.GreaterThanOrEqualTo(131646));
+        Assert.That(Plans.ReserveThrough(EdenPhase.Oracle, 120109), Is.EqualTo(130109));
+    }
+
+    [Test]
     public void OnlyTheLateComboStarterYieldsToTheLastRaiton()
     {
         Assert.That(Plans.CrowdsFinalRaiton(87483, 88.02), Is.False);

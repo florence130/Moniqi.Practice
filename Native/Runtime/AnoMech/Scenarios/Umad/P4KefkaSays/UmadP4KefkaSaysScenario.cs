@@ -291,16 +291,7 @@ public sealed class UmadP4KefkaSaysScenario : IMultiplayerReplayable
 
     private void Run_Kefka_400040E5_1()
     {
-        
-        Placement[] placements = [
-            new(new(24.75f,0f, -3.54f), -MathF.PI/4), 
-            new(new(17.68f, 0f, -10.61f), -MathF.PI/4),
-            new(new(10.61f, 0f, -17.68f), -MathF.PI/4),
-            new(new(3.54f, 0, -24.75f), -MathF.PI/4)
-        ];
-        
-        
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < ThrummingThunder.Count; i++)
         {
             SimEnemy? kefka_400040E6_1 = null;
             var rotation = MathF.PI / 2 * i + MathF.PI / 4;
@@ -310,9 +301,9 @@ public sealed class UmadP4KefkaSaysScenario : IMultiplayerReplayable
             for (int k = 0; k < 5; k++)
             {
                 var mystery = state.Mystery[k];
-                var real = (i + mystery.LightningOffset) % 2 == 0;
+                var real = ThrummingThunder.IsReal(i, mystery.LightningOffset);
 
-                var location = placements[i].MulX(mystery.LightningOrientation).MulRot(mystery.LightningOrientation);
+                var location = ThrummingThunder.PlacementAt(i, mystery.LightningOrientation);
                 world.Events.Add(lightTiming[k] - 1f, () => kefka_400040E6_1?.SetPosition(location));
                 if (real)
                     world.Events.Add(lightTiming[k], () => kefka_400040E6_1?.Cast(mystery.Lightning.Damage));

@@ -9,23 +9,6 @@ using Moniqi.Control.Protocol;
 
 namespace Moniqi.Control.Transport
 {
-    public sealed class ControlClientView
-    {
-        public string State, Message;
-        public DiagnosticSnapshot Diagnostic;
-        public RuntimeSnapshot Snapshot;
-        public CommandReceipt[] Receipts;
-        public bool CommandPending;
-        public int StatusResponses;
-        public bool Can(string action) => State == "connected" && Snapshot != null && !Snapshot.busy && !CommandPending &&
-            Array.IndexOf(Snapshot.capabilities ?? new string[0], "command." + action) >= 0;
-        public bool CanPracticeJob(int job,int level=90) => Can("setPracticeJob") && Snapshot.state == "ready" &&
-            (level == 90 || level == 100 && (job == 20 || (Snapshot.dutyId == "fru" || Snapshot.dutyId == "umad") &&
-                Snapshot.practiceJob?.originalLevel == 100 && Snapshot.practiceJob.originalJob == job)) &&
-            (Snapshot.practiceJob?.supportedJobs ?? new PracticeJobOption[0]).Any(p => p != null && p.jobId == job && p.available && p.level==level);
-        public bool CanNpc(string operation) => Can("setNpc") && Array.IndexOf(Snapshot.capabilities ?? new string[0], "npc." + operation) >= 0;
-    }
-
     public sealed partial class ControlClient : IDisposable
     {
         sealed class PipeOwnerException : IOException { }
@@ -38,34 +21,38 @@ namespace Moniqi.Control.Transport
             public string InFlight;
             public bool HandshakeCompleted;
             public LastRunSnapshot CachedReport;
+            public ControlTimeoutStage Stage;
         }
         readonly object gate = new object();
         readonly Func<ControlRequest, string> serialize;
         readonly Func<string, ControlResponse> deserialize;
         readonly string pipeName;
         readonly Func<NamedPipeClientStream, bool> verifyServer;
-        readonly int timeoutMs;
+        readonly int timeoutMs, initialHandshakeTimeoutMs;
         readonly bool sharePipeBetweenPolls;
         readonly List<CommandReceipt> receipts = new List<CommandReceipt>();
         readonly Dictionary<string, string> commandRuntimes = new Dictionary<string, string>();
         Connection current;
         RuntimeSnapshot snapshot;
         DiagnosticSnapshot diagnostic;
+        ControlTimeoutStage timeoutStage;
         string state = "disconnected", message = "尚未连接客户端";
         string queryId;
         bool disposed;
         int statusResponses;
 
         public ControlClient(Func<ControlRequest, string> serializer, Func<string, ControlResponse> deserializer,
-            string localPipeName = ControlContract.PipeName, int exchangeTimeoutMs = 2500, bool sharePipeBetweenPolls = false, Func<NamedPipeClientStream, bool> verifyServer = null)
+            string localPipeName = ControlContract.PipeName, int exchangeTimeoutMs = 2500, bool sharePipeBetweenPolls = false,
+            Func<NamedPipeClientStream, bool> verifyServer = null, int? initialHandshakeTimeoutMs = null)
         {
             serialize = serializer; deserialize = deserializer; pipeName = localPipeName; timeoutMs = exchangeTimeoutMs;
+            this.initialHandshakeTimeoutMs = initialHandshakeTimeoutMs ?? exchangeTimeoutMs;
             this.verifyServer = verifyServer;
             this.sharePipeBetweenPolls = sharePipeBetweenPolls;
         }
         public ControlClientView View
         {
-            get { lock (gate) return new ControlClientView { State = state, Message = message, Diagnostic = diagnostic?.Copy(), StatusResponses = statusResponses, Snapshot = CopySnapshot(snapshot),
+            get { lock (gate) return new ControlClientView { State = state, Message = message, Diagnostic = diagnostic?.Copy(), TimeoutStage = timeoutStage, StatusResponses = statusResponses, Snapshot = CopySnapshot(snapshot),
                 Receipts = receipts.Select(Copy).ToArray(), CommandPending = current != null && (current.Pending != null || current.InFlight != null || receipts.Any(r => r.status == "queued" || r.status == "executing")) }; }
         }
         static CommandReceipt Copy(CommandReceipt r) => new CommandReceipt { commandId = r.commandId, action = r.action, status = r.status, message = r.message, generation = r.generation };
@@ -111,6 +98,7 @@ namespace Moniqi.Control.Transport
                 dutyId = s.dutyId, phaseId = s.phaseId, elapsed = s.elapsed, invincible = s.invincible, speed = s.speed, playerRoleOverride = s.playerRoleOverride,
                 raidboss = s.raidboss?.Copy(), cues = s.cues?.Copy(), teaching = s.teaching?.Copy(), teachingEnabled = s.teachingEnabled,
                 playerAiEnabled = s.playerAiEnabled, playerAiStatus = s.playerAiStatus, casterMobileCast = s.casterMobileCast,
+                automaticMarks = s.automaticMarks,
                 briefingEnabled = s.briefingEnabled, lastRun = s.lastRun?.Copy(), practiceOptions = s.practiceOptions?.Copy(),
                 capabilities = (s.capabilities ?? new string[0]).ToArray(), issues = (s.issues ?? new string[0]).ToArray(),
                 npcPresets = (s.npcPresets ?? new NpcPresetInfo[0]).Where(p => p != null).Select(p => new NpcPresetInfo {
@@ -136,6 +124,7 @@ namespace Moniqi.Control.Transport
                 if (disposed || current != null) return;
                 var connection = current = new Connection();
                 state = "connecting"; message = "正在连接 FF14 客户端…"; snapshot = null; diagnostic = null; statusResponses = 0;
+                timeoutStage = ControlTimeoutStage.None;
                 Task.Run(() => Run(connection));
             }
         }
@@ -213,12 +202,19 @@ namespace Moniqi.Control.Transport
             var receipt = receipts.FirstOrDefault(r => r.commandId == id);
             if (receipt != null && !Terminal(receipt.status)) { receipt.status = "unknown"; receipt.message = reason; }
         }
+        void EndRuntime(Connection connection, string reason)
+        {
+            Unknown(connection.Pending?.requestId, reason); Unknown(connection.InFlight, reason);
+            foreach (var receipt in receipts.Where(r => r.status == "queued" || r.status == "executing")) { receipt.status = "unknown"; receipt.message = reason; }
+            connection.Pending = null;
+            connection.InFlight = queryId = null;
+            connection.CachedReport = null;
+        }
         void CloseCurrent(string reason)
         {
             var connection = current; current = null; snapshot = null; message = reason;
             if (connection == null) return;
-            Unknown(connection.Pending?.requestId, reason); Unknown(connection.InFlight, reason);
-            foreach (var receipt in receipts.Where(r => r.status == "queued" || r.status == "executing")) { receipt.status = "unknown"; receipt.message = reason; }
+            EndRuntime(connection, reason);
             connection.Stop.Cancel();
             try { connection.Pipe?.Dispose(); } catch (IOException) { }
         }
@@ -241,6 +237,7 @@ namespace Moniqi.Control.Transport
                 if (current != connection) { pipe.Dispose(); throw new OperationCanceledException(); }
                 connection.Pipe = pipe;
             }
+            connection.Stage = ControlTimeoutStage.Connect;
             await pipe.ConnectAsync(timeoutMs, connection.Stop.Token).ConfigureAwait(false);
             if (verifyServer != null && !verifyServer(pipe)) throw new PipeOwnerException();
             var hello = await Exchange(connection, new ControlRequest { requestId = Guid.NewGuid().ToString("D"), operation = "hello" }).ConfigureAwait(false);
@@ -249,7 +246,14 @@ namespace Moniqi.Control.Transport
             lock (gate)
             {
                 if (current != connection) throw new OperationCanceledException();
-                if (connection.HandshakeCompleted && hello.snapshot.runtimeId != connection.Runtime) throw new InvalidDataException("游戏内模拟器已经重新加载");
+                // A new, validated hello can replace the runtime between shared polls.
+                // No command, query, generation or report cache may cross that boundary.
+                if (connection.HandshakeCompleted && hello.snapshot.runtimeId != connection.Runtime)
+                {
+                    EndRuntime(connection, "插件已重载，旧命令结果未知，不会自动重发。");
+                    connection.HandshakeCompleted = false;
+                    statusResponses = 0;
+                }
                 connection.Session = hello.session;
                 if (!connection.HandshakeCompleted)
                 {
@@ -349,6 +353,7 @@ namespace Moniqi.Control.Transport
                             : error is TimeoutException || error is OperationCanceledException ? PracticeFault.PipeTimeout
                             : connection.HandshakeCompleted ? PracticeFault.PipeLost : PracticeFault.PipeOpen;
                         diagnostic = fault.Stamp(error);
+                        timeoutStage = fault == PracticeFault.PipeTimeout ? connection.Stage : ControlTimeoutStage.None;
                         var reason = fault.Message;
                         if (uncertain) reason += " " + PracticeFault.Unconfirmed.Message;
                         CloseCurrent(reason); state = "error";
@@ -359,9 +364,19 @@ namespace Moniqi.Control.Transport
         }
         async Task<ControlResponse> Exchange(Connection connection, ControlRequest request)
         {
+            connection.Stage = request.operation switch
+            {
+                "hello" => ControlTimeoutStage.Hello,
+                "status" => ControlTimeoutStage.Status,
+                "command" => ControlTimeoutStage.Command,
+                "receipt" => ControlTimeoutStage.Receipt,
+                _ => ControlTimeoutStage.None
+            };
             using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(connection.Stop.Token))
             {
-                deadline.CancelAfter(timeoutMs);
+                // Loading the plugin can delay the first hello. Commands and subsequent
+                // shared-pipe polls must retain their normal response deadline.
+                deadline.CancelAfter(request.operation == "hello" && !connection.HandshakeCompleted ? initialHandshakeTimeoutMs : timeoutMs);
                 using (deadline.Token.Register(() => { try { connection.Pipe.Dispose(); } catch (IOException) { } }))
                 {
                     try

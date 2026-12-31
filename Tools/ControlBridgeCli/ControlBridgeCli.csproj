@@ -1,6 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
-  <ItemGroup><Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" Link="ControlContract.cs" /></ItemGroup>
-  <ItemGroup><Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs" Link="PracticeAct.cs" /></ItemGroup>
-  <ItemGroup><Compile Include="../../Native/Runtime/AnoMech/Core/Combat/CombatJobCatalog.cs" Link="CombatJobCatalog.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="../../Native/Runtime/AnoMech/Core/Combat/Rules/Profiles/CombatJobCatalog.cs" Link="CombatJobCatalog.cs" /></ItemGroup>
+  <Import Project="../../Native/Shared/ControlProtocol/Wire.projitems" />
 </Project>

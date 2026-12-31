@@ -8,10 +8,13 @@
     [Parameter(Mandatory)][string]$BlueLauncher,
     [string]$BlueSelfUpdatePackage,
     [string]$BlueSelfUpdatePortable,
-    [Parameter(Mandatory)][string]$SoilLauncher
+    [Parameter(Mandatory)][string]$SoilLauncher,
+    [string]$BluePlugin,
+    [string]$SoilPlugin
 )
 # Windows PowerShell 5.1. Read only the two application trees. Construct start info, never launch it.
 $ErrorActionPreference = 'Stop'
+if (($BluePlugin -or $SoilPlugin) -and !$GameExecutable) { throw 'Plugin login checks require -GameExecutable.' }
 if (Test-Path -LiteralPath $WorkRoot) { throw 'Use a fresh fixture directory.' }
 $work = [IO.Directory]::CreateDirectory($WorkRoot).FullName
 $assembly = [Reflection.Assembly]::LoadFrom((Resolve-Path -LiteralPath $Desktop).Path)
@@ -42,6 +45,19 @@ function Write-Fixture([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path,$text)
 }
 function Get-FixtureDigest([string]$path) { (Get-FileHash -LiteralPath $path).Hash }
+$pipeProbe = $assembly.GetType('Moniqi.Desktop.GameConnection',$true).GetMethod('HasPipe',$static)
+$pipeName = 'Moniqi.Distribution.Test.' + [guid]::NewGuid().ToString('N')
+Confirm-Result (!$pipeProbe.Invoke($null,@($pipeName))) 'A missing plugin endpoint waits for publication without starting an exchange'
+$listener = [IO.Pipes.NamedPipeServerStream]::new($pipeName,[IO.Pipes.PipeDirection]::InOut,1)
+$client = [IO.Pipes.NamedPipeClientStream]::new('.', $pipeName,[IO.Pipes.PipeDirection]::InOut)
+try {
+    Confirm-Result ($pipeProbe.Invoke($null,@($pipeName))) 'The newly published endpoint is discovered'
+    $client.Connect(1000)
+    $listener.WaitForConnection()
+    Confirm-Result ($pipeProbe.Invoke($null,@($pipeName))) 'A busy endpoint is still present'
+}
+finally { $client.Dispose(); $listener.Dispose() }
+Confirm-Result (!$pipeProbe.Invoke($null,@($pipeName))) 'Endpoint disappearance is detected after plugin shutdown'
 $blue = (Resolve-Path -LiteralPath $BlueFramework).Path
 $soil = (Resolve-Path -LiteralPath $SoilFramework).Path
 $version = $assembly.GetName().Version.ToString()
@@ -120,10 +136,9 @@ $newFeed = $feed.Replace(']}', ',{"Version":"3.2.0","Type":"Full","SHA256":"' + 
 $next = Invoke-Component 'ValidateSoilDistribution' @($contract.Soil.Release,$list,$newFeed)
 $nextLauncher = $next.GetType().GetField('Launcher',$instance).GetValue($next)
 Confirm-Result ($nextLauncher.GetType().GetField('VersionName',$instance).GetValue($nextLauncher) -eq '3.2.0') 'New official launcher does not block the current framework'
-$bad = $false
-try { Invoke-Component 'ValidateSoilDistribution' @($contract.Soil.Release,$list,$feed.Replace($pin,'B' * 64)) }
-catch { $bad = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
-Confirm-Result $bad 'Substitution of the known launcher digest is rejected'
+$republished = Invoke-Component 'ValidateSoilDistribution' @($contract.Soil.Release,$list,$feed.Replace($pin,'B' * 64))
+$candidate = $republished.GetType().GetField('Launcher',$instance).GetValue($republished)
+Confirm-Result (!$candidate.GetType().GetField('Pinned',$instance).GetValue($candidate)) 'A republished Orange launcher requires independent file verification'
 $futureList = [Text.Encoding]::UTF8.GetBytes(([Text.Encoding]::UTF8.GetString($list) + ' '))
 $futureTarget = Invoke-Component 'ValidateSoilDistribution' @('99-01-01-01',$futureList,$feed)
 Confirm-Result (!$futureTarget.GetType().GetProperty('Compatible',$instance).GetValue($futureTarget)) 'A new Orange file list is eligible for publisher verification without granting plugin compatibility'
@@ -132,14 +147,17 @@ $parseBlue = $blueTarget.GetMethod('Parse',$static)
 $blueOffer = $parseBlue.Invoke($null,@($meta,$release))
 Confirm-Result ($blueTarget.GetField('Archive',$instance).GetValue($blueOffer) -eq $descriptor.frameworkArchive) 'Blue parses the publisher archive digest'
 $olderInfo = $meta.Replace($info.AssemblyVersion,'1.0.0.0')
-Confirm-Result ($null -eq $parseBlue.Invoke($null,@($olderInfo,$release))) 'A different Blue API cannot replace the selected release'
+Confirm-Result ($null -ne $parseBlue.Invoke($null,@($olderInfo,$release)) -and $matchMeta.Invoke($release,@($olderInfo))) 'Relabelling the same Blue archive does not block verification'
+$changedDescriptor = $json | ConvertFrom-Json
+$changedDescriptor.frameworkVersion = '16.0.0.0'
+$bad = $false
+try { $releaseType.GetMethod('Parse',$static).Invoke($null,@([string]($changedDescriptor | ConvertTo-Json -Depth 8))) | Out-Null }
+catch { $bad = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+Confirm-Result $bad 'The desktop release must still describe its own bundled metadata consistently'
 $otherArchive = $meta.Replace($info.downloadUrl.Split('.')[-2],('a' * 64))
-foreach ($number in '15.0.4.1','15.0.5.0') {
+foreach ($number in '15.0.3.4','15.0.4.1','15.0.5.0','16.0.0.0') {
     $offered = $parseBlue.Invoke($null,@($otherArchive.Replace($info.AssemblyVersion,$number),$release))
     Confirm-Result ($offered.AssemblyVersion -eq $number) "Blue accepts $number for independent file verification"
-}
-foreach ($number in '15.0.3.4','16.0.0.0') {
-    Confirm-Result ($null -eq $parseBlue.Invoke($null,@($otherArchive.Replace($info.AssemblyVersion,$number),$release))) "Blue rejects unsupported $number"
 }
 Confirm-Result ($null -eq $parseBlue.Invoke($null,@($otherArchive.Replace($info.SupportedGameVer,'2026.11.03.0000.0000'),$release))) 'A host for another game image remains ineligible'
 if ($PreviousBlueFramework) {
@@ -179,6 +197,32 @@ foreach ($run in 1,2) {
     Confirm-Result ($start.FileName -eq $blueExe -and $start.Arguments.Contains($destination) -and
         !$start.EnvironmentVariables['XL_NOAUTOUPDATE']) "Login $run uses the discovered executable and verified local framework"
 }
+& {
+    $profile = Join-Path $work 'blue-alias'
+    $alternate = Join-Path $profile 'addon/Hooks/publisher-current'
+    [void][IO.Directory]::CreateDirectory((Split-Path $alternate))
+    Copy-Item -LiteralPath $blue -Destination $alternate -Recurse
+    Copy-Item -LiteralPath $runtime -Destination $profile -Recurse
+    Copy-Item -LiteralPath (Join-Path $work 'profile/installedPlugins') -Destination $profile -Recurse
+    Write-Fixture (Join-Path $profile 'moniqi-release.json') $json
+    Write-Fixture (Join-Path $alternate 'version.json') $olderInfo
+    $probe = New-Environment 'Blue'
+    $start = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $probe
+    Confirm-Result ($start.FileName -eq $blueExe -and $start.Arguments.Contains($alternate) -and
+        (Invoke-Component 'LocalLoginReady' @($release,$true,$progress) $probe)) 'Blue can reuse a verified runner under a different directory and publication label'
+    $patched = Join-Path $work 'runtime-patch'
+    Write-Fixture (Join-Path $patched 'runtime/version') '10.0.99'
+    foreach ($file in 'hashes-10.0.99.json','host/fxr/10.0.99/hostfxr.dll',
+        'shared/Microsoft.NETCore.App/10.0.99/coreclr.dll','shared/Microsoft.NETCore.App/10.0.99/hostpolicy.dll') {
+        Write-Fixture (Join-Path $patched "runtime/$file") 'Fixture only'
+    }
+    Confirm-Result (!(Invoke-Component 'PortableRuntimeReady' @($patched,'10.0.1'))) 'An incomplete runtime patch is not ready'
+    Write-Fixture (Join-Path $patched 'runtime/shared/Microsoft.WindowsDesktop.App/10.0.99/PresentationFramework.dll') 'Fixture only'
+    Confirm-Result ((Invoke-Component 'PortableRuntimeReady' @($patched,'10.0.1')) -and
+        !(Invoke-Component 'PortableRuntimeReady' @($patched,'10.0.100')) -and
+        !(Invoke-Component 'PortableRuntimeReady' @($patched,'9.0.1')) -and
+        !(Invoke-Component 'PortableRuntimeReady' @($patched,'10.1.1'))) 'Both channels accept a later complete runtime patch in the requested series only'
+}
 $result = Invoke-Component 'CheckAndUpdate' @($game,'','',$false,$progress,$null) $b
 Confirm-Result ($result -and $installer.GetProperty('AlreadyCurrent',$instance).GetValue($b)) 'One-click update needs no ZIP for the verified current install'
 $status = Invoke-Component 'CheckAvailable' @($game,'',$false) $b
@@ -191,6 +235,63 @@ $transport.BlueLauncher = '{"tag_name":"'+$blueVersion+'","draft":false,"prerele
 function Set-OfflineFixture($fixture) {
     $installer.GetProperty('MetadataHandler',$instance).SetValue($fixture,$transport.Factory)
     $installer.GetProperty('PackageHandler',$instance).SetValue($fixture,$transport.PackageFactory)
+}
+function Get-RequestCount {
+    return $transport.HostCalls + $transport.FeedCalls + $transport.PackageCalls
+}
+function Test-LauncherReissue([string]$tag, [bool]$keepPackage) {
+    # The selected tree has updated in place, independently of the desktop and Hooks.
+    $transport = [PracticeMetadataFixture]::new()
+    $fixtureDir = Join-Path $work "reissue-$channel-$tag"
+    $source = Join-Path $fixtureDir 'release'
+    $current = Join-Path $fixtureDir 'selected'
+    $cache = Join-Path $fixtureDir 'cache'
+    $name = "XIVLauncherCN-$tag-full.nupkg"
+    $archive = Join-Path $fixtureDir $name
+    foreach ($file in 'XIVLauncherCN.exe','XIVLauncherCN.dll','Squirrel.exe','extra.dat') {
+        Write-Fixture (Join-Path $source "lib/app/$file") "$tag reissued $file"
+    }
+    Write-Fixture (Join-Path $source 'lib/app/sq.version') ('<package><metadata><id>XIVLauncherCN</id><version>' +
+        $tag + '</version><mainExe>XIVLauncherCN.exe</mainExe></metadata></package>')
+    [IO.Compression.ZipFile]::CreateFromDirectory($source,$archive)
+    Invoke-Component 'ExtractLauncherFullPackage' @($archive,$current)
+    $exe = Join-Path $current 'current/XIVLauncherCN.exe'
+    $original = [IO.File]::GetLastWriteTimeUtc($exe)
+    $digest = Get-FixtureDigest $archive
+    $adjacent = Join-Path $current "packages/$name"
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($adjacent))
+    if ($keepPackage) { Copy-Item -LiteralPath $archive -Destination $adjacent }
+    $transport.PackageBytes = [IO.File]::ReadAllBytes($archive)
+    $offer = @{Assets=@(@{Type='Full';PackageId='XIVLauncherCN';Version=$tag;FileName=$name;SHA256=$digest})} | ConvertTo-Json -Depth 5
+    if ($isSoil) { $transport.OrangeLauncher = $offer }
+    else {
+        $transport.BluePortableFeed = $offer
+        $transport.BlueLauncher = @{tag_name=$tag;draft=$false;prerelease=$false;assets=@(@{name=$name;digest="sha256:$digest"})} | ConvertTo-Json -Depth 5
+    }
+    function New-SelectedProbe {
+        $owner = $ctor.Invoke(@([string]$root,[string]$cache,[string]$bundle,$baseline,[Enum]::Parse($kind,$channel)))
+        $installer.GetProperty('PreferredLauncher',$instance).SetValue($owner,[string]$exe)
+        Set-OfflineFixture $owner
+        return $owner
+    }
+    $owner = New-SelectedProbe
+    Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() $owner)) "$channel $tag cannot authorize a new payload by label"
+    $login = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $owner
+    Confirm-Result ($login.FileName -eq $exe -and !$installer.GetProperty('LauncherOnly',$instance).GetValue($owner) -and
+        $login.Arguments -eq ('--roamingPath "' + $root + '"') -and !$transport.FeedCalls -and
+        $transport.HostCalls -eq $(if ($tag -eq '6.8.0-2') { 2 } else { 1 }) -and
+        $transport.PackageCalls -eq [int](!$keepPackage) -and [IO.File]::GetLastWriteTimeUtc($exe) -eq $original) "$channel $tag verifies a republished launcher separately from a concurrent Hooks update"
+    if ($keepPackage) { [IO.File]::Move($adjacent,"$adjacent.saved") }
+    else { [IO.File]::Move((Join-Path $cache "$digest.package"),"$archive.saved") }
+    $transport.HostTimeout = $true
+    $calls = Get-RequestCount
+    $login = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) (New-SelectedProbe)
+    Confirm-Result ($login.FileName -eq $exe -and (Get-RequestCount) -eq $calls) "$channel $tag rechecks the verified files offline after package cleanup"
+    Write-Fixture $adjacent 'wrong archive'
+    Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() (New-SelectedProbe))) "$channel $tag refuses a corrupt adjacent package despite the saved receipt"
+    [IO.File]::Move($adjacent,"$adjacent.corrupt")
+    Write-Fixture (Join-Path $current 'current/extra.dat') 'modified'
+    Confirm-Result ($null -eq (Invoke-Component 'FindLauncher' @() (New-SelectedProbe))) "$channel $tag rejects modified files without switching away from the selected launcher"
 }
 & {
     # Each update changes current/ in the same directory. Leave the old packages
@@ -334,7 +435,7 @@ function Set-OfflineFixture($fixture) {
     $transport.BlueLauncher = $stable.Replace($blueVersion,'6.8.2-1').Replace($bluePin,(Get-FixtureDigest $archive))
     $calls = $transport.PortableCalls
     $login = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) (New-BlueProbe)
-    Confirm-Result ($login.FileName -eq $exe -and $transport.PortableCalls -eq ($calls + 1) -and $transport.TagCalls -eq 0) 'Both stable feeds can agree without relocating the launcher or querying tags'
+    Confirm-Result ($login.FileName -eq $exe -and $transport.PortableCalls -eq $calls -and $transport.TagCalls -eq 0) 'An authenticated self-update needs no stable feed or tag query on later logins'
     $transport.BlueLauncher = $stable
     Set-PortableUpdate '6.9.0-0-preview.13'
     $transport.BluePortableFeed = $validFeed
@@ -566,14 +667,15 @@ Confirm-Result (!(Invoke-Component 'CanDeferComponentUpdate' @([IO.InvalidDataEx
     !(Invoke-Component 'CanDeferComponentUpdate' @([OperationCanceledException]::new()) $interrupted)) 'Invalid publisher data and cancellation never request an offline login'
 $transport.Blue = $otherArchive.Replace($info.AssemblyVersion,'15.0.5.0').Replace($info.RuntimeVersion,'10.0.99')
 $transport.PackageFailure = 'timeout'
+$calls = Get-RequestCount
 $start = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $interrupted
 $notice = $installer.GetProperty('UpdateNotice',$instance)
-Confirm-Result ($transport.PackageCalls -gt 0 -and $start.Arguments.Contains($destination) -and
-    $notice.GetValue($interrupted).Contains('沿用') -and
-    (Invoke-Component 'RuntimeFor' @($release) $interrupted) -eq $info.RuntimeVersion) 'Blue download timeout restores the verified runner and its runtime requirement'
+Confirm-Result ((Get-RequestCount) -eq $calls -and $start.Arguments.Contains($destination) -and
+    !$notice.GetValue($interrupted) -and
+    (Invoke-Component 'RuntimeFor' @($release) $interrupted) -eq $info.RuntimeVersion) 'Ready Blue login keeps its verified runner and runtime without checking feeds or downloading'
 Confirm-Result (Test-DownloadRejected $interrupted $game 'Timeout' $true) 'Explicit updates still report a download timeout'
 $transport.PackageFailure = 'corrupt'
-Confirm-Result (Test-DownloadRejected $interrupted $game 'Integrity') 'Blue rejects a wrong archive instead of reporting offline success'
+Confirm-Result (Test-DownloadRejected $interrupted $game 'Integrity' $true) 'An explicit Blue update rejects a wrong archive'
 $transport.PackageFailure = 'network'
 $interop = Join-Path $destination 'InteropGenerator.Runtime.dll'
 [IO.File]::Move($interop,(Join-Path $work 'held.dll'))
@@ -582,16 +684,17 @@ try {
     if ($PreviousBlueFramework) {
         Copy-Item -LiteralPath (Join-Path $prior 'Lumina.dll') -Destination $oldFolder -Force
         $transport.Blue = $meta
+        $calls = Get-RequestCount
         $start = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $interrupted
         Confirm-Result ($start.Arguments.Contains($oldFolder) -and !$start.Arguments.Contains($destination) -and
-            $notice.GetValue($interrupted).Contains('沿用')) 'A failed Blue repair can select the older complete repack with the same assembly version'
+            (Get-RequestCount) -eq $calls -and !$notice.GetValue($interrupted)) 'Blue can select a complete earlier repack locally when its baseline is damaged'
         Write-Fixture (Join-Path $oldFolder 'Lumina.dll') 'damaged'
     }
 }
 finally { [IO.File]::Move((Join-Path $work 'held.dll'),$interop) }
 $transport.Blue = $meta
 $start = Invoke-Component 'PreparePracticeLogin' @($game,'','',$progress) $interrupted
-Confirm-Result ($start.Arguments.Contains($destination) -and !$notice.GetValue($interrupted)) 'The next login retries the publisher and clears the old warning'
+Confirm-Result ($start.Arguments.Contains($destination) -and !$notice.GetValue($interrupted)) 'The next login prefers the restored baseline without a stale warning'
 $blueArchive = Join-Path (Split-Path -Parent $blue) 'blue.7z'
 if (Test-Path -LiteralPath $blueArchive) {
     Confirm-Result ((Get-FixtureDigest $blueArchive) -eq $descriptor.frameworkArchive -and
@@ -643,13 +746,16 @@ if (Test-Path -LiteralPath $blueArchive) {
     Invoke-Component 'ImportManagedProfile' @($profile,$movedBlue)
     $newBlueFolder = Join-Path $movedBlue ('addon/Hooks/' + [IO.Path]::GetFileName($nextFolder))
     $readMoved = $assembly.GetType('AnoMech.Cn.CnFrameworkPatch',$true).GetMethod('Read',$static)
-    Confirm-Result ($null -ne $readMoved.Invoke($null,@([string]$newBlueFolder,'blue',$original.ToUpperInvariant(),$null))) 'Blue verifies the moved host from the original per-user receipt without downloading'
+    Confirm-Result ($null -ne $readMoved.Invoke($null,@([string]$newBlueFolder,'blue',$original.ToUpperInvariant()))) 'Blue verifies the moved host from the original per-user receipt without downloading'
     Write-Fixture $recordPath $json
+    # Login resolves a fresh publisher or cached target. Exercise the active selection.
+    $blueOffer = $installer.GetField('blueTarget',$instance).GetValue($again)
+    Confirm-Result ($null -ne $blueOffer -and $blueTarget.GetField('Archive',$instance).GetValue($blueOffer) -eq $original) 'Login kept the verified Blue archive selected'
     $blueOffer.RuntimeVersion = '10.0.99'
     Confirm-Result ((Invoke-Component 'RuntimeFor' @($release) $again) -eq '10.0.99') 'A newer Blue runtime requirement follows the selected host'
     $blueOffer.RuntimeVersion = $info.RuntimeVersion
     $blueOffer.AssemblyVersion = '15.0.5.0'
-    Confirm-Result (!(Invoke-Component 'BlueReady' @($release) $again)) 'Blue metadata must identify the actual host assembly version'
+    Confirm-Result (Invoke-Component 'BlueReady' @($release) $again) 'A verified Blue repack remains usable after a change of the advertised assembly version'
     $blueOffer.AssemblyVersion = $info.AssemblyVersion
     $release.frameworkArchive = $original
 }
@@ -678,28 +784,50 @@ $futureFolder = Join-Path $soilProfile 'addon/Hooks/99-01-01-01'
 Copy-Item -LiteralPath $soil -Destination $futureFolder -Recurse
 [IO.File]::WriteAllBytes((Join-Path $futureFolder 'hashes.json'), $futureList)
 $futureDigest = Get-FixtureDigest (Join-Path $futureFolder 'hashes.json')
-$verified = $futureTarget.GetType().GetMethod('VerifiedForPractice',$instance)
-Confirm-Result (!$verified.Invoke($futureTarget,@([string]$futureFolder))) 'A locally supplied Orange file list has no publisher receipt'
+$verified = $installer.GetMethod('SoilVerifiedForPlugin',$instance)
+Confirm-Result (!$verified.Invoke($orangeInstaller,@($futureTarget,$orangeRelease))) 'A locally supplied Orange file list has no publisher receipt'
 $futureTarget.GetType().GetField('ArchiveDigest',$instance).SetValue($futureTarget,$contract.Soil.ArchiveSha256)
 Copy-Item -LiteralPath $runtime -Destination (Join-Path $soilProfile 'runtime') -Recurse
 Invoke-Component 'EnsureSoilComponents' @($progress,$futureTarget,$false) $orangeInstaller | Out-Null
-Confirm-Result ($verified.Invoke($futureTarget,@([string]$futureFolder))) 'A republished Orange list can keep the current plugin after verification'
+Confirm-Result ($verified.Invoke($orangeInstaller,@($futureTarget,$orangeRelease))) 'A republished Orange list can keep the current plugin after verification'
 $orangeProof = Get-ChildItem -LiteralPath (Join-Path $soilProfile 'moniqi-install') -Filter 'framework-*.dat' | Select-Object -First 1
 $proofTime = $orangeProof.LastWriteTimeUtc
 Invoke-Component 'EnsureSoilComponents' @($progress,$futureTarget,$false) $orangeInstaller | Out-Null
 Confirm-Result ([IO.File]::GetLastWriteTimeUtc($orangeProof.FullName) -eq $proofTime) 'A second Orange login reuses the verified patch'
 $offline = Invoke-Component 'CachedSoilTarget' @() $orangeInstaller
 Confirm-Result ($offline.GetType().GetField('Release',$instance).GetValue($offline) -eq '99-01-01-01') 'Orange can recover the approved update offline'
+& {
+    $aliasRoot = Join-Path $work 'orange-alias'
+    $alternate = Join-Path $aliasRoot 'addon/Hooks/publisher-current'
+    [void][IO.Directory]::CreateDirectory((Split-Path $alternate))
+    Copy-Item -LiteralPath $futureFolder -Destination $alternate -Recurse
+    Copy-Item -LiteralPath (Join-Path $soilProfile 'moniqi-install') -Destination $aliasRoot -Recurse
+    $probe = $ctor.Invoke(@([string]$aliasRoot,[string]$cache,[string]$bundle,$orangeRelease,[Enum]::Parse($kind,'Soil')))
+    $renamedTarget = Invoke-Component 'CachedSoilTarget' @() $probe
+    Confirm-Result ($null -ne $renamedTarget -and $verified.Invoke($probe,@($renamedTarget,$orangeRelease))) 'Orange can verify a renamed Hooks folder from its files and receipt'
+    Write-Fixture (Join-Path $aliasRoot 'dalamudConfig.json') '{}'
+    Confirm-Result ((Invoke-Component 'SelectSoilProfile' @($aliasRoot,$profile)) -eq $aliasRoot) 'Orange discovery uses a publisher file set without a dated folder or launcher configuration'
+    Write-Fixture (Join-Path $aliasRoot 'launcherConfigV3.json') '{}'
+    Confirm-Result ((Invoke-Component 'SelectSoilProfile' @($aliasRoot,$profile)) -eq $profile) 'A Blue configuration prevents adopting a shared profile by accident'
+}
 $patchType = $assembly.GetType('AnoMech.Cn.CnFrameworkPatch',$true)
 $readPatch = $patchType.GetMethod('Read',$static)
-Confirm-Result ($null -eq $readPatch.Invoke($null,@([string]$futureFolder,'blue',$null,$null))) 'A receipt never crosses channels'
-Confirm-Result ($null -eq $readPatch.Invoke($null,@([string]$futureFolder,'soil',('D'*64),$null))) 'A receipt cannot authorize a different archive'
-$recorded = $readPatch.Invoke($null,@([string]$futureFolder,'soil',$null,$null))
+Confirm-Result ($null -eq $readPatch.Invoke($null,@([string]$futureFolder,'blue',$null))) 'A receipt never crosses channels'
+Confirm-Result ($null -eq $readPatch.Invoke($null,@([string]$futureFolder,'soil',('D'*64)))) 'A receipt cannot authorize a different archive'
+$recorded = $readPatch.Invoke($null,@([string]$futureFolder,'soil',$null))
 $movedOrange = Join-Path $work 'moved/PracticeClient-Soil'
 Invoke-Component 'ImportManagedProfile' @($soilProfile,$movedOrange)
 $newOrangeFolder = Join-Path $movedOrange 'addon/Hooks/99-01-01-01'
-Confirm-Result ($verified.Invoke($futureTarget,@([string]$newOrangeFolder))) 'Orange verifies the moved host using the original receipt independently of Blue'
+Confirm-Result ($null -ne $readPatch.Invoke($null,@([string]$newOrangeFolder,'soil',$contract.Soil.ArchiveSha256))) 'Orange verifies the moved host using the original receipt independently of Blue'
 $review = $recorded | Select-Object Game,Channel,BaselineStructs,Archive,List,Dalamud,Structs,Lumina
+$reviewTransport = [PracticeMetadataFixture]::new()
+$installer.GetProperty('MetadataHandler',$instance).SetValue($orangeInstaller,$reviewTransport.Factory)
+$reviewTransport.Offer = 'timeout'
+Confirm-Result (!(Invoke-Component 'HasStructsReview' @($recorded) $orangeInstaller) -and $reviewTransport.FeedCalls -gt 0) 'A review timeout remains pending without turning into a login download exception'
+$reviewTransport.Offer = 'missing'
+Confirm-Result (!(Invoke-Component 'HasStructsReview' @($recorded) $orangeInstaller)) 'A missing review cannot authorize practice'
+$reviewTransport.Offer = $review | ConvertTo-Json -Compress
+Confirm-Result (Invoke-Component 'HasStructsReview' @($recorded) $orangeInstaller) 'An exact official review permits the verified distribution'
 function Test-ReviewMatch($item) {
     $bytes = [Text.Encoding]::UTF8.GetBytes(($item | ConvertTo-Json -Compress))
     $parsed = $patchType.GetMethod('Decode',$static).Invoke($null,@(,$bytes))
@@ -712,7 +840,7 @@ foreach ($field in 'Game','Channel','BaselineStructs','Archive','List','Dalamud'
     Confirm-Result (!(Test-ReviewMatch $copy)) "An unrelated review cannot replace $field"
 }
 Copy-Item -LiteralPath (Join-Path $blue 'FFXIVClientStructs.dll') -Destination $futureFolder -Force
-Confirm-Result (!$verified.Invoke($futureTarget,@([string]$futureFolder))) 'Orange rejects a mixed native library even after approval'
+Confirm-Result (!$verified.Invoke($orangeInstaller,@($futureTarget,$orangeRelease))) 'Orange rejects a mixed native library even after approval'
 Copy-Item -LiteralPath (Join-Path $soil 'FFXIVClientStructs.dll') -Destination $futureFolder -Force
 if ($GameExecutable) {
     $realGame = (Resolve-Path -LiteralPath $GameExecutable).Path
@@ -737,28 +865,125 @@ if ($GameExecutable) {
     $transport.OrangeLauncher = $feed
     $transport.PackageCalls = 0
     $transport.PackageFailure = 'network'
+    $calls = Get-RequestCount
     $start = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $recovery
-    Confirm-Result ($transport.PackageCalls -gt 1 -and $start.FileName -eq $orangeExe -and
-        $start.Arguments -eq ('--roamingPath "' + $soilProfile + '"') -and $notice.GetValue($recovery).Contains('99-01-01-01') -and
-        !(Test-Path (Join-Path $soilProfile ('addon/Hooks/' + $transport.Orange)))) 'Orange can prepare login from verified local files without disguising an old release as the new one'
+    Confirm-Result ((Get-RequestCount) -eq $calls -and $start.FileName -eq $orangeExe -and
+        $start.Arguments -eq ('--roamingPath "' + $soilProfile + '"') -and !$notice.GetValue($recovery) -and
+        !(Test-Path (Join-Path $soilProfile ('addon/Hooks/' + $transport.Orange)))) 'Ready Orange login skips all metadata and package requests without renaming its framework'
     $transport.PackageCalls = 0
     $transport.PackageFailure = 'timeout'
     $start = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $recovery
-    Confirm-Result ($transport.PackageCalls -eq 1 -and $start.FileName -eq $orangeExe) 'A complete Orange installation need not wait for successive mirror timeouts'
+    Confirm-Result ((Get-RequestCount) -eq $calls -and $start.FileName -eq $orangeExe) 'Repeated Orange login never waits for a publisher or mirror timeout'
     $transport.PackageCalls = 0
     $transport.PackageFailure = 'mixed'
-    Confirm-Result (Test-DownloadRejected $recovery $realGame 'Integrity') 'A bad Orange archive followed by network failures still reports integrity failure'
+    Confirm-Result (Test-DownloadRejected $recovery $realGame 'Integrity' $true) 'An explicit Orange update still reports a bad archive followed by network failures'
     $transport.PackageCalls = 0
     $transport.PackageFailure = 'timeout'
     [IO.File]::Move($orangeProof.FullName,(Join-Path $work 'held.dat'))
-    try { Confirm-Result ((Test-DownloadRejected $recovery $realGame 'Timeout') -and $transport.PackageCalls -gt 1) 'An unreviewed Orange patch cannot recover a failed download or skip mirrors' }
-    finally { [IO.File]::Move((Join-Path $work 'held.dat'),$orangeProof.FullName) }
+    try {
+        Confirm-Result ((Test-DownloadRejected $recovery $realGame 'Timeout') -and $transport.PackageCalls -gt 1) 'An unreviewed Orange patch cannot recover a failed download or skip mirrors'
+        $dllPath = Join-Path $orangePlugin 'tataruhelper.dll'
+        $before = [IO.File]::GetLastWriteTimeUtc($dllPath)
+        $transport.Orange = '99-01-01-01'
+        $transport.Files = $futureList
+        $transport.OrangePublication = @{tag_name=$transport.Orange;draft=$false;prerelease=$false;assets=@(
+            @{name='hashes.json';digest=('sha256:' + ('C' * 64))},
+            @{name='latest.7z';digest=('sha256:' + ('D' * 64))})} | ConvertTo-Json -Depth 4
+        $packageCalls = $transport.PackageCalls
+        $start = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $recovery
+        Confirm-Result ($installer.GetProperty('LauncherOnly',$instance).GetValue($recovery) -and
+            $start.FileName -eq $orangeExe -and $transport.PackageCalls -eq $packageCalls -and
+            [IO.File]::GetLastWriteTimeUtc($dllPath) -eq $before -and !(Test-Path -LiteralPath $orangeProof.FullName)) 'Unsynchronized official Orange manifests allow ordinary login without approving or replacing a runner'
+        $transport.OrangePublication = $transport.OrangePublication.Replace('99-01-01-01','99-01-01-02')
+        $bad = $false
+        try { Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $recovery | Out-Null }
+        catch { $bad = $_.Exception.GetBaseException() -is [IO.InvalidDataException] }
+        Confirm-Result ($bad -and $transport.PackageCalls -eq $packageCalls) 'An unrelated Orange publisher tag is still rejected'
+        $transport.OrangePublication = $null
+        $transport.Orange = $contract.Soil.Release
+        $transport.Files = $list
+        $transport.HostTimeout = $true
+        $start = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $recovery
+        Confirm-Result ($installer.GetProperty('LauncherOnly',$instance).GetValue($recovery) -and
+            $start.FileName -eq $orangeExe -and $start.Arguments -eq ('--roamingPath "' + $soilProfile + '"') -and
+            [IO.File]::GetLastWriteTimeUtc($dllPath) -eq $before -and !(Test-Path -LiteralPath $orangeProof.FullName)) 'Missing verification permits ordinary Orange login without approving a runner or replacing the plugin'
+    }
+    finally { $transport.HostTimeout = $false; [IO.File]::Move((Join-Path $work 'held.dat'),$orangeProof.FullName) }
+
+    # Exercise the installed DLL's capability independently of the desktop's older
+    # descriptor. No framework receipt, package, version.json or online service.
+    foreach ($channel in 'Blue','Soil') {
+        $isSoil = $channel -eq 'Soil'
+        $candidate = if ($isSoil) { $SoilPlugin } else { $BluePlugin }
+        if (!$candidate) { continue }
+        $sourceHost = if ($isSoil) { $soil } else { $blue }
+        $label = if ($isSoil) { '99-01-01-02' } else { '15.0.99.0' }
+        $launcher = if ($isSoil) { $orangeExe } else { $blueExe }
+        $root = Join-Path $work "standalone-$channel"
+        $hooks = [IO.Directory]::CreateDirectory((Join-Path $root "addon/Hooks/$label")).FullName
+        $payload = Join-Path $root "installedPlugins/tataruhelper/$version"
+        [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($payload))
+        Copy-Item -LiteralPath $plugin -Destination $payload -Recurse
+        Copy-Item -LiteralPath $runtime -Destination (Join-Path $root 'runtime') -Recurse
+        foreach ($item in 'hashes.json','Dalamud.dll','Dalamud.Injector.exe','FFXIVClientStructs.dll',
+            'Lumina.dll','Lumina.Excel.dll','InteropGenerator.Runtime.dll','Dalamud.Bindings.ImGui.dll') {
+            Copy-Item -LiteralPath (Join-Path $sourceHost $item) -Destination $hooks
+        }
+        $path = Join-Path $payload 'tataruhelper.dll'
+        Copy-Item -LiteralPath $candidate -Destination $path -Force
+        $stamp = [IO.File]::GetLastWriteTimeUtc($path)
+        $installed = if ($isSoil) { $orangeJson | ConvertFrom-Json } else { $json | ConvertFrom-Json }
+        $installed.gameHash = $installed.keepaliveReferenceHash = $contract.ExecutableSha256
+        $installed.revision++
+        $installed.files.'tataruhelper.dll' = Get-FixtureDigest $path
+        if ($isSoil) {
+            $installed.soilRelease = $label
+            $installed.soilPlugin.files.'tataruhelper.dll' = $installed.files.'tataruhelper.dll'
+        }
+        Write-Fixture (Join-Path $root 'moniqi-release.json') ($installed | ConvertTo-Json -Depth 8)
+        $baseline = if ($isSoil) { $orangeLogin } else { $release }
+        $probe = $ctor.Invoke(@([string]$root,[string]$cache,[string]$bundle,$baseline,[Enum]::Parse($kind,$channel)))
+        Set-OfflineFixture $probe
+        $calls = Get-RequestCount
+        foreach ($pass in 1,2) {
+            $start = Invoke-Component 'PreparePracticeLogin' @($realGame,'','',$progress) $probe
+            Confirm-Result ($start.FileName -eq $launcher -and $start.Arguments -eq ('--roamingPath "' + $root + '"') -and
+                !$installer.GetProperty('LauncherOnly',$instance).GetValue($probe) -and !$start.EnvironmentVariables['DALAMUD_RUNTIME'] -and
+                $start.EnvironmentVariables['DOTNET_ROOT'] -eq (Join-Path $root 'runtime')) "$channel login $pass delegates host selection to the launcher with the local desktop runtime"
+            Confirm-Result ((Get-RequestCount) -eq $calls -and [IO.File]::GetLastWriteTimeUtc($path) -eq $stamp -and
+                !(Test-Path (Join-Path $root 'moniqi-install/framework-*.dat'))) "$channel login $pass preserves the installed DLL without a network request or host receipt"
+        }
+        $renamed = Join-Path (Split-Path $hooks) 'publisher-current'
+        [IO.Directory]::Move($hooks,$renamed)
+        $hooks = $renamed
+        if ($isSoil) {
+            $settings = Join-Path $root 'launcherConfig.json'
+            Write-Fixture $settings '{"SchemaVersion":7,"Game":{},"Dalamud":{"Enabled":false},"Future":{"Keep":true}}'
+            Test-LauncherReissue '3.1.1' $false
+            $updated = [IO.File]::ReadAllText($settings) | ConvertFrom-Json
+            Confirm-Result ($updated.SchemaVersion -eq 7 -and $updated.Dalamud.Enabled -and $updated.Future.Keep -and
+                (Invoke-Component 'GameFromLauncherConfig' @($settings)) -eq $realGame) 'Orange preserves compatible future settings and their schema number'
+        } else {
+            Confirm-Result (!(Invoke-Component 'LocalLoginReady' @((Invoke-Component 'InstalledRelease' @() $probe),$true,$progress) $probe)) 'Blue requires a verified runner for a direct start'
+            Test-LauncherReissue '6.8.0-2' $true
+            Test-LauncherReissue '6.8.1-4' $false
+        }
+        [IO.File]::Move((Join-Path $hooks 'Lumina.Excel.dll'),(Join-Path $root 'held.dll'))
+        Confirm-Result (!(Invoke-Component 'HasLauncherFramework' @() $probe)) "$channel detects an incomplete local framework"
+    }
 }
 [void][IO.Directory]::CreateDirectory((Join-Path $soilProfile "installedPlugins/tataruhelper/$version"))
-Copy-Item -LiteralPath (Join-Path $plugin 'tataruhelper.json') -Destination (Join-Path $soilProfile "installedPlugins/tataruhelper/$version") -Force
+$unpacked = [IO.File]::ReadAllText((Join-Path $plugin 'tataruhelper.json')) | ConvertFrom-Json
+$unpacked.PSObject.Properties.Remove('WorkingPluginId')
+$unpacked.PSObject.Properties.Remove('InstalledFromUrl')
+$adopted = Join-Path $soilProfile "installedPlugins/tataruhelper/$version/tataruhelper.json"
+Write-Fixture $adopted ($unpacked | ConvertTo-Json -Compress)
 foreach ($run in 1,2) {
     $start = Invoke-Component 'SoilStartInfo' @($soilProfile,$orangeRelease,$game) $s
     Confirm-Result ($start.FileName -eq $orangeExe -and $start.Arguments -eq ('--roamingPath "' + $soilProfile + '"')) "Orange login $run keeps the local executable and profile"
+    $identity = ([IO.File]::ReadAllText($adopted) | ConvertFrom-Json).WorkingPluginId
+    if ($run -eq 1) { $adoptedId = $identity }
+    Confirm-Result ($identity -and [guid]$identity -ne [guid]::Empty -and $identity -eq $adoptedId) "Orange login $run maintains one installation ID after repository adoption"
 }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $source = Join-Path $work 'full-package'
@@ -769,6 +994,19 @@ $nupkg = Join-Path $bundle 'XIVLauncherCN-3.2.0-full.nupkg'
 [IO.Compression.ZipFile]::CreateFromDirectory($source,$nupkg)
 $next = Invoke-Component 'ValidateSoilDistribution' @($contract.Soil.Release,$list,$newFeed.Replace(('7' * 64),(Get-FixtureDigest $nupkg)))
 $installer.GetField('officialLauncher',$instance).SetValue($s,$next.GetType().GetField('Launcher',$instance).GetValue($next))
+& {
+    $profile = Join-Path $work 'residual-folders'
+    foreach ($channel in 'Blue','Soil') {
+        $folder = if ($channel -eq 'Blue') { 'pinned' } else { 'soil' }
+        $exe = if ($channel -eq 'Blue') { $blueExe } else { $orangeExe }
+        Write-Fixture (Join-Path $profile "moniqi-launcher/$folder/99.0.0/current/XIVLauncherCN.exe") 'abandoned update'
+        $probe = New-Environment $channel
+        Set-OfflineFixture $probe
+        $before = Get-RequestCount
+        Invoke-Component 'EnsureLauncher' @($progress) $probe | Out-Null
+        Confirm-Result ((Invoke-Component 'FindLauncher' @() $probe) -eq $exe -and (Get-RequestCount) -eq $before) "$channel uses a verified launcher despite a higher leftover directory"
+    }
+}
 Confirm-Result ((Invoke-Component 'FindLauncher' @() $s) -eq $orangeExe) 'An older verified Orange installation takes precedence over a new download'
 Invoke-Component 'EnsureLauncher' @($progress) $s | Out-Null
 Invoke-Component 'RememberVerifiedLauncher' @() $s
@@ -778,6 +1016,9 @@ Confirm-Result (!(Test-Path (Join-Path $profile 'moniqi-launcher/soil/3.2.0')) -
 Invoke-Component 'EnsureLauncher' @($progress) $s | Out-Null
 $staged = Invoke-Component 'FindLauncher' @() $s
 Confirm-Result ($staged -like '*\soil\3.2.0\current\XIVLauncherCN.exe') 'Missing Orange installs the verified new release'
+Invoke-Component 'RememberVerifiedLauncher' @() $s
+[IO.File]::Move($nupkg,(Join-Path $work 'installed-launcher.saved'))
+Confirm-Result ((Invoke-Component 'FindLauncher' @() (New-Environment 'Soil')) -eq $staged) 'First installation preserves a complete launcher receipt even after immediate package cleanup'
 $lastWrite = [IO.File]::GetLastWriteTimeUtc($staged)
 Invoke-Component 'EnsureLauncher' @($progress) $s | Out-Null
 Confirm-Result ([IO.File]::GetLastWriteTimeUtc($staged) -eq $lastWrite) 'The verified new launcher is reused on the next login'

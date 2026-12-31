@@ -123,22 +123,34 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
         });
     }
 
-    // A separately presented bar owns its clock; this path freezes and releases now without touching a pending handler.
-    public bool TryResolveAndReleaseNow(EnemyAction action,CastTarget at,byte animationVariation)
+    internal bool TryConfusedSwing(SimCharacter target) =>
+        caster.CanSwingWhileConfused && !cast.IsBusy && TryReleaseInstant(CommonActions.ConfusedAttack, target, 0);
+
+    // A separately presented bar owns its clock. Release now without touching a pending handler.
+    public bool TryResolveAndReleaseNow(EnemyAction action, CastTarget at, byte animationVariation) =>
+        !caster.ActionsLocked && TryReleaseInstant(action, at, animationVariation);
+
+    private bool TryReleaseInstant(EnemyAction action, CastTarget at, byte animationVariation)
     {
-        if(action.CompleteSourceCastAtBarEnd||!caster.IsActive||caster.Dead||caster.ActionsLocked||caster.Proxy is not{Exists:true}||casting!=null||releasing!=null||resolvingNow||!AdmitCadence(action,out _))return false;
-        resolvingNow=true;
+        if (action.CompleteSourceCastAtBarEnd || !caster.IsActive || caster.Dead || caster.Proxy is not { Exists: true } ||
+            casting != null || releasing != null || resolvingNow || !AdmitCadence(action, out _)) return false;
+        resolvingNow = true;
         try
         {
-            var target=at.Character;var location=at.Location;
-            GameObjectId? castTarget=location!=null&&Natives.Data.Action(action.ActionId)?.TargetArea==true?null:(target??caster).GameObjectId;
-            var delivery=new Delivery();
+            var target = at.Character;
+            var location = at.Location;
+            GameObjectId? castTarget = location != null && Natives.Data.Action(action.ActionId)?.TargetArea == true
+                ? null : (target ?? caster).GameObjectId;
+            var delivery = new Delivery();
             cast.BeginActionExecution(delivery.ExecutionId);
-            Resolve(action,target,location,delivery,0);
-            Release(action,target,location,castTarget,animationVariation,delivery);
+            Resolve(action, target, location, delivery, 0);
+            Release(action, target, location, castTarget, animationVariation, delivery);
             return true;
         }
-        finally{resolvingNow=false;}
+        finally
+        {
+            resolvingNow = false;
+        }
     }
 
     internal void InterruptCurrentCast()
@@ -220,7 +232,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
             if (!Natives.BattleCharas.IsInCharacterManager(who.GameObjectId.ObjectId)) continue;
             var outcome = outcomes.FirstOrDefault(o => o.Target == who);
             if (outcome is { CanShowImpact: false }) continue;
-            var canPush = !who.Dead && !who.ResurrectionActionLocked && (!who.PracticeProtected || action.KeepPracticeKnockback);
+            var canPush = !who.Dead && !who.ResurrectionActionLocked;
             var effects = new List<ActionEffectEntry>();
             if (outcome?.Damage is { } damage)
             {
@@ -274,6 +286,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
 
     private void Resolve(EnemyAction action, SimCharacter? target, Vector3? location, Delivery delivery, float releaseDelay)
     {
+        delivery.ResolvedAt = world.Events.Elapsed;
         var party = world.Party;
         var origin = target is not null && target != caster && IsDirectional(action)
             ? caster.Placement().Face(target.Position)
@@ -419,7 +432,9 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                 var life = who.LifeRevision;
                 Schedule(action.Timing.DamageDelay, () =>
                 {
-                    if (who.LifeRevision == life && who.Die(action.ActionId, Explain(action.DeathExplanation, outcome.Explanation)))
+                    if (who.LifeRevision != life) return;
+                    var reason = Explain(action.DeathExplanation, outcome.Explanation);
+                    if (who.Die(action.ActionId, reason, outcome.PiercesTankProtection))
                         outcome.KillingImpactLife = who.LifeRevision;
                 });
             }
@@ -579,7 +594,8 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
                     delivery.Sequence, index, context, health.WorldTime, source, sourceProxy, delivery.SourceLifeRevision,
                     health.Target, health.Proxy, health.LifeRevision, health.Before, health.After, health.Maximum,
                     health.Nominal, health.Protected, health.Kind, delivery.SourcePermit, damage?.BeforePartyDefense ?? 0,
-                    ShieldAbsorbed: damage?.ConfirmedShieldAbsorbed, BeforeMitigation: damage?.BeforeMitigation);
+                    ShieldAbsorbed: damage?.ConfirmedShieldAbsorbed, BeforeMitigation: damage?.BeforeMitigation,
+                    ResolvedAt: delivery.ResolvedAt);
                 if (!receipt.IsCurrent(world)) continue;
                 if (damage?.Immune != true) confirmed.Add(receipt);
             }
@@ -590,6 +606,7 @@ internal sealed class EnemyActionHandler(SimCharacter caster, SimCast cast, SimW
     private sealed class Delivery
     {
         public readonly Guid ExecutionId = Guid.NewGuid();
+        public double ResolvedAt;
         public uint ActionId;
         public DamageEventContext? Context;
         public DamageActorIdentity? SourceIdentity;

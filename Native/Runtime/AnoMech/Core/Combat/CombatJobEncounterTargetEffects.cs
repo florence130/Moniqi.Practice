@@ -23,6 +23,7 @@ public sealed partial class CombatJobModelBridge
         if (EncounterTargetProfile == null) return;
         var transportWindows = ((ICombatEncounterTargetEffectTransport)transport).ReadEncounterTargetEffects(source, enemies.Values.ToArray());
         if (transportWindows.Count > 16384) throw new InvalidOperationException("Encounter target effect capacity reached.");
+        if (transportWindows.Count == 0 && encounterProjections[encounterProjectionRevision].Length == 0) return;
         var projected = transportWindows.Select(w =>
         {
             // Zero denotes this particular model's source. Enemies are numbered from one.

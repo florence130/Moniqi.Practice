@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Reflection;
 using System.Text.Json;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -132,7 +131,7 @@ public sealed class DsrStrengthFinaleSceneTests
     public void ExactHazardIdentityPreventsEqualValuedFutureEventsFromBorrowingAnOriginalOwnerAndCaptureIsPure()
     {
         using var f=new Fixture();f.Advance(59);var cue=f.Scenario.Encounter.Cues.First(c=>c.Kind=="Resolve"&&c.ActionId==25564);
-        var scene=(DsrStrengthFinaleScene)typeof(DsrScenario).GetField("strengthFinaleScene",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(f.Scenario)!;
+        var scene = f.Scenario.Scenes.StrengthFinale;
         Assert.That(scene.TrySource(cue,f.Game.World,out var source),Is.True);Assert.That(source,Is.Not.Null);
         var clone=new Cue{Kind="Resolve",ActionId=25564,AssociatedHazard=new Hazard{ActionId=25564,Resolve=58.3f,Origin=cue.Position}};
         Assert.That(scene.TrySource(clone,f.Game.World,out _),Is.False);

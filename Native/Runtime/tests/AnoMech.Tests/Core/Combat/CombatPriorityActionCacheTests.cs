@@ -47,6 +47,40 @@ public sealed partial class CombatJobModelBridgeTests
     }
 
     [Category("PriorityExactKey")]
+    [TestCase("WHM", 24)][TestCase("SCH", 28)][TestCase("AST", 33)][TestCase("SGE", 40)]
+    public void SupportQueriesKeepTheOriginalHealingRowsWithoutOffenseAdvice(string job, int classJob)
+    {
+        var model = PriorityCacheModel(job, out var queries);
+        model.SeatCandidates = _ => throw new AssertionException("Offense advice cannot filter support.");
+        var keys = HealingPriorities.For((uint)classJob, true, true);
+        var before = model.Snapshot.GetRawText();
+        var first = model.SupportActions(keys);
+        Assert.That(first, Is.Not.Empty);
+        Assert.That(JsonSerializer.Serialize(model.SupportActions(keys)), Is.EqualTo(JsonSerializer.Serialize(first)));
+        var emergency = model.AbsoluteHealingActions();
+        var link = model.UnboundFriendlyLinkActions();
+        Assert.That(queries.Count, Is.EqualTo(job is "WHM" or "SGE" ? 2 : 1));
+        Assert.That(queries.Select(PriorityQueryKind), Has.All.StartsWith("batch:"));
+        var all = model.Actions();
+        Assert.That(JsonSerializer.Serialize(first), Is.EqualTo(JsonSerializer.Serialize(OriginalPriorityProjection(all, keys))));
+        Assert.That(emergency.Select(a => a.Key), Is.EqualTo(all.Where(a => a.AbsoluteHealing).Select(a => a.Key)));
+        Assert.That(link.Select(a => a.Key), Is.EqualTo(all.Where(a => a.FriendlyLink && !a.ExplicitFriendlyLink).Select(a => a.Key)));
+        Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
+    }
+
+    [Category("PriorityExactKey")]
+    [TestCase(70)][TestCase(80)][TestCase(100)]
+    public void UnsupportedHealingProfilesKeepTheirCompleteCatalog(int level)
+    {
+        var model = PriorityCacheModel("WHM", out var queries, level);
+        Assert.That(model.SupportActions([]), Is.Empty);
+        Assert.That(queries, Is.Empty);
+        var actions = model.SupportActions(HealingPriorities.For(24, true, false));
+        Assert.That(JsonSerializer.Serialize(actions), Is.EqualTo(JsonSerializer.Serialize(model.Actions())));
+        Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { "full" }));
+    }
+
+    [Category("PriorityExactKey")]
     [Test]
     public void PriorityBatchCachesOnlyItsOwnRawRowsAndCannotSatisfyFullOrUnrelatedIdReads()
     {
@@ -122,6 +156,10 @@ public sealed partial class CombatJobModelBridgeTests
         engine.Dispatch(new { op = "friendlyLinkCatalog" });
         model.ActionByKey("HEAVY_SWING");
         model.ActionByKey("MAIM");
+        Assert.That(queries, Has.Count.EqualTo(6), "Static rule lookups leave both cached batches intact.");
+        engine.Dispatch(new { op = "catalog" });
+        model.ActionByKey("HEAVY_SWING");
+        model.ActionByKey("MAIM");
         Assert.That(queries.Skip(6).Select(PriorityQueryKind), Is.EqualTo(new[] { "key:HEAVY_SWING", "key:MAIM" }));
     }
 
@@ -185,6 +223,9 @@ public sealed partial class CombatJobModelBridgeTests
         model.ActionsForPriority(PriorityProfile, keys);
         Assert.That(queries, Has.Count.EqualTo(3));
         engine.Dispatch(new { op = "friendlyLinkCatalog" });
+        model.ActionsForPriority(PriorityProfile, keys);
+        Assert.That(queries, Has.Count.EqualTo(3), "A read of immutable rules cannot change an actor revision.");
+        engine.Dispatch(new { op = "catalog" });
         model.ActionsForPriority(PriorityProfile, keys);
         Assert.That(queries, Has.Count.EqualTo(4));
     }
@@ -297,11 +338,11 @@ public sealed partial class CombatJobModelBridgeTests
     }
 
     [Category("PriorityExactKey")]
-    [TestCase("WAR", true)][TestCase("BRD", true)][TestCase("NIN", false)][TestCase("BLM", false)]
-    public void ExplicitSelectedPolicyUsesBatchOnlyForItsGenericAndBardBranches(string job, bool batch)
+    [TestCase("WAR", true)][TestCase("BRD", true)][TestCase("NIN", true)][TestCase("BLM", false)]
+    public void ExplicitSelectedPolicyNarrowsTheOpenerUnlessItNeedsOffListActions(string job, bool batch)
     {
         var model = PriorityCacheModel(job, out var queries);
-        CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata);
+        CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target, model.NativeMetadata);
         Assert.That(queries, Is.Not.Empty);
         Assert.That(queries.All(query => query.TryGetProperty("queryProfile", out _)), Is.EqualTo(batch));
         if (!batch) Assert.That(queries.Select(PriorityQueryKind), Does.Contain("full"));

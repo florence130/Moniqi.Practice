@@ -42,6 +42,7 @@ public sealed partial class CombatJobModelBridge
     }
     private void ValidateDsrBenisons()
     {
+        if (dsrBenisonInputs.Count == 0) return;
         if(DsrHealerSupportProfile==null||transport is not ICombatDsrHealerSupportTransport native)return;
         var alive=transport.TryRead(source,out var caster,out _)&&caster is{Alive:true};
         foreach(var (origin,target) in dsrBenisonInputs)

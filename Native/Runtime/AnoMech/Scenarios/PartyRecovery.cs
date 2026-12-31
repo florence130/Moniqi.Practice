@@ -38,7 +38,7 @@ internal static class PartyRecovery
         member.Health + (long)member.ConfirmedShieldHp <= .30m * member.MaxHealth;
 
     // Only the encounter can identify an isolated party hit with no intervening damage.
-    // Do not credit casts in progress, unconfirmed barriers or future damage reductions.
+    // Include the room's standing reduction, never casts in progress or future job mitigation.
     internal static bool CoveredWithoutMitigation(SimWorld world, OwnedWorldCombatTransport owner,
         IncomingHit hit, float impactIn)
     {
@@ -48,7 +48,8 @@ internal static class PartyRecovery
         foreach (var member in world.Party.AllMembers())
         {
             if (!member.IsAlive() || !owner.TryBind(member, out var token)) return false;
-            var maximum = hit.BeforeMitigation(member, 1, impactIn) * (1 + IncomingDamage.Variance);
+            var maximum = GlobalDamageReduction.Adjust(member, hit, hit.BeforeMitigation(member, 1, impactIn)) *
+                (1 + IncomingDamage.Variance);
             if (member.Health + (long)owner.ExactShieldHp(token!, impact) <= Math.Ceiling(maximum)) return false;
         }
         return true;

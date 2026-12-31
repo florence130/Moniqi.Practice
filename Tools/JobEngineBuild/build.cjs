@@ -26,7 +26,7 @@ fs.mkdirSync(destination,{recursive:true});
 const plugin = {name:'headless-boundary', setup(build) {
     build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Potency\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]Game[\\/]XIVMath\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
-    build.onLoad({filter:/[\\/]src[\\/]Game[\\/]GameState\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
+    build.onLoad({filter:/[\\/]src[\\/]Game[\\/](?:GameState|Resources)\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Skills\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]Controller[\\/]Record\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));
     build.onLoad({filter:/[\\/]src[\\/]Game[\\/]Jobs[\\/]index\.ts$/}, args => ({contents:fixes.transform(args.path.replaceAll('\\','/'),fs.readFileSync(args.path,'utf8')),loader:'ts'}));

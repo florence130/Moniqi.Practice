@@ -84,6 +84,50 @@ public sealed class CombatDsrTankStatusTests
         =>Assert.That(model.Press(action,sequence,[source],true,true,[source]),Is.True,model.Failure);
     private int Emissions(uint action)=>fake.BattleCharas.ActionEffects.Count(e=>e.Effect.ActionId==action);
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void PlayerFeintReplacesNpcAcrossResyncAndOldExpiry(bool sameFrame)
+    {
+        var npc = Model("DRG", selection: null, dsrRole: true);
+        var player = game.Player!;
+        fake.BattleCharas.Player.ClassJob = 34;
+        Assert.That(owned.TryBind(player, out var provider), Is.True);
+        Assert.That(NpcCombatPresets.TryGet(34, out var preset), Is.True);
+        var sam = new CombatJobModelBridge(engine.Dispatch, owned, data.Action, _ => { }, "player-feint",
+            "SAM", provider!, preset!.Profile, preset.Action.Formula, nativeData: data, localPlayer: true, selectedDsrCaster: true);
+        models.Add(sam);
+        sam.SetFriendlyParty([provider!]);
+        var boss = game.World.Children.OfType<SimEnemy>().First(e => e.Targetable && e.IsAlive());
+        Assert.That(owned.TryBind(boss, out var target), Is.True);
+        void Release(CombatJobModelBridge model, string sequence)
+        {
+            model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P1"));
+            Assert.That(model.Press("FEINT", sequence, [target!], false, true,
+                nativeSequence: model == sam ? (ushort)71 : (ushort)0), Is.True, model.Failure);
+            Assert.That(model.CompleteInput(sequence), Is.True, model.Failure);
+        }
+        Release(npc, "npc-feint");
+        if (!sameFrame) Step(npc, 3);
+        Release(sam, "player-feint");
+        if (sameFrame) npc.Advance(.8);
+        var original = boss.FindStatus(1195, actor.GameObjectId);
+        Assert.That(original, Is.Not.Null);
+        if (sameFrame) sam.Advance(.8);
+        else Step(sam, .8);
+        Assert.That(original!.IsActive, Is.False);
+        var replacement = boss.FindStatus(1195, player.GameObjectId);
+        Assert.That(replacement, Is.Not.Null);
+        npc.Advance(.1);
+        if (!sameFrame) Step(npc, 7.6);
+        fake.Frame(0, game.World.Tick);
+        Assert.That(boss.ActiveStatusSnapshot.Count(s => s.StatusId == 1195), Is.EqualTo(1));
+        Assert.That(boss.FindStatus(1195, player.GameObjectId), Is.SameAs(replacement));
+        var native = fake.BattleCharas.Find(boss.EntityId)!.Statuses.Values.Single(s => s.StatusId == 1195);
+        Assert.That(native.SourceEntityId, Is.EqualTo(player.EntityId));
+        Assert.That(native.RemainingTime, Is.Positive);
+        Assert.That(npc.Faulted || sam.Faulted, Is.False, $"{npc.Failure} {sam.Failure}");
+    }
+
     [TestCase("DRG", "P1")] [TestCase("SAM", "P1")]
     [TestCase("DRG", "P6")] [TestCase("SAM", "P6")]
     [TestCase("RPR", "P1")] [TestCase("NIN", "P1")] [TestCase("VPR", "P1")]
@@ -91,7 +135,7 @@ public sealed class CombatDsrTankStatusTests
     public void FeintReducesMagicOnlyFromItsConfirmedEnemy(string job, string phase)
     {
         var model = Model(job, selection: null, dsrRole: true);
-        model.BossModWindow = new(Phase: phase);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
         var enemies = game.World.Children.OfType<SimEnemy>().Where(e => e.Targetable && e.IsAlive()).Take(2).ToArray();
         Assert.That(enemies.Length, Is.EqualTo(2));
         Assert.That(owned.TryBind(enemies[0], out var target), Is.True);
@@ -114,7 +158,7 @@ public sealed class CombatDsrTankStatusTests
     public void BrightwingHelperUsesOnlyConfirmedPrisonFeint(string job, float press, float first, float second)
     {
         var model = Model(job, selection: null, dsrRole: true);
-        model.BossModWindow = new(Phase: "P1.5");
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P1.5"));
         var enemies = game.World.Children.OfType<SimEnemy>().Where(e => e.Targetable && e.IsAlive()).Take(2).ToArray();
         var boss = enemies[0];
         var helper = enemies[1];

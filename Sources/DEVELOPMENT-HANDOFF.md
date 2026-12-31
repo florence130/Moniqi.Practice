@@ -1,10 +1,17 @@
 # Engineering evidence, 21-job BiS tables and handoff
 
-2026-12-26 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
+2026-12-31 JST · The [current state](CURRENT-STATE.md) and [1.0 requirements](PRODUCT-REQUIREMENTS.md) now govern priorities. This ledger preserves measurements, candidate identities and historical decisions. Instructions inside older entries apply only to their original review.
 
 - For a build, search its build ID across the ledger, including [manual checks](#manual-combat-development-checks) and [frozen verification evidence](#frozen-verification-evidence). Versions can repeat. Match the manifest, plugin, console, test filters and counts to that candidate. The `0.8.47.0` receipt uses CN `2026.11.25.0000.0000` and Dalamud API `15` (`15.0.4.2`).
 - For level-specific numerical references, see [§2](#2-all-21-job-bis-numerical-specification). For prior changes, removals and client boundaries, see §§3–5.
 - Record new freeze and field evidence under the appropriate version. An older pass cannot certify a later working tree or deployment.
+
+## 1.1.0.0 Windows release · 2026-12-31 JST
+
+Revision `639342995437337864` accepts the public 1.0.6.0 desktop and the December 30 1.1.0.0 test build. Each original updater passed 35 isolated Blue and Soil checks, including all 14 installed files and preservation of user settings. The packaged desktop passed 96 delta, 215 version, 50 offline and 154 distribution checks. Both extracted plugins loaded against the baseline and 15.0.5.0 hosts. No live gameplay or multiplayer acceptance is implied. TEA prison playback and complete pull transitions are still under review.
+
+Windows SHA-256 `FF1B71A588665D0D306CF9F960E8E8E8180D9AFF9A7730395003E1D74B15D3D5`. Blue ZIP `E01B645CE68DC510389F0D73BE8BD788D7EAB4D66B68F93F3D447D40BC0ED056`. Soil ZIP `AA4A579756E99157FA15D8A8797D1FE5F10F68CD8772DD073272EFB7B0714A77`.
+
 
 ---
 

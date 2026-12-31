@@ -50,6 +50,14 @@ public sealed unsafe class BgmPlaybackReadbackTests
         Assert.That(Bgm.ReadNativePlaybackState(&system).Error, Is.EqualTo("Non-finite native Content scene initial volume"));
     }
 
+    private static void SetBackgroundFlag(ref SoundManager sound, bool value)
+    {
+        // This is the shared field name in the two supported host SDKs.
+#pragma warning disable CS0618
+        sound.PlaySoundsWhenWindowInactive = value;
+#pragma warning restore CS0618
+    }
+
     [TestCase("music")] [TestCase("master")] [TestCase("active")]
     [TestCase("disabled")] [TestCase("master-mute")] [TestCase("background")]
     public void ZeroVolumeConditionsAreReadFromActualNativeSoundFields(string reason)
@@ -60,7 +68,7 @@ public sealed unsafe class BgmPlaybackReadbackTests
         sound.Disabled = reason == "disabled";
         sound.IsSndMaster = reason == "master-mute";
         sound.WindowInactive = reason == "background";
-        sound.PlaySoundsWhenWindowInactive = reason != "background";
+        SetBackgroundFlag(ref sound, reason != "background");
         var snapshot = Bgm.ReadSoundPlaybackState(&sound, reason == "music" ? 0 : 1, null);
         Assert.That(snapshot.Available, Is.True);
         Assert.That(snapshot.Error, Is.Null);
@@ -91,7 +99,9 @@ public sealed unsafe class BgmPlaybackReadbackTests
     public void NonMutedVolumeReadsTheExistingMusicMixWithoutChangingSettings()
     {
         SoundManager sound = default;
-        sound.MasterVolume = .7f; sound.ActiveVolume = .3f; sound.PlaySoundsWhenWindowInactive = true;
+        sound.MasterVolume = .7f;
+        sound.ActiveVolume = .3f;
+        SetBackgroundFlag(ref sound, true);
         var snapshot = Bgm.ReadSoundPlaybackState(&sound, .5f, null);
         Assert.That(snapshot.CalculatedMusicVolume, Is.EqualTo(.105f).Within(.00001f));
         Assert.That(snapshot.ZeroVolumeReasons, Is.Empty);

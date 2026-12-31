@@ -54,17 +54,22 @@ public sealed partial class ClientCombatRuntime
     {
         if ((!PlayerDragonsong && LocalEncounter90 == null) || !double.IsFinite(worldTime) || worldTime > game.World.Events.Elapsed)
             throw new InvalidOperationException("Encounter feedback requires its original current world event time.");
-        if (ReferenceEquals(model, playerModel) && playerModelClock != null)
+        if (ReferenceEquals(model, playerModel))
         {
-            playerModelClock.AdvanceTo(worldTime, AdvancePlayerModel);
-            return;
+            var last = playerModelClock?.Current ?? ModelWorldTime(model);
+            if (worldTime - last > 30 && CatchUpPeerClock(last, worldTime, synchronize: playerModelClock != null)) return;
+            if (playerModelClock != null)
+            {
+                playerModelClock.AdvanceTo(worldTime, PlayerAdvance);
+                return;
+            }
         }
         var previous = incomingModelWorldTimes.TryGetValue(model, out var retained) ? retained : previousModelTime;
         var elapsed = worldTime - previous;
         if (elapsed < 0 || elapsed > 30)
             throw new InvalidOperationException("Encounter feedback cannot rewind or invent elapsed source time.");
         incomingModelWorldTimes[model] = worldTime;
-        dragonsongCombat?.CancelUnavailable(game.World);
+        partyController?.CancelUnavailable(game.World);
         foreach (var (actor, candidate) in liveJobModels)
         {
             if (!ReferenceEquals(candidate, model)) continue;

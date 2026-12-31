@@ -6,6 +6,39 @@ namespace AnoMech.Tests;
 
 public sealed partial class TopPlayerCombatTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void Level90NpcRaiseHonorsTheCurrentDeathAndDecline(bool declined)
+    {
+        using var session = new Session(health: TopRun.BeetleHealth, opening: TopControlDuty.StackChasesFire,
+            countdown: true, delegatePlayer: false);
+        Plugin.Config.AiHealingPriority = 3;
+        var party = session.Game.World.Party;
+        var corpse = (AnoMech.Core.SimObjects.SimPartyNpc)party.Get(PartyRole.CasterDps)!;
+        var injured = party.Get(PartyRole.MeleeDpsB)!;
+        injured.ApplyDamage(injured.Health / 5, 7);
+        corpse.OnKilled(false);
+        var life = corpse.LifeRevision;
+        if (declined) corpse.DeclinedAutoRaiseLife = life;
+        for (var i = 0; i < 160 && corpse.ConfirmedResurrectionLife == null; ++i) session.Frames(1);
+        Assert.That(session.CombatTime, Is.GreaterThan(0));
+        if (declined)
+        {
+            Assert.That(corpse.LifeRevision, Is.EqualTo(life));
+            Assert.That(corpse.ResurrectionPending, Is.False);
+            Assert.That(corpse.ConfirmedResurrectionLife, Is.Null);
+        }
+        else Assert.That(corpse.ConfirmedResurrectionLife, Is.EqualTo(life + 1));
+    }
+
+    [Test]
+    public void MechanicsOnlyTopDoesNotAuthorizeNpcRaise()
+    {
+        using var session = new Session(health: null, opening: TopControlDuty.StackChasesFire);
+        Assert.That(((ICombatEncounter90)session.Run).Sync, Is.EqualTo(CombatJobSync.Standalone));
+        Assert.That(session.Runtime.RaiseEncounter90, Is.Null);
+    }
+
     [Test]
     public void ScholarSpendsTheOpeningStacksAndStillCoversBothMechanics()
     {

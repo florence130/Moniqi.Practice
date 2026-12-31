@@ -1,14 +1,13 @@
-using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Pipes;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Moniqi.Control.Protocol;
+using Moniqi.Control.Transport;
 
 public static class ControlCli
 {
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true, MaxDepth = 32, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
-    public static Task<int> Main(string[] args) => Run(args);
     public static async Task<int> Run(string[] args)
     {
         var pipeName = ControlContract.PipeName;
@@ -221,13 +220,8 @@ public static class ControlCli
     private static async Task<ControlResponse> Exchange(NamedPipeClientStream pipe, ControlRequest request, string? session, CancellationToken cancellation)
     {
         var payload = JsonSerializer.SerializeToUtf8Bytes(request, Json);
-        if (payload.Length > ControlContract.MaxFrameBytes) throw new InvalidDataException("Request frame too large.");
-        var header = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(header, payload.Length);
-        await pipe.WriteAsync(header, cancellation); await pipe.WriteAsync(payload, cancellation); await pipe.FlushAsync(cancellation);
-        await pipe.ReadExactlyAsync(header, cancellation);
-        var length = BinaryPrimitives.ReadInt32LittleEndian(header);
-        if (length < 1 || length > ControlContract.MaxFrameBytes) throw new InvalidDataException("Invalid response frame size.");
-        var data = new byte[length]; await pipe.ReadExactlyAsync(data, cancellation);
+        await ControlFraming.WriteBytesAsync(pipe, payload, cancellation);
+        var data = await ControlFraming.ReadBytesAsync(pipe, cancellation);
         var response = JsonSerializer.Deserialize<ControlResponse>(data, Json) ?? throw new InvalidDataException("Empty response.");
         if (response.protocol != ControlContract.Version || response.requestId != request.requestId || (session != null && response.session != session))
             throw new InvalidDataException("Response identity does not match the connection.");
@@ -235,6 +229,3 @@ public static class ControlCli
         return response;
     }
 }
-
-
-

@@ -218,6 +218,8 @@ public sealed class SimWorld : ISimObject, IDisposable
     public void EnforceArenaBoundary(float radius, string cause = "Walked out of arena", bool checkClientContact = false)
         => children.SetSingleton(new SimArenaBoundary(Party, radius, cause, checkClientContact));
 
+    internal void ClearArenaBoundary() => children.RemoveSingleton<SimArenaBoundary>();
+
     // Where the server stops an NPC a knockback pushes: a circle this far from ScenarioOrigin. Set by
     // the zone for the run; without it a push goes its full distance.
     public float? NpcKnockbackStopRadius { get; private set; }
@@ -372,14 +374,33 @@ public sealed class SimWorld : ISimObject, IDisposable
         Map.Tick();
         Party.Tick(deltaSeconds);
         children.Update(deltaSeconds);
-        if (passages.Count > 0)
-            foreach (var (caster, channel) in passages.ToArray())
-            {
-                channel.UpdatePassage(Events.Elapsed);
-                if (!channel.Active) passages.Remove(caster);
-            }
-        enemyList.Tick(children.OfType<SimEnemy>(), deltaSeconds);
+        UpdatePassages();
+        enemyList.Tick(children, deltaSeconds);
         SimEvents.Dispatch();
+    }
+
+    // A status callback can replace the caster's channel during a pulse. Only retire the
+    // channel we advanced, and release the snapshot even when a native callback fails.
+    private readonly List<KeyValuePair<SimCharacter, CombatPassageChannel>> passageBatch = [];
+
+    private void UpdatePassages()
+    {
+        if (passages.Count == 0) return;
+        foreach (var entry in passages) passageBatch.Add(entry);
+        try
+        {
+            foreach (var (caster, channel) in passageBatch)
+            {
+                if (passages.GetValueOrDefault(caster) != channel) continue;
+                channel.UpdatePassage(Events.Elapsed);
+                if (!channel.Active && passages.GetValueOrDefault(caster) == channel)
+                    passages.Remove(caster);
+            }
+        }
+        finally
+        {
+            passageBatch.Clear();
+        }
     }
 
     // The run's teardown; the party stays. The listener goes first, so the teardown raises nothing.
@@ -387,31 +408,42 @@ public sealed class SimWorld : ISimObject, IDisposable
 
     internal void EndRun(bool interactive)
     {
+        var cleanup = new CleanupSteps();
+        ClearRunObjects(cleanup, interactive);
+        cleanup.Run(Party.EndRun);
+        cleanup.ThrowIfFailed();
+    }
+
+    private void ClearRunObjects(CleanupSteps cleanup, bool interactive)
+    {
         Victory = null;
         passages.Clear();
-        Raidboss.Clear();
-        Teaching.Clear();
-        SimEvents.Clear();
+        cleanup.Run(Raidboss.Clear);
+        cleanup.Run(Teaching.Clear);
+        cleanup.Run(SimEvents.Clear);
         staged.Clear();
-        children.Despawn();
-        // Interactive reset leaves the player in a marked arena. Preparing a different
-        // phase replaces only the untouched preset, and exiting clears the whole layout.
-        if (!interactive) Waymarks.EndRun();
-        enemyList.Clear();
+        cleanup.Run(children.Despawn);
+        // Interactive reset leaves the player in a marked arena until the next phase or exit.
+        if (!interactive) cleanup.Run(Waymarks.EndRun);
+        cleanup.Run(enemyList.Clear);
         Obstacles.Clear();
         NpcKnockbackStopRadius = null;
-        Party.EndRun();
     }
 
     public void DespawnParty()
     {
-        try { Waymarks.Despawn(); }
-        finally { Party.Despawn(); }
+        var cleanup = new CleanupSteps();
+        cleanup.Run(Waymarks.Despawn);
+        cleanup.Run(Party.Despawn);
+        cleanup.ThrowIfFailed();
     }
 
     public void Dispose()
     {
-        Despawn();
-        DespawnParty();
+        var cleanup = new CleanupSteps();
+        ClearRunObjects(cleanup, interactive: false);
+        cleanup.Run(Waymarks.Despawn);
+        cleanup.Run(Party.RetireAndDespawn);
+        cleanup.ThrowIfFailed();
     }
 }

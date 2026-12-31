@@ -15,7 +15,7 @@ public sealed partial class GameRuntimeControlAdapter
 {
     private object? practiceAdloquiumRun;
     private int practiceAdloquiumAttempts;
-    private bool CanValidatePracticeAdloquium=>completed==null&&WorldReady()&&game.Mode==SessionMode.Local&&
+    private bool CanValidatePracticeAdloquium=>!Busy&&WorldReady()&&game.Mode==SessionMode.Local&&
         game.ActiveScenario is DsrScenario&&game.LastRun is{Ended:false,Paused:false}&&
         practiceJob.ConfirmedProfile is{JobId:28,Level:90}&&Natives.UserActions.Enabled&&
         (!ReferenceEquals(practiceAdloquiumRun,game.LastRun)||practiceAdloquiumAttempts<2);

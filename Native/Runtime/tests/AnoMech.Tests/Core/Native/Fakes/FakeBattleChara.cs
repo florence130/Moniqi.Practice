@@ -107,7 +107,7 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
             {
                 ["omen_delay"] = SimTimeline.F(cast.NativeOmenDelay / 10f, "F1"),
                 ["ballista"] = Id(cast.Ballista) is var b and not 0 ? b.ToString("X8") : "",
-            });
+            }, cast: cast);
         a.IsCasting = true;
         a.CastActionId = cast.ActionId;
         a.CurrentCastTime = 0f;
@@ -263,11 +263,11 @@ internal sealed class FakeBattleChara(FakeBattleCharas owner, int slot) : IBattl
     }
 
     private void Record(string kind, string id = "", string name = "", uint target = 0, Vector3? position = null, float? rotation = null,
-        string detail = "", string p = "", IReadOnlyDictionary<string, string>? extra = null)
+        string detail = "", string p = "", IReadOnlyDictionary<string, string>? extra = null, ActorCastData? cast = null)
     {
         if (Actor is not { } a) return;
         owner.Timeline.Add(kind, a.EntityId, a.Name, id, name, target, target == 0 ? "" : owner.Find(target)?.Name ?? "",
-            position, rotation, detail, p, extra);
+            position, rotation, detail, p, extra, cast);
     }
 
     private static string ActionName(uint actionId) => Natives.Data.Action(actionId)?.Name ?? "";

@@ -44,7 +44,7 @@ public sealed partial class ClientCombatRuntime
         {
             var prior = nativeBlmCasts.GetValue(playerModel, _ => new());
             if (native.IsCasting && (!prior.Casting || prior.Action != native.CastActionId))
-                Core.DiagnosticLog.Info($"[BossModNativeCast] sourceTime={time:F4} action={native.CastActionId} nativeTotal={native.TotalCastTime:F4} nativeCurrent={native.CurrentCastTime:F4} sourceGcdLeft={CombatDragonsongP1Offense.GcdRemaining(playerModel):F4}.");
+                Core.DiagnosticLog.Info($"[BossModNativeCast] sourceTime={time:F4} action={native.CastActionId} nativeTotal={native.TotalCastTime:F4} nativeCurrent={native.CurrentCastTime:F4} sourceGcdLeft={CombatJobActionPolicy.GcdRemaining(playerModel):F4}.");
             prior.Casting = native.IsCasting; prior.Action = native.CastActionId;
         }
     }
@@ -66,7 +66,7 @@ public sealed partial class ClientCombatRuntime
             am->GetActionStatus(ActionType.Action, 3577, target.GameObjectId.Id);
         var statuses = (player as ICombatStatusReadback)?.ReadCombatStatuses()?.Where(s =>
             s.StatusId is 165 or 167 or 1211 or 3870 or 3169 or 737 or 738).Select(s => $"{s.StatusId}:{s.Param}:{s.RemainingTime:F2}");
-        Core.DiagnosticLog.Info($"[BossModNativeGate] sourceTime={time:F4} ready={ready} sourceReady={CombatDragonsong90ActionPolicy.SourceCanAct(playerModel)} sourceGcdLeft={CombatDragonsongP1Offense.GcdRemaining(playerModel):F4} nativeCasting={player.IsCasting} managedCast={am->CastActionId}/{am->CastTimeElapsed:F3}/{am->CastTimeTotal:F3} queued={am->ActionQueued} lock={am->AnimationLock:F3} sequence={am->LastUsedActionSequence}/{am->LastHandledActionSequence} f4={f4} pending={rejection ?? "none"} statuses={string.Join(",", statuses ?? [])}.");
+        Core.DiagnosticLog.Info($"[BossModNativeGate] sourceTime={time:F4} ready={ready} sourceReady={playerModel.SourceCanAct} sourceGcdLeft={CombatJobActionPolicy.GcdRemaining(playerModel):F4} nativeCasting={player.IsCasting} managedCast={am->CastActionId}/{am->CastTimeElapsed:F3}/{am->CastTimeTotal:F3} queued={am->ActionQueued} lock={am->AnimationLock:F3} sequence={am->LastUsedActionSequence}/{am->LastHandledActionSequence} f4={f4} pending={rejection ?? "none"} statuses={string.Join(",", statuses ?? [])}.");
     }
 
     public object BossModSnapshot => new

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Simulation/Moniqi.Simulation.csproj" />
+    <ProjectReference Include="../Protocol/Moniqi.Protocol.csproj" />
+    <Compile Include="$(RuntimeSource)/GameHall/Core/**/*.cs" />
+    <Compile Include="$(RuntimeSource)/GameHall/Scene/**/*.cs" />
+    <Compile Include="$(RuntimeSource)/GameHall/Table/**/*.cs" />
+    <Compile Include="$(RuntimeSource)/GameHall/Network/Match.cs" />
+    <Compile Include="$(RuntimeSource)/GameHall/Network/Wire.cs" />
+    <Compile Include="$(RuntimeSource)/GameHall/Stage/Scoreboard.cs" />
+  </ItemGroup>
+</Project>

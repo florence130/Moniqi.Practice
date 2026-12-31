@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -8,11 +9,11 @@ public sealed partial class CombatJobModelBridgeTests
         Func<CombatJobModelAction, bool>? held = null, string? refused = null, bool future = true,
         bool travel = false, double movementIn = double.MaxValue, float raidLeft = 0)
     {
-        model.BossModWindow = new(Phase: phase, RaidBuffsLeft: raidLeft);
-        return CombatDragonsong90DragoonRotation.Select(model, target, id => P1Metadata(model, id),
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, RaidBuffsLeft: raidLeft));
+        return CombatDragoon90Rotation.Select(model, target, id => P1Metadata(model, id),
             a => a.Key != refused && (a.Kind == "ability" || a.Ready),
             a => future && P1LifeFutureGeometry(model, a, target), a => held?.Invoke(a) == true,
-            false, travel, phase, swordIn, movementIn);
+            false, travel, DragonsongCombatWindows.ForDragoon(phase, swordIn, movementIn));
     }
 
     [TestCase("P2", "FANG_AND_CLAW")]
@@ -80,7 +81,7 @@ public sealed partial class CombatJobModelBridgeTests
         model.Advance(P1OriginalGcdRemaining(model) + .001, false);
         Assert.That(DsrDragoonChoice(model, phase, 4)?.Key,
             Is.EqualTo(expected == "VORPAL_THRUST" ? "HEAVENS_THRUST" : "CHAOTIC_SPRING"));
-        Assert.That(CombatDragonsong90DragoonRotation.DirectFinish(5.1, 2.5, 5.0), Is.False);
+        Assert.That(CombatDragoon90Rotation.DirectFinish(5.1, 2.5, 5.0), Is.False);
     }
 
     [TestCase("HEAVENS_THRUST")]

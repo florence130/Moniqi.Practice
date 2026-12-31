@@ -1,5 +1,4 @@
 #nullable enable
-using System;
 using System.Linq;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
@@ -107,7 +106,7 @@ public sealed partial class ClientCombatRuntime
         lastPlayerAiRequest = null;
         submittedInterruptCast = null;
         playerResistedKnockback = null;
-        playerSequenceMismatchSince = null;
+        lostAcknowledgement.Reset();
         playerAiLastAccepted = float.NegativeInfinity;
         playerAiIdleLoggedAt = float.NegativeInfinity;
         playerAiGate = null;
@@ -118,6 +117,7 @@ public sealed partial class ClientCombatRuntime
 
     private void ClearPlayerAi()
     {
+        retiredInput = null;
         ResetPlayerAiRunState();
         if (!ownsPlayerBotControl) return;
         game.Player?.ClearAiFacing();
@@ -137,6 +137,14 @@ public sealed partial class ClientCombatRuntime
 
     private unsafe void ApplyPlayerAiCeaseFire()
     {
+        if (PlayerAiEnabled && LocalEncounter90 is { } encounter && game.Player is { } player && encounter.RequiresStillness(player))
+        {
+            var target = Natives.PlayerInput.AutoAttackTargetId;
+            if (target != 0 && encounter.TargetsFor(player).Any(e => e.GameObjectId.Id == target))
+                Natives.PlayerInput.StopAutoAttack(target);
+            if (!ModelAiInput) CancelAutomaticCastForStillness(player);
+            return;
+        }
         if (!PlayerAiEnabled || !PlayerDragonsong || ModelAiInput || !DragonsongPlayerReady ||
             !DragonsongPartyCombat.CeaseFire(game.World) ||
             Scenarios.Dragonsong.DragonsongFight.Of(game.World) is not { } fight ||
@@ -154,6 +162,18 @@ public sealed partial class ClientCombatRuntime
             Hotbar.Addresses.CancelCast.Value != 0 && ui != null)
             ui->Hotbar.CancelCast();
         if (selected) Plugin.TargetManager.Target = null;
+    }
+
+    private unsafe void CancelAutomaticCastForStillness(SimCharacter actor)
+    {
+        var native = (FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
+        var manager = ActionManager.Instance();
+        if (native == null || manager == null || native->EntityId != actor.EntityId || !native->CastInfo.IsCasting ||
+            lastPlayerAiRequest is not { } request || !CanCancelAutomaticCast(native->CastInfo.ActionId,
+                native->CastInfo.TargetId.Id, manager->LastUsedActionSequence, native->CastInfo.TotalCastTime - native->CastInfo.CurrentCastTime,
+                Plugin.Config.CastInterruptThreshold, request.Action, request.Target, request.Sequence)) return;
+        var ui = UIState.Instance();
+        if (ui != null && Hotbar.Addresses.CancelCast.Value != 0) ui->Hotbar.CancelCast();
     }
 
     private bool ModelAiInput => (RoomCombatPeer || LocalEncounter90 != null) && Natives.UserActions is not Core.UserActions.UserActions;
@@ -197,16 +217,24 @@ public sealed partial class ClientCombatRuntime
     {
         UpdatePlayerPlannedSupport();
         UpdatePlayerP1Support();
-        if (!PlayerAiEnabled || DragonsongPartyCombat.CeaseFire(game.World)) { playerRescue.Clear(); return; }
+        if (!PlayerAiEnabled || DragonsongPartyCombat.CeaseFire(game.World))
+        {
+            playerRescue.Clear();
+            return;
+        }
         if ((!PlayerDragonsong && !BossModTrainingActive && LocalEncounter90 == null) || game.LastRun is not { Ended: false, Paused: false })
-        { game.Player?.StopMoving(); playerAiLastAccepted = float.NegativeInfinity; return; }
+        {
+            game.Player?.StopMoving();
+            playerAiLastAccepted = float.NegativeInfinity;
+            return;
+        }
         if (RoomCombatPeer && AwaitingSeatRelease) return;
         CatchUpPlayerModel();
         if (ModelAiInput)
         {
             var before = playerAiInput.Accepted;
             playerAiInput.Tick(now, !manualQueue.HasPending && playerModelActor is { Dead: false, ActionsLocked: false, ResurrectionActionLocked: false, Proxy.Exists: true }
-                && playerModel is { Faulted: false } model && CombatDragonsong90ActionPolicy.SourceCanAct(model), SubmitPlayerAiInput);
+                && playerModel is { Faulted: false } model && model.SourceCanAct, SubmitPlayerAiInput);
             if (LocalEncounter90 != null) ObservePlayerRecovery(now, before, nativeRecast: false);
             return;
         }
@@ -215,26 +243,12 @@ public sealed partial class ClientCombatRuntime
         var manager = ActionManager.Instance();
         var previousSequence = manager == null ? (ushort)0 : manager->LastUsedActionSequence;
         var confirmed = manager != null && previousSequence != manager->LastHandledActionSequence && IsCommittedPlayerRequest(previousSequence);
-        if (confirmed) playerSequenceMismatchSince = null;
+        if (confirmed) lostAcknowledgement.Reset();
         else HealLostActionAcknowledgement(now, native, manager);
-        var ready = DragonsongPlayerReady && ConfirmedPracticeProfile is { Level: 80 or 90 } &&
-            playerModelActor is { Dead: false, ActionsLocked: false, Proxy: { Exists: true } } player &&
-            native != null && manager != null && native->EntityId == player.EntityId && Natives.UserActions.Enabled &&
-            (playerModelJob == 25 && playerModel?.DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile90
-                ? CombatBossModBlm90.NativeInputReady(CombatBossModBlm90.NativeInputProfile90,
-                    native->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
-                    manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed, manager->AreaTargetingActionId != 0)
-                : PendingPlayerBattleInput(native->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
-                manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed,
-                manager->AreaTargetingActionId != 0, manager->LastUsedActionSequence, manager->LastHandledActionSequence) == null);
+        var blocked = NativeAiBlockReason(native, manager);
+        var ready = blocked == null;
         DiagnoseBossModTrainingGate(ready);
-        if (!ready)
-            playerAiGate = !DragonsongPlayerReady ? "player model not ready" : ConfirmedPracticeProfile is not { Level: 80 or 90 } ? "practice profile" :
-                playerModelActor is not { } a ? "no model actor" : a.Dead ? "dead" : a.ActionsLocked ? "actions locked" :
-                a.Proxy is not { Exists: true } ? "no proxy" : native == null || manager == null ? "no native" :
-                native->EntityId != a.EntityId ? "native identity" : !Natives.UserActions.Enabled ? "user actions disabled" :
-                $"native input pending casting={native->CastInfo.IsCasting} queued={manager->ActionQueued} lock={manager->AnimationLock:F2} " +
-                $"cast={manager->CastActionId} area={manager->AreaTargetingActionId} seq={manager->LastUsedActionSequence}/{manager->LastHandledActionSequence}";
+        if (blocked != null) playerAiGate = blocked;
         var accepted = playerAiInput.Accepted;
         playerAiInput.Tick(now, ready && !manualQueue.HasPending && playerModel is { Faulted: false, SourceCanAct: true }, SubmitPlayerAiInput);
         if (PlayerDragonsong || LocalEncounter90 != null) ObservePlayerRecovery(now, accepted, nativeRecast: true);
@@ -243,12 +257,37 @@ public sealed partial class ClientCombatRuntime
         DiagnosePlayerAiIdle(now, accepted != playerAiInput.Accepted);
     }
 
+    // A null reason admits native input. Keep diagnostics on the very same path as admission.
+    private unsafe string? NativeAiBlockReason(FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara* native, ActionManager* manager)
+    {
+        if (!DragonsongPlayerReady) return "player model not ready";
+        if (ConfirmedPracticeProfile is not { Level: 80 or 90 }) return "practice profile";
+        if (playerModelActor is not { } player) return "no model actor";
+        if (player.Dead) return "dead";
+        if (player.ActionsLocked) return "actions locked";
+        if (player.Proxy is not { Exists: true }) return "no proxy";
+        if (native == null || manager == null) return "no native";
+        if (native->EntityId != player.EntityId) return "native identity";
+        if (!Natives.UserActions.Enabled) return "user actions disabled";
+
+        var timedCast = manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed;
+        var targeting = manager->AreaTargetingActionId != 0;
+        var ready = playerModelJob == 25 && playerModel?.DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile90
+            ? CombatBossModBlm90.NativeInputReady(CombatBossModBlm90.NativeInputProfile90,
+                native->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock, timedCast, targeting)
+            : PendingPlayerBattleInput(native->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
+                timedCast, targeting, manager->LastUsedActionSequence, manager->LastHandledActionSequence) == null;
+        if (ready) return null;
+        return $"native input pending casting={native->CastInfo.IsCasting} queued={manager->ActionQueued} lock={manager->AnimationLock:F2} " +
+            $"cast={manager->CastActionId} area={manager->AreaTargetingActionId} seq={manager->LastUsedActionSequence}/{manager->LastHandledActionSequence}";
+    }
+
     private void ObservePlayerRecovery(float now, int accepted, bool nativeRecast)
     {
         if (accepted != playerAiInput.Accepted || playerModel is not { Faulted: false } ||
             playerModelClock is { Faulted: true } || playerModelFailure != null) return;
         var at = playerModelClock?.Current ?? ModelWorldTime(playerModel);
-        playerAiInput.ObserveRecovery(now, CombatDragonsongP1Offense.GcdRemaining(playerModel) - (now - at));
+        playerAiInput.ObserveRecovery(now, CombatJobActionPolicy.GcdRemaining(playerModel) - (now - at));
         if (nativeRecast && BasicPlayerGcdAction(playerModelJob) is > 0 and var basicGcd)
             playerAiInput.ObserveRecovery(now, ReadPlayerGcdRemaining(basicGcd));
     }
@@ -294,22 +333,56 @@ public sealed partial class ClientCombatRuntime
     // 1 s with no cast, queued action or animation lock, the handled counter is brought up to the used one. (It was 2 s;
     // a lost Life Surge acknowledgement, pressed ~0.95 s after the GCD, then delayed the next GCD by ~0.5 s: two 3.0 s
     // gaps in P7. 1 s clears it before that GCD is due.)
-    private float? playerSequenceMismatchSince;
+    private readonly PracticeAcknowledgement lostAcknowledgement = new();
+    private readonly PracticeAcknowledgement retiredAcknowledgement = new();
+    private (uint Entity, ushort Sequence)? retiredInput;
+
+    private unsafe void RememberRetiredInput()
+    {
+        retiredInput = null;
+        retiredAcknowledgement.Reset();
+        if (game.Mode != SessionMode.Local || !PlayerAiEnabled || !ownsPlayerBotControl ||
+            ZoneControl.Current?.IsContained != true || Natives.UserActions is not Core.UserActions.UserActions ||
+            lastPlayerAiRequest is not { Sequence: > 0 } request || playerModelActor is not { } actor ||
+            !ReferenceEquals(actor, game.Player)) return;
+        var manager = ActionManager.Instance();
+        if (manager != null && manager->LastUsedActionSequence == request.Sequence && manager->LastHandledActionSequence != request.Sequence)
+            retiredInput = (actor.EntityId, request.Sequence);
+    }
+
+    internal unsafe void RecoverRetiredInput()
+    {
+        if (retiredInput is not { } retired) return;
+        if (game.Mode != SessionMode.Local || ZoneControl.Current?.IsContained != true ||
+            Natives.UserActions is not Core.UserActions.UserActions || game.ActiveScenario != null)
+        { retiredInput = null; return; }
+        var native = (FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
+        var manager = ActionManager.Instance();
+        if (native == null || native->EntityId != retired.Entity || manager == null ||
+            manager->LastUsedActionSequence != retired.Sequence || manager->LastHandledActionSequence == retired.Sequence)
+        { retiredInput = null; return; }
+        if (RealignAcknowledgement(retiredAcknowledgement, Environment.TickCount64 / 1000d, native, manager, retired.Sequence))
+            retiredInput = null;
+    }
+
     private unsafe void HealLostActionAcknowledgement(float now,
         FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara* native, ActionManager* manager)
     {
-        if (native == null || manager == null || native->CastInfo.IsCasting || manager->ActionQueued ||
-            !float.IsFinite(manager->AnimationLock) || manager->AnimationLock > 0 ||
-            manager->LastUsedActionSequence == manager->LastHandledActionSequence)
-        { playerSequenceMismatchSince = null; return; }
-        playerSequenceMismatchSince ??= now;
-        if (now - playerSequenceMismatchSince < 1f) return;
-        Core.DiagnosticLog.Info($"[PlayerAiSequenceHeal] used={manager->LastUsedActionSequence} handled={manager->LastHandledActionSequence} " +
-            $"unacknowledged for {now - playerSequenceMismatchSince:F1}s: handled counter realigned.");
-        manager->LastHandledActionSequence = manager->LastUsedActionSequence;
-        playerSequenceMismatchSince = null;
+        if (native == null || manager == null || playerModelActor?.EntityId != native->EntityId ||
+            lastPlayerAiRequest is not { } request) { lostAcknowledgement.Reset(); return; }
+        RealignAcknowledgement(lostAcknowledgement, now, native, manager, request.Sequence);
     }
 
+    private static unsafe bool RealignAcknowledgement(PracticeAcknowledgement watch, double now,
+        FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara* native, ActionManager* manager, ushort expected)
+    {
+        if (!watch.Ready(now, expected, manager->LastUsedActionSequence, manager->LastHandledActionSequence,
+            native->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
+            manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed, manager->AreaTargetingActionId != 0)) return false;
+        Core.DiagnosticLog.Info($"[PlayerAiSequenceHeal] used={expected} handled={manager->LastHandledActionSequence} idle for 1s.");
+        manager->LastHandledActionSequence = expected;
+        return true;
+    }
     // The player DRG landed 9 GCDs in P2 against the bots' 44, pressing nothing from 19:24:43 to 19:26:52 while the
     // boss was hittable for ~60 s, with no log line naming the gate (game run 2026-11-14 19:24). Every 3 s without an
     // accepted press during a live run, log the last gate that returned before UseAction.
@@ -329,7 +402,7 @@ public sealed partial class ClientCombatRuntime
     private string DescribePlayerModel()
     {
         if (playerModel == null) return "-";
-        var gcd = CombatDragonsongP1Offense.GcdRemaining(playerModel);
+        var gcd = CombatJobActionPolicy.GcdRemaining(playerModel);
         var ready = string.Join(",", playerModel.Actions().Where(a => a.Ready).Select(a => a.Key).Take(12));
         return $"gcd={gcd:F2} chaos={playerModel.Resource("DRG_CHAOS_COMBO_TRACKER")} heavens={playerModel.Resource("DRG_HEAVENS_COMBO_TRACKER")} ready=[{ready}]";
     }
@@ -442,7 +515,7 @@ public sealed partial class ClientCombatRuntime
             var recast = manager->GetRecastTimeElapsed(ActionType.Action, action.ActionId);
             var total = manager->GetRecastTime(ActionType.Action, action.ActionId);
             Core.DiagnosticLog.Info($"[PlayerAiHeld] {action.Key} {action.ActionId}: model ready, native status={status} canUse={canUse} " +
-                $"range={range} recast={recast:F2}/{total:F2} gcd={CombatDragonsongP1Offense.GcdRemaining(playerModel):F2} " +
+                $"range={range} recast={recast:F2}/{total:F2} gcd={CombatJobActionPolicy.GcdRemaining(playerModel):F2} " +
                 $"dist={System.Numerics.Vector3.Distance(player.Position, enemy.Position):F1}.");
         }
     }
@@ -476,10 +549,10 @@ public sealed partial class ClientCombatRuntime
     {
         if(Scenarios.Dragonsong.DragonsongFight.Of(game.World) is not{SourceOwnsActions:true} fight||
             model.Snapshot.GetProperty("level").GetInt32()!=90||IsP1Preparing||
-            !CombatDragonsong90ActionPolicy.SourceCanAct(model))return false;
+            !model.SourceCanAct)return false;
         var burst=fight.BurstWindowState(game.World);
         var time=fight.LogTime(game.World);
-        var gcd = CombatDragonsongP1Offense.GcdRemaining(model);
+        var gcd = CombatJobActionPolicy.GcdRemaining(model);
         var continuous = fight.SourceOwnsP1Support && game.ActiveScenario is Scenarios.Dragonsong.DragonsongRun;
         var monkOpening = continuous && fight.Phase == "P2" && job == 20 && gcd is >= 0 and <= .05;
         var normal = (gcd >= 1.2 || monkOpening) && DsrMedicineWindow(fight.Phase, job, time, burst, continuous, continuous && fight.InLastFinalBurst(game.World));
@@ -512,7 +585,7 @@ public sealed partial class ClientCombatRuntime
     {
         if(!PlayerOwnsP1Support || playerModelJob!=22 || playerModelActor is not {} player || playerModel is not {} model ||
             player.MoveDestination is not {} destination || player.PlannedDepartureAt!=null || player.MovementLocked ||
-            FixedDragoonPlan(player,model) is not {} plan || !CombatDragonsong90ActionPolicy.SourceCanAct(model) ||
+            FixedDragoonPlan(player,model) is not {} plan || !model.SourceCanAct ||
             !P1DragoonReturnJump(player.Position,destination,enemy.Position,3+player.HitboxRadius+enemy.HitboxRadius,
                 game.World.Events.Elapsed-plan.Epoch,out var landing))return null;
         var action=model.Actions(94).FirstOrDefault(a=>a.Key=="ELUSIVE_JUMP" && OriginalP1ReferenceAction(a,false));
@@ -544,7 +617,8 @@ public sealed partial class ClientCombatRuntime
 
     private unsafe (bool Accepted, ushort Before, ushort After)? SubmitObservedP1Interrupt()
     {
-        if (dragonsongCombat?.ObservedP1Interrupt(game.World, playerModelJob) is not { } interrupt ||
+        if (partyController is not Scenarios.Dragonsong.DragonsongPartyCombat dragonsong ||
+            dragonsong.ObservedP1Interrupt(game.World, playerModelJob) is not { } interrupt ||
             submittedInterruptCast == interrupt.Execution || interrupt.Knight.Proxy is not { Exists: true } proxy ||
             Plugin.ObjectTable.LocalPlayer is not { } local) return null;
         var manager = ActionManager.Instance();
@@ -570,7 +644,7 @@ public sealed partial class ClientCombatRuntime
     private unsafe (bool Accepted, ushort Before, ushort After)? SubmitAssignedPartyMove(DragonsongFight fight)
     {
         if (playerModelActor is not { } player || playerModel is not { } model || transport == null ||
-            !CombatDragonsong90ActionPolicy.SourceCanAct(model)) return null;
+            !model.SourceCanAct) return null;
         (bool Accepted, ushort Before, ushort After)? submission = null;
         bool Submit(uint id, SimCharacter recipient, CombatJobModelAction action)
         {
@@ -732,324 +806,4 @@ public sealed partial class ClientCombatRuntime
         28 => 25865, 30 => 2240, 31 => 7411, 32 => 3617, 33 => 25871, 34 => 7477, 35 => 7504,
         37 => 16137, 38 => 15989, 39 => 24373, 40 => 24312, 41 => 34606, 42 => 34650, _ => 0,
     };
-
-    private unsafe (bool Accepted, ushort Before, ushort After)? SubmitPlayerAiInput()
-    {
-        playerAiGate = null;
-        if (LocalEncounter90?.CombatComplete == true) { playerAiGate = "encounter complete"; return null; }
-        if (IsP1Preparing)
-        {
-            if (SubmitPlayerDancePartner() is { } partner) return partner;
-            TrySubmitPlayerP1Preparation(out var preparation);
-            return preparation;
-        }
-        var opening = Scenarios.Dragonsong.DragonsongFight.Of(game.World);
-        var precasting = opening?.OpeningPrecast == true;
-        if (precasting && Scenarios.Dragonsong.DragonsongFight.OpeningSpell(playerModelJob) == 0) return null;
-        if (playerModelActor is { } jumping && HoldingP3JumpFacing(jumping)) { playerAiGate = "directional jump facing"; return null; }
-        if (LocalEncounter90 is { } facingEncounter && playerModelActor is { } steering &&
-            (steering.HoldingAiFacing || facingEncounter.HoldsFacing(steering, Core.EnemyActions.CastSpec.ActionEffectOffset)))
-        {
-            // The numbered player must still press their assigned self resistance while facing out.
-            if (playerModel is { RoleResistanceEnabled: true } resistanceModel &&
-                CombatJobCatalog.Find(playerModelJob) is { } job &&
-                CombatRoleResistance.For(job.Key, resistanceModel.BaseNumericProfile.Level) is { } rule &&
-                facingEncounter.SupportFor(steering).Any(request => request.Action == rule.ActionId && request.Recipient == null) &&
-                resistanceModel.Actions(rule.ActionId).Any(skill => skill.Ready && skill.ComboReady && skill.CastSeconds == 0))
-                return SubmitPlayerPartyAbility(rule.ActionId, steering, steering);
-            // Native hostile input can auto-face the target even if it fails.
-            playerAiGate = "mechanic facing";
-            return null;
-        }
-        if (!precasting && SubmitObservedP1Interrupt() is { } interrupt) return interrupt;
-        if (!precasting && TrySubmitPlayerKnockbackResistance(out var resisted)) return resisted;
-        if (!precasting && (LocalEncounter90 != null || RoomCombatPeer || opening is { SourceOwnsActions: true, P2Preparing: false }) &&
-            playerModelActor is { } rescuer && playerModel is { } rescueModel &&
-            Scenarios.PartyHealerRaise.RaiseId(playerModelJob) != 0 && game.World.Party.AllMembers().Any(m => m.Dead))
-        {
-            // Finish a reserved instant raise. Before starting a new one, let a
-            // healer address a lethal cast or an injured living seat first.
-            if (CombatHealerJobs.Find(playerModelJob) != null && !playerRescue.Reserved(game.World, rescuer) &&
-                SubmitPlayerRecovery(rescuer, rescueModel, beforeRaise: true) is { } urgent) return urgent;
-            if (playerRescue.Select(game.World, rescuer, rescueModel, ModelActionMetadata) is { } rescue &&
-                playerSourceActions.TryGetValue(rescue.Action.ActionId, out var rescueKey) && rescueKey == rescue.Action.Key &&
-                SubmitPlayerPartyAbility(rescue.Action.ActionId, rescuer, rescue.Target) is { } response)
-            {
-                if (response.Accepted) playerRescue.Submitted(game.World, rescuer, rescue.Action, rescue.Target);
-                return response;
-            }
-            if (playerRescue.Reserved(game.World, rescuer)) { playerAiGate = "reserved instant raise"; return null; }
-        }
-        // A delegated seat can join an active plan without ever seeing the
-        // preparatory GCD. Restore its missing pet before the next scheduled
-        // damage spell consumes every available GCD. Raises and critical HP win.
-        if (!precasting && PlayerDragonsong && playerModelJob is 27 or 28 &&
-            playerModelActor is { IsForcedMoving: false } summoner && playerModel is { } summonModel &&
-            (CombatCastMovement.CanWalkDuringCast(summoner) || !summoner.IsMoving && !PlayerMustTravel(summoner)) &&
-            PrepareEncounterPet(summoner, summonModel) is { } missing &&
-            SubmitPlayerPartyAbility(missing.ActionId, summoner, summoner) is { } restored) return restored;
-        if (!precasting && TrySubmitPlayerP1Support(out var p1Planned)) return p1Planned;
-        if (!precasting && TrySubmitPlayerPlannedSupport(out var planned)) return planned;
-        if (!precasting && TrySubmitPlayerLimitBreak(out var limitBreak)) return limitBreak;
-        if (!precasting && opening is { Phase: not "P1", P2Preparing: false, SourceOwnsActions: true } &&
-            SubmitAssignedPartyMove(opening) is { } assigned) return assigned;
-        if (!precasting && SubmitPlayerDancePartner() is { } dancePartner) return dancePartner;
-        playerAiGate = "planned support";
-        if (playerModelActor is not { } player || playerModel == null || transport == null) { playerAiGate = "no player model"; return null; }
-        if (!precasting && (LocalEncounter90 != null || opening is { SourceOwnsActions: true } && CombatHealerJobs.Find(playerModelJob) != null) &&
-            SubmitPlayerEncounterSupport(player, playerModel) is { } encounterSupport) return encounterSupport;
-        if (!precasting && playerModelJob == 33 && AstrologianEyeHeal(player, playerModel, ModelActionMetadata) is { } eyeHeal &&
-            playerSourceActions.TryGetValue(eyeHeal.Action.ActionId, out var healKey) && healKey == eyeHeal.Action.Key &&
-            SubmitPlayerPartyAbility(eyeHeal.Action.ActionId, player, eyeHeal.Target) is { } eyeRecovery) return eyeRecovery;
-        if (game.World.Party.AutoStop.Holding(game.World)) { playerAiGate = "waiting for final burn"; return null; }
-        var mobileCast = CombatCastMovement.CanWalkDuringCast(player);
-        var castMoving = !mobileCast && player.IsMoving;
-        var castTravel = !mobileCast && PlayerMustTravel(player);
-        // A checkpoint can start with no hostile target and an empty summon model in any phase.
-        if (LocalEncounter90 != null && !castMoving && !castTravel && PrepareEncounterPet(player, playerModel) is { } petSpell &&
-            SubmitPlayerPartyAbility(petSpell.ActionId, player, player) is { } summonInput) return summonInput;
-        if (playerModelJob == 27 && !castMoving && !castTravel &&
-            CheckpointCarbuncle(opening, playerModelJob, playerModel) is { ActionId: 25798 } carbuncle &&
-            !HoldingP3JumpFacing(player, (float)carbuncle.CastSeconds) &&
-            SubmitPlayerPartyAbility(carbuncle.ActionId, player, player) is { } petInput) return petInput;
-        var selectedId = LocalEncounter90 != null && !ModelAiInput ? Plugin.TargetManager.Target?.GameObjectId : null;
-        var enemy = LocalEncounter90 is { } encounter ? EncounterAutoTarget(encounter, player, selectedId) :
-            BossModTrainingActive ? BossModTrainingTarget() : DragonsongPartyCombat.Target(game.World, player, CombatJobActionPolicy.RequiresMeleeTarget(playerModel));
-        if (!precasting && enemy != null && playerModelJob == 24 && HealerThinAir(playerModel) is { } thinAir &&
-            playerSourceActions.TryGetValue(thinAir.ActionId, out var thinAirKey) && thinAirKey == thinAir.Key &&
-            SubmitPlayerPartyAbility(thinAir.ActionId, player, player) is { } freeSpell) return freeSpell;
-        if (!precasting && playerModelJob == 24 && OptionalEncounterLily(player, playerModel, enemy) is { } lily &&
-            SubmitPlayerPartyAbility(lily.ActionId, player, player) is { } lilyInput) return lilyInput;
-        if (enemy == null && !precasting && TryPrepareBurstMedicine(player, playerModel)) return null;
-        if (enemy == null && !precasting &&
-            PrepareEncounterReturn(player, playerModel) is { } returnAction &&
-            SubmitPlayerPartyAbility(returnAction.ActionId, player, player) is { } returnInput) return returnInput;
-        if (enemy == null && !precasting && playerModelJob is 25 or 42 &&
-            playerModel.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            CombatDragonsong90ActionPolicy.SourceCanAct(playerModel))
-        {
-            if (playerModelJob == 25)
-            {
-                uint downtimeId = playerModel.Resource("ASTRAL_FIRE") > 0 ? 149u :
-                    playerModel.Resource("UMBRAL_ICE") > 0 && CombatJobActionPolicy.GcdRemaining(playerModel) <= .05 &&
-                    (playerModel.Resource("UMBRAL_ICE") < 3 || playerModel.Resource("UMBRAL_HEART") < 3 ||
-                     playerModel.Resource("MANA") < 10000 || CombatJobActionPolicy.ResourceRemaining(playerModel, "ENOCHIAN") is > 0 and < 9)
-                        ? 16506u : 0u;
-                if (downtimeId != 0 && playerModel.Actions(downtimeId).FirstOrDefault(a => a.ActionId == downtimeId && a.Ready) is { } blmIdle &&
-                    SubmitPlayerPartyAbility(blmIdle.ActionId, player, player) is { } blmInput) return blmInput;
-            }
-            else if (!castMoving && !castTravel &&
-                CombatJobActionPolicy.PreparePictomancerCanvas(playerModel, _ => false) is { } motif &&
-                !HoldingP3JumpFacing(player, (float)motif.CastSeconds) &&
-                SubmitPlayerPartyAbility(motif.ActionId, player, player) is { } motifInput) return motifInput;
-        }
-        var useModel = ModelAiInput;
-        if (enemy == null || !transport.TryBind(enemy, out var target) || !useModel &&
-            (ActionManager.Addresses.GetActionStatus.Value == 0 || ActionManager.Addresses.GetActionInRangeOrLoS.Value == 0 ||
-            ActionManager.Addresses.CanUseActionOnTarget.Value == 0)) { playerAiGate = enemy == null ? "no target" : "target unbound"; return null; }
-        var manager = useModel ? null : ActionManager.Instance();
-        var enemyNative = useModel || enemy.Proxy == null ? null : BattleCharaProxy.PtrAt(enemy.Proxy.Slot);
-        if (!useModel && (manager == null || enemyNative == null || enemyNative->EntityId != enemy.EntityId ||
-            enemyNative->GetGameObjectId().Id != enemy.GameObjectId.Id || enemyNative->DrawObject == null))
-        { playerAiGate = $"target {enemy.EntityId:X} native missing or undrawn"; return null; }
-        if (!useModel && Plugin.TargetManager.Target?.GameObjectId != enemy.GameObjectId.Id &&
-            !(selectedId.HasValue && game.World.Children.OfType<SimEnemy>().Any(e =>
-                e.GameObjectId.Id == selectedId && CombatAttackTarget.Available(e))) &&
-            Plugin.ObjectTable.SearchById(enemy.GameObjectId.Id) is { } selectedTarget && selectedTarget.Address == (nint)enemyNative)
-            Plugin.TargetManager.Target = selectedTarget;
-        if (LocalEncounter90 is { } encounterWindow)
-            playerModel.BossModWindow = EncounterWindow(encounterWindow, player, playerModel, target!,
-                mobileCast ? float.MaxValue : castMoving ? 0 : encounterWindow.NextImmediateMoveIn(player), castMoving);
-        else if (!BossModTrainingActive && playerModel.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { SourceOwnsActions: true } fight)
-        {
-            var burst = fight.BurstWindowState(game.World);
-            playerModel.BossModWindow = new(DowntimeIn: fight.OutputDowntimeIn(game.World,player), Phase: fight.Phase,
-                Now: game.World.Events.Elapsed, RaidBuffsLeft: ActiveRaidBuffsLeft(playerModel,target), RaidBuffsIn: burst.UntilNext,
-                UntargetableDuration: playerModelJob == 21 ? fight.ThordanUntargetableDuration(game.World) : 0);
-        }
-        if (!precasting && playerModelJob == 33 && TrySelectAstrologianCard(player, playerModel, ModelActionMetadata,
-                out var card, out var cardTarget) && playerSourceActions.TryGetValue(card!.ActionId, out var playKey) &&
-            playKey == card.Key && SubmitPlayerPartyAbility(card.ActionId, player, cardTarget!) is { } played) return played;
-        if (!precasting && (TryUseEncounterMedicine(playerModel, playerModelJob) ||
-            TryUseDsrBurstMedicine(playerModel, playerModelJob))) return null;
-        if (TrySubmitPlayerDragoonReturn(enemy) is {} reposition) return reposition;
-        if (!useModel && ActionManager.Addresses.AutoFaceTargetPosition.Value != 0)
-        {
-            var position = new System.Numerics.Vector3(enemyNative->Position.X, enemyNative->Position.Y, enemyNative->Position.Z);
-            manager->AutoFaceTargetPosition(&position);
-        }
-        var p6Area = UsesP6Area(Scenarios.Dragonsong.DragonsongFight.Of(game.World), playerModel.Snapshot.GetProperty("level").GetInt32());
-        var currentFight = Scenarios.Dragonsong.DragonsongFight.Of(game.World);
-        var sourceLevel = playerModel.Snapshot.GetProperty("level").GetInt32();
-        var referenceHealer = !precasting && PlayerOwnsP1Support && UsesP1ReferenceHealer(player, playerModel);
-        var recovery = referenceHealer && currentFight?.LogTime(game.World) is { } supportClock
-            ? P1RecoveryBeforeImpact(player, playerModel, ModelActionMetadata, supportClock, castMoving) : null;
-        bool SelfCircle(CombatJobActionMetadata meta) => LocalEncounter90 != null && meta.IsSelfCenteredCircle &&
-            (sourceLevel == 90 || sourceLevel == 80 && meta.ActionId == 16539) ||
-            sourceLevel == 90 && DsrSelfCenteredCircle(currentFight, meta);
-        SimEnemy? secondaryDotTarget = null;
-        SimCharacter? Recipient(CombatJobModelAction action)
-        {
-            var metadata = ModelActionMetadata(action.ActionId);
-            if (secondaryDotTarget != null && action.ActionId is 16532 or 16540) return secondaryDotTarget;
-            if (ReferenceEquals(action, recovery) && metadata is { CanTargetSelf: true, EffectRange: > 0 } &&
-                action.AoeHeal && (action.CastSeconds == 0 || !castMoving)) return player;
-            if(IsPlayerLeyLines(action))return player;
-            if (metadata == null || action.Resurrection || action.Dispel || action.VitalState || action.DeathProtection ||
-                action.FriendlyLink || action.PetCommandEffectActionId != 0 || action.HealingPotency > 0 && !((LocalEncounter90 != null || PlayerOwnsP1Support || p6Area && P6AreaShape(metadata)) && action.DamagePotency > 0) ||
-                action.CastSeconds > 0 && castMoving ||
-                Natives.Data.Action(action.ActionId) is { TargetArea: true }) return null;
-            var offensive = action.DamagePotency > 0 || action.OverTime.ValueKind == System.Text.Json.JsonValueKind.Array &&
-                action.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()) ||
-                metadata.CanTargetHostile && !metadata.CanTargetSelf && !metadata.CanTargetParty && !metadata.CanTargetAlly;
-            if((PlayerOwnsP1Support || p6Area && P6AreaShape(metadata) || SelfCircle(metadata)) && offensive && metadata.Range == 0 && metadata.CanTargetSelf)return player;
-            if (offensive && action.DamagePotency > 0 && LocalEncounter90 is { } current)
-                return AimEncounterArea(current, player, enemy, metadata);
-            return offensive ? enemy : metadata.CanTargetSelf ? player : metadata.CanTargetHostile ? enemy : null;
-        }
-        var checkEncounterArea = playerModel.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { SourceOwnsActions: true, SourceOwnsP1Support: true } areaFight &&
-            (areaFight.Phase == "P1" || areaFight.MeteorStrategy != null);
-        var p1PositionClock = P1PositionClock(sourceLevel);
-        uint RequestedAction(CombatJobModelAction action)
-        {
-            var id = action.ActionId;
-            if (useModel || playerModelJob != 30 || sourceLevel != 90 ||
-                currentFight is not { SourceOwnsActions: true } && LocalEncounter90 == null ||
-                CombatJobNativeData.ContinuationMudraId(id) is not { } continuation || playerModel.Resource("MUDRA") <= 0 ||
-                ActionManager.Addresses.GetAdjustedActionId.Value == 0) return id;
-            return manager->GetAdjustedActionId(id) == continuation ? continuation : id;
-        }
-        bool NativeReady(CombatJobModelAction action)
-        {
-            if (action.CastSeconds > 0 && HoldingP3JumpFacing(player, (float)action.CastSeconds)) return false;
-            if (action.CastSeconds > 0 && LocalEncounter90?.HoldsFacing(player, (float)action.CastSeconds) == true)
-                return false;
-            if (HoldsP1Displacement(action.ActionId, p1PositionClock)) return false;
-            if (DsrDragoonTalonBlocked(PlayerDragonsong, playerModel.Snapshot.GetProperty("level").GetInt32(), playerModelJob, action.ActionId)) return false;
-            if (CombatNavigationActions.BlocksTargetedGapCloser(action.ActionId, DragonsongPartyCombat.MeleeOrTank(player),
-                    player.Position, player.HitboxRadius, enemy.Position, enemy.HitboxRadius, player.MoveDestination,
-                    player.IsForcedMoving || player.MovementLocked || player.HoldingAiFacing || PlayerMustTravel(player) ||
-                    LocalEncounter90?.HoldsPosition(player, enemy) == true,
-                    AiDepartureAt(player, action.ActionId), game.World.Events.Elapsed)) return false;
-            if (CombatNavigationActions.IsTargetedGapCloser(action.ActionId) && playerModel.Snapshot.GetProperty("level").GetInt32() == 90 &&
-                Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP6Healing: true } dragons &&
-                dragons.LogTime(game.World) is { } p6Time && Scenarios.Dragonsong.P6Dragons.DragonsongP6MoguAi.JumpDisplacesMechanic(
-                    action.ActionId is 96 or 7506 or 16478 or 16480 or 36951 ? action.ActionId : 7506u, p6Time, player.Position, enemy.Position, enemy.HitboxRadius)) return false;
-            if (CombatNavigationActions.IsTargetedGapCloser(action.ActionId) &&
-                Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true } final &&
-                final.LogTime(game.World) is { } clock &&
-                (game.ActiveScenario is Scenarios.Dragonsong.DragonsongRun run ? run.Current : game.ActiveScenario)
-                    is Scenarios.Dragonsong.P7DragonKing.DragonsongP7Scenario king && king.UnsafeExaflareJump(clock, player, enemy)) return false;
-            if(IsPlayerLeyLines(action))return !useModel && PlayerLeyLinesReady(action,out _);
-            var recipient = Recipient(action);
-            if (checkEncounterArea && action.DamagePotency > 0 && recipient != null &&
-                ModelActionMetadata(action.ActionId) is { CastType: 2 or 3 or 4 } shape &&
-                (player.IsForcedMoving || EncounterAreaTokens(player, recipient, shape, liveHostileCircle: true).Count == 0)) return false;
-            if (action.DamagePotency > 0 && recipient != null && ModelActionMetadata(action.ActionId) is { } p6Shape &&
-                (p6Area && P6AreaShape(p6Shape) || SelfCircle(p6Shape)) &&
-                (LocalEncounter90 != null
-                    ? ManualAreaTokens(game.World, transport!, playerModel, player, recipient, p6Shape,
-                        Core.Combat.Player.PlayerTargeting.EffectArea(p6Shape))
-                    : EncounterAreaTokens(player, recipient, p6Shape)).Count == 0) return false;
-            if (useModel) return recipient != null && playerSourceActions.ContainsKey(action.ActionId) &&
-                (recipient == player || CombatDragonsongP1Offense.CanSubmit(action, ModelActionMetadata(action.ActionId),
-                    player.Position, player.HitboxRadius, recipient.Position, recipient.HitboxRadius, castMoving));
-            var proxy = recipient?.Proxy;
-            var native = proxy == null ? null : BattleCharaProxy.PtrAt(proxy.Slot);
-            var requestId = RequestedAction(action);
-            return native != null && native->EntityId == recipient!.EntityId && native->GetGameObjectId().Id == recipient.GameObjectId.Id &&
-                native->DrawObject != null && ActionManager.CanUseActionOnTarget(requestId, (GameObject*)native) &&
-                manager->GetActionStatus(ActionType.Action, requestId, recipient.GameObjectId.Id) == 0 &&
-                ActionManager.GetActionInRangeOrLoS(requestId, (GameObject*)Plugin.ObjectTable.LocalPlayer!.Address, (GameObject*)native) == 0;
-        }
-        bool FutureGcd(CombatJobModelAction action)
-        {
-            if(!enemy.IsAlive()||!enemy.Targetable||enemy.Health<=(game.World.Numbers?.HealthFloor(enemy.BNpcBaseId)??0)||
-                (LocalEncounter90?.QuoteDamage(player, enemy) ?? Scenarios.Dragonsong.DragonsongFight.QuoteOutgoingDamage(game.World,player,enemy,CombatDamageCategory.Direct)).State!=CombatDamageAdmissionState.Allowed||
-                !CombatDragonsongP1Offense.CanSubmit(action,ModelActionMetadata(action.ActionId),player.Position,player.HitboxRadius,
-                    enemy.Position,enemy.HitboxRadius,castMoving))return false;
-            if (useModel) return true;
-            var native=enemy.Proxy==null?null:BattleCharaProxy.PtrAt(enemy.Proxy.Slot);
-            return native!=null&&native->EntityId==enemy.EntityId&&native->GetGameObjectId().Id==enemy.GameObjectId.Id&&native->DrawObject!=null&&
-                ActionManager.CanUseActionOnTarget(action.ActionId,(GameObject*)native)&&
-                ActionManager.GetActionInRangeOrLoS(action.ActionId,(GameObject*)Plugin.ObjectTable.LocalPlayer!.Address,(GameObject*)native)==0;
-        }
-        if (!useModel) DiagnoseHeldPlayerAbilities(player, enemy, enemyNative, manager);
-        var drgPlan = FixedDragoonPlan(player, playerModel);
-        var selected = precasting ? opening!.SelectOpeningSpell(game.World, player, playerModel) : BossModTrainingActive
-            ? CombatBossModBlm90.Select(CombatBossModBlm90.Profile90, playerModel, target, ModelActionMetadata, NativeReady, moving: castMoving)
-            : drgPlan != null
-            ? SelectFixedDragoonOffense(drgPlan, target!, ModelActionMetadata, NativeReady, FutureGcd,
-                action => HoldPlayerP1Resource(action), player.IsMoving, PlayerMustTravel(player))
-            : referenceHealer ? recovery != null && NativeReady(recovery) ? recovery : P1ReferenceFiller(player, playerModel, NativeReady, castMoving)
-            : PlayerOwnsP1Support
-            ? CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, playerModel, target!, ModelActionMetadata,
-                NativeReady, action => HoldPlayerP1Resource(action)||Scenarios.Dragonsong.DragonsongFight.Of(game.World)!
-                    .HoldsP1Axis(game.World,player,playerModel,action),castMoving,!mobileCast && player.MoveDestination!=null,futureGcdAdmission:FutureGcd)
-            // P2-P7 used the ability-first generic priority: the player DRG opened with four oGCDs, never took the
-            // Vorpal/Heavens' branch (32 Disembowels, 15 Chaotic Springs) and never used Life Surge (game run 2026-11-14 14:14).
-            : ContinuousDragoonFight(player, playerModel) is { } drgFight
-            ? SelectContinuousDragoonOffense(player, playerModel, drgFight, target!, ModelActionMetadata, NativeReady,
-                FutureGcd, player.IsMoving, PlayerMustTravel(player))
-            : LocalEncounter90?.Sync.IsLevel80() == true
-            ? CombatJobActionPolicy.Select80(playerModel, target!, ModelActionMetadata,
-                action => HoldPlayerPlannedResource(action) || !NativeReady(action), castMoving)
-            : UsesEncounterWeave(playerModel) || UsesPlayerDragonsongWeave()
-            ? CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, playerModel, target!, ModelActionMetadata,
-                NativeReady, action => HoldPlayerPlannedResource(action), castMoving, castTravel,
-                futureGcdAdmission: FutureGcd, lateStardiver: true, prioritizeThordanDragonActions:
-                    Scenarios.Dragonsong.DragonsongFight.Of(game.World) is { Phase: "P2" or "P3" or "P6", SourceOwnsActions: true, SourceOwnsP1Support: true },
-                    ordinaryEncounter: LocalEncounter90 != null)
-            : CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, playerModel, target!, ModelActionMetadata,
-                action => HoldPlayerPlannedResource(action) || !NativeReady(action), movementRequired: castTravel,
-                moving: playerModelJob == 42 && currentFight?.Phase == "P6" ? castMoving || castTravel : null);
-        if (p6Area && playerModelJob is 23 or 28 || LocalEncounter90 != null && playerModelJob is 19 or 23 or 25 or 28 or 34)
-            selected = P6TwoTargetAction(player, enemy, playerModel, selected, ModelActionMetadata,
-                a => HoldPlayerPlannedResource(a) || !NativeReady(a));
-        if (LocalEncounter90 != null)
-            selected = EncounterAreaGcd(player, enemy, playerModel, selected, ModelActionMetadata,
-                a => HoldPlayerPlannedResource(a) || !NativeReady(a));
-        if (!precasting && (PlayerOwnsP1Support || drgPlan != null || UsesPlayerDragonsongWeave() || UsesEncounterWeave(playerModel)) && !UsesP1ReferenceHealer(player, playerModel))
-            selected = CombatDragonsongP1Offense.SelectUtility(playerModel, selected, ModelActionMetadata,
-                NativeReady, action => CombatDragonsongP1Offense.CanSubmit(action, ModelActionMetadata(action.ActionId),
-                    player.Position, player.HitboxRadius, enemy.Position, enemy.HitboxRadius, castMoving),
-                playerModel.Resource("MANA") < 6000) ?? selected;
-        if (!precasting && playerModelJob == 27 && sourceLevel == 90 && currentFight is { SourceOwnsActions: true, Phase: not "P3" } &&
-            !castMoving && !castTravel && playerModel.MissingPersistentPetSpell() is { } summon && NativeReady(summon))
-            selected = summon;
-        if (playerModelJob is 24 or 28 &&
-            SecondHealerDot(player, enemy, playerModel, selected, ModelActionMetadata) is { } dot)
-        {
-            secondaryDotTarget = dot.Target;
-            if (NativeReady(dot.Action)) selected = dot.Action;
-            else secondaryDotTarget = null;
-        }
-        if (LocalEncounter90?.AssignedAbility(player, enemy) is { } assignedAbility &&
-            playerModel.Actions(assignedAbility).FirstOrDefault(a => a.ActionId == assignedAbility &&
-                CombatPlannedNativeInput.IsOriginalInstantAbility(a) && NativeReady(a)) is { } requested)
-            selected = requested;
-        if (selected == null || !NativeReady(selected))
-        {
-            playerAiGate = selected == null
-                ? $"nothing selected target={enemy.EntityId:X} dist={System.Numerics.Vector3.Distance(player.Position, enemy.Position):F1} moving={player.IsMoving} travel={PlayerMustTravel(player)}"
-                : useModel ? $"{selected.Key} {selected.ActionId} not admitted by player model"
-                : $"{selected.Key} {selected.ActionId} refused natively status={manager->GetActionStatus(ActionType.Action, RequestedAction(selected), Recipient(selected)?.GameObjectId.Id ?? 0)}";
-            return null;
-        }
-        if(IsPlayerLeyLines(selected))return SubmitPlayerLeyLines(selected);
-        var recipient = Recipient(selected)!;
-        if (useModel) return SubmitModelAiAction(selected.ActionId, recipient, selected.CastSeconds);
-        if (TrySubmitFixedDragoonInput(selected, recipient, NativeReady, out var fixedInput)) return fixedInput;
-        var before = manager->LastUsedActionSequence;
-        var requestId = RequestedAction(selected);
-        var accepted = manager->UseAction(ActionType.Action, requestId, recipient.GameObjectId.Id);
-        if (accepted && manager->LastUsedActionSequence != before)
-        {
-            lastPlayerAiRequest = (requestId, recipient.GameObjectId.Id, manager->LastUsedActionSequence);
-            opening?.OpeningCastStarted(game.World, player, selected.ActionId, selected.CastSeconds);
-        }
-        return (accepted, before, manager->LastUsedActionSequence);
-    }
 }

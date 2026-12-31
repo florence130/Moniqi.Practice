@@ -87,10 +87,34 @@ public sealed class CombatMeleeArmsLengthTests
         Assert.That(enemy.TryResolveAndReleaseNow(action,enemy),Is.True);fake.Frame(.6f,game.World.Tick);
         Assert.That(Vector3.Distance(owner.Position,before)>1,Is.EqualTo(moves));
     }
+    [TestCase(true, false, KnockbackResistance.Resistible, true)]
+    [TestCase(false, false, KnockbackResistance.Resistible, true)]
+    [TestCase(true, true, KnockbackResistance.Resistible, false)]
+    [TestCase(false, true, KnockbackResistance.Piercing, true)]
+    public void SurvivingLethalDamageDoesNotCancelTheSameHitsPush(bool practice, bool arms, KnockbackResistance resistance, bool moves)
+    {
+        Start("MNK");
+        if (arms) Apply();
+        game.GodMode = practice;
+        if (!practice) owner.AddStatus(82, 10, sourceObject: owner.GameObjectId);
+        var enemy = game.World.Children.OfType<SimEnemy>().First(e => e.SpawnConfig.IsHostile && e.Targetable);
+        enemy.SetPosition(Vector3.Zero);
+        var before = owner.Position;
+        var action = new EnemyAction(25308)
+        {
+            Effects = [EnemyActionEffects.Damage(Severity.Lethal), EnemyActionEffects.Push(4, 8, resistance: resistance)],
+            Area = new() { AdjustTargets = (_, _) => new[] { owner } },
+            Timing = new() { DamageDelay = 0 },
+        };
+        Assert.That(enemy.TryResolveAndReleaseNow(action, enemy), Is.True);
+        fake.Frame(.6f, game.World.Tick);
+        Assert.That(owner.Dead, Is.False);
+        Assert.That(Vector3.Distance(owner.Position, before) > 1, Is.EqualTo(moves));
+    }
     [TestCase(25308,true)][TestCase(12345,false)]
     public void DsrResolverUsesConfirmedImmunityOnlyForReviewedFaithUnmoving(int actionId,bool immune)
     {
-        Start("MNK");Apply();var encounter=new Rules.DsrEncounter(7){TrainingAssist=true,EnableNominalAutoAttacks=false,ConfirmedKnockbackImmunity=slot=>slot==0&&owner.HasConfirmedKnockbackImmunity};
+        Start("MNK");Apply();var encounter=new Rules.DsrEncounter(7){ProtectedPractice=true,TrainingAssist=true,EnableNominalAutoAttacks=false,ConfirmedKnockbackImmunity=slot=>slot==0&&owner.HasConfirmedKnockbackImmunity};
         encounter.SelectPhase(Rules.Phase.P1Knights);encounter.Timeline.Clear();encounter.Hazards.Clear();encounter.SetPaused(false);
         foreach(var member in encounter.Party)member.Position=new(0,1);
         encounter.Hazards.Add(new Rules.Hazard{Shape=Rules.Shape.Knockback,ActionId=actionId,Resolve=.05f,Origin=new(0,0),KnockbackDistance=4,Label="Explicit synthetic knockback"});

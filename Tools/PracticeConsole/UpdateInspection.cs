@@ -100,6 +100,7 @@ namespace Moniqi.Desktop
             expected.soilRelease == selected.soilRelease &&
             expected.frameworkArchive == selected.frameworkArchive && expected.frameworkHashList == selected.frameworkHashList &&
             expected.pluginHash == selected.pluginHash && expected.consoleZipHash == selected.consoleZipHash &&
-            expected.consoleHash == selected.consoleHash && selected.PracticeAvailability.Length == 0;
+            expected.consoleHash == selected.consoleHash && selected.PracticeAvailability.Length == 0 &&
+            DesktopPayload.SameFiles(expected.consoleFiles, selected.consoleFiles);
     }
 }

@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Reflection;
 using System.Text.Json;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
@@ -96,7 +95,7 @@ public sealed class DsrHeavyImpactSceneTests
     public void OnlyActualOriginalHazardInstancesCanSelectTheOwnedSharedSource()
     {
         using var f=new Fixture(19);f.Advance(42.1f);
-        var scene=(DsrHeavyImpactScene)typeof(DsrScenario).GetField("heavyImpactScene",BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(f.Scenario)!;
+        var scene = f.Scenario.Scenes.HeavyImpact;
         var cue=f.Scenario.Encounter.Cues.Single(c=>c.ActionId==25558&&c.Kind=="Resolve");
         Assert.That(scene.TrySource(cue,out var original),Is.True);Assert.That(original,Is.SameAs(f.Helper));
         var clone=new Cue{Kind="Resolve",ActionId=25558,At=cue.At,Position=cue.Position,AssociatedHazard=new Hazard{ActionId=25558,Resolve=41.7f,Origin=cue.Position}};

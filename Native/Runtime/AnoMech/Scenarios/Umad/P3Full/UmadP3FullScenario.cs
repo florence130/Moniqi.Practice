@@ -1102,23 +1102,8 @@ internal sealed class UmadP3FullScenario : IUmadStage
             cycloneHelpers[i % cycloneHelpers.Length]?.Cast(UmadActions.Cyclone, targets[i]);
     }
 
-    private SimCharacter? ChargeTarget(int k)
-    {
-        if (party.Get(state.Numbers[k]) is { } numbered && numbered.IsAlive()) return numbered;
-        var alive = party.ActiveMembers().Where(m => m.IsAlive()).ToArray();
-        return alive.Length == 0 ? null : state.PickRandom(alive);
-    }
-
-    private void PrepareCharge(int k)
-    {
-        if (state.Objects.Clones[k] is not { } clone) return;
-        var target = ChargeTarget(k);
-        var spot = SpotPosition(state.ChargeSpot(k));
-        var facing = target != null
-            ? MathF.Atan2(target.Position.X - spot.X, target.Position.Z - spot.Z)
-            : SpotHeading(state.ChargeSpot(k)) + MathF.PI;
-        clone.SetPosition(new Placement(spot, facing));
-    }
+    private void PrepareCharge(int k) => LimitCutCharge.Prepare(party, state.Objects.Clones[k],
+        state.Numbers[k], state.ChargeSpot(k), state.PickRandom);
 
     private void ResolveCharge(int k)
     {

@@ -71,7 +71,19 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
             });
         }
         world.Events.Add(10.2f, () => Assign(false));
-        if (mlm) world.Events.Add(43.6f, () => Assign(true));
+        if (mlm)
+        {
+            var lineMarks = new object();
+            world.Events.Add(10.2f, () =>
+            {
+                Sign[] signs = [Sign.Attack1, Sign.Attack2, Sign.Attack3, Sign.Attack4];
+                for (var i = 0; i < signs.Length; i++)
+                    if (world.Party.Get(state.TetherOrder[4 + i]) is { } member)
+                        world.Party.TryMarkUnassigned(signs[i], member, lineMarks);
+            });
+            world.Events.Add(30.1f, () => world.Party.ClearOwnedMarks(lineMarks));
+            world.Events.Add(43.6f, () => Assign(true));
+        }
         world.Events.Add(ClearWorldsAt, () => world.Party.ClearOwnedMarks(state));
     }
 
@@ -95,7 +107,7 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
         // The monitor faces along its next 1.2y step. Stopping 0.4y short here
         // can tilt that step enough to clip the distant Beyond Defense target.
         ai.Move(36.2f, HyperPulseDodge, 0, precise: true);
-        ai.Move(38.4f, MonitorPositions);
+        if (!continuous) ai.Move(38.4f, MonitorPositions);
         ai.Move(FaceAt, MonitorAdjustment, 0);
         if (continuous)
         {
@@ -177,6 +189,9 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
         move.MultiplyX(state.EyeSpawn.Mul);
     }
 
+    private void AdjustStandardTethers(IAiPositions move) =>
+        move.MultiplyX((continuous ? -1 : 1) * state.EyeSpawn.Mul);
+
     private IAiMove InitialPositions()
     {
         return AiMove.Create(
@@ -193,6 +208,11 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
 
     private IAiMove TetherPrePosition()
     {
+        if (mlm)
+            return AiMove.Create(
+                new(13.63f, -3), new(13.63f, 3), new(9.63f, -7), new(9.63f, 7),
+                new(-7.63f, -9.63f), new(-7.63f, 9.63f), new(-11.63f, -9.63f), new(-11.63f, 9.63f)
+            ).Assignments(state.TetherOrder).ApplyPositions(AdjustEyePosition);
         return AiMove.Create(
             new(-6f, -3f),
             new(-6f, 3f),
@@ -204,11 +224,16 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
             new(9.5f, 10f)
         )
         .Assignments(state.TetherOrder)
-        .ApplyPositions(AdjustEyePosition);
+        .ApplyPositions(AdjustStandardTethers);
     }
 
     private IAiMove FistResolveSlots()
     {
+        if (mlm)
+            return AiMove.Create(
+                new(10, -3), new(10, 3), null, null,
+                new(-9, -10), new(-9, 10), new(-10, -10), new(-10, 10)
+            ).Assignments(state.TetherOrder).ApplySwaps(Swap01, Swap45).ApplyPositions(AdjustEyePosition);
         return AiMove.Create(
             new Vector2(-10f, -3f),
             new Vector2(-10f, 3f),
@@ -221,15 +246,15 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
         )
         .Assignments(state.TetherOrder)
         .ApplySwaps(Swap01, Swap45)
-        .ApplyPositions(AdjustEyePosition);
+        .ApplyPositions(AdjustStandardTethers);
     }
 
     private IAiMove TetherResolveStep()
     {
         return AiMove.Create(
             null, null,
-            new(-10f, -3f),
-            new(-10f, 3f),
+            new(continuous ? 10f : -10f, -3f),
+            new(continuous ? 10f : -10f, 3f),
             null, null, null, null
         )
         .Assignments(state.TetherOrder)
@@ -239,8 +264,8 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
     private IAiMove HyperPulseBaitArms()
     {
         return AiMove.Create(
-            ArmUnitPlacements.Select((placement, i) =>
-                                         placement.MoveForward(0.5f)
+            (continuous ? new[] { 4, 5, 2, 3, 0, 1 } : new[] { 0, 1, 2, 3, 4, 5 }).Select(i =>
+                                         ArmUnitPlacements[i].MoveForward(0.5f)
                                                   .RotateAroundOrigin(
                                                       0.15f * state.ArmRotations[i].Mul * state.EyeSpawn.Mul)
                                                   .Position2)
@@ -263,8 +288,8 @@ public sealed class TopP5DeltaAi : IScenarioAi<TopP5DeltaState>
             new(0, 1f),
             new(0, -12),
             new(0, 12),
-            new(9, -10),
-            new(9, 10)
+            new(continuous ? -9 : 9, -10),
+            new(continuous ? -9 : 9, 10)
         )
         .Assignments(state.TetherOrder)
         .ApplySwaps(Swap45)

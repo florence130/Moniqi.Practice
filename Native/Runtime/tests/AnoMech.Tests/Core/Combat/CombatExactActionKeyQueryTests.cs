@@ -69,7 +69,7 @@ public sealed class CombatExactActionKeyQueryTests
         engine.Dispatch(new { op = "create", id, job = "WAR", level = 90 });
         var before = engine.Dispatch(new { op = "snapshot", id }).GetRawText();
         foreach (var actionKey in new object?[] { null, 0, true, new[] { "HEAVY_SWING" }, new { key = "HEAVY_SWING" } })
-            Assert.Throws<InvalidOperationException>(() => engine.Dispatch(new { op = "actions", id, actionKey }));
+            Assert.Throws<EmbeddedJobEngine.RequestFailure>(() => engine.Dispatch(new { op = "actions", id, actionKey }));
         foreach (var actionKey in new[] { "", "UNKNOWN_ACTION", "heavy_swing", "HEAVY_SWING " })
             Assert.That(engine.Dispatch(new { op = "actions", id, actionKey }).GetProperty("actions").GetArrayLength(), Is.Zero);
         Assert.That(engine.Dispatch(new { op = "actions", id, actionKey = "HEAVY_SWING", actionId = uint.MaxValue })
@@ -148,7 +148,7 @@ public sealed partial class CombatJobModelBridgeTests
         engine.Dispatch(new { op = "catalog" });
         Assert.That(bridge.Press("HEAVY_SWING", "global-refresh", [target]), Is.False);
         Assert.That(queries.Count, Is.EqualTo(count + 1));
-        Assert.Throws<InvalidOperationException>(() => engine.Dispatch(new { op = "press", id = "job-21", action = "GLARE_III", sequence = "bad" }));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(() => engine.Dispatch(new { op = "press", id = "job-21", action = "GLARE_III", sequence = "bad" }));
         Assert.That(bridge.Press("HEAVY_SWING", "failed-refresh", [target]), Is.False);
         Assert.That(queries.Count, Is.EqualTo(count + 2));
         bridge.Dispose();

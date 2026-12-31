@@ -48,48 +48,41 @@ internal sealed class LobbyPartyProvider(MultiplayerManager lobby, bool isPeer) 
         {
             result.Add(Slot(role, seats, usedJobs, equipment));
         }
-        if (lobby.IsLan && scenario is RoomDragonsongCombatRun) DressDragonsongVitals(result, playerJob);
         if (scenario is IRoomScaledEncounter scaled)
         {
-            var roster = Jobs(result, playerJob);
-            PartyMemberPreset Dress(PartyMemberPreset member) =>
-                member with { EncounterMaximumHealth = scaled.Equipment(member.ClassJob, roster).Practice.MaxHealth };
-            for (var i = 0; i < result.Count; i++)
-                result[i] = result[i] switch
-                {
-                    BotSlot bot => bot with { Preset = Dress(bot.Preset) },
-                    PuppetSlot peer => peer with { Preset = Dress(peer.Preset) },
-                    var slot => slot
-                };
+            var jobs = Jobs(result, playerJob);
+            DressVitals(result, member => scaled.Equipment(member.ClassJob, jobs).Practice.MaxHealth);
+        }
+        else if (lobby.IsLan && scenario is RoomDragonsongCombatRun)
+        {
+            var jobs = Jobs(result, playerJob);
+            if (jobs.All(job => CombatJobCatalog.Find(job) != null))
+                DressVitals(result, member => DragonsongMaxHealth(member.ClassJob, jobs));
         }
         return result;
     }
 
-    // Seed the temporary copies with the same full-roster i605 baseline their
-    // owners use. Their first heal or shield may arrive before the first hit.
-    private static void DressDragonsongVitals(List<PartySlot?> roster, uint playerJob)
+    // A room copy can receive an exact shield before its first health update.
+    private static void DressVitals(List<PartySlot?> roster, Func<PartyMemberPreset, uint?> maximum)
     {
-        var jobs = roster.Select(slot => slot switch
-        {
-            BotSlot bot => bot.Preset.ClassJob,
-            PuppetSlot puppet => puppet.Preset.ClassJob,
-            PlayerSlot => playerJob,
-            _ => 0u
-        }).ToArray();
-        if (jobs.Any(job => CombatJobCatalog.Find(job) == null)) return;
-        PartyMemberPreset Dress(PartyMemberPreset member)
-        {
-            if (!NpcCombatPresets.TryGet(member.ClassJob, out var preset) || preset == null) return member;
-            var party = CombatConfiguredPartyAttributes.ComposeNpc(preset, jobs);
-            return member with { EncounterMaximumHealth = CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset, party) };
-        }
-        for (int i = 0; i < roster.Count; ++i)
+        PartyMemberPreset Dress(PartyMemberPreset member) => maximum(member) is { } hp
+            ? member with { EncounterMaximumHealth = hp }
+            : member;
+
+        for (var i = 0; i < roster.Count; i++)
             roster[i] = roster[i] switch
             {
                 BotSlot bot => bot with { Preset = Dress(bot.Preset) },
                 PuppetSlot puppet => puppet with { Preset = Dress(puppet.Preset) },
                 var slot => slot
             };
+    }
+
+    private static uint? DragonsongMaxHealth(byte job, uint[] jobs)
+    {
+        if (!NpcCombatPresets.TryGet(job, out var preset) || preset == null) return null;
+        var party = CombatConfiguredPartyAttributes.ComposeNpc(preset, jobs);
+        return CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset, party);
     }
 
     private PartySlot Slot(PartyRole role, IReadOnlyDictionary<PartyRole, NetworkSeat> seats, HashSet<byte> usedJobs, CombatJobSync? equipment)

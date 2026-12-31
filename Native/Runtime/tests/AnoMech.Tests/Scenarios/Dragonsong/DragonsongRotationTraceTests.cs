@@ -247,7 +247,7 @@ public sealed partial class DragonsongRotationTraceTests
                 Owner = typeof(ClientCombatRuntime).GetField("owner", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(runtime)?.GetType().FullName,
                 PendingVitals = CountEnumerable(typeof(ClientCombatRuntime).GetField("pendingVitals", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(runtime)),
                 LiveModels = CountEnumerable(typeof(ClientCombatRuntime).GetField("liveJobModels", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(runtime)),
-                CombatController = typeof(ClientCombatRuntime).GetField("dragonsongCombat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(runtime)?.GetType().FullName,
+                CombatController = typeof(ClientCombatRuntime).GetField("partyController", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(runtime)?.GetType().FullName,
                 Party = game.World.Party.AllMembers().OfType<SimPartyNpc>().Select(bot => new
                 {
                     bot.ClassJob, Exists = bot.Proxy?.Exists, bot.Proxy?.MaxHealth, bot.Proxy?.Health, bot.Proxy?.MaxMana,

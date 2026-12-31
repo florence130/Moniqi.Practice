@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)HallContract.cs" Link="GameHall/HallContract.cs" />
+  </ItemGroup>
+</Project>

@@ -87,7 +87,12 @@ public sealed partial class MultiplayerManager
             pendingIncomingHits.Add(new(hit.ReceiptId, hit.ExecutionId, hit.Source.EntityId, role, target.LifeRevision,
                 hit.ActionId, hit.GlobalSequence, hit.TargetIndex, hit.HealthBefore, hit.HealthAfter, hit.MaxHealth,
                 hit.NominalHealthDamage, hit.ShieldAbsorbed, hit.DamageType, hit.ShieldAbsorbedKnown,
-                hit.DamageBasis == OwnedWorldCombatTransport.PeriodicHealthDamageBasis));
+                hit.DamageBasis == OwnedWorldCombatTransport.PeriodicHealthDamageBasis)
+            {
+                ResolvedAt = hit.DamageBasis == OwnedWorldCombatTransport.EncounterHealthDamageBasis &&
+                    hit.ResolvedAt is { } resolved && double.IsFinite(resolved) && resolved >= 0 && resolved <= hit.WorldTime
+                    ? resolved : null
+            });
             break;
         }
     }
@@ -170,7 +175,11 @@ public sealed partial class MultiplayerManager
     private void ApplyIncomingHit(RoomIncomingHit hit, OwnedWorldCombatTransport transport)
     {
         var world = Plugin.Game.World;
+        // Keep the host's pull timestamp through replay waits. The receiving
+        // model maps it from world seconds into its own clock at observation.
+        var now = world.Events.Elapsed;
         if (hit.Receipt == Guid.Empty || hit.Execution == Guid.Empty || hit.Action == 0 ||
+            hit.ResolvedAt is { } resolved && (hit.Periodic || !double.IsFinite(resolved) || resolved < 0 || resolved > now) ||
             hit.Sequence == 0 || hit.Index >= 32 || hit.Type is { } type && !Enum.IsDefined(type) ||
             hit.After == 0 || hit.After >= hit.Before || hit.Before > hit.Maximum || hit.Before - hit.After > hit.Nominal ||
             !Enum.IsDefined(hit.Target) || world.Party.Get(hit.Target) is not { } recipient ||
@@ -179,9 +188,9 @@ public sealed partial class MultiplayerManager
             !receivedIncomingHits.Add((hit.Execution, hit.Target))) return;
         // Only the reaction belongs here. The ordered event already owns the HP change.
         var receipt = new CombatConfirmedIncomingDamage(hit.Receipt, hit.Execution, source!, target!, hit.Action,
-            hit.Sequence, hit.Index, hit.Before, hit.After, hit.Nominal, hit.Absorbed, false, world.Events.Elapsed,
+            hit.Sequence, hit.Index, hit.Before, hit.After, hit.Nominal, hit.Absorbed, false, now,
             hit.Maximum, hit.Type, hit.AbsorptionKnown, hit.Periodic ? OwnedWorldCombatTransport.PeriodicHealthDamageBasis :
-                OwnedWorldCombatTransport.EncounterHealthDamageBasis);
+                OwnedWorldCombatTransport.EncounterHealthDamageBasis) { ResolvedAt = hit.ResolvedAt };
         if (currentRoomRun is not ICombatEncounter100) PeerCombatRuntime?.ReceiveRoomHit(receipt);
         else Plugin.Game.PartyCombat?.ObserveIncomingHit(receipt);
     }

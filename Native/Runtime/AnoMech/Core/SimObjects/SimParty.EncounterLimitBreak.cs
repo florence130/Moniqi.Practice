@@ -58,6 +58,11 @@ public sealed partial class SimParty
         return TryEncounterLimitBreak(player, action.ActionId, aim, action.SourceSequence);
     }
 
+    internal bool ReleasePeerTargetLimitBreak(SimCharacter actor, SimEnemy target, uint id, ushort sequence) =>
+        world != null && !ReferenceEquals(Player, actor) && sequence != 0 &&
+        LimitBreakHandler.IsDamageLimitBreak(id) && !LimitBreakHandler.IsCasterDamage(id) &&
+        TryEncounterLimitBreak(actor, id, new(target), sequence);
+
     internal bool ReleasePeerGroundLimitBreak(SimCharacter actor, PlayerAction action) =>
         world != null && !ReferenceEquals(Player, actor) && action is { Step: PlayerActionStep.Resolved,
             SourceSequence: > 0, GroundPosition: { } point } && LimitBreakHandler.IsCasterDamage(action.ActionId) &&
@@ -127,15 +132,14 @@ public sealed partial class SimParty
         }
         else
         {
-            ushort status = id switch { 197 => 194, 198 => 195, 199 => 196, 4240 => 863, 4241 => 864, 17105 => 1931, _ => 0 };
-            if (!healer && status == 0) return false;
+            if (!TankLimitBreak.Actions.TryGetValue(id, out var effect) && !healer) return false;
             action = action with
             {
                 Cast = new() { AnimationLock = healer ? 6 : 3.86f, ListSelf = true },
                 Area = new() { AdjustTargets = (_, _) => AllMembers().Where(m => m.IsAlive() &&
                     Vector3.Distance(m.Position, user.Position) <= row.EffectRange + m.HitboxRadius).ToArray() },
-                Effects = healer ? [] : [EnemyActionEffects.ApplyImpactStatus(status, level switch { 1 => 10, 2 => 15, _ => 8 })],
-                Timing = new() { DamageDelay = releaseOffset + (id == 17105 ? 1.16f : 1.33f) }
+                Effects = healer ? [] : [EnemyActionEffects.ApplyImpactStatus(effect.Status, effect.Duration)],
+                Timing = new() { DamageDelay = releaseOffset + LimitBreakHandler.SupportImpactDelay(id) }
             };
         }
         CastTarget at = aim.Ground is { } location ? location : (SimCharacter?)aim.Enemy ?? user;

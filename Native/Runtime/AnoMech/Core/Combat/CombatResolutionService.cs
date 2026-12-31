@@ -39,7 +39,19 @@ public sealed class CombatResolutionPlan
     internal CombatResolutionPlan(CombatResolutionRequest request, CombatActorState source, CombatActorState target,
         CombatEffectKind kind, uint amount, string revision, bool nativeValidated, IReadOnlyDictionary<string, decimal> steps, CombatSelectedTargetRule targetRule,
         CombatOwnedShieldPlan? shield = null)
-    { Request = request; Source = source; Target = target; Kind = kind; Amount = amount; FormulaRevision = revision; NativeValidated = nativeValidated; CalculationSteps = steps; TargetRule = targetRule; Shield = shield; }
+    {
+        Request = request;
+        Source = source;
+        Target = target;
+        Kind = kind;
+        Amount = amount;
+        FormulaRevision = revision;
+        NativeValidated = nativeValidated;
+        CalculationSteps = steps;
+        TargetRule = targetRule;
+        Shield = shield;
+    }
+
     public CombatResolutionRequest Request { get; }
     public CombatActorState Source { get; }
     public CombatActorState Target { get; }
@@ -50,7 +62,7 @@ public sealed class CombatResolutionPlan
     public IReadOnlyDictionary<string, decimal> CalculationSteps { get; }
     public CombatOwnedShieldPlan? Shield { get; }
     public CombatDamageAdmissionQuote? DamageAdmission { get; internal set; }
-    public CombatDeathDamageQuote? DeathProtection {get;internal set;}
+    public CombatDeathDamageQuote? DeathProtection { get; internal set; }
     internal CombatSelectedTargetRule TargetRule { get; }
 }
 
@@ -62,187 +74,272 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
 
     public CombatResolutionPlan? Prepare(CombatResolutionRequest request, out CombatResolutionResult result)
     {
-        if (TryKnown(request, out result)) return null;
-        var prepared = BuildPlan(request); result = prepared.Result;
-        if(prepared.Plan is {Kind:CombatEffectKind.Damage} plan&&request.Formula!=CombatResolutionFormula.IncomingDamage)
-            plan.DamageAdmission=CombatDamageAdmission.Quote(transport,request.Source,request.Target,request.ActionId,CombatDamageCategory.Direct);
+        if (KnownResult(request, request.SourceSequence != 0) is { } retained)
+        {
+            result = retained;
+            return null;
+        }
+        var prepared = BuildPlan(request);
+        result = prepared.Result;
+        if (prepared.Plan is { Kind: CombatEffectKind.Damage } plan && request.Formula != CombatResolutionFormula.IncomingDamage)
+            plan.DamageAdmission = CombatDamageAdmission.Quote(transport, request.Source, request.Target, request.ActionId, CombatDamageCategory.Direct);
         return prepared.Plan;
     }
-    private static string Fingerprint(CombatResolutionRequest request) => JsonSerializer.Serialize(request with { GlobalNumbers = request.GlobalNumbers?.ToImmutableSortedDictionary()! });
-    private bool TryKnown(CombatResolutionRequest request, out CombatResolutionResult result)
+
+    private static string Fingerprint(CombatResolutionRequest request) =>
+        JsonSerializer.Serialize(request with { GlobalNumbers = request.GlobalNumbers?.ToImmutableSortedDictionary()! });
+
+    private static (Guid World, Guid Source, long Generation, ushort Sequence) SequenceKey(CombatResolutionRequest request) =>
+        (request.Source.WorldId, request.Source.InstanceId, request.Source.Generation, request.SourceSequence);
+
+    private CombatResolutionResult? KnownResult(CombatResolutionRequest request, bool checkSequence, string? fingerprint = null)
     {
         if (executed.TryGetValue(request.ExecutionId, out var prior))
-        {
-            result = prior.Fingerprint == Fingerprint(request) ? prior.Result : prior.Result with { State = "conflict", Reason = "The execution id was reused with different input; nothing was repeated." };
-            return true;
-        }
-        var key = (request.Source.WorldId, request.Source.InstanceId, request.Source.Generation, request.SourceSequence);
-        if (request.SourceSequence != 0 && playerSequences.TryGetValue(key, out var earlier)) { result = executed[earlier].Result; return true; }
-        result = new(request.ExecutionId, "unknown", "No retained execution.", ActionId: request.ActionId, SourceEntityId: request.Source.EntityId, TargetEntityId: request.Target.EntityId); return false;
+            return prior.Fingerprint == (fingerprint ?? Fingerprint(request)) ? prior.Result : prior.Result with
+            {
+                State = "conflict",
+                Reason = "The execution id was reused with different input; nothing was repeated."
+            };
+        return checkSequence && playerSequences.TryGetValue(SequenceKey(request), out var earlier)
+            ? executed[earlier].Result : null;
     }
+
+    private static (CombatResolutionPlan?, CombatResolutionResult) RejectedPlan(CombatResolutionRequest request, string reason) =>
+        (null, new(request.ExecutionId, "unsupported", reason, ActionId: request.ActionId,
+            SourceEntityId: request.Source.EntityId, TargetEntityId: request.Target.EntityId));
+
     private (CombatResolutionPlan? Plan, CombatResolutionResult Result) BuildPlan(CombatResolutionRequest request)
     {
-        (CombatResolutionPlan?, CombatResolutionResult) Reject(string reason) => (null, new(request.ExecutionId, "unsupported", reason,
-            ActionId: request.ActionId, SourceEntityId: request.Source.EntityId, TargetEntityId: request.Target.EntityId));
-        if (!transport.IsFrameworkThread || !transport.Ready) return Reject("A ready owned world on the Framework thread is required.");
-        if(request.ActualMnk100!=null&&request.Formula!=CombatResolutionFormula.IncomingDamage)return Reject("Actual MNK100 incoming context cannot be attached to another formula.");
-        if (request.ExecutionId == Guid.Empty || !request.ExclusiveResponseOwnership) return Reject("An execution id and exclusive ownership of this action response are required.");
-        if (request.ActionId == 0 || request.ActionId > ushort.MaxValue) return Reject("This ordinary release-marker contract requires a 16-bit action id.");
-        if (!transport.TryRead(request.Source, out var source, out var reason) || source == null) return Reject(reason);
-        if (!transport.TryRead(request.Target, out var target, out reason) || target == null) return Reject(reason);
-        if (!source.Alive || !target.Alive || target.MaxHealth == 0 || target.Health > target.MaxHealth) return Reject("Dead, missing or inconsistent combatants are unsupported.");
-        if (source.Token.WorldId != target.Token.WorldId || source.Token.Generation != target.Token.Generation) return Reject("Source and target belong to different world generations.");
-        if (source.LocalPlayer && request.SourceSequence == 0) return Reject("The actual resolved player's SourceSequence is required.");
+        if (!transport.IsFrameworkThread || !transport.Ready) return RejectedPlan(request, "A ready owned world on the Framework thread is required.");
+        if (request.ActualMnk100 != null && request.Formula != CombatResolutionFormula.IncomingDamage)
+            return RejectedPlan(request, "Actual MNK100 incoming context cannot be attached to another formula.");
+        if (request.ExecutionId == Guid.Empty || !request.ExclusiveResponseOwnership) return RejectedPlan(request, "An execution id and exclusive ownership of this action response are required.");
+        if (request.ActionId == 0 || request.ActionId > ushort.MaxValue) return RejectedPlan(request, "This ordinary release-marker contract requires a 16-bit action id.");
+        if (!transport.TryRead(request.Source, out var source, out var reason) || source == null) return RejectedPlan(request, reason);
+        if (!transport.TryRead(request.Target, out var target, out reason) || target == null) return RejectedPlan(request, reason);
+        if (!source.Alive || !target.Alive || target.MaxHealth == 0 || target.Health > target.MaxHealth) return RejectedPlan(request, "Dead, missing or inconsistent combatants are unsupported.");
+        if (source.Token.WorldId != target.Token.WorldId || source.Token.Generation != target.Token.Generation) return RejectedPlan(request, "Source and target belong to different world generations.");
+        if (source.LocalPlayer && request.SourceSequence == 0) return RejectedPlan(request, "The actual resolved player's SourceSequence is required.");
         if (request.Formula == CombatResolutionFormula.IncomingDamage || request.IncomingDamage != null)
             return BuildIncomingPlan(request, source, target);
+        if (ValidateDirectEffect(request, source, target, out var direct) is { } invalid)
+            return RejectedPlan(request, invalid);
+        if (CalculateDirectAmount(direct, request.Formula, request.Delivery, out var quote) is { } unsupported)
+            return RejectedPlan(request, unsupported);
+        var plan = new CombatResolutionPlan(FreezeDirectRequest(request), source, target, direct.Kind,
+            quote.Amount, quote.Revision, quote.Validated, quote.Steps, direct.TargetRule);
+        var result = new CombatResolutionResult(request.ExecutionId, "planned",
+            "Source-backed ordinary reference baseline; inspect formula/calibration status.", quote.Amount,
+            FormulaRevision: quote.Revision, Calibration: quote.Validated ? "native-validated" : "reference-baseline-unvalidated",
+            NativeValidated: quote.Validated, ActionId: request.ActionId, SourceEntityId: request.Source.EntityId,
+            TargetEntityId: request.Target.EntityId, CalculationSteps: quote.Steps);
+        return (plan, result);
+    }
+
+    private readonly record struct DirectEffect(CombatEffectKind Kind, CombatNumericProfile Profile,
+        int Potency, decimal Multiplier, CombatSelectedTargetRule TargetRule);
+
+    private readonly record struct DirectAmount(uint Amount, string Revision, bool Validated,
+        ImmutableDictionary<string, decimal> Steps);
+
+    private string? ValidateDirectEffect(CombatResolutionRequest request, CombatActorState source,
+        CombatActorState target, out DirectEffect direct)
+    {
+        direct = default;
         CombatActionSpec? action;
         if (request.NpcActionDefinition != null)
         {
-            if (source.LocalPlayer) return Reject("The local player cannot supply an NPC action definition.");
+            if (source.LocalPlayer) return "The local player cannot supply an NPC action definition.";
             action = request.NpcActionDefinition;
-            if (action.ActionId != request.ActionId) return Reject("The NPC definition belongs to another action.");
+            if (action.ActionId != request.ActionId) return "The NPC definition belongs to another action.";
         }
-        else if (!catalog.TryGet(request.ActionId, out action) || action == null) return Reject("No source-backed action definition is available.");
-        if (action.CastType != 1 || action.EffectRange != 0 || action.Effects.Length != 1) return Reject("Only one ordinary selected-target direct effect is supported.");
-        if (CombatSecondaryEffects.Rejection(action, request.CoveredSecondaryEffects) is { } secondaryRejection) return Reject(secondaryRejection);
+        else if (!catalog.TryGet(request.ActionId, out action) || action == null) return "No source-backed action definition is available.";
+        if (action.CastType != 1 || action.EffectRange != 0 || action.Effects.Length != 1) return "Only one ordinary selected-target direct effect is supported.";
+        if (CombatSecondaryEffects.Rejection(action, request.CoveredSecondaryEffects) is { } secondaryRejection) return secondaryRejection;
         var effect = action.Effects[0];
         if (effect.Source.RowId != request.ActionId || string.IsNullOrWhiteSpace(effect.Source.Sheet) || string.IsNullOrWhiteSpace(effect.Source.Field)
-            || string.IsNullOrWhiteSpace(effect.Source.RawExpression)) return Reject("The action effect has missing or mismatched source provenance.");
-        if (effect.Kind is not (CombatEffectKind.Damage or CombatEffectKind.Heal) || effect.TargetRule != "selected") return Reject("Periodic, shield, area or unresolved target rules are unsupported.");
-        if (request.Profile == null || request.Profile.GameVersion != effect.Source.GameVersion) return Reject("A matching, explicit numeric profile is required.");
-        if (request.GlobalNumbers == null) return Reject("Missing explicit raw expression globals.");
-        if (!effect.TryResolvePotency(request.GlobalNumbers, out var potency, out reason)) return Reject(reason);
-        if (action.ComboActionId != 0 && effect.RequiredComboActionId == null) return Reject("Combo potency selection is unresolved for this action.");
-        if (effect.RequiredComboActionId is { } required && request.ActiveComboActionId != required) return Reject("The required combo predecessor is not active.");
+            || string.IsNullOrWhiteSpace(effect.Source.RawExpression)) return "The action effect has missing or mismatched source provenance.";
+        if (effect.Kind is not (CombatEffectKind.Damage or CombatEffectKind.Heal) || effect.TargetRule != "selected") return "Periodic, shield, area or unresolved target rules are unsupported.";
+        if (request.Profile == null || request.Profile.GameVersion != effect.Source.GameVersion) return "A matching, explicit numeric profile is required.";
+        if (request.GlobalNumbers == null) return "Missing explicit raw expression globals.";
+        if (!effect.TryResolvePotency(request.GlobalNumbers, out var potency, out var reason)) return reason;
+        if (action.ComboActionId != 0 && effect.RequiredComboActionId == null) return "Combo potency selection is unresolved for this action.";
+        if (effect.RequiredComboActionId is { } required && request.ActiveComboActionId != required) return "The required combo predecessor is not active.";
         var modifiers = request.Modifiers;
-        if (modifiers is not { Complete: true } || string.IsNullOrWhiteSpace(modifiers.Evidence)) return Reject("Explicit modifier/trait/target context is required.");
-        if (modifiers.Critical || modifiers.DirectHit || modifiers.Variance != 1) return Reject("Critical, direct-hit and sampled variance rules are not implemented by the ordinary baseline.");
+        if (modifiers is not { Complete: true } || string.IsNullOrWhiteSpace(modifiers.Evidence)) return "Explicit modifier/trait/target context is required.";
+        if (modifiers.Critical || modifiers.DirectHit || modifiers.Variance != 1) return "Critical, direct-hit and sampled variance rules are not implemented by the ordinary baseline.";
         if (modifiers.ExtraDamageMultiplier <= 0 || modifiers.ExtraDamageMultiplier > 10
             || modifiers.ExtraDamageMultiplier != 1 && (effect.Kind != CombatEffectKind.Damage || string.IsNullOrWhiteSpace(modifiers.ExtraDamageMultiplierSource)))
-            return Reject("A bounded, separately sourced damage multiplier is required.");
-        if (modifiers.ExtraDamageMultiplier != 1 && potency < 100) return Reject("Extra damage multiplier order around the below-100-potency correction is unresolved.");
+            return "A bounded, separately sourced damage multiplier is required.";
+        if (modifiers.ExtraDamageMultiplier != 1 && potency < 100) return "Extra damage multiplier order around the below-100-potency correction is unresolved.";
         if (request.Delivery == null || string.IsNullOrWhiteSpace(request.Delivery.Evidence) || request.Delivery.SpellId == 0
-            || !float.IsFinite(request.Delivery.AnimationLock) || request.Delivery.AnimationLock is < 0 or > 10) return Reject("Explicit source-backed presentation fields are required.");
+            || !float.IsFinite(request.Delivery.AnimationLock) || request.Delivery.AnimationLock is < 0 or > 10) return "Explicit source-backed presentation fields are required.";
         var range = action.Range >= 0 ? action.Range : request.TargetRules is { Evidence.Length: > 0 } ? request.TargetRules.DynamicRange : null;
         var targetRule = new CombatSelectedTargetRule(effect.Kind, action.CanTargetHostile, action.CanTargetSelf, action.CanTargetParty,
             request.TargetRules is { CanTargetAlly: true, Evidence.Length: > 0 }, range);
-        if (targetRule.Rejection(source, target) is { } targetRejection) return Reject(targetRejection);
-        uint amount; string revision; bool validated; var steps = new Dictionary<string, decimal>();
-        if (effect.Kind == CombatEffectKind.Heal && request.Formula == CombatResolutionFormula.Level90DirectHealing)
+        if (targetRule.Rejection(source, target) is { } targetRejection) return targetRejection;
+        direct = new(effect.Kind, request.Profile, potency, modifiers.ExtraDamageMultiplier, targetRule);
+        return null;
+    }
+
+    private static string? CalculateDirectAmount(DirectEffect direct, CombatResolutionFormula formulaKind,
+        CombatDeliverySpec delivery, out DirectAmount quote)
+    {
+        quote = default;
+        uint amount;
+        string revision;
+        bool validated;
+        ImmutableDictionary<string, decimal> steps;
+        if (direct.Kind == CombatEffectKind.Heal && formulaKind == CombatResolutionFormula.Level90DirectHealing)
         {
-            var calculated = Level90HealingCandidate.Calculate(potency, request.Profile);
-            if (!calculated.Supported) return Reject(calculated.Reason);
-            amount = calculated.Baseline; revision = Level90HealingCandidate.SourceRevision; validated = calculated.NativeValidated;
-            steps["healingMultiplier"] = calculated.HealingMultiplier;
-            steps["baseline"] = amount; steps["ordinaryMinimum"] = calculated.Minimum; steps["ordinaryMaximum"] = calculated.Maximum;
+            var calculated = Level90HealingCandidate.Calculate(direct.Potency, direct.Profile);
+            if (!calculated.Supported) return calculated.Reason;
+            amount = calculated.Baseline;
+            revision = Level90HealingCandidate.SourceRevision;
+            validated = calculated.NativeValidated;
+            steps = ImmutableDictionary<string, decimal>.Empty
+                .Add("healingMultiplier", calculated.HealingMultiplier).Add("baseline", amount)
+                .Add("ordinaryMinimum", calculated.Minimum).Add("ordinaryMaximum", calculated.Maximum);
         }
         else
         {
-            var formula = request.Formula switch
-            { CombatResolutionFormula.PhysicalDamage => DirectFormula.PhysicalDamage, CombatResolutionFormula.CasterDamage => DirectFormula.CasterDamage,
-                CombatResolutionFormula.HistoricalDirectHealing => DirectFormula.HistoricalDirectHealing, _ => (DirectFormula)(-1) };
-            if (effect.Kind == CombatEffectKind.Damage && formula == DirectFormula.HistoricalDirectHealing
-                || effect.Kind == CombatEffectKind.Heal && formula != DirectFormula.HistoricalDirectHealing) return Reject("The chosen formula does not match this effect kind.");
-            var calculated = DirectCombatCalculator.Calculate(new(formula, potency, request.Profile));
-            if (!calculated.Supported) return Reject(calculated.Reason);
-            amount = calculated.Amount; revision = calculated.FormulaRevision; validated = calculated.NativeValidated;
-            foreach (var step in calculated.Steps) steps.Add(step.Key, step.Value);
+            var formula = formulaKind switch
+            {
+                CombatResolutionFormula.PhysicalDamage => DirectFormula.PhysicalDamage,
+                CombatResolutionFormula.CasterDamage => DirectFormula.CasterDamage,
+                CombatResolutionFormula.HistoricalDirectHealing => DirectFormula.HistoricalDirectHealing,
+                _ => (DirectFormula)(-1)
+            };
+            if (direct.Kind == CombatEffectKind.Damage && formula == DirectFormula.HistoricalDirectHealing
+                || direct.Kind == CombatEffectKind.Heal && formula != DirectFormula.HistoricalDirectHealing) return "The chosen formula does not match this effect kind.";
+            var calculated = DirectCombatCalculator.Calculate(new(formula, direct.Potency, direct.Profile));
+            if (!calculated.Supported) return calculated.Reason;
+            amount = calculated.Amount;
+            revision = calculated.FormulaRevision;
+            validated = calculated.NativeValidated;
+            steps = calculated.Steps.ToImmutableDictionary();
         }
-        if (modifiers.ExtraDamageMultiplier != 1)
+        if (direct.Multiplier != 1)
         {
-            steps["baselineAfterTrait"] = amount; steps["extraDamageMultiplier"] = modifiers.ExtraDamageMultiplier;
-            var scaled = decimal.Floor(amount * modifiers.ExtraDamageMultiplier);
-            if (scaled is < 1 or > uint.MaxValue) return Reject("The separate damage multiplier produced an unsupported native amount.");
-            amount = (uint)scaled; steps["afterExtraDamage"] = amount;
-            revision += "+post-trait-extra-candidate-v1"; validated = false;
+            steps = steps.SetItem("baselineAfterTrait", amount).SetItem("extraDamageMultiplier", direct.Multiplier);
+            var scaled = decimal.Floor(amount * direct.Multiplier);
+            if (scaled is < 1 or > uint.MaxValue) return "The separate damage multiplier produced an unsupported native amount.";
+            amount = (uint)scaled;
+            steps = steps.SetItem("afterExtraDamage", amount);
+            revision += "+post-trait-extra-candidate-v1";
+            validated = false;
         }
-        if (effect.Kind == CombatEffectKind.Damage && (request.Delivery.AttackType is < 1 or > 6 || amount > 0xFFFFFF)) return Reject("Damage attack type or native 24-bit amount is unsupported.");
-        if (effect.Kind == CombatEffectKind.Heal && amount > 0xFFFFFF) return Reject("Healing exceeds the reviewed native 24-bit amount.");
-        var definition = request.NpcActionDefinition == null ? null : action with
-        { Effects = action.Effects.Select(e => e with { UnresolvedConditions = e.UnresolvedConditions?.ToArray() }).ToArray(),
-            RemainingGaps = action.RemainingGaps.ToArray(), SecondaryEffects = action.SecondaryEffects?.ToArray() };
-        var frozen = request with { GlobalNumbers = request.GlobalNumbers.ToImmutableSortedDictionary(), NpcActionDefinition = definition,
-            CoveredSecondaryEffects = request.CoveredSecondaryEffects?.ToImmutableArray() };
-        var immutableSteps = steps.ToImmutableDictionary();
-        var plan = new CombatResolutionPlan(frozen, source, target, effect.Kind, amount, revision, validated, immutableSteps, targetRule);
-        var result = new CombatResolutionResult(request.ExecutionId, "planned", "Source-backed ordinary reference baseline; inspect formula/calibration status.", amount,
-            FormulaRevision: revision, Calibration: validated ? "native-validated" : "reference-baseline-unvalidated", NativeValidated: validated,
-            ActionId: request.ActionId, SourceEntityId: request.Source.EntityId, TargetEntityId: request.Target.EntityId, CalculationSteps: immutableSteps);
-        return (plan, result);
+        if (direct.Kind == CombatEffectKind.Damage && (delivery.AttackType is < 1 or > 6 || amount > 0xFFFFFF)) return "Damage attack type or native 24-bit amount is unsupported.";
+        if (direct.Kind == CombatEffectKind.Heal && amount > 0xFFFFFF) return "Healing exceeds the reviewed native 24-bit amount.";
+        quote = new(amount, revision, validated, steps);
+        return null;
+    }
+
+    private static CombatResolutionRequest FreezeDirectRequest(CombatResolutionRequest request)
+    {
+        var definition = request.NpcActionDefinition;
+        if (definition != null)
+        {
+            definition = definition with
+            {
+                Effects = definition.Effects.Select(effect => effect with
+                    { UnresolvedConditions = effect.UnresolvedConditions?.ToArray() }).ToArray(),
+                RemainingGaps = definition.RemainingGaps.ToArray(),
+                SecondaryEffects = definition.SecondaryEffects?.ToArray()
+            };
+        }
+        return request with
+        {
+            GlobalNumbers = request.GlobalNumbers.ToImmutableSortedDictionary(),
+            NpcActionDefinition = definition,
+            CoveredSecondaryEffects = request.CoveredSecondaryEffects?.ToImmutableArray()
+        };
     }
 
     private (CombatResolutionPlan? Plan, CombatResolutionResult Result) BuildIncomingPlan(
         CombatResolutionRequest request, CombatActorState source, CombatActorState target)
     {
-        (CombatResolutionPlan?, CombatResolutionResult) Reject(string reason) => (null, new(request.ExecutionId, "unsupported", reason,
-            ActionId: request.ActionId, SourceEntityId: request.Source.EntityId, TargetEntityId: request.Target.EntityId));
         if (request.Formula != CombatResolutionFormula.IncomingDamage || request.IncomingDamage == null ||
             source.LocalPlayer || !source.Hostile || target.Hostile || request.SourceSequence != 0 || request.NpcActionDefinition != null ||
             request.Profile != null || request.Modifiers != null)
-            return Reject("Incoming settlement requires an owned hostile NPC source, friendly target and its explicit incoming formula; player/NPC potency overrides cannot substitute.");
+            return RejectedPlan(request, "Incoming settlement requires an owned hostile NPC source, friendly target and its explicit incoming formula; player/NPC potency overrides cannot substitute.");
         var incoming = request.IncomingDamage;
         if (incoming.Base?.ActionId != request.ActionId || incoming.Target?.EntityId != target.Token.EntityId ||
             incoming.Target?.GameObjectId != target.Token.GameObjectId)
-            return Reject("Incoming action or target profile identity does not match the owned snapshot.");
+            return RejectedPlan(request, "Incoming action or target profile identity does not match the owned snapshot.");
         var frozenInput = incoming with { OrderedStages = incoming.OrderedStages?.ToImmutableArray() };
-        if(request.ActualMnk100 is{} actual&&(transport is not ICombatMnk100IncomingTransport actualTransport||!actualTransport.IsCurrentMnk100Incoming(target.Token,actual)))
-            return Reject("Actual MNK100 incoming context is not the current owned native recipient.");
-        var calculated = request.ActualMnk100 is{} mnk100?IncomingDamageCalculator.CalculateMnk100(frozenInput,mnk100):IncomingDamageCalculator.Calculate(frozenInput);
-        if (!calculated.Supported) return Reject(calculated.Reason);
-        CombatDeathDamageQuote? prevention=null;
-        if(transport is ICombatDeathProtectionTransport early&&!target.PracticeProtected&&!early.TryPrepareIncomingPrevention(target.Token,calculated.BeforeShield,request.LethalProtection,out prevention,out var preventionReason))return Reject(preventionReason);
-        var immune=prevention?.Immune==true;
+        if (request.ActualMnk100 is { } actual && (transport is not ICombatMnk100IncomingTransport actualTransport ||
+            !actualTransport.IsCurrentMnk100Incoming(target.Token, actual)))
+            return RejectedPlan(request, "Actual MNK100 incoming context is not the current owned native recipient.");
+        var calculated = request.ActualMnk100 is { } mnk100
+            ? IncomingDamageCalculator.CalculateMnk100(frozenInput, mnk100)
+            : IncomingDamageCalculator.Calculate(frozenInput);
+        if (!calculated.Supported) return RejectedPlan(request, calculated.Reason);
+        if (target.ResurrectionLocked && request.LethalProtection is not
+            (CombatLethalProtectionApplicability.Eligible or CombatLethalProtectionApplicability.Bypass))
+            return RejectedPlan(request, "Resurrection immunity requires reviewed attack applicability before shield consumption.");
+        CombatDeathDamageQuote? prevention = null;
+        if (transport is ICombatDeathProtectionTransport early && !target.PracticeProtected &&
+            !early.TryPrepareIncomingPrevention(target.Token, calculated.BeforeShield, request.LethalProtection,
+                out prevention, out var preventionReason))
+            return RejectedPlan(request, preventionReason);
+        var immune = prevention?.Immune == true;
         CombatOwnedShieldPlan? shield = null;
         if (transport is ICombatShieldTransport shields)
         {
-            if (!shields.TryPrepareShield(target.Token, incoming.ShieldAmount, target.PracticeProtected||immune ? 0 : calculated.BeforeShield,
-                out shield, out var shieldRejection)) return Reject(shieldRejection);
+            if (!shields.TryPrepareShield(target.Token, incoming.ShieldAmount, target.PracticeProtected || immune ? 0 : calculated.BeforeShield,
+                out shield, out var shieldRejection)) return RejectedPlan(request, shieldRejection);
         }
         else if (incoming.ShieldAmount != 0)
-            return Reject("Nonzero shields require an exact owned shield ledger and readback transport.");
+            return RejectedPlan(request, "Nonzero shields require an exact owned shield ledger and readback transport.");
         var delivery = request.Delivery;
         if (delivery == null || string.IsNullOrWhiteSpace(delivery.Evidence) || delivery.SpellId != request.ActionId ||
             !float.IsFinite(delivery.AnimationLock) || delivery.AnimationLock is < 0 or > 10 ||
             delivery.AttackType is < 1 or > 6 || (incoming.DamageType == IncomingDamageType.Magical ? delivery.AttackType != 5 : delivery.AttackType is < 1 or > 4))
-            return Reject("Incoming delivery must explicitly match action identity and physical/magical damage type.");
+            return RejectedPlan(request, "Incoming delivery must explicitly match action identity and physical/magical damage type.");
         if (request.TargetRules is not { Evidence.Length: > 0, DynamicRange: >= 0 } rules)
-            return Reject("Incoming selection requires explicit geometry/range context from the caller.");
+            return RejectedPlan(request, "Incoming selection requires explicit geometry/range context from the caller.");
         var targetRule = new CombatSelectedTargetRule(CombatEffectKind.Damage, true, false, false, false, rules.DynamicRange);
-        if (targetRule.Rejection(source, target) is { } rejection) return Reject(rejection);
-        if (!immune&&calculated.HealthDamage > 0xFFFFFF) return Reject("Incoming damage exceeds the supported native 24-bit effect encoding.");
+        if (targetRule.Rejection(source, target) is { } rejection) return RejectedPlan(request, rejection);
+        if (!immune && calculated.HealthDamage > 0xFFFFFF) return RejectedPlan(request, "Incoming damage exceeds the supported native 24-bit effect encoding.");
         var frozen = request with { IncomingDamage = frozenInput, GlobalNumbers = request.GlobalNumbers?.ToImmutableSortedDictionary() ?? ImmutableSortedDictionary<uint, int>.Empty };
-        var mutableSteps=calculated.Steps.ToDictionary(p=>p.Key,p=>p.Value);
-        if(immune){mutableSteps["sourceImmunityBeforeShield"]=calculated.BeforeShield;mutableSteps["shieldAbsorbed"]=0;mutableSteps["healthDamage"]=0;}
-        var steps = mutableSteps.ToImmutableDictionary();
-        var plan = new CombatResolutionPlan(frozen, source, target, CombatEffectKind.Damage, immune?0:calculated.HealthDamage,
+        var steps = calculated.Steps.ToImmutableDictionary();
+        if (immune)
+            steps = steps.SetItem("sourceImmunityBeforeShield", calculated.BeforeShield)
+                .SetItem("shieldAbsorbed", 0).SetItem("healthDamage", 0);
+        var plan = new CombatResolutionPlan(frozen, source, target, CombatEffectKind.Damage, immune ? 0 : calculated.HealthDamage,
             calculated.FormulaRevision, false, steps, targetRule, shield);
-        plan.DeathProtection=prevention;
-        if(prevention==null&&transport is ICombatDeathProtectionTransport protection&&!target.PracticeProtected){if(!protection.TryPrepareDeathDamage(target.Token,plan.Amount,request.LethalProtection,out var quoted,out var protectionReason))return Reject(protectionReason);plan.DeathProtection=quoted;}
-        return (plan, new(request.ExecutionId, "planned", calculated.Reason, immune?0:calculated.HealthDamage,
+        if (prevention == null && transport is ICombatDeathProtectionTransport protection && !target.PracticeProtected &&
+            !protection.TryPrepareDeathDamage(target.Token, plan.Amount, request.LethalProtection, out prevention, out var protectionReason))
+            return RejectedPlan(request, protectionReason);
+        plan.DeathProtection = prevention;
+        return (plan, new(request.ExecutionId, "planned", calculated.Reason, immune ? 0 : calculated.HealthDamage,
             FormulaRevision: calculated.FormulaRevision, Calibration: "reference-baseline-unvalidated", ActionId: request.ActionId,
             SourceEntityId: source.Token.EntityId, TargetEntityId: target.Token.EntityId, CalculationSteps: steps));
     }
 
     public CombatResolutionResult Resolve(CombatResolutionRequest request)
-    { var plan = Prepare(request, out var result); return plan == null ? result : Apply(plan); }
-
-    public bool IsCurrent(CombatResolutionPlan plan,out string reason)
     {
-        reason="The owned response is no longer ready.";
-        if(!transport.IsFrameworkThread||!transport.Ready||executed.ContainsKey(plan.Request.ExecutionId)||
-            !transport.TryRead(plan.Request.Source,out var source,out reason)||source==null||
-            !transport.TryRead(plan.Request.Target,out var target,out reason)||target==null)return false;
-        var rejection=PreEmissionRejection(plan,source,target);reason=rejection??"";return rejection==null;
+        var plan = Prepare(request, out var result);
+        return plan == null ? result : Apply(plan);
+    }
+
+    public bool IsCurrent(CombatResolutionPlan plan, out string reason)
+    {
+        reason = "The owned response is no longer ready.";
+        if (!transport.IsFrameworkThread || !transport.Ready || executed.ContainsKey(plan.Request.ExecutionId) ||
+            !transport.TryRead(plan.Request.Source, out var source, out reason) || source == null ||
+            !transport.TryRead(plan.Request.Target, out var target, out reason) || target == null) return false;
+        var rejection = PreEmissionRejection(plan, source, target);
+        reason = rejection ?? "";
+        return rejection == null;
     }
 
     public CombatResolutionResult Apply(CombatResolutionPlan plan)
     {
         var request = plan.Request;
         var fingerprint = Fingerprint(request);
-        if (executed.TryGetValue(request.ExecutionId, out var prior))
-            return prior.Fingerprint == fingerprint ? prior.Result : prior.Result with { State = "conflict", Reason = "The execution id was reused with different input; nothing was repeated." };
-        var sequenceKey = (request.Source.WorldId, request.Source.InstanceId, request.Source.Generation, request.SourceSequence);
-        if (plan.Source.LocalPlayer && playerSequences.TryGetValue(sequenceKey, out var earlier)) return executed[earlier].Result;
+        if (KnownResult(request, plan.Source.LocalPlayer, fingerprint) is { } retained) return retained;
         CombatResolutionResult Result(string state, string reason, bool issued = false, uint sequence = 0, uint delta = 0, uint after = 0) =>
             new(request.ExecutionId, state, reason, plan.Amount, delta, plan.Target.Health, after, sequence, issued, plan.FormulaRevision,
                 plan.NativeValidated ? "native-validated" : "reference-baseline-unvalidated", plan.NativeValidated,
@@ -256,7 +353,7 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
         if (PreEmissionRejection(plan, source, target) is { } targetRejection) return Result("stale", targetRejection);
         var pending = Result("executing", "Execution reserved before any response was emitted.");
         executed.Add(request.ExecutionId, (fingerprint, pending));
-        if (source.LocalPlayer) playerSequences.Add(sequenceKey, request.ExecutionId);
+        if (source.LocalPlayer) playerSequences.Add(SequenceKey(request), request.ExecutionId);
         var issued = false; uint sequence = 0; uint applied = 0;
         CombatResolutionResult Finish(CombatResolutionResult result)
         {
@@ -286,7 +383,7 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
                 !shieldTransport.ConsumeShield(request.ExecutionId, plan.Shield, out reason))
                 return Finish(Result("partial", "Response emitted but exact shield consumption was not confirmed: " + reason, true, sequence));
             applied = plan.Kind == CombatEffectKind.Damage ? admission!=null?CombatDamageAdmission.Apply(transport,admission,plan.Amount,request.ExecutionId):
-                plan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):transport.ApplyDamage(request.Source, target.Token, plan.Amount, request.ActionId, request.ExecutionId) : transport.ApplyHealing(target.Token, plan.Amount);
+                ApplyResolvedDamage(plan, request.ExecutionId) : transport.ApplyHealing(target.Token, plan.Amount);
             if (!transport.TryRead(target.Token, out var updated, out reason) || updated == null) return Finish(Result("partial", "Response emitted but post-apply actor ownership was lost: " + reason, true, sequence, applied));
             var expectedDelta = plan.Kind == CombatEffectKind.Damage
                 ? target.PracticeProtected ? 0 : plan.DeathProtection?.AppliedDamage ?? target.BoundedDamage(plan.Amount)
@@ -308,11 +405,23 @@ public sealed partial class CombatResolutionService(CombatActionCatalog catalog,
         catch (Exception error) { return Finish(Result(issued ? "partial" : "failed", "Execution stopped without replay: " + error.Message, issued, sequence, applied)); }
     }
 
+    private uint ApplyResolvedDamage(CombatResolutionPlan plan, Guid execution)
+    {
+        var request = plan.Request;
+        if (plan.DeathProtection is { } death)
+            return ((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source, request.ActionId, execution, death);
+        if (request.Formula == CombatResolutionFormula.IncomingDamage && request.LethalProtection == CombatLethalProtectionApplicability.Bypass &&
+            plan.Target is { ResurrectionLocked: true, PracticeProtected: false } && transport is OwnedWorldCombatTransport owned)
+            return owned.ApplyResurrectionBypass(plan, execution);
+        return transport.ApplyDamage(request.Source, request.Target, plan.Amount, request.ActionId, execution);
+    }
+
     private string? PreEmissionRejection(CombatResolutionPlan plan, CombatActorState source, CombatActorState target)
     {
         if(plan.Request.ActualMnk100 is{} mnk100&&(transport is not ICombatMnk100IncomingTransport actual||!actual.IsCurrentMnk100Incoming(target.Token,mnk100)))
             return "Actual MNK100 incoming equipment/stat ownership changed after planning.";
         if (!source.Alive || !target.Alive || target.Health != plan.Target.Health || target.MaxHealth != plan.Target.MaxHealth
+            || target.ResurrectionLocked != plan.Target.ResurrectionLocked || target.LifeRevision != plan.Target.LifeRevision
             || target.PracticeProtected != plan.Target.PracticeProtected || source.Token != plan.Source.Token || target.Token != plan.Target.Token)
             return "The source/target or HP/protection state changed after planning.";
         if(plan.DeathProtection is{} death&&(transport is not ICombatDeathProtectionTransport protection||!protection.DeathDamageCurrent(death)))return "Death protection context changed after planning.";
@@ -381,10 +490,12 @@ public sealed partial class OwnedWorldCombatTransport(SimWorld world, Guid world
         {
             var b = Get(token); var who = b.Actor; var proxy = b.Proxy;
             actor = new(token, who is SimPlayer, who is ISimPartyMember, who is SimEnemy enemy && enemy.SpawnConfig.IsHostile,
-                !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable, who.PracticeProtected || who.ResurrectionActionLocked,
+                !who.Dead && proxy.Health > 0, who is not SimEnemy npc || npc.Targetable,
+                // A different binding can observe the lock but cannot authorize a bypass.
+                who.PracticeProtected || who.ResurrectionActionLocked && !ResurrectionImmune(token),
                 proxy.Health, proxy.MaxHealth, proxy.Position, proxy.Rotation, proxy.HitboxRadius)
                 { HealthFloor = who is SimEnemy bounded ? Math.Min(proxy.Health, bounded.HealthFloor) : 0,
-                  TimersHeld = who.TimersHeld };
+                  TimersHeld = who.TimersHeld, ResurrectionLocked = who.ResurrectionActionLocked, LifeRevision = who.LifeRevision };
             reason = ""; return true;
         }
         catch (Exception error) { reason = error.Message; return false; }

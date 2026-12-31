@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)PluginPackage.cs" Link="Distribution/PluginPackage.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)PluginPackage.json" LogicalName="Moniqi.PluginPackage.json" />
+  </ItemGroup>
+</Project>

@@ -6,20 +6,19 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
-    private sealed class CadenceResolver(DragonsongSourcePlannedActionsTests fixture, params string[] actions) : IDsrNpcCombatResolver
+    private sealed class CadenceResolver(DragonsongSourcePlannedActionsTests fixture, params string[] actions) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
-        public readonly List<(float Time, string Key, DsrNpcCastPlan Plan)> Began = [];
+        public readonly List<(float Time, string Key, PartyCastPlan Plan)> Began = [];
         public int Completed;
 
         public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset,
-            out DsrNpcCastPlan? plan)
+            out PartyCastPlan? plan)
         {
             plan = null;
             if (Began.Count >= actions.Length) return false;
@@ -28,7 +27,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             return fixture.runtime.BuildModelPlan(source, target, fixture.bridge, action, false, out plan);
         }
 
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         {
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("BeginModel", Private)!
                 .Invoke(fixture.runtime, [source, plan])!;
@@ -37,7 +36,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         }
 
         public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset,
-            Guid executionId, DsrNpcCastPlan plan)
+            Guid executionId, PartyCastPlan plan)
         {
             var resolved = (bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel", Private)!
                 .Invoke(fixture.runtime, [source, target, plan])!;
@@ -48,7 +47,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
             => throw new InvalidOperationException("Source cadence must use its exact prepared action.");
 
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => fixture.runtime.CancelPrepared(source, plan);
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => fixture.runtime.CancelPrepared(source, plan);
     }
 
     [TestCase("WAR", "HEAVY_SWING", "UPHEAVAL")]

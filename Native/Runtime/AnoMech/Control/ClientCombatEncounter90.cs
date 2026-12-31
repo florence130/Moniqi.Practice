@@ -78,6 +78,7 @@ public sealed partial class ClientCombatRuntime
         if (selected != null)
         {
             if (encounter.HoldsOffense(actor)) return null;
+            if (encounter.AssignedTarget(actor) is { } assigned) return assigned;
             foreach (var enemy in encounter.TargetsFor(actor))
                 if (enemy.GameObjectId.Id == selected && CombatAttackTarget.Available(enemy)) return enemy;
         }
@@ -244,13 +245,15 @@ public sealed partial class ClientCombatRuntime
         }
         else if (model.TryGetConfirmedStatusSequence(sequence, out var global))
             encounter.ConfirmAbility(source, enemy, action, global);
+        else if (!model.HasConfirmedPlannedInput(sequence))
+            encounter.AttackCommitted(source, enemy, action);
     }
 
     // Use the ordinary level-90 job decisions without borrowing any phase or
     // cooldown reservations from another duty. The source owns the item and lock.
     private bool UsesEncounterWeave(CombatJobModelBridge? model) =>
         LocalEncounter90?.Sync.IsLevel90() == true && model != null &&
-        CombatDragonsongP1Offense.UsesOriginalWeavePolicy(model.Snapshot.GetProperty("job").GetString()!);
+        CombatWeave90.Supports(model.Snapshot.GetProperty("job").GetString()!);
 
     private bool TryUseEncounterMedicine(CombatJobModelBridge model, uint job) =>
         LocalEncounter90 is { NextBurstIn: null } && model.BossModWindow is { RaidBuffsLeft: >= 8, DowntimeIn: >= 15 } &&

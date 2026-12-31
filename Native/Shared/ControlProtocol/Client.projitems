@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ControlClient.cs" Link="ControlProtocol/ControlClient.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ControlClientView.cs" Link="ControlProtocol/ControlClientView.cs" />
+  </ItemGroup>
+</Project>

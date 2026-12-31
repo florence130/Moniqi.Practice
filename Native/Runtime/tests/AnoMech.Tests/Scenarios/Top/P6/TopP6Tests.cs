@@ -3,6 +3,7 @@ using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Top;
@@ -245,12 +246,15 @@ public sealed class TopP6Tests
     [Test]
     public void OpeningThroughBothNumbersUsesTenActualPartyReleases()
     {
+        var turns = new HashSet<int>();
         for (var seed = 0; seed < 8; ++seed)
         {
             var run = new TopP6Opening();
             var checks = 0;
             var steps = 0;
             var lastBait = Vector3.Zero;
+            var firstTell = Vector3.Zero;
+            var startDirection = Vector3.Zero;
             var result = ScenarioRun.Execute(typeof(TopP6Opening), 0, seed, new()
             {
                 CreateScenario = () => run, PlayerRole = (PartyRole)seed,
@@ -298,11 +302,28 @@ public sealed class TopP6Tests
                             .All(s => s.member.Position is { X: < -8, Z: > 8 }), Is.True);
                         ++checks;
                     }
-                    if (steps < 12 && probe.Crossed((steps < 6 ? TopP6.FirstUnlimited : TopP6.SecondUnlimited) +
-                        11.6f + 2 * (steps % 6)))
+                    var waveAt = steps < 6 ? TopP6.FirstUnlimited : TopP6.SecondUnlimited;
+                    if (probe.Crossed(waveAt + .6f) || probe.Crossed(waveAt + 1.6f))
+                    {
+                        var tells = probe.World.Children.OfType<SimEnemy>().Where(e => e.IsActive &&
+                            e.BNpcBaseId == BNpcBaseId.OmegaHelper && MathF.Abs(e.Position.Length() - 24) < .1f)
+                            .Select(e => Vector3.Normalize(e.Position)).ToArray();
+                        if (probe.Crossed(waveAt + .6f)) firstTell = tells.Single();
+                        else
+                        {
+                            var next = tells.Single(p => Vector3.Dot(firstTell, p) < .99f);
+                            var turn = Math.Sign(firstTell.X * next.Z - firstTell.Z * next.X);
+                            turns.Add(turn);
+                            startDirection = Vector3.Transform(firstTell, Matrix4x4.CreateRotationY(turn * 3 * MathF.PI / 8));
+                        }
+                    }
+                    if (steps < 12 && probe.Crossed(waveAt + 11.6f + 2 * (steps % 6)))
                     {
                         if (steps == 6) lastBait = Vector3.Zero;
                         var current = probe.Member(MeleeDpsB)!.Position;
+                        if (steps % 6 < 2)
+                            Assert.That(Vector3.Dot(Vector3.Normalize(current), startDirection), Is.GreaterThan(.999f),
+                                $"seed {seed}, bait {steps}, expected direction {startDirection}, actual {current}");
                         Assert.That(Vector3.Distance(lastBait, current), Is.InRange(6.7f, 7.1f), $"bait {steps}");
                         Assert.That(party.AllMembers().All(m => Vector3.Distance(current, m.Position) < .2f), Is.True);
                         lastBait = current;
@@ -334,6 +355,22 @@ public sealed class TopP6Tests
                             Is.EqualTo(new[] { BNpcBaseId.CosmoMeteor, BNpcBaseId.CosmoMeteor }));
                         ++checks;
                     }
+                    if (probe.Crossed(TopP6.FlareAt + .2f))
+                    {
+                        var rows = ((FakeBattleCharas)Natives.BattleCharas).Timeline.Rows;
+                        var markers = rows.Where(row => row["kind"] is "ac" or "ac_self" && row["id"] == "0x22" &&
+                            float.Parse(row["t"], System.Globalization.CultureInfo.InvariantCulture) >= TopP6.MeteorAt).ToList();
+                        Assert.That(markers, Has.Count.EqualTo(3));
+                        foreach (var role in phase.Flares)
+                        {
+                            var id = probe.Member(role)!.EntityId;
+                            var marker = markers.Single(row => row["actor"] == id.ToString("X8"));
+                            Assert.That(marker["p"], Is.EqualTo(SimTimeline.Params(346, id)));
+                            Assert.That(float.Parse(marker["t"], System.Globalization.CultureInfo.InvariantCulture),
+                                Is.EqualTo(TopP6.FlareAt).Within(.1f));
+                        }
+                        ++checks;
+                    }
                     if (probe.Crossed(209)) Assert.That(phase.MagicNumbersResolved, Is.Zero);
                     if (probe.Crossed(220)) Assert.That(phase.MagicNumbersResolved, Is.EqualTo(1));
                     if (probe.Crossed(245))
@@ -356,7 +393,8 @@ public sealed class TopP6Tests
                 () => $"seed {seed} after {checks} checks\n{result}\n{string.Join("\n", result.Warnings.TakeLast(3))}");
             Assert.That(result.Warnings.Where(w => w.Contains("threw")), Is.Empty);
             Assert.That(steps, Is.EqualTo(12));
-            Assert.That(checks, Is.EqualTo(10), result.ToString());
+            Assert.That(checks, Is.EqualTo(11), result.ToString());
         }
+        Assert.That(turns, Is.EquivalentTo(new[] { -1, 1 }));
     }
 }

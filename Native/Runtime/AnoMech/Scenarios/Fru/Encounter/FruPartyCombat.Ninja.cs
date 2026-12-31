@@ -16,6 +16,43 @@ internal sealed partial class FruPartyCombat
         internal const int ReturnMs = 148_650;
         private const int FirstBunshinMs = 25_116;
         internal const int BunshinReserveMs = 10_000;
+        internal static float ReserveThrough(EdenPhase? phase, float elapsedMs)
+        {
+            if (phase != EdenPhase.Usurper) return elapsedMs + BunshinReserveMs;
+            float until = elapsedMs + BunshinReserveMs;
+            if (elapsedMs >= FruUsurperSequence.LightHide * 1000 - 15_000 && elapsedMs < FruUsurperSequence.LightReturn * 1000)
+                until = Math.Max(until, FruUsurperSequence.LightReturn * 1000);
+            return until;
+        }
+
+        internal static IEnumerable<FruPartyProfile.Input> AlignUsurperReturns(IReadOnlyList<FruPartyProfile.Input> carried)
+        {
+            var ninja = carried.Where(r => r.Seat == Ninja).ToArray();
+            var moved = new Dictionary<FruPartyProfile.Input, int>();
+            var replaced = new HashSet<FruPartyProfile.Input>();
+            foreach (var (hide, reveal) in new[] { (FruUsurperSequence.DustHide, FruUsurperSequence.DustReturn),
+                                                  (FruUsurperSequence.LightHide, FruUsurperSequence.LightReturn) })
+            {
+                var phantom = ninja.FirstOrDefault(r => r.Action == 25774 && r.TimeMs / 1000f + 1.57f >= hide && r.TimeMs / 1000f < reveal);
+                if (phantom == null) continue;
+                var slots = ninja.Where(r => r.TimeMs / 1000f >= reveal && r.Action is 2240 or 2242 or 2255 or 3563).Take(3).ToArray();
+                if (slots.Length == 0) continue;
+                moved[phantom] = slots[0].TimeMs;
+                replaced.Add(slots[0]);
+                if (hide != FruUsurperSequence.DustHide || slots.Length < 3) continue;
+
+                var raiton = Array.FindIndex(ninja, r => r.Action == 2267 && r.TimeMs / 1000f >= hide && r.TimeMs / 1000f < reveal);
+                if (raiton < 2 || raiton + 1 >= ninja.Length || ninja[raiton - 2].Action != 2259 ||
+                    ninja[raiton - 1].Action != 18806 || ninja[raiton + 1].Action != 25778) continue;
+                int shift = slots[1].TimeMs - ninja[raiton - 2].TimeMs;
+                for (int i = raiton - 2; i <= raiton + 1; ++i) moved[ninja[i]] = ninja[i].TimeMs + shift;
+                replaced.Add(slots[1]);
+                replaced.Add(slots[2]);
+            }
+            foreach (var input in carried)
+                if (!replaced.Contains(input))
+                    yield return moved.TryGetValue(input, out int time) ? input with { TimeMs = time } : input;
+        }
 
         // Tincture locks the caster and cannot be woven between a mudra and Suiton.
         internal static readonly IReadOnlyList<FruPartyProfile.Input> Opening = MachinistPreparation

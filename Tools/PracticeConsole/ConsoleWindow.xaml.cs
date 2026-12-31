@@ -198,23 +198,19 @@ namespace Moniqi.Desktop
         {
             InitializeComponent();
             ShowStorage();
-            AiDamageBonus.Maximum = AiHealingBonus.Maximum = AiBonusSettings.Maximum;
+            AiDamageBonus.Maximum = AiHealingBonus.Maximum = AiTankReduction.Maximum = AiBonusSettings.Maximum;
             ReadInstalledBuild();
             var releaseVer = UpdateInspection.Display(typeof(ConsoleWindow).Assembly.GetName().Version.ToString());
-            Title = "塔塔露帮手 · v" + releaseVer;
+            Title = "塔塔露帮手 · " + releaseVer;
             if (VersionBadgeText != null)
             {
                 try { bundledNotes = GitHubReleaseNews.Preview(ReleaseInfo.Read().updateNotes); }
                 catch { }
-                VersionBadgeText.Text = "v" + releaseVer + " · 绝境战练习台";
+                VersionBadgeText.Text = releaseVer;
             }
             try { settings = json.Deserialize<Preferences>(File.ReadAllText(settingsPath)) ?? new Preferences(); }
             catch { settings = new Preferences(); }
             BabyChairVoice.ApplyShortcut(settings, Environment.GetCommandLineArgs().Skip(1).ToArray(), AppDomain.CurrentDomain.BaseDirectory);
-#if DEVELOPMENT_BUILD
-            Title += " · 双渠道开发版";
-            VersionBadgeText.Text = "v" + releaseVer + " · 双渠道开发版";
-#endif
             InitializeDragonsongTargets();
 
             InitializeGameHall();
@@ -322,6 +318,7 @@ namespace Moniqi.Desktop
                     request.queryCommandId += "+" + ControlContract.AiSettingsFeature;
                 else if (current?.capabilities?.Contains(ControlContract.AiBonusesFeature) == true)
                     request.queryCommandId += "+" + ControlContract.AiBonusesFeature;
+                if (SupportsPartyAssists) request.queryCommandId += "+" + ControlContract.PartyAssistsFeature;
                 if (current?.capabilities?.Contains("command.setCasterMobileCast") == true)
                     request.queryCommandId += "+" + ControlContract.CasterMobileCastFeature;
                 if (current?.capabilities?.Contains("command.setPracticeOptions") == true)
@@ -349,6 +346,7 @@ namespace Moniqi.Desktop
             if (request.command.action != "setAiBonuses" && request.command.action != "setAiPresentation") fields.Remove("aiBonuses");
             else if (fields["aiBonuses"] is Dictionary<string, object> legacy)
             {
+                if (!SupportsPartyAssists || request.command.aiBonuses?.tankReductionPercent == null) legacy.Remove("tankReductionPercent");
                 if (request.command.aiBonuses?.npc == null) legacy.Remove("npc");
                 if (current?.capabilities?.Contains(ControlContract.AiSettingsFeature) != true)
                     foreach (var field in new[] { "healingPriority", "autoStop", "muteVoices", "model", "npc" }) legacy.Remove(field);
@@ -575,7 +573,7 @@ namespace Moniqi.Desktop
         {
             if (!initialized) return;
             ApplyThemePalette(Theme.SelectedIndex);
-            foreach (var b in new[] { Autoplay, CasterMobileCast, God, Teaching, Briefing, RoomBriefing, RoomPersonalProtection })
+            foreach (var b in new[] { Autoplay, CasterMobileCast, God, Teaching, Briefing, RoomBriefing, AutomaticMarks, RoomAutomaticMarks, RoomPersonalProtection })
                 if (b != null) b.DataContext = null;
             formationKey = null;
             displayedRun = null;
@@ -1014,7 +1012,8 @@ namespace Moniqi.Desktop
             var game = boundGame;
             client = new ControlClient(Encode, s => json.Deserialize<ControlResponse>(s),
                 scopedPipe ? ControlContract.ProcessPipe(game.Id) : ControlContract.PipeName,
-                sharePipeBetweenPolls: !scopedPipe, verifyServer: pipe => game != null && GameConnection.OwnsPipe(pipe, game));
+                sharePipeBetweenPolls: !scopedPipe, verifyServer: pipe => game != null && GameConnection.OwnsPipe(pipe, game),
+                initialHandshakeTimeoutMs: 8000);
             nextConnect = DateTime.MinValue;
         }
 
@@ -1030,15 +1029,27 @@ namespace Moniqi.Desktop
         private void Refresh()
         {
             if (DateTime.UtcNow >= nextScan) { nextScan = DateTime.UtcNow.AddSeconds(2); ScanGames(); }
-            if (boundGame != null && !scopedPipe && GameConnection.HasScopedPipe(boundGame.Id))
-            { client.Dispose(); scopedPipe = true; ResetClient(); }
             if (page == 4) RefreshGameHall();
             var view = client.View;
-            if (boundGame != null && view.State != "connected" && DateTime.UtcNow >= nextConnect)
+            if (boundGame != null && (view.State == "disconnected" || view.State == "error") && DateTime.UtcNow >= nextConnect)
             {
-                nextConnect = DateTime.UtcNow.AddSeconds(8);
+                if (view.State == "error") ObserveErrors(view);
+                var endpoint = GameConnection.SelectPipe(boundGame.Id, scopedPipe &&
+                    view.Diagnostic?.code == PracticeFault.PipeTimeout.Code && view.StatusResponses == 0);
+                if (endpoint != null)
+                {
+                    var scoped = endpoint != ControlContract.PipeName;
+                    if (scoped != scopedPipe)
+                    {
+                        client.Dispose();
+                        scopedPipe = scoped;
+                        ResetClient();
+                    }
+                    client.Connect();
+                    view = client.View;
+                }
+                nextConnect = DateTime.UtcNow.AddSeconds(1);
                 if (!checkingGame) RefreshGameConnection();
-                if (view.State == "disconnected" || view.State == "error") client.Connect();
             }
             Render(view);
             UpdateNewsAvailability();
@@ -1076,185 +1087,22 @@ namespace Moniqi.Desktop
             var connectedSnapshot = view.State == "connected" ? current : null;
             if (InMessageCenter) RenderLoadedPlugin(connectedSnapshot);
             ObserveAct(connectedSnapshot);
-            if (connectedSnapshot != null)
-            {
-                if (lastRuntime != current.runtimeId) lastRun = displayedRun = null;
-                lastRuntime = current.runtimeId;
-                if (current.lastRun != null)
-                {
-                    RecordHistoricalRun(current.lastRun);
-                    if (current.lastRun.rows?.Length == Seats.Length || lastRun == null ||
-                        (lastRun.runId == current.lastRun.runId && (lastRun.logs?.Length ?? 0) < (current.lastRun.logs?.Length ?? 0)))
-                    {
-                        lastRun = current.lastRun;
-                        RememberLogRun(lastRun);
-                    }
-                }
-            }
-
-            bool compatibilityOnly = view.State == "connected" && current?.state == "compatibility";
-            bool starting = view.State == "connected" && current?.state == "starting";
-            bool loggedOut = view.State == "connected" && current?.state == "offline" && !current.loggedIn;
-            Connection.Content = current?.state == "unavailable" ? "● 状态异常" : starting ? "● 初始化中"
-                : compatibilityOnly ? "● 待适配"
-                : loggedOut ? "● 角色未登录"
-                : view.State == "connected" ? "● 已连接"
-                : connectedGamePid != 0 ? "● 只读"
-                : view.State == "connecting" ? "◌ 连接中"
-                : "○ 未连接";
-
-            TataruOnlineDot.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(
-                view.State == "connected" && current?.state != "unavailable" && !compatibilityOnly && !loggedOut ? "#52D88A"
-                : view.State == "connecting" || connectedGamePid != 0 ? "#E8BE66"
-                : "#7D8696"));
-
-            var installedPluginBuild = InstalledFor(ConnectedChannel)?.pluginBuildId;
-            if (current != null && view.State == "connected" && !string.IsNullOrEmpty(installedPluginBuild))
-            {
-                bool matches = string.Equals(current.pluginBuildId, installedPluginBuild, StringComparison.OrdinalIgnoreCase);
-                if (!matches && !string.IsNullOrEmpty(current.pluginBuildId)) Connection.Content += " · 待重载";
-                var framework = current.practiceFramework == "soil" || current.practiceFramework == "blue" ? ChannelName(ConnectedChannel) + " · " : "";
-                Connection.ToolTip = framework + (matches ? "已加载当前安装的练习插件。" : "可在卫月中重载「塔塔露帮手」插件。");
-            }
-            else Connection.ToolTip = view.State == "error" ? view.Message : null;
-
-            if (view.State == "connected" && !settings.edenAutoEnabled && view.Can("setPracticeOptions") && current?.practiceOptions != null)
-            {
-                settings.edenAutoEnabled = true;
-                Save();
-                if (!current.practiceOptions.edenFullPractice)
-                {
-                    var unlockDraft = current.practiceOptions.Copy();
-                    unlockDraft.edenFullPractice = true;
-                    client.Submit(new ControlCommand { action = "setPracticeOptions", practiceOptions = unlockDraft });
-                }
-            }
-
-            var followRuntime = entrySelection.Observe(connectedSnapshot);
-            Options(Duty, (current?.duties ?? new DutyInfo[0]).Where(x => x.available && x.id != "uwu" &&
-                (x.id != "actionlab" || Starlit.Hall.HallFeatures.ActionLabEnabled)).Select(x => new Option(x.id, CleanDutyLabel(x))), current?.dutyId, followRuntime);
-            UpdateDutyBanner();
-            UpdatePhases(followRuntime);
-
-            var jobs = current?.practiceJob?.supportedJobs ?? new PracticeJobOption[0];
-            var edenCombat = Id(Duty) == "umad" || Id(Duty) == "fru" && Id(Phase)?.StartsWith("FruEncounterScenario", StringComparison.Ordinal) == true;
-            RenderFormation(view, edenCombat);
-            Options(Job, jobs.Where(j => j.available && (!edenCombat || j.level == 100) &&
-                    (current?.dutyId != "top" || j.level == 90) && (current?.dutyId != "tea" || j.level == 80))
-                .Select(j => new Option(j.jobId + "/" + j.level, j.name, j.jobId)),
-                current?.practiceJob?.effectiveJob + "/" + current?.practiceJob?.effectiveLevel);
-
-            bool preparingSummoner = !RoomDisplay.InRoom(current) && (current?.state == "offline" || current?.state == "ready") &&
-                (Id(Duty) == "dragonsong" || Id(Duty) == "fru" || Id(Duty) == "umad" || Id(Duty) == "top" || Id(Duty) == "tea" || Id(Duty) == "training" || Id(Duty) == "actionlab") &&
-                (Id(Job)?.StartsWith("27/", StringComparison.Ordinal) == true || current?.practiceJob?.effectiveJob == 27);
-            SummonerEntryHint.Visibility = preparingSummoner ? Visibility.Visible : Visibility.Collapsed;
-            if (preparingSummoner)
-                SummonerEntryHint.Text = "召唤师进场或场内施放「宝石兽召唤」后自动同步巴哈/三神循环。";
-
-            bool fixedDps = current?.capabilities?.Contains("party.fixedDpsSeats") == true;
-            Options(Role, new[] { new Option("-1", "自动分配") }.Concat(Seats.Select((s, i) => new Option(i.ToString(), s)).Skip(fixedDps ? 4 : 0)), current?.playerRoleOverride.ToString());
-
-            bool active = current?.dutyId == Id(Duty) && !string.IsNullOrEmpty(Id(Duty));
-            bool ready = current?.state == "ready";
-            bool running = current?.state == "running" || current?.state == "paused";
-            bool inInn = current?.state == "offline";
-            Enter.IsEnabled = view.Can("enter") && inInn && Id(Duty) != null;
-            Start.IsEnabled = view.Can("start") && active && ready && Id(Phase) != null;
-            Jump.IsEnabled = view.Can("jump") && active && (ready || running) && Id(Phase) != null;
-            Restart.IsEnabled = view.Can("restart") && active && running;
-            RerollRestart.IsEnabled = active && ((running && (view.Can("restart") || view.Can("jump"))) || (ready && view.Can("start") && Id(Phase) != null));
-            bool waitingForPull = current?.capabilities?.Contains(ControlContract.WaitingForPull) == true;
-            bool countingDown = current?.capabilities?.Contains(ControlContract.CountingDown) == true;
-            ResetRun.IsEnabled = view.Can("reset") && active && (running || waitingForPull || countingDown);
-            Leave.IsEnabled = view.Can("leave") && current != null && !inInn;
-
-            var primaryStyle = (Style)FindResource("PrimaryButton");
-            var normalStyle = (Style)FindResource(typeof(Button));
-            Enter.Style = inInn ? primaryStyle : normalStyle;
-            Start.Style = !inInn ? primaryStyle : normalStyle;
-
-            SetJob.IsEnabled = (view.Can("setPracticeJob") || view.Can("equipPracticeGearset")) && Id(Job) != null;
-            SetJob.Content = inInn ? "装备 100 级套装" : "切换职业";
-            SetRole.IsEnabled = view.Can("setPlayerRole");
-            ApplyLook.IsEnabled = view.Can("setPresentation");
-
-            RenderRoom(view);
+            var display = new PracticeDisplay(view);
+            if (connectedSnapshot != null) ObserveRun(connectedSnapshot);
+            RenderConnection(view, display);
+            EnableEdenPracticeOnce(view);
+            RenderLocalSelection(view, connectedSnapshot);
+            RenderPracticeCommands(view, display);
+            RenderRoom(view, display);
             RenderTacticalSwitchesAndOptions(view);
             RenderCombatStatsPanel();
-            UpdateHud(waitingForPull, countingDown);
-
-            if (current != null && (current.room == null || current.room.state == "idle") && !string.IsNullOrEmpty(current.playerAlias))
-            {
-                bool first = appearanceRuntime != current.runtimeId;
-                if (first || appliedAlias != current.playerAlias)
-                {
-                    if (!Alias.IsKeyboardFocusWithin && (!first || string.IsNullOrEmpty(settings.alias) || settings.alias == "冒险者"))
-                        Alias.Text = current.playerAlias;
-                    appliedAlias = current.playerAlias;
-                }
-                if (first || appliedOutfit != current.jobOutfit)
-                {
-                    Outfit.IsChecked = current.jobOutfit;
-                    appliedOutfit = current.jobOutfit;
-                }
-                appearanceRuntime = current.runtimeId;
-            }
-            if (current == null) appearanceRuntime = null;
-
-            var state = current?.state;
-            bool edenUnchecked = EdenFullRow.Visibility == Visibility.Visible;
-            RunState.ToolTip = current == null ? "首次使用时，请在「环境设置」安装插件，登录后进入旅馆房间。"
-                : countingDown ? "可在游戏内取消倒计时，返回当次开场。"
-                : waitingForPull ? "等队伍就位后，在游戏内点击「开始倒计时」。"
-                : state == "ready" ? "确认职业和站位后，点击「开始练习」。"
-                : state == "paused" ? "可重开本轮或返回准备。" : null;
-            RunState.Text = current == null
-                ? (gameConnectionError ?? "未连接游戏 · 请检查环境设置")
-                : loggedOut ? "请登录角色并进入旅馆"
-                : !string.IsNullOrWhiteSpace(current.blockReason)
-                    ? current.blockReason
-                    : countingDown ? "开战倒计时"
-                    : waitingForPull ? current.room?.state == "running" && !current.room.host
-                        ? "已就位 · 等待房主倒计时" : "已就位 · 请在游戏内开始倒计时"
-                    : edenUnchecked ? "勾选「连续练习」后选择阶段"
-                    : state == "offline" ? view.Can("enter") ? "旅馆已就绪" : "等待场地就绪"
-                    : state == "ready" ? "场地已就绪"
-                    : state == "running" ? string.Join(" · ", new[] { "练习中", PracticeEntry.ForStage(current.dutyId, current.damageMeter?.phase)?.Label ?? current.damageMeter?.phase, Time(current.elapsed) }.Where(s => !string.IsNullOrWhiteSpace(s)))
-                    : state == "paused" ? "已暂停"
-                    : "场地切换中…";
-
-            LookState.Text = current == null || RoomDisplay.InRoom(current) ? ""
-                : !view.Can("setPresentation") && ready && string.IsNullOrEmpty(current.outfitStatus) ? "当前插件版本未启用外观设置。"
-                : string.Join(" · ", new[] { current.playerAlias, current.outfitStatus }.Where(s => !string.IsNullOrEmpty(s)));
-
-            var receipt = view.Receipts?.LastOrDefault();
-            if (receipt != null && noticeId != receipt.commandId + receipt.status)
-            {
-                noticeId = receipt.commandId + receipt.status;
-                if (receipt.status == "failed" || receipt.status == "rejected" || receipt.status == "unknown")
-                {
-                    var tag = PracticeFault.Prefix(receipt.message);
-                    var fault = receipt.status == "unknown" ? PracticeFault.Unconfirmed :
-                        tag ?? (receipt.status == "rejected" ? PracticeFault.Rejected : PracticeFault.ForCommand(receipt.action));
-                    if (current?.diagnostic?.code != fault.Code) RememberError(fault);
-                    Notice.Text = receipt.status == "unknown" ? fault.Message : tag != null ? receipt.message : fault.WithDetail(receipt.message);
-                }
-                else Notice.Text = receipt.status == "completed"
-                    ? (string.IsNullOrWhiteSpace(receipt.message) ? "已完成。" : receipt.message) : "处理中…";
-            }
-            else if (compatibilityOnly || state == "unavailable") Notice.Text = PracticeLoadDiagnostic.Explain(current.blockReason);
-            else if (starting) Notice.Text = "已连接塔塔露帮手 " + current.pluginVersion;
-            else if (current == null && practiceLoadFailure != null) Notice.Text = practiceLoadFailure;
-            else if (view.State == "error") Notice.Text = view.Message;
-            else if (receipt == null)
-                Notice.Text = current == null
-                    ? (connectedGamePid != 0 ? "已识别游戏进程，等待插件响应。" : "等待游戏与练习插件连接。")
-                    : RoomDisplay.InRoom(current) ? RoomRoleSummary.Text : JobName(current.practiceJob?.effectiveJob ?? 0) + " · " + (IsRoomSeat(current.playerRoleOverride) ? Seats[current.playerRoleOverride] : "自动站位");
-
-            if (page == 1)
-            {
-                RenderLastRun();
-            }
+            UpdateHud(display.WaitingForPull, display.CountingDown);
+            SyncAppearance();
+            RunState.ToolTip = display.RunHint;
+            RunState.Text = boundGame != null && view.State == "disconnected" && gameConnectionError == null
+                ? "已识别游戏，等待练习插件加载" : display.RunText(gameConnectionError, EdenFullRow.Visibility == Visibility.Visible);
+            RenderNotice(view, display);
+            if (page == 1) RenderLastRun();
         }
 
         private void RenderTacticalSwitchesAndOptions(ControlClientView view)
@@ -1275,6 +1123,13 @@ namespace Moniqi.Desktop
             var briefEnabled = current?.briefingEnabled == true;
             StyleIconToggle(Briefing, canBrief, briefEnabled, "ic_guide.png", "机制简述");
             StyleIconToggle(RoomBriefing, canBrief, briefEnabled, "ic_guide.png", "个人机制简述");
+            var marks = current?.automaticMarks;
+            var marksAvailable = SupportsPartyAssists && marks.HasValue;
+            AutomaticMarks.Visibility = marksAvailable ? Visibility.Visible : Visibility.Collapsed;
+            RoomAutomaticMarks.Visibility = marksAvailable && RoomDisplay.InRoom(current) ? Visibility.Visible : Visibility.Collapsed;
+            var editMarks = marksAvailable && view.Can("setAutomaticMarks");
+            StyleIconToggle(AutomaticMarks, editMarks, marks == true, "ic_ai.png", "开启科技");
+            StyleIconToggle(RoomAutomaticMarks, editMarks, marks == true, "ic_ai.png", "开启科技");
             RoomPersonalProtection.Visibility = RoomDisplay.InRoom(current) ? Visibility.Visible : Visibility.Collapsed;
             StyleIconToggle(RoomPersonalProtection, view.Can("setInvincible"), current?.invincible == true, "ic_invincible.png", protection);
             RoomPersonalProtection.ToolTip = God.ToolTip = roomAi ? current?.room?.host == true
@@ -1311,6 +1166,8 @@ namespace Moniqi.Desktop
             }
             finally { syncingOptions = false; }
         }
+
+        private bool SupportsPartyAssists => current?.capabilities?.Contains(ControlContract.PartyAssistsFeature) == true;
 
         private void StyleIconToggle(Button button, bool canUse, bool active, string iconFile, string title)
         {
@@ -1517,6 +1374,7 @@ namespace Moniqi.Desktop
                 command.strategy = current?.duties?.FirstOrDefault(d => d.id == command.dutyId)?.phases?.FirstOrDefault(p => p.id == command.phaseId)?.strategy;
             }
             if (action == "setTeaching") command.enabled = current?.teachingEnabled != true;
+            if (action == "setAutomaticMarks") command.enabled = current?.automaticMarks == false;
             if (action == "setBriefing") command.enabled = current?.briefingEnabled != true;
             if (action == "start" || action == "jump" || action == "restart")
             {
@@ -1749,114 +1607,6 @@ namespace Moniqi.Desktop
 
         private string roomRuntime;
         private string lastRoomAlias;
-        private void RenderRoom(ControlClientView view)
-        {
-            EnsureRunHistoryLoaded();
-            var latestRoomRun = lastRun ?? runHistory.FirstOrDefault()?.ToSnapshot();
-            RoomLastRun.Text = latestRoomRun == null ? "暂无战绩历史" : "最近 · " + string.Join(" · ",
-                new[] { latestRoomRun.duty, latestRoomRun.phase, latestRoomRun.summary }.Where(s => !string.IsNullOrWhiteSpace(s)));
-            var room = current?.room;
-            var runtime = room == null ? null : current.runtimeId;
-            var runtimeChanged = runtime != roomRuntime;
-            if (runtimeChanged)
-            {
-                roomRuntime = runtime;
-                RoomVirtualIp.Clear();
-                PeerInvite.Clear();
-                RoomInputError.Visibility = Visibility.Collapsed;
-            }
-            var idle = room?.state == "idle";
-            if (!idle && RoomSetup.Visibility == Visibility.Visible) PeerInvite.Clear();
-            RoomSetup.Visibility = idle ? Visibility.Visible : Visibility.Collapsed;
-            RoomMappingStatus.Text = room?.mappingDetail ?? "";
-            RoomMappingStatus.Visibility = RoomMappingStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            var stage = current?.capabilities?.Contains(ControlContract.CountingDown) == true ? "倒计时中" :
-                current?.capabilities?.Contains(ControlContract.WaitingForPull) == true ? "等待开场" : "练习中";
-            RoomStatus.Text = room == null ? "等待游戏连接" : idle ? "联机房间" :
-                room.state == "creating" ? "正在创建房间…" : room.state == "joining" ? "正在加入房间…" :
-                room.state == "reconnecting" ? "正在重连…" : room.state == "disconnected" ? "房间已断开" :
-                (room.host ? "我的房间 · 房主" : "已加入房间") + (room.state == "running" ? " · " + stage : "")
-                + (string.IsNullOrEmpty(room.selectedDuty) ? "" : "　" + room.selectedDuty)
-                + (string.IsNullOrEmpty(room.roomPhase) ? "" : "　" + room.roomPhase);
-            RoomDetail.Text = room == null ? (current == null ? "请先连接游戏客户端。" : "请重载最新版练习插件。") :
-                !string.IsNullOrEmpty(room.detail) ? room.detail : idle && !(current.capabilities ?? new string[0]).Contains("command.createRoom") ? "进入旅馆房间后可创建或加入房间。" : "";
-            RoomStartFailure.Text = room?.state == "lobby" ? room.startFailure ?? "" : "";
-            RoomStartFailure.Visibility = RoomStartFailure.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-            RoomDetail.Visibility = RoomDetail.Text.Length == 0 || RoomDetail.Text == RoomStartFailure.Text ? Visibility.Collapsed : Visibility.Visible;
-            bool inRoom = room != null && !idle;
-            LocalAppearance.Visibility = LocalRoleControls.Visibility = inRoom ? Visibility.Collapsed : Visibility.Visible;
-            RoomRoleSummary.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
-            RoomRoleSummary.Text = inRoom ? JobName(RoomDisplay.Job(current)) + " · " + SeatLabel(current) : "";
-            if (runtimeChanged) lastRoomAlias = null;
-            if (room != null && lastRoomAlias != (room.savedAlias ?? "") && !RoomAliasBox.IsKeyboardFocusWithin)
-                RoomAliasBox.Text = lastRoomAlias = room.savedAlias ?? "";
-            bool supported = SupportsRoomAlias;
-            CreateRoom.IsEnabled = supported && view.Can("createRoom") && SupportsRoomLan;
-            RoomCreateHint.Text = !SupportsRoomLan && view.Can("createRoom") ? UpdateRoomsHint :
-                "从 UU 或 Radmin 复制自己的 IP。同机双开填 127.0.0.1。";
-            JoinRoom.IsEnabled = supported && view.Can("joinRoom") && SupportsRoomLan;
-            ApplyRoomAlias.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
-            ApplyRoomAlias.IsEnabled = supported && OpenLobby(room) && view.Can("roomAlias");
-            RoomAliasBox.IsEnabled = !inRoom || ApplyRoomAlias.IsEnabled;
-            RenderRoomMembers(inRoom ? room : null);
-            RoomAliasHint.Text = !supported && (view.Can("createRoom") || view.Can("joinRoom") || inRoom)
-                ? "当前插件不支持匿名联机，请更新并重载插件后再创建或加入房间。"
-                : inRoom ? "队友会看到此角色名。开战前可修改，留空改为随机名。"
-                : "自动记住上次使用的昵称，清空后将随机生成。队友可见，请勿填写真实游戏 ID。";
-            HostInvitation.Visibility = room?.host == true && !string.IsNullOrEmpty(room.invite) ? Visibility.Visible : Visibility.Collapsed;
-            LeaveRoom.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
-            LeaveRoom.Content = room?.state == "joining" || room?.state == "creating" ? "取消" : room?.host == true ? "解散房间" : "离开房间";
-            RoomPartyActions.Visibility = inRoom ? Visibility.Visible : Visibility.Collapsed;
-            RoomHostActions.Visibility = inRoom && room.host ? Visibility.Visible : Visibility.Collapsed;
-            RoomStart.IsEnabled = OpenLobby(room) && view.Can("roomStart"); RoomStop.IsEnabled = view.Can("roomStop");
-            bool arranging = OpenLobby(room) && current.state == "ready";
-            RoomStart.Content = arranging ? "全队就位" : "全队入场";
-            RoomReopenSetup.Visibility = current?.capabilities?.Contains("command.roomSetup") == true ? Visibility.Visible : Visibility.Collapsed;
-            RoomReopenSetup.IsEnabled = view.Can("roomSetup");
-            RenderRoomSeats(view, runtimeChanged);
-            bool sync = (current?.capabilities ?? new string[0]).Contains(ControlContract.RoomSelectionFeature);
-            updatingRoomScenario = true;
-            try
-            {
-                var choices = (room?.scenarios ?? new string[0]).Select((id, i) => new Option(id, room.scenarioTitles?.ElementAtOrDefault(i) ?? id)).ToArray();
-                var group = RoomGroup(room?.selectedScenario);
-                RoomUmadCredit.Visibility = group == "umad" ? Visibility.Visible : Visibility.Collapsed;
-                Options(RoomDutyGroup, choices.Select(o => RoomGroup(o.Id)).Distinct().Select(k => new Option(k, RoomGroupName(k))),
-                    group, sync && !view.CommandPending);
-                Options(RoomScenario, choices.Where(o => !sync || RoomGroup(o.Id) == Id(RoomDutyGroup)));
-                if (sync && room?.host == true && !view.CommandPending && Id(RoomScenario) != room.selectedScenario)
-                    RoomScenario.SelectedItem = RoomScenario.Items.OfType<Option>().FirstOrDefault(o => o.Id == room.selectedScenario);
-            }
-            finally { updatingRoomScenario = false; }
-            RoomScenario.IsEnabled = OpenLobby(room) && view.Can(sync ? "roomSelect" : "roomStart");
-            RoomDutyGroup.Visibility = sync ? Visibility.Visible : Visibility.Collapsed;
-            RoomDutyGroup.IsEnabled = RoomScenario.IsEnabled && sync;
-            UpdateRoomTargetEditor(room);
-            RoomSelectionHint.Text = !sync || idle ? "" : room?.host == true ? "选择副本或阶段后自动同步给全队" : "副本和阶段跟随房主";
-            if (arranging) RoomSelectionHint.Text = "当前可调整职业、位置和起点。更换到另一个副本时全队需要切换场地。";
-            else if (room?.state == "running") RoomSelectionHint.Text = room.host
-                ? "点击「换副本 / 阶段」可重新选择起点、职业、位置和点名，保留当前房间。"
-                : "需要更换职业或位置时，请房主开启「场内调整」。";
-            RenderRoomCombat(view, sync);
-            bool isFruRoom = sync ? room?.selectedScenario?.StartsWith("fru.", StringComparison.Ordinal) == true :
-                Id(RoomScenario)?.StartsWith("fru.", StringComparison.Ordinal) == true || room?.selectedDuty?.Contains("伊甸") == true;
-            var roomId = sync ? room?.selectedScenario : Id(RoomScenario);
-            if (isFruRoom || roomId?.StartsWith("training.100.", StringComparison.Ordinal) == true)
-            {
-                Options(RoomJob, new[] { new Option("0", "当前 100 级职业") });
-                RoomJobLabel.Text = "使用当前装备的 100 级职业（空位自动补 AI）";
-            }
-            else
-            {
-                var level = roomId?.StartsWith("tea.", StringComparison.Ordinal) == true || roomId?.StartsWith("training.80.", StringComparison.Ordinal) == true ? 80 : 90;
-                Options(RoomJob, new[] { new Option("0", "当前职业") }.Concat((current?.practiceJob?.supportedJobs ?? new PracticeJobOption[0])
-                    .Where(j => j.level == level && j.jobId > 0).Select(j => new Option(j.jobId.ToString(), j.name))));
-                RoomJobLabel.Text = (room?.selectedJob > 0 ? "已选：" + JobName(room.selectedJob) : "当前职业") + "（空位自动补 AI）";
-            }
-            ApplyRoomJob.IsEnabled = OpenLobby(room) && view.Can("roomJob");
-            LeaveRoom.IsEnabled = view.Can("leaveRoom");
-        }
-
         private void RoomCommand(object sender, RoutedEventArgs e)
         {
             var action = (string)((Button)sender).Tag;
@@ -2005,7 +1755,7 @@ namespace Moniqi.Desktop
             else HudLbBorder.Visibility = Visibility.Collapsed;
         }
 
-        private static string Time(float t) => TimeSpan.FromSeconds(Math.Max(0, t)).ToString(@"mm\:ss", CultureInfo.InvariantCulture);
+        private static string Time(float t) => PracticeDisplay.Elapsed(t);
 
         private void ActChanged(object sender, RoutedEventArgs e)
         {
@@ -2368,7 +2118,9 @@ namespace Moniqi.Desktop
                 Save();
                 var profileHint = channel == PracticeChannel.Soil
                     ? (installer.UsesNativeSoilProfile ? "（本机橙月配置）" : "（独立练习配置）") : "";
-                InstallStatus.Text = name + "已启动" + profileHint + "，请登录角色并进入旅馆房间。" + installer.UpdateNotice;
+                InstallStatus.Text = name + "已启动" + profileHint +
+                    (installer.LauncherOnly ? "。" : "，请登录角色并进入旅馆房间。") + installer.UpdateNotice;
+                if (installer.LauncherOnly) return;
                 SelectPage(0);
             }
             catch (FullDownloadRequiredException ex) { ShowFullDownload(ex); }

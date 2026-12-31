@@ -185,6 +185,7 @@ public class DragonsongRun : IScenario, IPartyEnmityControl, IEncounterLimitBrea
         or P2StrengthOfTheWard.DragonsongP2StrengthOfTheWardScenario { CountdownEnabled: true };
     public string Name => $"连续练习 {label} · " + Current.Name;
     public IPhase Phase => Current.Phase;
+    void IScenario.PrepareMusic(IBgm music) => music.Prepare(Phase.Bgm, HasOpeningCountdown ? 0f : Opening.BgmSecondsAtStart);
     public float BgmSecondsAtStart => HasOpeningCountdown ? -PullCountdown.Duration(world) : Opening.BgmSecondsAtStart;
     public bool SupportsSolo => true;
     public IReadOnlyList<IScenarioAi> AiStrats => Current.AiStrats;
@@ -202,8 +203,7 @@ public class DragonsongRun : IScenario, IPartyEnmityControl, IEncounterLimitBrea
     internal const float PhaseFiveTargetableDelay = 10.28f;
     internal const float FinalVictoryDelay = SimEnemy.DefaultCorpseFadeDelay + 2f;
 
-    public DragonsongRun() : this(ScenarioCatalog.Create().Scenarios
-        .Where(s => s.Phase.Zone == DragonsongZone.Instance)
+    public DragonsongRun() : this(DragonsongRegistration.Scenarios()
         .ToArray()) { }
 
     internal DragonsongRun(IReadOnlyList<IScenario> sequence) : this("P1–P7", sequence) { }
@@ -417,11 +417,7 @@ public class DragonsongRun : IScenario, IPartyEnmityControl, IEncounterLimitBrea
         blockScope.Run(() =>
         {
             world.Events.Add(PhaseTwoInterlude - 3.6f, () => DragonsongZone.Narrate(world, DragonsongConstants.BattleTalkLine.P3Narration));
-            world.Events.Add(PhaseTwoInterlude - 1.7f, () =>
-            {
-                world.Map.DirectorUpdate(DragonsongZone.LayoutUpdate, 0, DragonsongP2UltimateEndState.P3Layout);
-                world.Map.SetPhaseWeather(DragonsongConstants.PhaseEnvironment.NidhoggWeather, false);
-            });
+            world.Events.Add(PhaseTwoInterlude - 1.7f, () => DragonsongZone.ShowNidhoggFloor(world));
             world.Events.Add(PhaseTwoInterlude, () => MoveTo(next));
         });
     }
@@ -602,22 +598,18 @@ public class DragonsongRun : IScenario, IPartyEnmityControl, IEncounterLimitBrea
 }
 
 // A fresh pull at the legal Thordan checkpoint. Subsequent blocks share this run and party.
-public sealed class DragonsongThordanCheckpoint() : DragonsongRun("P2开场–P7", ScenarioCatalog.Create().Scenarios
-    .Where(s => s.Phase.Zone == DragonsongZone.Instance).SkipWhile(s => s.Phase != DragonsongZone.Thordan).ToArray(),
+public sealed class DragonsongThordanCheckpoint() : DragonsongRun("P2开场–P7",
+    DragonsongRegistration.FromPhase(DragonsongZone.Thordan),
     fullThordanOpening: true);
 
-public sealed class DragonsongP5Run() : DragonsongRun("P4.5–P5", ScenarioCatalog.Create().Scenarios
-    .Where(s => s.Phase == DragonsongZone.Rescue || s.Phase == DragonsongZone.ThordanReturns).ToArray());
+public sealed class DragonsongP5Run() : DragonsongRun("P4.5–P5", DragonsongRegistration.RescueThroughReturns());
 
-// A phase started on its own from the console runs on to P7 as part of the fight, so each boss falls
-// at its HP gate (when the party kills it), never at the block's clock (user, 2026-11-13: "boss到点直接就
-// 死亡了，即便没有被击杀或到达血量点"). Starts at `first`'s block in a fresh catalogue.
+// Partial runs retain the full fight's kill gates from the selected block onward.
 public sealed class DragonsongRunFrom : DragonsongRun
 {
     public DragonsongRunFrom(IScenario first) : base($"{first.Phase.Name}–P7", From(first)) { }
 
-    internal static IReadOnlyList<IScenario> From(IScenario first) => ScenarioCatalog.Create().Scenarios
-        .Where(s => s.Phase.Zone == DragonsongZone.Instance)
+    internal static IReadOnlyList<IScenario> From(IScenario first) => DragonsongRegistration.Scenarios()
         .SkipWhile(s => s.GetType() != first.GetType())
         .ToArray();
 }

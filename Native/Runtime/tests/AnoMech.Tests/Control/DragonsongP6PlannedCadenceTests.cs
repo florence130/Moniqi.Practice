@@ -6,7 +6,6 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
@@ -15,7 +14,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     private sealed record CadenceStart(double At, uint Action, float Cast);
     private sealed record CadenceDamage(double At, uint Action, ulong Target, uint Amount);
     private sealed record CadenceTrace(CadenceStart[] Gcds, uint[] Releases, CadenceDamage[] NativeDamage, long ActualEnemyHpLost, int Cancelled, string Plan);
-    private sealed class RealP6CadenceResolver(ClientCombatRuntime runtime, bool planned) : IDsrNpcCombatResolver
+    private sealed class RealP6CadenceResolver(ClientCombatRuntime runtime, bool planned) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         internal readonly List<CadenceStart> Gcds = [];
@@ -29,23 +28,23 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             try { if (!planned) fight.SourceOwnsP6Healing = false; return (bool)typeof(ClientCombatRuntime).GetMethod(method, Private)!.Invoke(runtime, args)!; }
             finally { fight.SourceOwnsP6Healing = selected; }
         }
-        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
-        { object?[] args = [source, preset, null]; var ok = Select(world, "TryPrepareModelSupport", args); plan = (DsrNpcSupportPlan?)args[2]; return ok; }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
-        { object?[] args = [source, target, preset, null]; var ok = Select(world, "TryPrepareModel", args); plan = (DsrNpcCastPlan?)args[3]; return ok; }
-        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcActionIntent intent, out DsrNpcCastPlan? plan)
+        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out PartySupportPlan? plan)
+        { object?[] args = [source, preset, null]; var ok = Select(world, "TryPrepareModelSupport", args); plan = (PartySupportPlan?)args[2]; return ok; }
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
+        { object?[] args = [source, target, preset, null]; var ok = Select(world, "TryPrepareModel", args); plan = (PartyCastPlan?)args[3]; return ok; }
+        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyActionIntent intent, out PartyCastPlan? plan)
         { plan = null; return false; }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         {
             var ok = (bool)typeof(ClientCombatRuntime).GetMethod("BeginModel", Private)!.Invoke(runtime, [source, plan])!;
             if (ok && !plan.SourceOwnedAbility) Gcds.Add(new(DragonsongFight.Of(world)!.LogTime(world)!.Value, plan.ActionId, plan.CastSeconds));
             return ok;
         }
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) { Cancelled++; runtime.CancelPrepared(source, plan); }
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) { Cancelled++; runtime.CancelPrepared(source, plan); }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => throw new InvalidOperationException();
-        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => (bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel", Private)!.Invoke(runtime, [source, target, plan])!;
-        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => (bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel", Private)!.Invoke(runtime, [source, target, plan])!;
     }
     private CadenceTrace MeasureP6Scheduler(string job, bool planned)
@@ -58,8 +57,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         fake.Frame(.05f, game.Tick);
         Models().Remove(source); bridge.Dispose();
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         if (job == "SCH") PrepareP6Eos(); // Real original preparation is identical and outside both measured windows.
         SetP6Clock(62);
         var route = new RealP6CadenceResolver(runtime, planned);

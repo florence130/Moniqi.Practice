@@ -173,12 +173,13 @@ public sealed partial class CombatResolutionService
                     if (!transport.IsFrameworkThread || !transport.Ready ||
                         !transport.TryRead(targetPlan.Target.Token, out var target, out reason) || target == null ||
                         target.Token != targetPlan.Target.Token || target.Health != targetPlan.Target.Health || target.MaxHealth != targetPlan.Target.MaxHealth ||
-                        target.PracticeProtected != targetPlan.Target.PracticeProtected)
+                        target.PracticeProtected != targetPlan.Target.PracticeProtected ||
+                        target.ResurrectionLocked != targetPlan.Target.ResurrectionLocked || target.LifeRevision != targetPlan.Target.LifeRevision)
                     { outcomes[i] = TargetResult(targetPlan, (byte)i, "partial", "Response queued, but target ownership/HP/protection changed before its application.", true, sequence); continue; }
                     if (targetPlan.DeathProtection?.Immune!=true && targetPlan.Shield != null && transport is ICombatShieldTransport shields &&
                         !shields.ConsumeShield(request.ExecutionId, targetPlan.Shield, out reason))
                     { outcomes[i] = TargetResult(targetPlan, (byte)i, "partial", "Response queued, but exact shield consumption did not confirm: " + reason, true, sequence); continue; }
-                    applied = targetPlan.DeathProtection is{} death?((ICombatDeathProtectionTransport)transport).ApplyDeathDamage(request.Source,request.ActionId,request.ExecutionId,death):transport.ApplyDamage(request.Source, target.Token, targetPlan.Amount, request.ActionId, request.ExecutionId);
+                    applied = ApplyResolvedDamage(targetPlan, request.ExecutionId);
                     var expectedDelta = target.PracticeProtected ? 0 : targetPlan.DeathProtection?.AppliedDamage ?? target.BoundedDamage(targetPlan.Amount);
                     var expectedHealth = target.Health - expectedDelta;
                     if (!transport.TryRead(target.Token, out var updated, out reason) || updated == null ||

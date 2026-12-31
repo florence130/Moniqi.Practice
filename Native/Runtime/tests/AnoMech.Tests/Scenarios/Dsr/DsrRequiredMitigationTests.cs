@@ -11,27 +11,27 @@ namespace AnoMech.Tests;
 
 public sealed class DsrRequiredMitigationTests
 {
-    private sealed class Resolver : IDsrNpcCombatResolver
+    private sealed class Resolver : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         public bool Ready = true, Succeeds = true;
         public uint ActionId = 7531;
         public int Required, Begun, Released, Cancelled;
-        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcActionIntent intent, out DsrNpcCastPlan? plan)
+        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyActionIntent intent, out PartyCastPlan? plan)
         {
             Required++;
-            Assert.That(intent.Kind, Is.EqualTo(DsrNpcActionKind.UniversalMitigation));
+            Assert.That(intent.Kind, Is.EqualTo(PartyActionKind.UniversalMitigation));
             Assert.That(intent.ActionId, Is.Zero);
             Assert.That(intent.Target, Is.SameAs(source));
             plan = Ready ? new(0, .65f, 0, 0, ActionId, SourceOwnedMana: true) : null;
             return Ready;
         }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = null; return false; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => throw new InvalidOperationException();
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan) { Begun++; return true; }
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => Cancelled++;
-        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan) { Begun++; return true; }
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => Cancelled++;
+        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
         {
             Assert.That(target, Is.SameAs(source));
             if (!Succeeds) return false;

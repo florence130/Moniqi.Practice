@@ -73,11 +73,11 @@ public sealed partial class DragonsongFight
             afterReservation?entry.Owner?.EntityId:null));
     }
 
-    private P1SupportReadiness EvaluateP1Axis(SimWorld world,SimCharacter source,CombatJobModelBridge model,
+    private P1SupportReadiness EvaluateP1Axis(SimWorld world,SimCharacter source,ICombatPlanningSource model,
         P1SupportEntry entry,float now,out string reason)
     {
         reason="Original planned raid ability, resources, target and legal weave required";
-        if(model.Snapshot.GetProperty("level").GetInt32()!=90||entry.Action==0||
+        if(model.Level!=90||entry.Action==0||
             !world.Children.OfType<SimEnemy>().Any(e=>e.IsAlive()&&e.Targetable&&e.SpawnConfig.IsHostile))
             return P1SupportReadiness.Waiting;
         if(P1AxisConflicts(world,entry))
@@ -89,24 +89,22 @@ public sealed partial class DragonsongFight
         return P1SupportReadiness.Ready;
     }
 
-    internal bool HoldsP1Axis(SimWorld world,SimCharacter source,CombatJobModelBridge model,CombatJobModelAction action)
+    internal bool HoldsP1Axis(SimWorld world,SimCharacter source,ICombatPlanningSource model,CombatJobModelAction action)
     {
-        if(model.Snapshot.GetProperty("level").GetInt32()!=90||!P1PlanClock(world,out var now))return false;
+        if(model.Level!=90||!P1PlanClock(world,out var now))return false;
         if(UsesP1ReferenceHealer(world,source,model)&&action.Key=="ENERGY_DRAIN")return true;
         // Three signs and the ninjutsu must finish before this seat weaves its mitigation.
         // Continuations remain eligible even when the mechanic is already due.
         if (action.Key is ("TEN" or "CHI" or "JIN" or "TEN_CHI_JIN") && P1Job(source) == 30 &&
-            model.Resource("MUDRA") == 0 && model.Resource("MUDRA_TRACKER") == 0 && model.Resource("TEN_CHI_JIN") == 0)
+            model.Readiness.CanStartMudra)
         {
             var sequenceSeconds = action.Key == "TEN_CHI_JIN" ? 3.5f : 2.5f;
             if (p1SupportEntries.Any(e => e.Action is (7548 or 7549) && e.Owner is { IsCurrent: true } owner &&
                 ReferenceEquals(owner.Actor, source) && e.State is (P1SupportState.Planned or P1SupportState.Pending) &&
                 now >= e.Step.From - sequenceSeconds && now <= e.Step.Until)) return true;
         }
-        var owned=p1SupportEntries.Where(e=>e.Step.ReferenceGcd<0&&e.Action==action.ActionId&&
-            ReferenceEquals(e.Owner?.Actor,source)).ToArray();
-        if(owned.Length==0)return false;
-        return true;
+        return p1SupportEntries.Any(e => e.Step.ReferenceGcd < 0 && e.Action == action.ActionId &&
+            ReferenceEquals(e.Owner?.Actor, source));
     }
 
     private bool CaptureP1AxisRecipients(SimWorld world,P1SupportEntry entry,SimCharacter? effectTarget)

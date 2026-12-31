@@ -37,6 +37,7 @@ internal sealed partial class FruPartyCombat
                 planned[requests[i].index] = input with { TimeMs = time };
             }
         }
-        return planned.OrderBy(input => input.TimeMs).ToArray();
+        var carried = hasNinjaRotation ? NinjaPlans.AlignUsurperReturns(planned) : planned;
+        return carried.OrderBy(input => input.TimeMs).ToArray();
     }
 }

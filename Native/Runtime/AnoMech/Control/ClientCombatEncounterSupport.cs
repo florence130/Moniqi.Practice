@@ -6,7 +6,6 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Control;
 
@@ -75,8 +74,8 @@ public sealed partial class ClientCombatRuntime
         model.Resource("BLOOD_LILY") == 3 && model.Actions(16535).Any(a => a.Ready);
 
     private bool HasDirectHealPlanned(SimCharacter source, SimCharacter recipient) =>
-        modelPlans.Values.Any(plan => plan.Source != source && plan.Healing && plan.Target == recipient &&
-            activeModelPlans.Contains(plan.Source) && plan.Source.IsAlive() &&
+        activeModelPlans.Values.Any(plan => plan.Source != source && plan.Healing && plan.Target == recipient &&
+            plan.Source.IsAlive() &&
             PartyRecovery.Direct(plan.Source.ClassJob).Contains(plan.Action.ActionId));
 
     private bool HasPendingHeal(SimCharacter source, SimCharacter recipient)
@@ -195,7 +194,7 @@ public sealed partial class ClientCombatRuntime
         }
     }
 
-    private bool TryPrepareEncounterSupport(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareEncounterSupport(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         foreach (var (action, ground, recipient) in EncounterSupportActions(source, model, id => NpcModelActionMetadata(source, id)))

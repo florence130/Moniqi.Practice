@@ -73,7 +73,8 @@ public sealed partial class Game
     private int? retrySeed;
     internal bool RerollOnRetry { get; private set; }
     internal bool CanSetRetrySeed => Mode == SessionMode.Local && ZoneReady && localEntry != null &&
-        (Zone == DragonsongZone.Instance || Zone == Scenarios.Fru.FruZone.Instance || Zone == Scenarios.Umad.UmadZone.Instance || Zone == Scenarios.Top.TopZone.Instance);
+        (Zone == DragonsongZone.Instance || Zone == Scenarios.Fru.FruZone.Instance || Zone == Scenarios.Umad.UmadZone.Instance ||
+            Zone == Scenarios.Top.TopZone.Instance || Zone == Scenarios.Tea.TeaZone.Instance);
 
     internal static int ResolvePracticeSeed(int seed) => seed == 0 ? Random.Shared.Next(1, int.MaxValue) : seed;
 
@@ -180,26 +181,37 @@ public sealed partial class Game
             throw;
         }
         World.Party.DancePartnerSeat = updated.Party.DancePartnerSeat;
+        PrepareOpeningMediaAndActions(updated.Scenario);
+    }
+
+    private static void PrepareOpeningMediaAndActions(IScenario scenario)
+    {
         Natives.UserActions.PrepareScenarioStart();
+        if (!Plugin.Config.SuppressBgm) scenario.PrepareMusic(Natives.Bgm);
     }
 
     private void RetirePreparation()
     {
         if (Opening?.Session is not { } session) return;
-        Natives.UserActions.CancelPendingForPracticeJob();
-        RetireCombat(session);
-        Events.Clear();
+        var cleanup = new CleanupSteps();
+        cleanup.Run(Natives.Bgm.CancelPreparation);
+        cleanup.Run(() => Natives.UserActions.CancelPendingForPracticeJob());
+        cleanup.Run(() => RetireCombat(session));
+        cleanup.Run(Events.Clear);
         World.Party.ActionLevelCap = null;
         World.Party.DancePartnerSeat = -1;
         if (Opening.PlayerModelReady)
-            foreach (var member in World.Party.AllMembers()) member.ClearRunState();
+            foreach (var member in World.Party.AllMembers()) cleanup.Run(member.ClearRunState);
+        cleanup.ThrowIfFailed();
     }
 
     private void ClearOpening()
     {
-        RetirePreparation();
+        var cleanup = new CleanupSteps();
+        cleanup.Run(RetirePreparation);
         Opening = null;
-        World.ClearStagedEnemies();
+        cleanup.Run(World.ClearStagedEnemies);
+        cleanup.ThrowIfFailed();
     }
 
     internal Action? RequestAttackPull { get; set; }

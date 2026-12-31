@@ -16,14 +16,10 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
 
     private const float Gi2Offset = 78.0f;
     private const float Gi3Offset = 146.0f;
-    private const float LineHalfWidth = 5f;
-    private const float LineLength = 40f;
     private const float IceSafeMarginRad = 0.12f;
     private const float LineClearanceMargin = 1.6f;
 
     private static readonly Vector2 UpperStatuePos2 = new(0f, -44f);
-    private static readonly float LineBaseRotation = UmadP1TeleTrouncingScenario.ThunderAnchors[0].Rotation;
-    private static readonly Vector2[] LineAnchors = DeriveLineAnchors();
 
     private static readonly PartyRole[] WestHalfOrder =
     [
@@ -96,15 +92,6 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         ai.Move(t3 + 26.0f, Gi3CardinalSandwichSpots, jitter: 0f);
         ai.Move(t3 + 35.15f, () => Gi3MysteryMagicSpots(g3, party, gi3AssignedSpots, preTurnStep: true), jitter: 0f);
         ai.Move(t3 + 40.30f, () => Gi3MysteryMagicSpots(g3, party, gi3AssignedSpots, preTurnStep: false), jitter: 0f);
-    }
-
-    private static Vector2[] DeriveLineAnchors()
-    {
-        var anchors = UmadP1TeleTrouncingScenario.ThunderAnchors;
-        var result = new Vector2[anchors.Length];
-        for (var i = 0; i < anchors.Length; i++)
-            result[i] = new Vector2(anchors[i].Position.X, anchors[i].Position.Z);
-        return result;
     }
 
     private static PartyRole OtherTank(PartyRole tank)
@@ -287,7 +274,7 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
     {
         if (q.Length() > 18.5f) return false;
         if (!IsSafeFromIce(q, state.Ice2DiagonalB)) return false;
-        return LineClearance(q, state.ThunderRealOffset, state.ThunderOrientation) >= LineClearanceMargin;
+        return ThrummingThunder.Clearance(q, state.ThunderRealOffset, state.ThunderOrientation) >= LineClearanceMargin;
     }
 
     private static bool IsSafeFromIce(Vector2 q, bool diagonalB)
@@ -306,24 +293,6 @@ public sealed class UmadP1FullAi : IScenarioAi<UmadP1FullState>
         if (d > MathF.PI) d -= 2f * MathF.PI;
         if (d < -MathF.PI) d += 2f * MathF.PI;
         return MathF.Abs(d);
-    }
-
-    private static float LineClearance(Vector2 q, int realOffset, float orientation)
-    {
-        var min = float.PositiveInfinity;
-        for (var i = 0; i < 4; i++)
-        {
-            if ((i + realOffset) % 2 != 0) continue;
-            var anchor = new Vector2(LineAnchors[i].X * orientation, LineAnchors[i].Y);
-            var rot = LineBaseRotation * orientation;
-            var fwd = new Vector2(MathF.Sin(rot), MathF.Cos(rot));
-            var right = new Vector2(MathF.Cos(rot), -MathF.Sin(rot));
-            var rel = q - anchor;
-            var along = Vector2.Dot(rel, fwd);
-            if (along < 0f || along > LineLength) continue;
-            min = MathF.Min(min, MathF.Abs(Vector2.Dot(rel, right)) - LineHalfWidth);
-        }
-        return min;
     }
 
     private static IAiMove Gi1RaidwideStackSpots(PartyRole northTank)

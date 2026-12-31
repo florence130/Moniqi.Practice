@@ -344,7 +344,10 @@ internal sealed class TopP5(SimWorld world, SimEnemy boss, bool numerical, bool 
                     ? "蓝线，看眼睛分组" : "红绿线，看眼睛分组");
                 Call(19.2f, "一运 · 火箭飞拳", _ => "看拳头颜色，调整站位");
                 Call(30.7f, "一运 · 小电视", role => role == delta.PlayerMonitorRole
-                    ? "你带小电视，注意朝向" : "躲拳头，准备引导手臂");
+                    ? "你带小电视，注意朝向" :
+                    role == delta.TetherOrder[4] || role == delta.TetherOrder[5] ? "内侧绿线，引导靠场中的转转手" :
+                    role == delta.TetherOrder[6] || role == delta.TetherOrder[7] ? "外侧绿线，引导甲虫欧米茄一侧的转转手" :
+                    "躲拳头，准备引导手臂");
                 Call(43.8f, "一运 · 一传", role => role == delta.TetherOrder[delta.NearWorldTetherIndex]
                     ? "一传，你是近传" : role == delta.TetherOrder[delta.FarWorldTetherIndex]
                     ? "一传，你是远传" : "一传，准备接毒");

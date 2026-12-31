@@ -458,7 +458,7 @@ public class ManualSeatReplayTests
         const PartyRole seat = PartyRole.CasterDps;
         var rule = CombatJobModelBridge.SummonIdentities.First(r => r.PetRow == 23);
         var point = new Vector3(99, 0, 101);
-        uint[] rows = [1770, 1771, 377, 380, 194, 691, 1219, 1759];
+        uint[] rows = [1770, 1771, 377, 379, 380, 194, 691, 1219, 1759];
         var fields = new List<IDisposable>();
         var props = new List<GroundPresentation>();
         SimEnemy? pawn = null;

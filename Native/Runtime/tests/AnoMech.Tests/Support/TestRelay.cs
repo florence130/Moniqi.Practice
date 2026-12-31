@@ -259,7 +259,8 @@ internal sealed class TestRelay(int seed, Func<int, ConnectionProfile> linkFor)
         public bool SupportsSenderIdentity => true;
 
         public event Action<MpMessage, bool, uint, Guid>? MessageReceived;
-        public event Action<IReadOnlyList<Guid>>? PeersRemoved;
+        // This relay models a single connection per identity. It has no network-wide ban notifications.
+        public event Action<IReadOnlyList<Guid>>? PeersRemoved { add { } remove { } }
         public event Action<Exception?>? Disconnected;
 
         // Fails while this identity's outage lasts; one connection per identity, as the relay

@@ -1,9 +1,11 @@
-# 塔塔露帮手 1.0.6
+# 塔塔露帮手 1.1.0
 
-**[下载 Windows 完整包 · 1.0.6](https://github.com/florence130/Moniqi.Practice/releases/download/v1.0.6.0/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.0.6.0)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
+**[下载 Windows 完整包 · 1.1.0](https://github.com/florence130/Moniqi.Practice/releases/download/v1.1.0.0/Moniqi-Practice-Windows.zip)**　·　[更新说明](https://github.com/florence130/Moniqi.Practice/releases/tag/v1.1.0.0)　·　[使用手册](../Tools/PracticeConsole/首次使用.txt)　·　[反馈问题](https://github.com/florence130/Moniqi.Practice/issues)
 
 如果你使用自己的橙月配置，可以在卫月中添加下方仓库，安装「塔塔露帮手」。练习时请同时打开控制台。
 https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-repo-soil.json
+
+**12 月 31 日更新**　绝亚调整了麻将、双体传毒与雷水、时停、二运和终审的走位。牢笼联机显示和全程衔接还在核对。绝欧调整了波动炮、陨石和一运引导。联机时房主可调整 AI 全局减伤，默认 10%。
 
 **12 月 26 日更新**　新增绝妖星 P1–P5 单人和联机练习，采用阪鈴的 ulab 方案。龙诗 P2 空间破碎的黑圈会停留片刻再扩大一圈。P6 十字火为分散标攻击 1–4，分摊标止步 1–2，搭档标禁止 1–2，已有手动标记会保留。
 
@@ -11,13 +13,13 @@ https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-re
 
 手动加库时，请只启用上面的橙月仓库，停用塔塔露帮手的蓝月仓库。启动器 `3.1.1.0` 与卫月框架分开编号。如果提示官方新文件尚未适配，请先检查帮手更新。暂时没有新版时可使用蓝月登录，无需反复重装。
 
-**从旧版更新**　先退出练习和房间。1.0.5 和 1.0.5.1 都能在「消息中心」点「检查更新」→「立即更新」。第一次到 1.0.5.2，等控制台重开后再重复一次，到 1.0.6 后重启游戏。也可以直接下载上方完整包，解压到新目录并打开 `MoniqiConsole.exe`。
+**从旧版更新**　1.0.6 和 12 月 30 日的 1.1.0 测试版都可直接更新。退出练习和房间，打开「消息中心」，点「检查更新」和「立即更新」。测试版更新后仍显示 1.1.0。联机前请全员完成更新并重启游戏。
 
 **绝欧爆发和传毒**　AI 在 P2 后段留团辅和资源，P3 开场和小电视集中爆发，极限技留给 P4。你好世界按实际位置检查接触传毒，连线组会提前进中，避开带毒队友。模拟中的接触距离暂按 1.5 码估算。
 
 **治疗和职业**　治疗会参考队友正在读的治疗技能，减少重复补血和满血空刷，龙诗 P4.5 优先救奥尔什方。小队面板可分别调整 AI 伤害和治疗量。木人练习新增 80 级装等 475 的五种布局。
 
-塔塔露帮手是一款基于卫月框架和 [AnoMech](https://github.com/anomek/AnoMech) 开发的 FF14 国服副本练习工具。进入旅馆后，输入 `/tataruhelper` 就能用游戏内的技能栏练习**绝龙诗、绝伊甸、绝欧、绝妖星和绝亚 P3**，也可以去**木人练习场**打循环。
+塔塔露帮手是一款基于卫月框架和 [AnoMech](https://github.com/anomek/AnoMech) 开发的 FF14 国服副本练习工具。进入旅馆后，输入 `/tataruhelper` 就能用游戏内的技能栏练习**绝龙诗、绝伊甸、绝欧、绝妖星和绝亚**，也可以去**木人练习场**打循环。
 
 比如今晚开荒龙诗 P3，想提前熟悉自己的站位，直接选 **P3 尼德霍格** 就能开练。一个人可以练，喊上两三个队友也行，剩下的位置由塔塔露 AI 补齐。
 
@@ -41,7 +43,7 @@ https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-re
 团灭后会自动回到你选的开场，等你重新倒计时。还没打完就想重来，可以在游戏面板里点 **返回所选开场**。
 
 - **再跑一次相同的点名**　回到桌面控制台，在 **副本练习** 里点 **锁定本轮**。跑熟了，点 **换点名** 试试另一组。
-- **练自己的职业**　绝亚 P3 同步到 80 级装等 475，绝龙诗和绝欧分别为 90 级装等 605 和 635，绝伊甸为 100 级装等 735，绝妖星用 100 级装等 790 和 795 武器。支持手动操作 21 个标准战斗职业。AI 可选职业以控制台为准。
+- **练自己的职业**　绝亚 同步到 80 级装等 475，绝龙诗和绝欧分别为 90 级装等 605 和 635，绝伊甸为 100 级装等 735，绝妖星用 100 级装等 790 和 795 武器。支持手动操作 21 个标准战斗职业。AI 可选职业以控制台为准。
 - **复盘刚才那一把**　在 **战绩历史** 里选中一局，查看八人的输出。点 **战斗记录** 可以按时间查看本局事件。
 
 ## 和队友一起练
@@ -59,7 +61,7 @@ https://raw.githubusercontent.com/florence130/Moniqi.Practice/updates/dalamud-re
 <details>
 <summary><strong>已经装过旧版，怎么更新？</strong></summary>
 
-1.0.5 和 1.0.5.1 在「消息中心」更新两次，经过 1.0.5.2 到 1.0.6。更早版本或出现「下载最新版」时请使用 **Windows 完整包**。安装后确认控制台显示 **v1.0.6**，并重启练习客户端。
+1.0.6 和 12 月 30 日的 1.1.0 测试版都可在「消息中心」直接更新。更早版本或出现「下载最新版」时，请下载 **Windows 完整包**，解压到新目录后运行 `MoniqiConsole.exe`。
 
 无需删除原有设置和龙诗进度。遇到问题可在控制台 **错误报告** 或游戏内 **最近错误** 查看错误码和处理建议，点 **复制错误报告** 后自行反馈。
 

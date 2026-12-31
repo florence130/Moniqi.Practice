@@ -2,12 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using AnoMech.Core.Combat;
 using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Scenarios.Dragonsong;
 
@@ -82,33 +82,6 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     // every hostile hit, as retail's do against the boss's helpers' hits.
     private readonly HashSet<SimCharacter> debuffed = [];
 
-    // Action 3 has one charge and a 60s recast. Each AI seat carries its timer across mechanic blocks.
-    private readonly Dictionary<SimCharacter, float> sprintReadyAt = [];
-    internal float NavigationSpeed(SimWorld world, SimCharacter member, float distance, bool requestSprint)
-    {
-        member.LimitSprintSpeed = true;
-        if (member.HasStatus(50)) return Core.Game.Ai.AiManager.SprintSpeed;
-        var now = world.Events.Elapsed;
-        if (member.SimulatedWalk is { AssignToOwner: true } walk)
-        {
-            if (!requestSprint || distance <= .4f) return Core.Game.Ai.AiManager.RunSpeed;
-            walk.RequestSprint(now);
-            return Core.Game.Ai.AiManager.SprintSpeed;
-        }
-        if (requestSprint && distance > .4f && member is ISimPartyMember seat && world.Party.IsBotDriven(member) &&
-            member is not SimPartyNpc { AiEnabled: false } && member.IsAlive() && !member.MovementLocked &&
-            !member.ActionsLocked && !member.Casting.IsBusy && !world.Party.IsUsingLimitBreak(member) && now >= sprintReadyAt.GetValueOrDefault(member))
-        {
-            seat.UseSprint(10f);
-            if (member.HasStatus(50))
-            {
-                sprintReadyAt[member] = now + 60f;
-                return Core.Game.Ai.AiManager.SprintSpeed;
-            }
-        }
-        return Core.Game.Ai.AiManager.RunSpeed;
-    }
-
     public string Phase => phase;
     internal int PhaseGeneration { get; private set; }
 
@@ -139,18 +112,24 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         });
     }
 
-    internal int EyeReservedAetherflow(SimWorld world, Core.Combat.CombatJobModelBridge model)
+    private static Core.Combat.PetPreparation PreparationState(SimWorld world, Core.Combat.CombatJobReadiness readiness,
+        uint job, uint action)
+    {
+        var pet = readiness.PreparePet(job, action);
+        if (pet != Core.Combat.PetPreparation.InCombat) return pet;
+        return world.Children.OfType<SimEnemy>().Any(e => e.IsAlive() && e.Targetable && e.SpawnConfig.IsHostile)
+            ? pet : Core.Combat.PetPreparation.Ready;
+    }
+
+    internal int EyeReservedAetherflow(SimWorld world, Core.Combat.ICombatPlanningSource model)
     {
         if (!eyeOpeningPlanned || !SoilReserved(world) || LogTime(world) is not { } now) return 0;
-        bool ReadyBy(string key, float deadline) => now + SecondsToSourceCooldown(model, key) <= deadline;
+        bool ReadyBy(string key, float deadline) => now + model.Cooldowns.ReadyIn(key) <= deadline;
         var opening = ReadyBy("cd_SACRED_SOIL", P4Eyes.DragonsongP4EyesState.ResentmentAt - .7f);
         var excog = ReadyBy("cd_EXCOGITATION", P4Eyes.DragonsongP4EyesState.ColorsAt + EyeTankHealDelay + Patience);
         var dives = ReadyBy("cd_SACRED_SOIL", EyeDiveSoilAt + Patience);
         return (opening ? 1 : 0) + (excog ? 1 : 0) + (dives ? 1 : 0);
     }
-
-    internal static double SecondsToSourceCooldown(Core.Combat.CombatJobModelBridge model, string key)
-        => model.SecondsToNextCharge(key);
 
     // The HP display still includes hits between their visible snapshot and their damage tick.
     private sealed record PendingImpact(Guid Execution, Core.Game.ActionActorSnapshot Target, uint Action, float At);
@@ -190,6 +169,8 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     internal bool SourceOwnsActions { get; set; }
     internal P45Rescue.DragonsongP45RescueScenario? ActiveRescue { get; set; }
     internal AnoMech.Core.Game.ActionActorSnapshot? RescueRecipient { get; set; }
+    SimCharacter? IDutyNumbers.LimitBreakAlly =>
+        RescueRecipient is { IsCurrent: true, Actor: { IsActive: true } ally } && ally.IsAlive() ? ally : null;
     internal AnoMech.Core.Combat.CombatEncounterRecoveryGrant? RescueRecovery { get; set; }
 
     internal float? TrinityTankImpactAt { get; set; }
@@ -819,9 +800,10 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
     // for that bot. Returns the bots that pressed, so the driver starts nothing else for them this
     // frame.
     internal HashSet<SimPartyNpc> PressDue(SimWorld world, Func<SimPartyNpc, bool> free,
-        Func<SimPartyNpc, Move, SimEnemy?, SimCharacter?, bool>? execute = null, Func<SimPartyNpc, string?>? refusal = null)
+        Func<SimPartyNpc, Move, SimEnemy?, SimCharacter?, bool>? execute = null, Func<SimPartyNpc, string?>? refusal = null,
+        HashSet<SimPartyNpc>? pressed = null)
     {
-        var pressed = new HashSet<SimPartyNpc>();
+        pressed ??= [];
         ObserveKnockback(world);
         P6PlanClock(world, out _);
         var now = world.Events.Elapsed;
@@ -853,7 +835,7 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         return pressed;
     }
 
-    internal bool SubmitAssignedMove(SimWorld world, SimPlayer player, Func<DsrNpcActionIntent, bool> submit)
+    internal bool SubmitAssignedMove(SimWorld world, SimPlayer player, Func<PartyActionIntent, bool> submit)
     {
         if (!SourceOwnsActions || !ReferenceEquals(Of(world), this) || !ReferenceEquals(world.Party.Player, player) ||
             player.Proxy is not { Exists: true } proxy || player.Dead || player.ActionsLocked) return false;
@@ -869,10 +851,10 @@ public sealed partial class DragonsongFight(string phase, Dictionary<uint, (uint
         return false;
     }
 
-    internal static DsrNpcActionIntent? Intent(SimPartyNpc bot, Move move, SimEnemy? boss, SimCharacter? on)
+    internal static PartyActionIntent? Intent(SimPartyNpc bot, Move move, SimEnemy? boss, SimCharacter? on)
         => Intent(bot, bot.ClassJob, move, boss, on);
 
-    private static DsrNpcActionIntent? Intent(SimCharacter bot, uint job, Move move, SimEnemy? boss, SimCharacter? on)
+    private static PartyActionIntent? Intent(SimCharacter bot, uint job, Move move, SimEnemy? boss, SimCharacter? on)
     {
         if (Kit.For(job, move) is not { } action) return null;
         SimCharacter? target = move == Move.Reprisal ? bot : action.Reach switch { Kit.Target.Boss => boss, Kit.Target.Member => on, _ => bot };

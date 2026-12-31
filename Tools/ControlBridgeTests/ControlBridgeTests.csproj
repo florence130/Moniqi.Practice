@@ -10,8 +10,12 @@
   <ItemGroup>
     <Compile Include="Tests.cs" />
     <Compile Include="FormationRecommendationTests.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/FormationRecommendation.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/PracticeEntry.cs" />
+    <Compile Include="../PracticeConsole/RoomDisplay.cs" />
+    <Compile Include="../PracticeConsole/AiSettingsEditor.cs" />
+    <Compile Include="AiSettingsEditorTests.cs" />
+    <Compile Include="../../Native/Shared/ControlProtocol/ControlClientView.cs" />
+    <Compile Include="../PracticeConsole/PracticeDisplay.cs" />
+    <Compile Include="PracticeDisplayTests.cs" />
     <Compile Include="PracticeEntryTests.cs" />
     <Compile Include="../PracticeConsole/PracticeSeedSelection.cs" />
     <Compile Include="PracticeSeedSelectionTests.cs" />
@@ -20,17 +24,19 @@
     <Compile Include="../../Native/Runtime/AnoMech/Control/ControlRuntime.cs" />
     <Compile Include="../../Native/Runtime/AnoMech/Control/ControlPipeServer.cs" />
     <Compile Include="../../Native/Runtime/AnoMech/Control/DutyRegistry.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/LocalPipeSecurity.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/ControlContract.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/RoomLan.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/PracticeAct.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/PracticeFault.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/DragonsongTargeting.cs" />
-    <Compile Include="../../Native/Shared/ControlProtocol/FruTargeting.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Control/Commands/RuntimeCommandPolicy.cs" />
+    <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Control/RuntimeCommandPolicyTests.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Control/Commands/RuntimeOperationSlot.cs" />
+    <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Control/RuntimeOperationSlotTests.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Control/Snapshots/RuntimeCapabilities.cs" />
+    <Compile Include="../../Native/Runtime/tests/AnoMech.Tests/Control/RuntimeCapabilitiesTests.cs" />
     <Compile Include="DragonsongTargetingTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.0" />
     <PackageReference Include="NUnit" Version="4.4.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="5.2.0" />
-    <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/CombatJobCatalog.cs" />
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Combat/Rules/Profiles/CombatJobCatalog.cs" />
   </ItemGroup>
+  <Import Project="../../Native/Shared/ControlProtocol/Wire.projitems" />
+  <Import Project="../../Native/Shared/ControlProtocol/Practice.projitems" />
+  <Import Project="../../Native/Shared/ControlProtocol/Server.projitems" />
 </Project>

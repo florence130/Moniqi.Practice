@@ -298,7 +298,7 @@ public sealed partial class DragonsongFight
         world.Party.ActiveMembers().Count(m => m.IsAlive() && m.Health < .7m * m.MaxHealth) >= 2;
 
     internal enum P6SupportReadiness { Ready, Waiting, Skip }
-    internal P6SupportReadiness EvaluateP6Support(SimWorld world, SimCharacter source, CombatJobModelBridge model,
+    internal P6SupportReadiness EvaluateP6Support(SimWorld world, SimCharacter source, ICombatPlanningSource model,
         P6SupportEntry entry, float now, out string reason)
     {
         reason = "Original action resources and role prerequisites are ready";
@@ -306,23 +306,27 @@ public sealed partial class DragonsongFight
         { reason = "Original assigned actor is not eligible"; return P6SupportReadiness.Waiting; }
         if (P6Job(source) is 24 or 28 && !NeedsP6GroupRecovery(world, entry.Action) && world.Party.AllMembers().Any(m => !m.Dead && m.MaxHealth > 0 && m.Health / (decimal)m.MaxHealth <= .3m))
         { reason = "Critical recovery takes priority"; return P6SupportReadiness.Waiting; }
-        if (entry.Action == 7549 && P6Job(source) == 30 && model.Resource("MUDRA") > 0)
+        if (entry.Action == 7549 && P6Job(source) == 30 && model.Readiness.MudraActive)
         { reason = "Finish the current mudra before weaving Feint"; return P6SupportReadiness.Waiting; }
-        if (entry.Action == 25746 && model.Resource("OATH_GAUGE") < 50)
+        if (entry.Action == 25746 && model.Readiness.Oath < 50)
         { reason = "Original 50 Oath is unavailable; Bulwark and actual Benison coverage remain required"; return P6SupportReadiness.Waiting; }
         if (entry.Step.PreparationGcd)
         {
-            var pet = model.PersistentSummonRules.SingleOrDefault(r => r.JobId == P6Job(source) && r.InputActionId == entry.Action);
-            if (pet == null) { reason = "No original persistent-pet preparation contract"; return P6SupportReadiness.Waiting; }
-            if (model.Summons.Any(p => p.State == "ready"))
-            { reason = "An original pet is already ready; no preparation GCD is required"; return P6SupportReadiness.Skip; }
-            if (model.Summons.Count > 0 || model.Resource(pet.Resource) > 0 ||
-                pet.SuppressedResources.Concat(pet.InputBlockedResources).Any(key => model.Resource(key) > 0))
-            { reason = "Original pet summon or suppression is still pending"; return P6SupportReadiness.Waiting; }
-            if (model.Resource("IN_COMBAT") > 0 && world.Children.OfType<SimEnemy>().Any(e => e.IsAlive() && e.Targetable && e.SpawnConfig.IsHostile))
-            { reason = "PreparationGcd requires actual setup or target downtime; preserve active output"; return P6SupportReadiness.Waiting; }
-            reason = "Explicit original Eos preparation GCD in setup/downtime";
-            return P6SupportReadiness.Ready;
+            var pet = PreparationState(world, model.Readiness, P6Job(source), entry.Action);
+            reason = pet switch
+            {
+                PetPreparation.Unavailable => "No original persistent-pet preparation contract",
+                PetPreparation.AlreadyReady => "An original pet is already ready; no preparation GCD is required",
+                PetPreparation.Pending => "Original pet summon or suppression is still pending",
+                PetPreparation.InCombat => "PreparationGcd requires actual setup or target downtime; preserve active output",
+                _ => "Explicit original Eos preparation GCD in setup/downtime"
+            };
+            return pet switch
+            {
+                PetPreparation.AlreadyReady => P6SupportReadiness.Skip,
+                PetPreparation.Ready => P6SupportReadiness.Ready,
+                _ => P6SupportReadiness.Waiting
+            };
         }
         if (entry.Step.Key == "sch-expedient-backup" && !P6TemperanceMissing(world))
         {
@@ -340,15 +344,15 @@ public sealed partial class DragonsongFight
                 return P6SupportReadiness.Waiting;
             }
         }
-        if (entry.Step.Key == "sch-seraph" && !model.Summons.Any(p => p.PetRow == 6 && p.State == "ready") ||
-            entry.Step.Key == "sch-whisper" && !model.Summons.Any(p => p.PetRow is 6 or 15 && p.State == "ready") ||
-            entry.Step.Key.StartsWith("sch-consolation") && (model.Resource("SERAPH_SUMMON_TIMER") <= 0 || !model.Summons.Any(p => p.PetRow == 15 && p.State == "ready")))
+        if (entry.Step.Key == "sch-seraph" && !model.Readiness.HasFairy ||
+            entry.Step.Key == "sch-whisper" && !model.Readiness.HasFairyOrSeraph ||
+            entry.Step.Key.StartsWith("sch-consolation") && !model.Readiness.ActiveSeraph)
         { reason = "Original required pet is not ready"; return P6SupportReadiness.Waiting; }
         if (entry.Step.Key == "sch-consolation-2" && world.Party.AllMembers().Count(m => !m.Dead && m.FindStatus(1917, source.GameObjectId) == null) < 3)
         { reason = "Previous native shields still cover the party"; return P6SupportReadiness.Waiting; }
         if (entry.Step.Key == "sch-indom" && !world.Party.AllMembers().Any(m => !m.Dead && m.MaxHealth > 0 && m.Health / (decimal)m.MaxHealth < .9m))
         { reason = "No injured recipient at this recovery window"; return now >= entry.Step.Until - .1f ? P6SupportReadiness.Skip : P6SupportReadiness.Waiting; }
-        if (entry.Step.Flow > 0 && model.Resource("AETHERFLOW") < entry.Step.Flow && !(entry.Action == 3583 && model.Resource("RECITATION") > 0))
+        if (!model.Readiness.CanSpendFlow(entry.Action, entry.Step.Flow))
         { reason = "Reserved original Aetherflow/Recitation is unavailable"; return P6SupportReadiness.Waiting; }
         return P6SupportReadiness.Ready;
     }
@@ -368,7 +372,7 @@ public sealed partial class DragonsongFight
         => !P6PlanClock(world, out _) || (p6ObservedCastEndDeviation is { } deviation && MathF.Abs(deviation) > 1f ||
             p6SupportEntries.Any(e => e.Step.Key is "whm-bell" or "sch-soil" or "sch-seraph" or "sch-consolation-1" or "sch-consolation-2" or "sch-indom" && e.State == P6SupportState.Missed));
 
-    internal int P6ReservedAetherflow(SimWorld world, SimCharacter source, CombatJobModelBridge? model = null)
+    internal int P6ReservedAetherflow(SimWorld world, SimCharacter source, ICombatPlanningSource? model = null)
     {
         if (!P6PlanClock(world, out var now)) return 0;
         if (now > 80.7f)
@@ -376,18 +380,16 @@ public sealed partial class DragonsongFight
             if (model == null || now > 157.7f) return 0;
             // A refill can occur at 87s and be unavailable at the 144.4s dive Soil.
             // Reserve only costs falling before the next usable refill, using the actual cooldowns.
-            var refillAt = now + SecondsToSourceCooldown(model, "cd_AETHERFLOW") + 1.2;
-            var soil = now <= 149f && now + SecondsToSourceCooldown(model, "cd_SACRED_SOIL") <= 149f && refillAt > 144.4f;
-            var indom = now + SecondsToSourceCooldown(model, "cd_INDOMITABILITY") <= 157.7f && refillAt > 153.1f;
+            var refillAt = now + model.Cooldowns.ReadyIn("cd_AETHERFLOW") + 1.2;
+            var soil = now <= 149f && now + model.Cooldowns.ReadyIn("cd_SACRED_SOIL") <= 149f && refillAt > 144.4f;
+            var indom = now + model.Cooldowns.ReadyIn("cd_INDOMITABILITY") <= 157.7f && refillAt > 153.1f;
             return (soil ? 1 : 0) + (indom ? 1 : 0);
         }
         if (now < 60f)
         {
-            if (model == null || model.Resource("AETHERFLOW") == 0) return 0;
+            if (model == null || model.Readiness.Aetherflow == 0) return 0;
             // A full-duty refill can land at 37s. Its 60s recast cannot fund Wroth Soil at 70.5s.
-            var refill = model.Snapshot.GetProperty("cooldowns").EnumerateArray().FirstOrDefault(c => c.GetProperty("key").GetString() == "cd_AETHERFLOW");
-            if (refill.ValueKind == System.Text.Json.JsonValueKind.Object &&
-                (refill.GetProperty("stacks").GetInt32() > 0 || now + refill.GetProperty("nextStack").GetDouble() + 2.5 <= 70.5f)) return 0;
+            if (now + model.Cooldowns.ReadyIn("cd_AETHERFLOW") + 2.5 <= 70.5f) return 0;
         }
         return p6SupportEntries.Where(e => ReferenceEquals(e.Owner?.Actor, source) &&
             e.State is P6SupportState.Planned or P6SupportState.Pending).Sum(e => e.Step.Flow);

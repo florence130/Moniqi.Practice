@@ -48,6 +48,7 @@ public sealed class DragonsongP6PresentationTargetTests
         Until(5.2f);
         Assert.That(PartyEnmity.Seats(game.World, ally), Is.Empty);
         Assert.That(DragonsongPartyCombat.Target(game.World), Is.SameAs(hraesvelgr));
+        Assert.That(game.Player, Is.Not.Null);
         Assert.That(DragonsongPartyCombat.Target(game.World, game.Player), Is.SameAs(hraesvelgr));
         foreach (var member in game.World.Party.AllMembers())
             Assert.That(DragonsongPartyCombat.Target(game.World, member), Is.SameAs(hraesvelgr));

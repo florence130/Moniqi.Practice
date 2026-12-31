@@ -52,6 +52,7 @@ public class DragonsongNumbersTests
     {
         var (fake, game) = StartP3(realDamage: true);
         using var _ = game;
+        Plugin.Config.AiTankReductionPercent = 0; // Measure the unassisted retail baseline for every role.
         Run(fake, game, 4f);
         var shown = Shown(fake, FinalChorus);
         var bots = game.World.Party.AllMembers().OfType<SimPartyNpc>().ToList();

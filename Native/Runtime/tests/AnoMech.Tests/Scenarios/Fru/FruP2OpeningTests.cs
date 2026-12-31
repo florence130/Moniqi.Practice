@@ -4,6 +4,7 @@ using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Fru;
 using AnoMech.Scenarios.Fru.Encounter;
 
@@ -104,6 +105,36 @@ public sealed class FruP2OpeningTests
             p.Effect.Targets?.Any(t => t.Id.Id == patient.GameObjectId.Id) == true).ToArray();
         Assert.That(heals, Is.Not.Empty);
         Assert.That(patient.Health, Is.GreaterThan(hp));
+    }
+
+    [TestCase(3, 80u, false)]
+    [TestCase(3, 20u, true)]
+    [TestCase(4, 20u, true)]
+    [TestCase(2, 80u, true)]
+    public void HealerOrdersUrgentRecoveryAndRoutineTopUpAroundRaise(int tier, uint healthPercent, bool healFirst)
+    {
+        using var pull = new Pull();
+        pull.Until(-3);
+        var party = pull.Game.World.Party;
+        var healer = (SimPartyNpc)party.Get(PartyRole.RegenHealer)!;
+        healer.AiEnabled = false;
+        ((SimPartyNpc)party.Get(PartyRole.ShieldHealer)!).AiEnabled = false;
+        pull.Until(1);
+        Plugin.Config.AiHealingPriority = tier;
+        var injured = party.Get(PartyRole.MeleeDpsB)!;
+        pull.Fake.BattleCharas.ActorAt(injured.Proxy!.Slot)!.Health = injured.MaxHealth * healthPercent / 100;
+        var fallen = (SimPartyNpc)party.Get(PartyRole.MeleeDpsA)!;
+        fallen.OnKilled(false);
+        var start = pull.Fake.BattleCharas.ActionEffects.Count;
+        healer.AiEnabled = true;
+        pull.Until(8);
+        var actions = pull.Fake.BattleCharas.ActionEffects.Skip(start).Where(e => e.Source == healer.EntityId).ToArray();
+        var raise = Array.FindIndex(actions, e => e.Effect.ActionId == 125 &&
+            e.Effect.Targets?.Any(t => t.Id.Id == fallen.GameObjectId.Id) == true);
+        Assert.That(raise, Is.GreaterThanOrEqualTo(0), string.Join(",", actions.Select(e => e.Effect.ActionId)));
+        Assert.That(actions.Take(raise).Any(e => (e.Effect.ActionId == 140 || PartyRecovery.Direct(healer.ClassJob).Contains(e.Effect.ActionId)) &&
+            e.Effect.Targets?.Any(t => t.Id.Id == injured.GameObjectId.Id) == true), Is.EqualTo(healFirst),
+            string.Join(",", actions.Select(e => e.Effect.ActionId)));
     }
 
     [Test]

@@ -330,7 +330,7 @@ public static class UmadConstants
         public const ushort Weakness                  = (ushort)0x2B;
         public const ushort AllaganField              = (ushort)0x1C6;
         public const ushort WindResistanceDownII      = (ushort)0x41C;
-        public const ushort Confused                  = (ushort)0x503;
+        public const ushort Confused                  = Core.EnemyActions.CommonActions.ConfusedStatus;
         public const ushort BeyondDeath               = (ushort)0x566;
         public const ushort ManaCharge                = (ushort)0x5CA;
         public const ushort ChaoticBlaze              = (ushort)0x640;

@@ -47,6 +47,7 @@ namespace Moniqi.Desktop
                 if (uri.Scheme != Uri.UriSchemeHttps || uri.UserInfo.Length != 0)
                     throw new InvalidDataException("下载地址必须使用 HTTPS。");
                 var route = component + " · 线路 " + (index + 1) + "/" + urls.Count;
+                if (UpdateRoutes.IsMainlandPackage(uri)) route += " · 内地 CDN";
                 var part = destination + "." + Guid.NewGuid().ToString("N") + ".part";
                 try
                 {

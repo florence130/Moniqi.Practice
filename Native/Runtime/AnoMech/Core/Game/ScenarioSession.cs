@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using AnoMech.Core.Combat;
 using System;
 using System.Collections.Generic;
@@ -79,11 +80,16 @@ public sealed class ScenarioSession
             Settled?.Invoke(snapshot);
     }
 
-    internal void RecordDeath(PartyRole role, string cause, bool prevented) =>
+    internal void RecordDeath(PartyRole role, string cause, bool prevented)
+    {
         statistics?.Death((int)role, cause, world.Events.Elapsed, prevented);
+        // A prevented hit belongs in the review without announcing a death or freezing the run.
+        if (prevented) issues.Add(new RunIssue(elapsed, $"练习保护已为队伍第 {(int)role + 1} 位成员挡下致命伤害「{cause}」。"));
+    }
 
     public IScenario Scenario => run.Scenario;
     public SessionMode Mode { get; }
+    internal bool IsCombatRoom => Mode is SessionMode.Host or SessionMode.Peer && Scenario is Multiplayer.IRoomCombatScenario;
     public float ElapsedSeconds => elapsed;
     internal float? OpeningCountdownDue { get; set; }
     internal Action? AttackPull { get; set; }
@@ -172,6 +178,7 @@ public sealed class ScenarioSession
 
     public void Start()
     {
+        var started = Stopwatch.GetTimestamp();
 #if DEBUG
         // Here rather than in scenario.Run (which peers skip).
         DiagnosticLog.Clear();
@@ -203,6 +210,7 @@ public sealed class ScenarioSession
         world.Party.ActionLevelCap = run.Party.ActionLevelCap;
         world.Party.DancePartnerSeat = run.Party.DancePartnerSeat;
         world.ApplyParty(roster);
+        var seated = Stopwatch.GetTimestamp();
         // ApplyParty's combat packet cannot reach a replacement whose native slot is still empty.
         if (Mode is SessionMode.Local or SessionMode.Host && Scenario is ICombatEncounter100)
             foreach (var member in world.Party.AllMembers())
@@ -231,6 +239,7 @@ public sealed class ScenarioSession
             world.SimEvents.Meter.Pull = statistics;
         }
         instance.ApplyPhase(phase);
+        var ready = Stopwatch.GetTimestamp();
         if (!zone.UsesScenarioDirectorInitialization) Natives.Director.Commence();
         // zone.Run also creates the arena boundary PlacePlayer's out-of-arena check reads, so that
         // check no-ops for a peer.
@@ -254,11 +263,20 @@ public sealed class ScenarioSession
         }
         // Both host and peer: RunInstanceEvents carries no RNG/AI/damage-check dependency.
         Scenario.RunInstanceEvents(world);
+        var scripted = Stopwatch.GetTimestamp();
         instance.PlacePlayer();
         if (Mode == SessionMode.Local && zone.FaceArenaOnFirstStart)
             Natives.Zone.InitializeArenaView(world.Coordinates.ToGlobal(System.Numerics.Vector3.Zero));
         Natives.UserActions.OnScenarioStart(Interactive);
+        var placed = Stopwatch.GetTimestamp();
         StartMusic();
+        var submitted = Stopwatch.GetTimestamp();
+        if (Stopwatch.GetElapsedTime(started, submitted).TotalMilliseconds >= 12)
+        {
+            static double Ms(long from, long to) => Stopwatch.GetElapsedTime(from, to).TotalMilliseconds;
+            DiagnosticLog.Warn($"[PracticeStart] mode={Mode} interactive={Interactive} seatMs={Ms(started, seated):F2} " +
+                $"phaseMs={Ms(seated, ready):F2} scenarioMs={Ms(ready, scripted):F2} placeMs={Ms(scripted, placed):F2} musicMs={Ms(placed, submitted):F2}");
+        }
         DiagnosticLog.Info($"Starting {Scenario.FullName()} ({Mode})");
     }
 
@@ -389,7 +407,11 @@ public sealed class ScenarioSession
         freezeGeneration++;
     }
 
-    public void End()
+    public void End() => End(releaseWorld: true);
+
+    internal void RetireForUnload() => End(releaseWorld: false);
+
+    private void End(bool releaseWorld)
     {
         if (Ended) return;
         Settle();
@@ -403,7 +425,7 @@ public sealed class ScenarioSession
         try { Scenario.OnRunEnd(world); }
         catch (Exception e) { DiagnosticLog.Warn($"[ScenarioSession.End] scenario cleanup failed: {e}"); }
         world.Events.Clear();
-        world.EndRun(Interactive);
+        if (releaseWorld) world.EndRun(Interactive);
 #if DEBUG
         AnoMech.Windows.DamageDebugWindow.Instance?.ResetFreeze();
 #endif

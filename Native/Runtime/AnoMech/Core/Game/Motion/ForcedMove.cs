@@ -18,6 +18,7 @@ internal abstract record ForcedMove
     public sealed record Knockback(Vector3 From, KnockbackRow Row) : ForcedMove;
 
     public sealed record Attract(Vector3 To, float Speed) : ForcedMove;
+    public sealed record March(Vector3 To, float DurationSeconds) : ForcedMove;
 
     // A scripted push, which no Knockback row describes: the server sends it as the push packet.
     // Along a world heading (Placement.Rotation convention)...
@@ -127,6 +128,9 @@ internal sealed class Trajectory(Vector3 start, Vector3 end, float delay, float 
 
     public static Trajectory Slide(Vector3 start, Vector3 end, float duration)
         => new(start, end, 0f, duration, EaseOutQuad);
+
+    public static Trajectory Walk(Vector3 start, Vector3 end, float duration)
+        => new(start, end, 0f, duration, static t => t);
 
     public static Trajectory Carry(Vector3 start, Vector3 end)
         => new(start, end, CarryStartDelay, CarrySettledSeconds - CarryStartDelay, EaseOutCubic);

@@ -11,6 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
+using Moniqi.Control.Protocol;
 
 namespace Moniqi.Desktop
 {
@@ -49,8 +50,20 @@ namespace Moniqi.Desktop
         }
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool WaitNamedPipe(string name, uint milliseconds);
-        internal static bool HasScopedPipe(int pid) =>
-            WaitNamedPipe(@"\\.\pipe\" + Moniqi.Control.Protocol.ControlContract.ProcessPipe(pid), 1) || Marshal.GetLastWin32Error() == 121;
+        // ERROR_FILE_NOT_FOUND means the plugin has not published this endpoint yet.
+        // A busy pipe still exists. Let Connect report access and other real errors.
+        internal static bool HasPipe(string name) =>
+            WaitNamedPipe(@"\\.\pipe\" + name, 1) || Marshal.GetLastWin32Error() != 2;
+        internal static bool HasScopedPipe(int pid) => HasPipe(ControlContract.ProcessPipe(pid));
+
+        internal static string SelectPipe(int pid, bool trySharedFirst)
+        {
+            var scoped = ControlContract.ProcessPipe(pid);
+            var shared = ControlContract.PipeName;
+            if (trySharedFirst && HasPipe(shared)) return shared;
+            if (HasPipe(scoped)) return scoped;
+            return !trySharedFirst && HasPipe(shared) ? shared : null;
+        }
         internal static bool OwnsPipe(NamedPipeClientStream pipe, Instance game)
         {
             if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle, out var owner) || owner != game.Id) return false;

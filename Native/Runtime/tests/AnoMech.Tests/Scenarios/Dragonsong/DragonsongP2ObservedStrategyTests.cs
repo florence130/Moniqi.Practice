@@ -197,6 +197,31 @@ public sealed class DragonsongP2ObservedStrategyTests
         Assert.That(Bot.HasConfirmedKnockbackImmunity, Is.False);
     }
 
+    [Test]
+    public void MarkedRegenHealerCanResumeDuringTheSameObservedResistanceWindow()
+    {
+        DebugBotControl.Enabled = false;
+        var healer = (SimPartyNpc)game.World.Party.Get(PartyRole.RegenHealer)!;
+        healer.AddStatus(StatusId.Prey, 100);
+        game.World.Party.Get(PartyRole.ShieldHealer)!.AddStatus(StatusId.Prey, 100);
+        Towers([0, 30, 90, 180, 270], [45, 135, 315]);
+        Step(3);
+        healer.AiEnabled = false;
+        var knight = game.World.SpawnEnemy(new EnemySpawnConfig(BNpcBaseId.SerGrinnaux, Level: 90))!;
+        fake.Frame(0, game.World.Tick);
+        knight.Cast(new EnemyAction(ActionId.FaithUnmoving) { Cast = new() { CastSecondsOverride = 4 } });
+        Step(2.2f);
+        Assert.That(healer.HasConfirmedKnockbackImmunity, Is.False);
+        Assert.That(game.World.Party.Get(PartyRole.ShieldHealer)!.HasConfirmedKnockbackImmunity, Is.True);
+        healer.AiEnabled = true;
+        Step(.1f);
+        Assert.That(healer.HasConfirmedKnockbackImmunity, Is.True);
+        Assert.That(game.World.Party.Get(PartyRole.PhysRangedDps)!.HasConfirmedKnockbackImmunity, Is.False);
+        Assert.That(game.World.Party.Player!.HasConfirmedKnockbackImmunity, Is.False);
+        ai.End();
+        Assert.That(healer.HasConfirmedKnockbackImmunity, Is.False);
+    }
+
     [TestCase(0f)][TestCase(35f)]
     public void VisiblePreyAtAnyTimeDeterminesTheStormPairs(float delay)
     {

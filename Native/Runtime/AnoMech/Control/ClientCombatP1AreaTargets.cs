@@ -45,7 +45,7 @@ public sealed partial class ClientCombatRuntime
         fight is { Phase: "P6", SourceOwnsActions: true, SourceOwnsP1Support: true };
 
     private static bool DsrSelfCenteredCircle(Fight? fight, CombatJobActionMetadata metadata) =>
-        fight is { SourceOwnsActions: true, SourceOwnsP1Support: true } && CombatJobModelBridge.SelectedDsrPhase(fight.Phase) &&
+        fight is { SourceOwnsActions: true, SourceOwnsP1Support: true } && Scenarios.Dragonsong.DragonsongCombatWindows.Supports(fight.Phase) &&
         metadata.IsSelfCenteredCircle;
 
     internal CombatJobModelAction? EncounterAreaGcd(SimCharacter source, SimEnemy primary, CombatJobModelBridge model,
@@ -139,8 +139,8 @@ public sealed partial class ClientCombatRuntime
         var combined = alternate == 7422 ? 1.75m : 2m;
         if (instant == null || alternate == 7422 && !instant.ComboReady ||
             instant.DamagePotency * combined <= chosen!.DamagePotency || held(instant)) return chosen;
-        if (instant.Kind == "ability" && !CombatDragonsongP1Offense.OriginalAbilityFits("BRD", instant.Key,
-                CombatDragonsongP1Offense.GcdRemaining(model))) return chosen;
+        if (instant.Kind == "ability" && !CombatWeave90.Fits("BRD", instant.Key,
+                CombatJobActionPolicy.GcdRemaining(model))) return chosen;
         return instant;
     }
 

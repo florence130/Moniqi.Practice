@@ -22,8 +22,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(owned.TryBind(source,out var bound),Is.True);actor=bound!;
         typeof(ClientCombatRuntime).GetField("directHitsEnabled",Private)!.SetValue(runtime,true);
         typeof(ClientCombatRuntime).GetField("owner",Private)!.SetValue(runtime,game.LastRun);
-        NpcCombatPresets.TryGet(source.ClassJob,out var preset);
-        bridge=(CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model",Private)!.Invoke(runtime,[source,preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge=runtime.GetOrCreateNpcModel(source, preset)!;
         foreach(var enemy in game.World.Children.OfType<SimEnemy>())enemy.SetTargetable(false);
         if(job=="SCH"&&prepare)
         {
@@ -207,10 +207,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void P1ReferenceFailedOrConfirmedFlowWindowsDoNotFabricateOrDoubleReserveAetherflow()
     {
         StartP1ReferenceHealer("SCH");SetP6Clock(11);
-        Assert.That(P6Fight.P1ReservedAetherflow(game.World,source,bridge),Is.EqualTo(3));
+        Assert.That(P6Fight.P1ReservedAetherflow(game.World,source),Is.EqualTo(3));
         Assert.That(bridge.Resource("AETHERFLOW"),Is.Zero);
         SetP6Clock(23);
-        Assert.That(P6Fight.P1ReservedAetherflow(game.World,source,bridge),Is.EqualTo(2),"A missed Soil is an explicit miss, never a phantom spent stack");
+        Assert.That(P6Fight.P1ReservedAetherflow(game.World,source),Is.EqualTo(2),"A missed Soil is an explicit miss, never a phantom spent stack");
         Assert.That(bridge.Resource("AETHERFLOW"),Is.Zero);
         var drain=bridge.Actions(167).First(a=>a.Key=="ENERGY_DRAIN");
         Assert.That(P6Fight.HoldsP1Axis(game.World,source,bridge,drain),Is.True,"Only the three named opening drain slots may spend the first original budget");

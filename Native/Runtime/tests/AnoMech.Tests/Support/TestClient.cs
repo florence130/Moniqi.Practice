@@ -54,6 +54,7 @@ internal sealed class TestClient
     // client, on the relay's clock.
     public List<(double At, MpMessage Message, string Json)> StreamSent { get; } = [];
     public List<(double At, Guid From, MpMessage Message)> StreamTaken { get; } = [];
+    internal PeerCastTimings CastTimings { get; } = new();
     public Configuration Config => config;
     public FakeGame Fake { get; }
     public Game Game { get; }
@@ -88,6 +89,12 @@ internal sealed class TestClient
         Multiplayer.StreamSent += message => StreamSent.Add((relay.Now, message, JsonSerializer.Serialize(message)));
         Multiplayer.StreamTaken += (from, message) => StreamTaken.Add((relay.Now, from, message));
         Fake.Timeline.Clock = () => (float)relay.Now;
+        if (!isHost)
+        {
+            Multiplayer.StreamTaken += (_, message) => CastTimings.Received(message, Game.Events.Elapsed);
+            Fake.Timeline.CastSubmitted = (actor, cast, row) =>
+                CastTimings.Submitted(NameAt(actor, relay.Now), cast, row, Game.Events.Elapsed);
+        }
         InstallServices();
         Deactivate();
     }

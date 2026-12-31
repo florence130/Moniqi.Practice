@@ -45,6 +45,7 @@ public static class UmadActions
 
     private static EnemyAction Trap(IEnemyActionEffect damage) => new(UmadConstants.ActionId.DoubleTroubleTrapStack)
     {
+        KeepPracticeKnockback = true,
         Cast = new() { AnimationLock = 1.1f, FaceTarget = false },
         Effects =
         [
@@ -208,6 +209,7 @@ public static class UmadActions
 
     public static readonly EnemyAction HeartlessArchangelStorm = new(UmadConstants.ActionId.HeartlessArchangelStorm)
     {
+        KeepPracticeKnockback = true,
         Cast = new() { AnimationLock = 3.1f },
         Area = new() { CastTypeOverride = CastType.Circle },
         Effects = [Knockback(112U, knockbackDelay: 0.60f)],
@@ -454,6 +456,7 @@ public static class UmadActions
 
     public static readonly EnemyAction VacuumWave = new(UmadConstants.ActionId.VacuumWave)
     {
+        KeepPracticeKnockback = true,
         Cast = new() { AnimationLock = 3.1f },
         Effects =
         [
@@ -852,6 +855,7 @@ public static class UmadActions
         Cast = new() { AnimationLock = 3.1f },
         Effects = [Damage(Lethal)],
         Timing = new() { DamageDelay = 0.80f },
+        PiercesTankProtection = true,
         DeathExplanation = "enrage (Forsaken Null)",
     };
 

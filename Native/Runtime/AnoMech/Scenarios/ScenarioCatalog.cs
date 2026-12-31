@@ -1,46 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using AnoMech.Scenarios.Dragonsong.P1Knights;
-using AnoMech.Scenarios.Dragonsong.P1PureOfHeart;
-using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
-using AnoMech.Scenarios.Dragonsong.P2SanctityOfTheWard;
-using AnoMech.Scenarios.Dragonsong.P2SanctityMeteors;
-using AnoMech.Scenarios.Dragonsong.P2UltimateEnd;
-using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
-using AnoMech.Scenarios.Dragonsong.P4Eyes;
-using AnoMech.Scenarios.Dragonsong.P45Rescue;
-using AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
-using AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
-using AnoMech.Scenarios.Dragonsong.P6Dragons;
-using AnoMech.Scenarios.Dragonsong.P7DragonKing;
-using AnoMech.Scenarios.Fru.P2DiamondDust;
-using AnoMech.Scenarios.Fru.P2LightRampant;
-using AnoMech.Scenarios.Fru.P3Apocalypse;
-using AnoMech.Scenarios.Fru.P3UltimateRelativity;
-using AnoMech.Scenarios.Fru.P4CrystallizeTime;
-using AnoMech.Scenarios.Fru.P4DarklitDragonsong;
-using AnoMech.Scenarios.Fru.P5FulgentBlade;
-using AnoMech.Scenarios.Fru.P5ParadiseRegained;
-using AnoMech.Scenarios.Top;
-using AnoMech.Scenarios.Top.P2PartySynergy;
-using AnoMech.Scenarios.Top.P5Delta;
-using AnoMech.Scenarios.Top.P5Omega;
-using AnoMech.Scenarios.Top.P5Sigma;
-using AnoMech.Scenarios.Top.P6WaveCannon2;
-using AnoMech.Scenarios.Tea;
-using AnoMech.Scenarios.Tea.P3AlexanderPrime;
-using AnoMech.Scenarios.Ucob.P5Exaflares;
-using AnoMech.Scenarios.Umad;
-using AnoMech.Scenarios.Umad.P1TeleTrouncing;
-using AnoMech.Scenarios.Umad.P2Forsaken;
-using AnoMech.Scenarios.Umad.P3BlackHole;
-using AnoMech.Scenarios.Umad.P3LimitCut;
-using AnoMech.Scenarios.Umad.P4KefkaSays;
-using AnoMech.Scenarios.Umad.P5Celestriad;
-using AnoMech.Scenarios.Umad.P5Exaflares;
-using AnoMech.Scenarios.Umad.P5Flood;
-using AnoMech.Scenarios.Uwu.UltimatePredation;
-using AnoMech.Scenarios.Uwu.UltimateSuppression;
 
 namespace AnoMech.Scenarios;
 
@@ -85,66 +44,5 @@ public sealed class ScenarioCatalog
     public IReadOnlyList<IPhase> PhasesOf(IZone zone) => phasesByZone[zone];
     public IReadOnlyList<IScenario> ScenariosOf(IPhase phase) => scenariosByPhase[phase];
 
-    public static ScenarioCatalog Create() => new(
-    [
-        new UmadP1TeleTrouncingScenario(),
-        new UmadP2ForsakenScenario(),
-        new UmadP3LimitCutScenario(),
-        new UmadP3BlackHoleScenario(),
-        new UmadP4KefkaSaysScenario(),
-        new UmadP5FloodScenario(),
-        new UmadP5CelestriadScenario(),
-        new UmadP5ExaflaresScenario(),
-        new UmadP5ForsakenNull(),
-        new FruP2DiamondDustScenario(),
-        new FruP2LightRampantScenario(),
-        new FruP3UltimateRelativityScenario(),
-        new FruP3ApocalypseScenario(),
-        new FruP4DarklitDragonsongScenario(),
-        new FruP4CrystallizeTimeScenario(),
-        new FruP5FulgentBladeScenario(),
-        new FruP5ParadiseRegainedScenario(),
-        new TopP2PartySynergyScenario(),
-        new TopP5DeltaScenario(),
-        new TopP5SigmaScenario(),
-        new TopP5OmegaScenario(),
-        new TopP6WaveCannon2Scenario(),
-        new Uwu.UwuGarudaOpening(),
-        new Uwu.UwuGarudaThermal(),
-        new UltimatePredationScenario(),
-        new UltimateSuppressionScenario(),
-        new UcobP5ExaflaresScenario(),
-        new DragonsongP1KnightsScenario(),
-        new DragonsongP1PureOfHeartScenario(),
-        new DragonsongP2StrengthOfTheWardScenario(),
-        new DragonsongP2SanctityOfTheWardScenario(),
-        new DragonsongP2SanctityMeteorsScenario(),
-        new DragonsongP2UltimateEndScenario(),
-        new DragonsongP3DiveFromGraceScenario(),
-        new DragonsongP4EyesScenario(),
-        new DragonsongP45RescueScenario(),
-        new DragonsongP5WrathOfTheHeavensScenario(),
-        new DragonsongP5DeathOfTheHeavensScenario(),
-        new DragonsongP6WyrmsbreathScenario(),
-        new DragonsongP6WrothFlamesScenario(),
-        new DragonsongP6TouchdownScenario(),
-        new DragonsongP7Scenario(),
-        // Append local exercises to keep existing catalog indices stable for peers.
-        new TopRun(),
-        new TopP1StackChasesFire(),
-        new TopP1FireChasesStack(),
-        new TopPantokratorStackChasesFire(),
-        new TopPantokratorFireChasesStack(),
-        new TopTwinsOpening(),
-        new TopIntermissionOpening(),
-        new TopHelloWorldOpening(),
-        new TopMonitorOpening(),
-        new TopP4Opening(),
-        new TopP5Opening(),
-        new TopP6Opening(),
-        new TeaP1OpeningScenario(),
-        new TeaP2OpeningScenario(),
-        new TeaP3AlexanderPrimeScenario(),
-        new TeaP4OpeningScenario(),
-    ]);
+    public static ScenarioCatalog Create() => new(ScenarioFamilies.Menu());
 }

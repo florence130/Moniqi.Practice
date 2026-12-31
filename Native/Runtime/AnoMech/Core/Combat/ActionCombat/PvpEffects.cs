@@ -305,246 +305,138 @@ internal sealed class PvpEffects
         if (owned.Count > 48) owned.RemoveWhere(s => !s.IsActive);
     }
 
+    private readonly record struct Impact(uint Action, IReadOnlyList<SimEnemy> Victims, SoloCombat100 Combat, Vector3? Ground);
+
     internal void Apply(uint id, IReadOnlyList<SimEnemy> victims, SoloCombat100 combat, float at, Vector3? ground = null)
     {
         now = at;
-        void Shield(ushort status, int percent, float seconds)
-        {
-            if (!combat.Barrier(status, Percent(percent), seconds))
-                DiagnosticLog.Warn($"[PracticeAction] Barrier {status} unavailable on {id}.");
-        }
-        void Mark(ushort status, float duration, ushort param = 0)
-        {
-            foreach (var enemy in victims) Grant(enemy, status, duration, param);
-        }
-        void Dot(ushort status, int potency, float duration)
-        {
-            Mark(status, duration);
-            foreach (var enemy in victims) PulseAt(id, enemy, potency, 0, duration);
-        }
-        void Field(int potency, float radius, float seconds, int heal = 0, uint action = 0) =>
-            PulseAt(action == 0 ? id : action, null, potency, Percent(heal), seconds, 2, ground ?? player.Position, radius);
-        void Regen(int hp, float duration) => PulseAt(id, null, 0, Percent(hp), duration);
+        var hit = new Impact(id, victims, combat, ground);
+        ConsumeHitStatuses(id, victims);
+        foreach (var effect in PvpActionRules.Effects(id))
+            ApplyEffect(hit, effect);
+        ApplyConditionalEffects(hit);
+        if (id is >= 29405 and <= 29408) Remove(3158);
+        if (id is 29510 or 29506 or 29504 or 29508 or 29512 or 29514) Remove(1317);
+    }
+
+    private void ConsumeHitStatuses(uint id, IReadOnlyList<SimEnemy> victims)
+    {
         if (id != ActionLoadout.Sprint) Remove(1342);
-        if (victims.Count > 0 && ActionLoadout.Potency(id) > 0)
+        if (victims.Count == 0 || ActionLoadout.Potency(id) <= 0) return;
+        Remove(3170);
+        Remove(3243);
+        if (Has(2010) && player.FindStatus(2010, player.GameObjectId) is { } clone)
         {
-            Remove(3170); Remove(3243);
-            if (Has(2010) && player.FindStatus(2010, player.GameObjectId) is { } clone)
-            {
-                if (clone.Stacks <= 1) Remove(2010); else Buff(2010, clone.RemainingTime, (ushort)(clone.Stacks - 1));
-            }
-            if (Marked(victims[0], 1323)) wildHits++;
-            if (Marked(victims[0], 3025)) PulseAt(41431, null, 0, Percent(5), .1f, .1f);
+            if (clone.Stacks <= 1) Remove(2010);
+            else Buff(2010, clone.RemainingTime, (ushort)(clone.Stacks - 1));
         }
+        if (Marked(victims[0], 1323)) wildHits++;
+        if (Marked(victims[0], 3025)) PulseAt(41431, null, 0, Percent(5), .1f, .1f);
+    }
+
+    private void ApplyEffect(in Impact hit, PvpActionRules.Effect effect)
+    {
+        switch (effect)
+        {
+            case PvpActionRules.Buff buff: Buff(buff.Status, buff.Seconds, buff.Param); break;
+            case PvpActionRules.Remove remove: Remove(remove.Status); break;
+            case PvpActionRules.Mark mark: Mark(hit, mark.Status, mark.Seconds, mark.Param); break;
+            case PvpActionRules.Shield shield: Shield(hit, shield.Status, shield.Percent, shield.Seconds); break;
+            case PvpActionRules.Cleanse cleanse: Cleanse(cleanse.MovementOnly); break;
+            case PvpActionRules.Dot dot: Dot(hit, dot.Status, dot.Potency, dot.Seconds); break;
+            case PvpActionRules.Regen regen: Regen(hit, regen.Percent, regen.Seconds); break;
+            case PvpActionRules.Field field: Field(hit, field.Potency, field.Radius, field.Seconds, field.Heal, field.Action); break;
+            default: throw new ArgumentOutOfRangeException(nameof(effect));
+        }
+    }
+
+    private void Shield(in Impact hit, ushort status, int percent, float seconds)
+    {
+        if (!hit.Combat.Barrier(status, Percent(percent), seconds))
+            DiagnosticLog.Warn($"[PracticeAction] Barrier {status} unavailable on {hit.Action}.");
+    }
+
+    private void Mark(in Impact hit, ushort status, float duration, ushort param = 0)
+    {
+        foreach (var enemy in hit.Victims) Grant(enemy, status, duration, param);
+    }
+
+    private void Dot(in Impact hit, ushort status, int potency, float duration)
+    {
+        Mark(hit, status, duration);
+        foreach (var enemy in hit.Victims) PulseAt(hit.Action, enemy, potency, 0, duration);
+    }
+
+    private void Field(in Impact hit, int potency, float radius, float seconds, int heal = 0, uint action = 0) =>
+        PulseAt(action == 0 ? hit.Action : action, null, potency, Percent(heal), seconds, 2, hit.Ground ?? player.Position, radius);
+
+    private void Regen(in Impact hit, int hp, float duration) => PulseAt(hit.Action, null, 0, Percent(hp), duration);
+
+    private void ApplyConditionalEffects(in Impact hit)
+    {
+        var (id, victims, combat, ground) = hit;
         switch (id)
         {
-            case ActionLoadout.Bloodbath: Buff(1677, 45); break;
             case ActionLoadout.Kick: Buff(4237, 40, (ushort)Math.Min(3, Stacks(4237) + 1)); break;
             case ActionLoadout.DoubleEdge:
                 edgeStage = 1;
-                edgeNext = at + 3;
+                edgeNext = now + 3;
                 Buff(1653, 48, 1);
                 break;
-            case ActionLoadout.Sprint: Buff(1342, 8, 50); break;
-            case ActionLoadout.Stone: if (world.Stream("actionlab.stone").NextDouble() < .2) Mark(1, 2); break;
-            case ActionLoadout.Flare: Mark(64, 10, 5); Buff(3129, 10, 5); break;
-            case 29491: Buff(3177, 10); Buff(4404, 10); Buff(4302, 10); break;
-            case 29492: Remove(3177); Remove(4404); Remove(4302); break;
-            case 41450: Remove(4302); break;
-            case 29493: Buff(3176, 10); break;
-            case 29489: Remove(3176); break;
-            case 29494: Cleanse(true); Buff(3209, 5, 25); Buff(3178, 10); break;
-            case 29495: Remove(3178); break;
-            case 29496: Mark(3179, 10); break;
-            case 29497: Cleanse(true); Buff(3180, 4); break;
-            case 29499: Remove(3180); Shield(3181, 30, 10); break;
-            case 29065: case 29084: case 29485: case 29510: case 29707: case 29535:
-            case 29230: case 41508: case 39783: case 41493: case 29469:
-                Mark(1343, 2);
-                if (id == 29230) Regen(6, 10);
-                if (id == 29485) Dot(3174, 160, 6);
-                if (id == 29510) Buff(3211, 5);
-                if (id == 29707) Remove(3211);
-                if (id == 29535) Mark(3202, 4);
-                if (id == 29469) pulses.RemoveAll(p => p.Action == 29130);
-                break;
-            case 41430: Mark(4283, 10); break;
-            case 41431: Mark(3025, 10); Buff(3028, 15); break;
-            case 42194: Remove(3028); break;
-            case 29067: Shield(3026, 15, 4); Buff(3188, 8); break;
-            case 29069: Buff(1302, 10); break;
-            case 29079: Mark(3029, 10); break;
-            case 29080: Mark(3166, 10); break;
-            case 29081: Mark(1344, 2, 75); Buff(4284, 15); break;
-            case 29082: Buff(3030, 10); Shield(3031, 20, 10); break;
-            case 29083: Buff(1303, 15); Mark(3021, 15); break;
-            case 29091: Remove(3034); Buff(3033, 10); break;
-            case 41434: Remove(3033); Buff(4288, 0); break;
-            case 41435: Remove(3033); Remove(4288); Buff(4289, 0); break;
-            case 41436: Remove(3033); Remove(4289); break;
-            case 41437: Remove(4290); break;
+            case ActionLoadout.Stone: if (world.Stream("actionlab.stone").NextDouble() < .2) Mark(hit, 1, 2); break;
+            case 29469: Mark(hit, 1343, 2); pulses.RemoveAll(p => p.Action == 29130); break;
             case 29092:
-                Mark(1306, 12);
+                Mark(hit, 1306, 12);
                 foreach (var enemy in victims) plunge[enemy] = now + 12;
                 break;
             case 29093:
                 if (shieldOwner == null) { shieldOwner = combat; combat.ShieldBroken += Broken; }
-                Shield(1308, 18, 8);
+                Shield(hit, 1308, 18, 8);
                 break;
             case 29094:
                 Earth = ground ?? player.Position;
-                earthEnd = at + 10;
-                Field(180, 5, 10, 5);
+                earthEnd = now + 10;
+                Field(hit, 180, 5, 10, 5);
                 Buff(3036, 10);
                 UpdateEarth(victims);
                 break;
-            case 29095: case 29259: case 29548: Mark(1345, 2); break;
-            case 29097: Buff(3039, 10); Buff(3033, 10); Buff(4290, 15); break;
-            case 29123: Buff(3042, 8); break;
-            case 29130: Buff(3052, 4); Field(180, 5, 4); break;
-            case 41511: Buff(3051, 8); break;
-            case 41442: Shield(4294, 13, 6); Mark(1344, 3, 75); break;
             case 41443: Buff(4295, 10); PulseAt(id, null, 0, Percent(20), 10, 10); break;
-            case 29481: Buff(3170, 10); break;
             case 29482: stored = 0; Buff(3171, 10); break;
             case 29483: Remove(3171); stored = 0; break;
-            case 29484: Shield(3173, 14, 5); break;
-            case 41509: Buff(2007, 8); break;
-            case 29507: Buff(1317, 10); break;
-            case 29508: Cleanse(); Buff(3189, 12); Regen(6, 12); break;
-            case 29511: Buff(2010, 20, 5); Shield(2011, 13, 10); break;
-            case 29512: Shield(3186, 15, 10); Buff(1342, 5, 25); break;
-            case 29513: Buff(1316, 4); break;
-            case 29503: Remove(1316); break;
-            case 29514: Field(120, 5, 10); Buff(3187, 10); break;
-            case 41451: Mark(4303, 10); break;
-            case 29532: Buff(3201, 10); break;
-            case 29526: case 29527: case 29528: Remove(3201); break;
-            case 29530: case 29531: if (victims.Count > 1) Shield(id == 29530 ? (ushort)3199 : (ushort)3200, 13, 8); break;
-            case 29533: Buff(1240, 4); break;
-            case 29536: Cleanse(); Buff(3248, 3); Buff(3203, 10); break;
-            case 41454: Remove(3203); break;
-            case 29547: Mark(1344, 3, 75); Buff(4307, 10); break;
-            case 41456: Remove(4307); Buff(3204, 15); break;
-            case 29549: Mark(3206, 8); break;
-            case 29550: Buff(2860, 10); Buff(3207, 5, 25); break;
-            case 29551: Remove(2860); break;
-            case 29552: Shield(2861, 20, 10); break;
-            case 29553: Buff(2863, 20, 5); Mark(3023, 2); break;
-            case 29554: Remove(2863); Buff(4309, 10); break;
-            case 41458: Remove(4309); break;
-            case 39184: Buff(4095, 5, 50); break;
-            case 39185: Buff(4096, 4); Shield(4097, 8, 4); break;
-            case 39186: Remove(4096); break;
-            case 39190: Buff(4094, 20); Mark(4099, 8); break;
-            case 39173: Remove(4094); break;
-            case 29392: Remove(3137); break;
-            case 29393: Buff(3138, 30); Buff(3142, 20); break;
-            case 29394: Remove(3142); break;
-            case 29395: Mark(1347, 2); Buff(3137, 10); break;
-            case 29399: Mark(1345, 3); Buff(3137, 10); break;
-            case 41492: case 39782: Mark(1347, 2); break;
+            case 29530: case 29531: if (victims.Count > 1) Shield(hit, id == 29530 ? (ushort)3199 : (ushort)3200, 13, 8); break;
             case 29400:
                 if (Cleanse(one: true)) Buff(2178, 5, 25);
                 else Buff(3143, 10);
                 break;
-            case 29401: Buff(3144, 30, 25); Buff(4312, 30); break;
-            case 41467: Remove(4312); break;
-            case 29406: Dot(3071, Has(3158) ? 180 : 120, 10); break;
-            case 29407: Mark(Has(3158) ? (ushort)1343 : (ushort)1345, 3); break;
-            case 29408: if (Has(3158)) Mark(4476, 6); break;
-            case 29409: wildHits = 0; Mark(1323, 8); break;
+            case 29406: Dot(hit, 3071, Has(3158) ? 180 : 120, 10); break;
+            case 29407: Mark(hit, Has(3158) ? (ushort)1343 : (ushort)1345, 3); break;
+            case 29408: if (Has(3158)) Mark(hit, 4476, 6); break;
+            case 29409: wildHits = 0; Mark(hit, 1323, 8); break;
             case 41470: foreach (var foe in victims) foe.RemoveStatus(1323, player.GameObjectId); break;
-            case 29412: Field(320, 5, 10, action: 29413); Shield(3156, 12, 6); break;
-            case 29414: Buff(3158, 10); break;
-            case 41469: Buff(3149, 10); break;
-            case 29420: case 41472: Buff(4314, 10); break;
-            case 29421: Buff(3161, 5); break;
-            case 29422: Buff(3162, 4); Field(180, 5, 4); break;
-            case 29423: pulses.RemoveAll(p => p.Action == 29422); Remove(3162); Shield(3164, 14, 10); break;
-            case 29428: Buff(2052, 6); break;
-            case 29432: Mark(3024, 2); break;
-            case 29657: Shield(3221, 20, 10); break;
-            case 41510: Mark(4333, 5); Mark(1344, 5, 75); break;
-            case 29662: Buff(3222, 30, 6); Buff(4317, 60); break;
-            case 41476: Buff(4315, 10); break;
-            case 41478: Buff(4316, 10); break;
-            case 41480: Remove(4317); Dot(3218, 160, 10); break;
-            case 41481: Remove(4317); Mark(3219, 2); break;
-            case 29669: Field(120, 5, 8); break;
-            case 29670: Shield(3224, 18, 10); break;
-            case 29673: Buff(3228, 20); Field(320, 15, 20, action: 29676); break;
-            case 29678: Buff(3229, 20); Field(160, 15, 20, 5, 29681); break;
-            case 41483: Buff(4399, 10); break;
-            case 41482: Remove(4399); break;
-            case 41485: Mark(3179, 10); break;
-            case 41488: case 41489: case 41490: Shield(3234, 7, 6); break;
-            case 41491: Dot(4319, 120, 8); break;
-            case 41494: Buff(3093, 10); Buff(3088, 10); break;
-            case 41496: Shield(4320, 8, 5); break;
-            case 29700: Buff(3243, 10); break;
-            case 29227: Cleanse(); Shield(3086, 16, 10); break;
-            case 29228: Mark(3085, 2); break;
-            case 29229: Buff(3088, 10); Buff(4326, 15, 3); Buff(3083, 15); break;
-            case 29225: Remove(3083); break;
-            case 29232: Shield(3087, Has(3094) ? 14 : 7, 12); Buff(3088, 12); break;
-            case 29233: Dot(3089, Has(3094) ? 180 : 120, 12); Mark(3090, 12); break;
-            case 29234:
-                if (victims.Count > 0 && victims[0].FindStatus(3089, player.GameObjectId) is { } infection)
-                    foreach (var target in victims)
-                    {
-                        if (target == victims[0]) continue;
-                        Grant(target, 3089, infection.RemainingTime);
-                        Grant(target, 3090, infection.RemainingTime);
-                        PulseAt(29233, target, 120, 0, infection.RemainingTime);
-                    }
-                break;
-            case 29716: Mark(4283, 10); break;
-            case 29236: Buff(3092, 10); Buff(3093, 10); Buff(3094, 20); break;
-            case 29237: Buff(4402, 20); Regen(8, 20); break;
-            case 41502: Cleanse(); Buff(4327, 15); Buff(3094, 20); break;
-            case 41501: Shield(3098, 13, 10); break;
-            case 29243: case 29247: Buff(3099, 6); Regen(5, 6); if (id == 29247) Shield(3100, 10, 12); break;
-            case 29244: Mark(1344, 3, 75); break;
-            case 29248: Mark(1345, 3); break;
+            case 29423: pulses.RemoveAll(p => p.Action == 29422); Remove(3162); Shield(hit, 3164, 14, 10); break;
+            case 29232: Shield(hit, 3087, Has(3094) ? 14 : 7, 12); Buff(3088, 12); break;
+            case 29233: Dot(hit, 3089, Has(3094) ? 180 : 120, 12); Mark(hit, 3090, 12); break;
+            case 29234: SpreadInfection(victims); break;
+            case 29243: case 29247: Buff(3099, 6); Regen(hit, 5, 6); if (id == 29247) Shield(hit, 3100, 10, 12); break;
             case 29253: stored = 0; Buff(3104, 10); break;
             case 29254: Remove(3104); stored = 0; break;
-            case 29255: Buff(3105, 15); Buff(4332, 15); Mark(3166, 10); break;
-            case 41504: Buff(4328, 10); break;
-            case 41505: Mark(4329, 10); break;
-            case 41506: Shield(4330, 10, 5); Buff(4331, 10); break;
-            case 41507: Remove(4331); break;
-            case 29257: Remove(3107); Dot(3108, 120, 10); if (Has(2871)) Shield(3109, 12, 10); break;
-            case 29258: Buff(3107, 10); break;
-            case 29260: Shield(3110, 12, 10); break;
-            case 29262: case 29263: Mark(3113, 7); break;
-            case 29264: Buff(2871, 0); Buff(2872, 0); break;
-            case 29266: case 29267: Field(300, 5, 14); Buff(3118, 15); break;
+            case 29257: Remove(3107); Dot(hit, 3108, 120, 10); if (Has(2871)) Shield(hit, 3109, 12, 10); break;
             case >= 39200 and <= 39203: Buff((ushort)(4105 + id - 39200), 0); break;
-            case 39205: Remove(4105); Buff(4109, 8); break;
-            case 39206: Remove(4106); Buff(4110, 8); Buff(4103, 0); break;
-            case 39207: Remove(4107); Mark(4283, 10); break;
-            case 39208: Remove(4108); Dot(3065, 160, 8); Buff(4104, 0); break;
-            case 39210: Buff(4113, 5, 25); Buff(4324, 10); break;
-            case 39211: Shield(4114, 20, 10); break;
-            case 39212: Remove(4114); Shield(4115, 14, 10); break;
-            case 39213: Buff(4102, 0); break;
-            case 39214: Remove(4102); break;
-            case 39215: Buff(4116, 10); Buff(4118, 15); break;
-            case 39216: Remove(4118); Buff(4119, 10); break;
-            case 43243: case 43291: Mark(4476, 10); break;
-            case 43244: Buff(1191, 15); break;
-            case 43246: Buff(1982, 10); break;
-            case 43247: Cleanse(); Buff(4477, 4); Buff(3248, 4); break;
-            case 43249: Buff(4478, 12); break;
-            case 43250: Buff(4479, 15); break;
-            case 43254: Mark(4480, 10); break;
-            case 43256: Shield(4481, 20, 10); break;
-            case 43257: Mark(4482, 10); break;
         }
-        if (id is >= 29405 and <= 29408) Remove(3158);
-        if (id is 29510 or 29506 or 29504 or 29508 or 29512 or 29514) Remove(1317);
     }
+
+    private void SpreadInfection(IReadOnlyList<SimEnemy> victims)
+    {
+        if (victims.Count == 0 || victims[0].FindStatus(3089, player.GameObjectId) is not { } infection) return;
+        foreach (var target in victims)
+        {
+            if (target == victims[0]) continue;
+            Grant(target, 3089, infection.RemainingTime);
+            Grant(target, 3090, infection.RemainingTime);
+            PulseAt(29233, target, 120, 0, infection.RemainingTime);
+        }
+    }
+
     internal void Clear()
     {
         if (cleared) return;

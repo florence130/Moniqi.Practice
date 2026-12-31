@@ -37,12 +37,18 @@ public sealed partial class MultiplayerManager
                 return new AttractMessage(role, attract.To.X, attract.To.Y, attract.To.Z, attract.Speed);
             case ForcedMove.Knockback kb:
                 return new KnockbackMessage(role, kb.From.X, kb.From.Y, kb.From.Z, kb.Row.Id)
-                    { PracticePull = kb.KeepInPractice ? Session.PullId : Guid.Empty };
+                    { PracticePull = Session.PullId };
             case ForcedMove.IceSlide slide:
                 return new IceSlideMessage(role, slide.To.X, slide.To.Y, slide.To.Z, slide.DurationSeconds);
+            case ForcedMove.March walk:
+            {
+                var offset = walk.To - (world.Party.Get(role)?.Position ?? walk.To);
+                return new PushMessage(role, MathF.Atan2(offset.X, offset.Z), offset.Length(), 0f, walk.DurationSeconds)
+                    { PracticePull = Session.PullId, March = true };
+            }
             case ForcedMove.Push push:
                 return new PushMessage(role, push.Heading, push.Distance, 0f, push.DurationSeconds)
-                    { PracticePull = push.KeepInPractice ? Session.PullId : Guid.Empty };
+                    { PracticePull = Session.PullId };
             case ForcedMove.Carry carry:
                 return new CarryMessage(role, carry.To.X, carry.To.Y, carry.To.Z)
                 {
@@ -87,7 +93,7 @@ public sealed partial class MultiplayerManager
             if (follow.Target is { } target) forcedSeatFollows[bot.Role] = target;
             else forcedSeatFollows.Remove(bot.Role);
         }
-        else if (move is ForcedMove.Attract or ForcedMove.Carry or ForcedMove.IceSlide)
+        else if (move is ForcedMove.Attract or ForcedMove.Carry or ForcedMove.IceSlide or ForcedMove.March)
             forcedSeatFollows.Remove(bot.Role);
         if (move is ForcedMove.PushAway away)
             move = away.Along(MathF.Atan2(bot.Position.X - away.From.X, bot.Position.Z - away.From.Z));

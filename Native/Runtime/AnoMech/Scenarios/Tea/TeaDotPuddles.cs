@@ -10,7 +10,7 @@ using AnoMech.Core.UserActions;
 namespace AnoMech.Scenarios.Tea;
 
 // Puddles whose damage over time kills: stepping into one puts its status on, and the holder's next
-// tick kills. In game it lifts on stepping out; here the mistake kills. A player's damage over time
+// tick kills. Liquid lifts Sludge on exit. Prime keeps the existing persistent penalty. Damage over time
 // ticks every 3s on their own clock, set on entering; a party's clocks sit within 1.4s of each other.
 public sealed class TeaDotPuddles
 {
@@ -64,17 +64,23 @@ public sealed class TeaDotPuddles
         return puddle;
     }
 
-    public void Tick()
+    public void Tick(ushort? clearOnExit = null)
     {
         var (from, to) = (checkedAt, world.Events.Elapsed);
         checkedAt = to;
         if (puddles.Count == 0) return;
         foreach (var (role, member) in world.Party.FilledSlots().Where(s => s.member.IsAlive()))
         {
+            var position = Flat(member.Position);
+            var inside = false;
             foreach (var puddle in puddles)
-                if (!puddle.Faded && to >= puddle.ArmedAt && !member.HasStatus(puddle.Status)
-                    && Vector2.Distance(Flat(member.Position), Flat(puddle.At)) <= puddle.Radius)
-                    member.AddStatus(puddle.Status);
+            {
+                if (puddle.Faded || to < puddle.ArmedAt ||
+                    Vector2.DistanceSquared(position, Flat(puddle.At)) > puddle.Radius * puddle.Radius) continue;
+                inside |= puddle.Status == clearOnExit;
+                if (!member.HasStatus(puddle.Status)) member.AddStatus(puddle.Status);
+            }
+            if (!inside && clearOnExit is { } status && member.HasStatus(status)) member.RemoveStatus(status);
             var held = puddles.FirstOrDefault(p => member.HasStatus(p.Status));
             if (held is null || !TicksBetween(role, from, to) || Invulnerable(member)) continue;
             member.Die(SimCharacterDeathExtensions.Environment, held.Death);

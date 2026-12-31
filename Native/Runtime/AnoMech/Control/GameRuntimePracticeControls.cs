@@ -14,17 +14,14 @@ public sealed partial class GameRuntimeControlAdapter
 {
     private (string Action, string Duty, string Phase)? selectedStart;
     private (string Duty, string Phase)? entryPreview;
-    internal bool Busy => completed != null;
+    internal bool Busy => operations.Busy;
     internal bool LocalAi => combat?.PlayerAiEnabled == true;
     internal bool CanEnableLocalAi => combat?.CanEnablePlayerAi == true;
     internal uint MedicineItem => combat?.QuickMedicineItem ?? 0;
     internal double MedicineCooldown => combat?.QuickMedicineCooldown ?? 0;
     // Registration is fixed for the runtime. Keep the lobby independent of the live phase and bookmark lists.
     private (string Id, string Name)[]? panelDuties;
-    internal (string Id, string Name)[] PanelDuties => panelDuties ??= duties.Describe()
-        .Where(d => d.available && d.id is "dragonsong" or "fru" or "umad" or "top" or "tea" or "training")
-        .OrderBy(d => d.id == "training")
-        .Select(d => (d.id, d.id == "dragonsong" ? "龙诗绝境战" : d.name)).ToArray();
+    internal (string Id, string Name)[] PanelDuties => panelDuties ??= duties.PanelEntries();
     internal DutyInfo? SelectedDuty() => duties.Active?.Describe();
     internal string SelectedPhase => duties.Active?.CurrentPhaseId ?? "";
     internal bool SelectTopP5Strategy(TopP5Strategy strategy)

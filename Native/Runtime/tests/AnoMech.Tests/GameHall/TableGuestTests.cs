@@ -12,6 +12,51 @@ namespace AnoMech.Tests;
 
 public sealed class TableGuestTests
 {
+    [Test]
+    public void GuestCanReadyWhileTheSeatedHostsChairPoseIsUnavailable()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        using var visit = new Visit(game);
+        var host = Guid.NewGuid();
+        var peer = Guid.NewGuid();
+        var match = new Match(host, "甲", true, _ => 0);
+        Assert.That(match.Join(peer, "乙") && match.Apply(host, new("ready")), Is.True);
+        var avatar = new TableAvatar(PartyAppearanceTests.Look(31, 55), true, 0, 0, 0, default, 0);
+        Assert.That(match.Apply(host, new("avatar", Avatar: avatar)), Is.True);
+        var view = match.View(peer);
+        var room = new TableLayout(view).Room;
+        visit.SyncGuests(view, () => { });
+        visit.Enter(room, 123);
+        for (var i = 0; i < 90; i++) { fake.Frame(.02f, game.Tick); visit.Tick(.02f); }
+        Assert.That(visit.Phase, Is.EqualTo(VisitPhase.Present), visit.Message);
+        Assert.That(visit.Guest(Round.Left), Is.TypeOf<SimNetworkPuppet>());
+        var hostActor = new GuestActor();
+        hostActor.Bind(visit.Guest(Round.Left), room.Left);
+        var original = Plugin.ObjectTable;
+        try
+        {
+            // The packet actor exists but the object table cannot resolve its draw object yet.
+            DalamudServices.Install(nameof(Plugin.ObjectTable),
+                System.Reflection.DispatchProxy.Create<Dalamud.Plugin.Services.IObjectTable, DalamudServices.NullService>());
+            Assert.That(hostActor.Tick(view.Players[Round.Left], 1000), Is.True);
+            Assert.That(hostActor.Tick(view.Players[Round.Left], 1016), Is.True);
+            Assert.That(match.CanStart, Is.False);
+            visit.SeatPlayer();
+            Assert.That(match.Apply(peer, new("ready")) && match.CanStart, Is.True);
+            Assert.That(match.Apply(host, new("start")), Is.True);
+            Assert.That(match.View(peer).Game, Is.Not.Null);
+        }
+        finally
+        {
+            hostActor.Release();
+            DalamudServices.Install(nameof(Plugin.ObjectTable), original);
+        }
+    }
+
     [Test, Category("InstalledClientIntegration")]
     public void InstalledClientProvidesTableEffectsAndAllMusicRows()
     {

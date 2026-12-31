@@ -32,7 +32,7 @@ public sealed partial class DragonsongFight
             .ToDictionary(phase => phase, BuildBurstWindows);
     }
 
-    private static float[] PlannedBurstWindows(string phase) => ReferenceBurstPlan.Windows.GetValueOrDefault(phase, []);
+    internal static float[] PlannedBurstWindows(string phase) => ReferenceBurstPlan.Windows.GetValueOrDefault(phase, []);
 
     private static float[] BuildBurstWindows(string phase)
     {
@@ -46,7 +46,7 @@ public sealed partial class DragonsongFight
 
     // A window stays open this long after it starts: the logged groups spread over up to 15s
     // (P6 TH9p Chain Stratagem 8.2, Battle Litany ... Embolden 12.0 ... Dokumori 13.7).
-    private const float WindowOpen = 15f;
+    internal const float WindowOpen = 15f;
 
     // Current and next raid-buff burst windows on the phase log clock.  The rotation uses
     // this to reserve high-potency weaves for an imminent opening and to rank ready damage

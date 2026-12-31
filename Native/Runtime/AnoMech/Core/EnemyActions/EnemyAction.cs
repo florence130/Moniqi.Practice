@@ -30,6 +30,8 @@ public sealed record EnemyAction(uint ActionId)
     public AreaSpec Area { get; init; } = new();
     public IReadOnlyList<IEnemyActionEffect> Effects { get; init; } = [];
     public TimingSpec Timing { get; init; } = new();
+    internal bool PiercesTankProtection { get; init; }
+    internal bool PiercesShields { get; init; }
     internal bool KeepPracticeKnockback { get; init; }
     public bool CaptureActorState { get; init; }
     internal EnemyDamageSourceAuthority? SourceAuthority { get; init; }

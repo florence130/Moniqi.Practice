@@ -13,8 +13,16 @@ public sealed partial class CombatJobModelBridge
     private readonly Dictionary<string,(CombatFriendlyLinkRule Rule,CombatFriendlyLinkBinding Binding)> friendlyBindings=[];
     private readonly Dictionary<string,(CombatFriendlyLinkRule Rule,CombatFriendlyLinkSelection Selection)> friendlyLinkInputs=[];
     public string? FriendlyLinkReason{get;private set;}
-    // Configured candidates only; readiness, recipient legality and native admission remain live.
-    internal bool HasAutomaticFriendlyLinkInputs => friendlyBindings.Values.Any(binding => !binding.Rule.ExplicitOnly);
+    private string[] automaticLinkKeys = [];
+    internal bool HasAutomaticFriendlyLinkInputs => automaticLinkKeys.Length != 0;
+    internal IReadOnlyList<CombatJobModelAction> UnboundFriendlyLinkActions()
+    {
+        if (!HasAutomaticFriendlyLinkInputs) return [];
+        foreach (var entry in friendlyBindings.Values)
+            if (entry.Binding.Current != null) return [];
+        return SupportActions(automaticLinkKeys);
+    }
+
     public IReadOnlyList<CombatJobFriendlyLinkState> FriendlyLinks=>friendlyBindings.Values.Where(v=>v.Binding.Current!=null)
         .Select(v=>new CombatJobFriendlyLinkState(v.Rule.Resource,v.Binding.Current!.Instance,v.Binding.Current.Target)).ToArray();
     private bool LinkEligible(CombatActorToken token)=>transport.TryRead(token,out var actor,out _)&&actor is{Alive:true,PartyMember:true,Hostile:false,Targetable:true};
@@ -22,7 +30,9 @@ public sealed partial class CombatJobModelBridge
     {
         foreach(var rule in new CombatFriendlyLinkRules(dispatch(new{op="friendlyLinkCatalog"})).Rules.Where(r=>r.Job==job&&profile.Level>=r.MinimumLevel))
             friendlyBindings.Add(rule.Resource,(rule,new(source,LinkEligible,rule.AllowsSelf)));
-        (transport as ICombatFriendlyLinkTransport)?.ConfigureFriendlyLinkResources(friendlyBindings.Values.Select(v=>v.Rule).ToArray());
+        var rules = friendlyBindings.Values.Select(entry => entry.Rule).ToArray();
+        automaticLinkKeys = rules.Where(rule => !rule.ExplicitOnly).Select(rule => rule.ActionKey).Distinct().ToArray();
+        (transport as ICombatFriendlyLinkTransport)?.ConfigureFriendlyLinkResources(rules);
     }
     private object? PrepareFriendlyLink(CombatJobModelAction action,string sequence,IReadOnlyList<CombatActorToken> targets,bool healing,CombatJobActionMetadata native)
     {

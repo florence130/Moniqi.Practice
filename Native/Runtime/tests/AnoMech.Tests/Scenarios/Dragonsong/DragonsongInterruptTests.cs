@@ -5,23 +5,22 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
-using AnoMech.Scenarios.Dsr;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
 
 public sealed class DragonsongInterruptTests
 {
-    private sealed class Resolver(bool ready, bool success) : IDsrNpcCombatResolver
+    private sealed class Resolver(bool ready, bool success) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         public int Begun, Released;
         public PartyRole? Seat;
-        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcActionIntent intent, out DsrNpcCastPlan? plan)
+        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyActionIntent intent, out PartyCastPlan? plan)
         { plan = ready ? new(0, .65f, 0, 25, intent.ActionId, SourceOwnedMana: true) : null; return ready; }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = null; return false; }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         { Begun++; Seat = source.Role; return true; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
         { Released++; return success; }

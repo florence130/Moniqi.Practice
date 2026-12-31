@@ -75,7 +75,7 @@ public class CombatAutomaticInputTests
         var ability = new CombatJobModelAction("EMYPREAL_ARROW", 3558, true, 0, 15, 0, default, Kind: "ability");
         CombatJobModelAction? Choose(Func<CombatJobModelAction, bool> held) => held(ability) ? null : ability;
         Assert.That(input.TrySubmit(0, Choose, a => true, seconds), Is.EqualTo(fits));
-        Assert.That(CombatDragonsongP1Offense.OriginalAbilityFits("BRD", ability.Key, seconds), Is.EqualTo(fits));
+        Assert.That(CombatWeave90.Fits("BRD", ability.Key, seconds), Is.EqualTo(fits));
         Assert.That(input.TrySubmit(.1f, Choose, a => true), Is.True, "A downtime song can use a free slot");
     }
 

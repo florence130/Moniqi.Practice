@@ -463,7 +463,7 @@ public static class TopConstants
         public const uint RotateCcw = 157;                          // vfx/lockon/eff/m0515_turning_left01c.avfx
         public const uint X_157 = 343;
         public const uint OptimizedMeteor = 346;
-        public const uint MeteorFlare = 383;
+        public const uint MeteorFlare = OptimizedMeteor;
         public const uint Stack = 100;
         public const uint PlaystationX = 419;
         public const uint PlaystationSq = 418;

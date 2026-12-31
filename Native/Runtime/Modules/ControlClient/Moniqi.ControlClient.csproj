@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <Import Project="$(SharedSource)/ControlProtocol/Client.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../Protocol/Moniqi.Protocol.csproj" />
+  </ItemGroup>
+</Project>

@@ -75,7 +75,7 @@ internal sealed class DsrHazardRoutes
         route = new(best, waypoint); return true;
     }
 
-    private bool Clear(Rules.Vec2 from, Rules.Vec2 to)
+    internal bool Clear(Rules.Vec2 from, Rules.Vec2 to)
     {
         if (encounter.IsSquare ? MathF.Max(MathF.Abs(to.X), MathF.Abs(to.Y)) > encounter.ArenaRadius - 1
             : to.Length > encounter.ArenaRadius - 1) return false;

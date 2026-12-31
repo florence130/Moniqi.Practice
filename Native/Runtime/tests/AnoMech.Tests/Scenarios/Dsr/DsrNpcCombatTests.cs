@@ -20,15 +20,15 @@ public sealed class DsrNpcCombatTests
             return seats;
         }
     }
-    private sealed class RecordingResolver : IDsrNpcCombatResolver
+    private sealed class RecordingResolver : IPartyCombatResolver
     {
         public uint ActionOverride;
         public float CastSeconds;
         public uint ManaCost;
         public int Resolved;
         public int Cancelled;
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => Cancelled++;
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => Cancelled++;
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = new(CastSeconds, 2.5f, ManaCost, 30, ActionOverride); return true; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
         {

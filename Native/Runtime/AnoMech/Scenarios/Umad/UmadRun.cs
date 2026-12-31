@@ -36,7 +36,7 @@ internal interface IUmadTankTarget
 }
 
 // One pull owns the job clocks, damage meter, party and gauge. A phase only owns its mechanics.
-internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl
+internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiveCombatEncounter100, IPartyEnmityControl, IPartyActionListener
 {
     private sealed class Movement : IScenarioAi { public string Name => "国服野队 · 阪鈴"; }
     private static readonly IPhase[] Phases = [UmadZone.P1, UmadZone.P2, UmadZone.P3, UmadZone.P4, UmadZone.P5];
@@ -58,6 +58,8 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
     public float BgmSecondsAtStart => StartingStage switch { 3 => 30.41f, 5 => 20.29f, _ => 0f };
     public IReadOnlyList<IScenarioAi> AiStrats { get; } = [new Movement()];
     public ushort OpeningBgm => 0;
+    private IPhase OpeningMusicPhase => StartingStage == 4 ? UmadZone.P3 : Phase;
+    void IScenario.PrepareMusic(IBgm music) => music.Prepare(OpeningMusicPhase.Bgm, BgmSecondsAtStart, phase: true);
     public bool IncludesPullCountdown => true;
     public bool PartyPreparation => !started || preparing;
     public bool PartyEngaged => !PartyPreparation && !CanComplete;
@@ -71,7 +73,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         remaining is > 0 && castSeconds >= remaining && source.IsAlive() && target.IsAlive() &&
         source is ISimPartyMember seat && ReferenceEquals(arena.Party.Get(seat.Role), source) &&
         source.Proxy is { Exists: true } actor && action != 0 &&
-        action == CombatJobActionPolicy.CountdownSpell(actor.ClassJob, actor.Level);
+        action == CombatCountdown.Level100(actor.ClassJob, actor.Level);
     public IReadOnlyList<SimEnemy> DamageTargets { get; private set; } = [];
     private SimWorld world = null!;
     private EventScheduler.Scope? scope;
@@ -154,7 +156,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         if (started && world.Party.Player is { } local) OnMemberAction(local, action);
     }
 
-    internal void OnMemberAction(SimCharacter actor, PlayerAction action)
+    public void OnMemberAction(SimCharacter actor, PlayerAction action)
     {
         if (action is not { Step: PlayerActionStep.Resolved, ActionId: 7533 } || !PartyEngaged ||
             phase is not IUmadTankTarget tank || actor is not ISimPartyMember seat || !seat.Role.IsTank() ||
@@ -273,7 +275,7 @@ internal sealed class UmadRun(int startingStage = 1) : IRoomCombatScenario, ILiv
         CountdownTarget = null;
         StartGauge();
         Begin(StartingStage);
-        Music(StartingStage == 4 ? UmadZone.P3 : Phase, BgmSecondsAtStart);
+        Music(OpeningMusicPhase, BgmSecondsAtStart);
     }
 
     private void StartGauge()

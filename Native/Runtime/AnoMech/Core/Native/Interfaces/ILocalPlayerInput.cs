@@ -34,6 +34,7 @@ public interface ILocalPlayerInput : IDisposable
     bool IsJumping { get; }
     bool IsAutoAttacking { get; }
     ulong AutoAttackTargetId => 0;
+    void StopAutoAttack(ulong expectedTarget) { }
 
     // True once per action used since the last poll.
     bool PollActionUsed();

@@ -129,35 +129,64 @@ internal sealed partial class CardRoomController
         }
         return Status();
     }
+
     private HallState Status()
     {
-        bool busy=Busy;
-        string blocked=busy ? string.Empty : EntryProblem();
-        bool arrived=Visit is {Phase:VisitPhase.Present,Owns:true} && actorsReady && models?.LoadedKey("table")==true;
-        bool seated=arrived && player!=null && placed && !resuming;
-        bool leaving=Visit?.Phase==VisitPhase.Leaving || table.Place==Place.Leaving;
-        var r=table.Round;
-        var state=new HallState
+        var busy = Busy;
+        var blocked = busy ? string.Empty : EntryProblem();
+        var arrived = Visit is { Phase: VisitPhase.Present, Owns: true } && actorsReady && models?.LoadedKey("table") == true;
+        var seated = arrived && player != null && placed && !resuming;
+        var leaving = Visit?.Phase == VisitPhase.Leaving || table.Place == Place.Leaving;
+        var showFeedback = Environment.TickCount64 < feedbackUntil;
+        var (phase, message) = DescribeTable(busy, leaving, arrived, seated, blocked);
+        if (!busy && showFeedback && hallInfo.Length != 0) message = hallInfo;
+        if (!leaving && network?.NetworkHint is { } hint) message += " " + hint;
+        var state = new HallState
         {
-            Session=session,Version=typeof(CardRoomController).Assembly.GetName().Version!.ToString(),Network=HallProtocol.KeyPrefix,
-            SavedNickname=AnoMech.Plugin.Config.SavedTableAlias,
-            CanEnter=!busy && blocked.Length==0,
-            Busy=busy,CanSeat=arrived && player==null && (table.Place==Place.Ready || resuming),CanView=arrived,
-            CanStart=seated && network?.CanStart==true,CanNext=seated && table.Live && r?.Step==Step.Finished && table.CanNext,
-            CanLeave=busy && !leaving,Invite=network is {Connected:true} room?room.Code:"",
-            Mode=!busy?"未开桌":leaving?"正在离场":network==null?"单人练习":network.IsHost?"联机 · 房主":"联机 · 牌友",
-            Error=Environment.TickCount64<feedbackUntil?hallError:""
+            Session = session,
+            Version = typeof(CardRoomController).Assembly.GetName().Version!.ToString(),
+            Network = HallProtocol.KeyPrefix,
+            SavedNickname = AnoMech.Plugin.Config.SavedTableAlias,
+            CanEnter = !busy && blocked.Length == 0,
+            Busy = busy,
+            CanSeat = arrived && player == null && (table.Place == Place.Ready || resuming),
+            CanView = arrived,
+            CanStart = seated && network?.CanStart == true,
+            CanNext = seated && table.Live && table.Round?.Step == Step.Finished && table.CanNext,
+            CanLeave = busy && !leaving,
+            Invite = network is { Connected: true } room ? room.Code : "",
+            Mode = TableMode(busy, leaving),
+            Phase = phase,
+            Status = message,
+            Error = showFeedback ? hallError : ""
         };
-        state.Phase=!busy?"待入场":leaving?"正在离场":network is {Connected:false}?"连接中":!arrived?"正在入场":
-            !seated?resuming?"暂时离座":"待入座":r==null?"等待发牌":r.Step switch{Step.Bidding=>"叫分",Step.Playing=>"出牌",_=>"已结算"};
-        state.Status=!busy?state.CanEnter?"在旅馆客房开桌，进入牌室后点击桌面入座。":blocked:
-            leaving?"正在返回旅馆。":network is {Connected:false}?network.Status:!arrived?"正在布置牌桌和座位…":
-            resuming?"已暂时离座，点击牌桌继续。":!seated?player==null?"点击游戏里的牌桌或在此入座。":"正在入座…":
-            r==null?network?.Status??"正在发牌…":r.Step==Step.Finished?(r.Won(0)?"本局胜利":"本局落败")+(table.CanNext?"，可以再来一局。":"，等待房主继续。"):
-            (r.Turn==0?"轮到你":table.SeatName(r.Turn)+"正在")+(r.Step==Step.Bidding?"叫分。":"出牌。");
-        if(!busy && hallInfo.Length!=0 && Environment.TickCount64<feedbackUntil)state.Status=hallInfo;
-        if(!leaving && network?.NetworkHint is { } hint)state.Status+=" "+hint;
-        if(busy && !leaving)Scoreboard.Fill(state,table,network?.View,network!=null);
+        if (busy && !leaving) Scoreboard.Fill(state, table, network?.View, network != null);
         return state;
+    }
+
+    private string TableMode(bool busy, bool leaving)
+    {
+        if (!busy) return "未开桌";
+        if (leaving) return "正在离场";
+        return network switch { null => "单人练习", { IsHost: true } => "联机 · 房主", _ => "联机 · 牌友" };
+    }
+
+    private (string Phase, string Message) DescribeTable(bool busy, bool leaving, bool arrived, bool seated, string blocked)
+    {
+        if (!busy) return ("待入场", blocked.Length == 0 ? "在旅馆客房开桌，进入牌室后点击桌面入座。" : blocked);
+        if (leaving) return ("正在离场", "正在返回旅馆。");
+        if (network is { Connected: false }) return ("连接中", network.Status);
+        if (!arrived) return ("正在入场", "正在布置牌桌和座位…");
+        if (resuming) return ("暂时离座", "已暂时离座，点击牌桌继续。");
+        if (!seated) return ("待入座", player == null ? "点击游戏里的牌桌或在此入座。" : "正在入座…");
+        if (table.Round is not { } round) return ("等待发牌", network?.Status ?? "正在发牌…");
+        if (round.Step == Step.Finished)
+        {
+            var outcome = round.Won(0) ? "本局胜利" : "本局落败";
+            return ("已结算", outcome + (table.CanNext ? "，可以再来一局。" : "，等待房主继续。"));
+        }
+        var action = round.Step == Step.Bidding ? "叫分" : "出牌";
+        var turn = round.Turn == 0 ? "轮到你" : table.SeatName(round.Turn) + "正在";
+        return (action, turn + action + "。");
     }
 }

@@ -89,7 +89,7 @@ public sealed partial class DragonsongRotationTraceTests
                     var fight = DragonsongFight.Of(game.World)!;
                     fight.SourceOwnsActions = fight.SourceOwnsP1Support = fight.SourceOwnsP6Healing = true;
                     fight.BenchmarkPlayer = game.Player;
-                    combat = (DragonsongPartyCombat)runtimeType.GetField("dragonsongCombat", fields)!.GetValue(runtime)!;
+                    combat = (DragonsongPartyCombat)runtimeType.GetField("partyController", fields)!.GetValue(runtime)!;
                     periodic = (CombatPeriodicResolutionService)runtimeType.GetField("periodic", fields)!.GetValue(runtime)!;
                 }
                 else

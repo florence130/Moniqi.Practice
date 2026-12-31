@@ -52,7 +52,7 @@ public static class DragonsongActions
     public static readonly EnemyAction HolyShieldBash = new(ActionId.HolyShieldBash)
     {
         Cast = new() { AnimationLock = 1.1f },
-        Effects = [Damage(TankBuster)],
+        Effects = [Damage(VulnToPhysical with { MatchAnySource = true }, TankBuster)],
         DeathExplanation = "stood in Holy Shield Bash's path, or held its tether without being a tank",
     };
 
@@ -269,7 +269,8 @@ public static class DragonsongActions
     // 24y around each blue-marked player.
     public static readonly EnemyAction SkywardLeap = new(ActionId.SkywardLeap)
     {
-        Effects = [Damage(VulnToMagic), MagicVuln],
+        // Use the short physical window of the P5 leap variant. P2 duration is approximate.
+        Effects = [Damage(VulnToMagic), MagicVuln, ApplyStatus(StatusId.PhysicalVulnerabilityUp, 3f)],
         DeathExplanation = "inside another player's Skyward Leap",
     };
 
@@ -322,7 +323,7 @@ public static class DragonsongActions
         Cast = new() { AnimationLock = 2.1f },
     };
 
-    // The eye beyond the wall and Thordan in the middle: whoever faces either within 45° dies.
+    // The eye beyond the wall and Thordan on the rim: whoever faces either within 45° dies.
     public static readonly EnemyAction DragonsGazeAoe = new(ActionId.DragonsGazeAoe)
     {
         Effects = [Gaze(lookAway: true)],
@@ -946,7 +947,7 @@ public static class DragonsongActions
 
     // Mogu P6 at 00:30. No failed-pull multiplier is in the clear logs.
     internal static EnemyAction DragonAttack(EnemyAction action, bool enraged) => enraged
-        ? action with { Effects = [Damage(Lethal)], DeathExplanation = "誓言失效后的龙族狂暴攻击" }
+        ? action with { PiercesTankProtection = true, Effects = [Damage(Lethal)], DeathExplanation = "誓言失效后的龙族狂暴攻击" }
         : action;
 
     // Half the arena (50y x 22y) from Hraesvelgr's side.

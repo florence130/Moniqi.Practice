@@ -53,12 +53,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
     // The colossus at the arena centre, already standing when Tele-trouncing starts; its real
     // state history is replayed at scenario start.
     private SimEventObject? gravenStatue;
-    private readonly List<SimEventObject> activeArrows = [];
-    // Every teleporter must be used by a Confused player; otherwise Kefka answers after Mystery
-    // Magic with the lethal Light of Judgment.
-    private int arrowsPlaced;
-    private int arrowsSoakedByConfused;
-    private readonly List<string> arrowSoakFailures = [];
+    private TelePortentArrows arrows = null!;
     // The real fight's 8 invisible helpers, teleported in front of each cast. Spawned with Kefka
     // from the real NpcSpawn packet so the gimmick timelines have an actor to play on; a helper
     // the engine refuses falls back to the plain KefkaHelper (no action VFX). Nothing is spawned
@@ -126,16 +121,8 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         state = new UmadP1TeleTrouncingState(world.Rng, settingsWindow.Overrides);
         LastState = state;
 
-        // Game.Catalog reuses one instance across runs; a stopped run's arrow wrappers still
-        // hold their frozen positions, and TickArrows would bind someone against them on the
-        // first tick.
-        foreach (var staleArrow in activeArrows.ToArray()) RemoveArrow(staleArrow);
-        arrowPushLock.Clear();
-        arrowDwell.Clear();
-        pendingArrowPlacements.Clear();
-        arrowsPlaced = 0;
-        arrowsSoakedByConfused = 0;
-        arrowSoakFailures.Clear();
+        arrows?.Clear();
+        arrows = new TelePortentArrows(world, state, fullPhase: false);
         DespawnHelpers();
         // The props' SharedGroups outlive the EObj actor, so park each back in the hidden state
         // or a mid-scenario Reset leaves a statue standing until the zone reloads.
@@ -281,7 +268,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
             world.Events.Add(at, () => kefka?.Cast(UmadActions.AutoAttack, party.Get(PartyRole.MainTank), animationVariation: 1));
 
         // [7.34s] Every role gets its 2 debuffs (the EffectResult lands 0.76s after the resolve).
-        world.Events.Add(7.34f, ApplyDebuffs);
+        world.Events.Add(7.34f, () => arrows.ApplyDebuffs(kefka, helpers[0]));
 
         // Teleporters drop at each debuff's own expiry (14.33s/17.32s). Two beats, a
         // replay-confirmed gap: the placement burst (8 helper casts) fires before the teleporter
@@ -319,10 +306,10 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         // each.
         world.Events.Add(28.40f, PlayStatueTetherFire);
         world.Events.Add(28.46f, ResolveGravenWills);
-        world.Events.Add(ConfusedChaseStart, ApplyConfusedAndSleepStatuses);
+        world.Events.Add(ConfusedChaseStart, () => arrows.BeginChase(tetherStatues));
 
         // Release the forced chase when Confused's 6.00s runs out (see ReleaseConfusedControl).
-        world.Events.Add(ConfusedChaseEnd, ReleaseConfusedControl);
+        world.Events.Add(ConfusedChaseEnd, arrows.EndChase);
 
         // [32.78s] Unnamed instant; Kefka's model state goes back to 0 0.8s after it. [34.87s]
         // Kefka's teleport action; he stays at centre, only the animation plays.
@@ -370,7 +357,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         // We just gonna add a fake lethal raidwide here to pretend we wipe here if arrows are not
         // soaked by the time confused runs out. The failure line is the real P1-end 0x05, pulled
         // forward to 1s after the fire so nobody waits for the wipe.
-        world.Events.Add(ConfusedChaseEnd, JudgeArrowSoaks);
+        world.Events.Add(ConfusedChaseEnd, arrows.Judge);
         world.Events.Add(43.19f, PlayFailedP1EndLine);
         world.Events.Add(44.47f, PlayFireLine);
         world.Events.Add(52.67f, PlayP1EndLine);
@@ -425,43 +412,15 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         if (localPlayer == null || Natives.PlayerConditions.ControlAffliction) return;
         foreach (var eo in peerEventObjects.Values)
             if (eo.EObjRowId == Constants.EObjId.TelePortent)
-                obstacles.Add(new CircleObstacle(new Vector2(eo.Position.X, eo.Position.Z), ArrowTriggerRadius));
+                obstacles.Add(new CircleObstacle(new Vector2(eo.Position.X, eo.Position.Z), TelePortentArrows.TriggerRadius));
     }
-
-    private const float ArrowTriggerRadius = 2.0f;
-    // Two arrows collide once their hitboxes touch.
-    private const float ArrowCollideDistance = ArrowTriggerRadius * 2f;
-
-    private const float ArrowPushDistance = 6f; // == UmadP1TeleTrouncingState.Step
-    private const float ArrowBindDuration = 1.000f;
-    private const float ArrowTriggerDwell = 0.35f;
-    private readonly Dictionary<(SimEventObject Arrow, PartyRole Role), float> arrowDwell = [];
-
-    // A fresh arrow spawns under whoever's debuff just expired, who would retrigger it at once.
-    // 3.00s is the real gap between the wave-1 and wave-2 expiries: the most that is still
-    // always spent walking to place the next one.
-    private const float ArrowGraceDuration = 3.0f;
-    private readonly Dictionary<SimEventObject, float> arrowGrace = [];
-
-    // An untouched arrow expires on its own, flipping to EventState 7 this long after its spawn.
-    private const float ArrowLifespanAfterSpawn = 18.687f;
-    private readonly Dictionary<SimEventObject, float> arrowLifespan = [];
 
     // Confused roles walk toward whoever is closest and swing at whoever they reach (SimParty);
     // the arrows are meant to keep carrying them away, but that is an outcome the player has to
     // earn. Sleep can't move at all. The window is Confused's own apply-to-expiry span.
-    private const float ConfusedChaseStart = 29.09f;
-    private const float ConfusedChaseEnd = 29.09f + 6.000f;
-    private readonly Dictionary<PartyRole, float> arrowPushLock = [];
-
-    // UNVERIFIED, from the user's description rather than a capture. The post-carry wait is what
-    // keeps a completed chain harmless: its last carry lands with ~1.5s of Confused left.
-    private const float PostCarryWaitDuration = 2.000f;
-
-    public void Tick(float delta, float elapsed)
-    {
-        TickArrows(delta, elapsed);
-    }
+    private const float ConfusedChaseStart = TelePortentArrows.ChaseStart;
+    private const float ConfusedChaseEnd = ConfusedChaseStart + TelePortentArrows.ChaseDuration;
+    public void Tick(float delta, float elapsed) => arrows.Tick(delta, elapsed);
 
     private SimEnemy? SpawnHelper()
         => world.SpawnEnemy(new EnemySpawnConfig(
@@ -499,134 +458,21 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         }
     }
 
-    private void TickArrows(float delta, float elapsed)
-    {
-        foreach (var role in arrowPushLock.Keys.ToArray())
-        {
-            var remaining = arrowPushLock[role] - delta;
-            if (remaining > 0f) arrowPushLock[role] = remaining;
-            else arrowPushLock.Remove(role);
-        }
-
-        if (activeArrows.Count == 0) return;
-
-        // Two roles' spawn spots can land within a hitbox-width of each other; overlapping arrows
-        // collide and remove each other (user's call).
-        var snapshot = activeArrows.ToArray();
-        for (var i = 0; i < snapshot.Length; i++)
-        {
-            var a = snapshot[i];
-            if (!activeArrows.Contains(a)) continue; // already poofed by an earlier pair this tick
-            for (var j = i + 1; j < snapshot.Length; j++)
-            {
-                var b = snapshot[j];
-                if (!activeArrows.Contains(b)) continue;
-                var adx = a.Position.X - b.Position.X;
-                var adz = a.Position.Z - b.Position.Z;
-                if (adx * adx + adz * adz > ArrowCollideDistance * ArrowCollideDistance) continue;
-                DiagnosticLog.Info(
-                    $"[UmadP1TeleTrouncing] Two arrows collided at t={elapsed:F2}s -- ({a.Position.X:F1},{a.Position.Z:F1}) and ({b.Position.X:F1},{b.Position.Z:F1}), {MathF.Sqrt(adx * adx + adz * adz):F1}y apart -- poofing both.");
-                NoteArrowSoakFailure($"two arrows collided and vanished unused at t={elapsed:F2}s -- ({a.Position.X:F1},{a.Position.Z:F1}) and ({b.Position.X:F1},{b.Position.Z:F1})");
-                RemoveArrow(a);
-                RemoveArrow(b);
-                break;
-            }
-        }
-        if (activeArrows.Count == 0) return;
-
-        foreach (var arrow in activeArrows.ToArray())
-        {
-            var lifespan = arrowLifespan.GetValueOrDefault(arrow) - delta;
-            if (lifespan <= 0f)
-            {
-                NoteArrowSoakFailure($"the arrow at ({arrow.Position.X:F1},{arrow.Position.Z:F1}) expired unused at t={elapsed:F2}s ({ArrowLifespanAfterSpawn:F2}s after it spawned)");
-                RetireArrow(arrow);
-                continue;
-            }
-            arrowLifespan[arrow] = lifespan;
-
-            var grace = arrowGrace.GetValueOrDefault(arrow) - delta;
-            if (grace > 0f) { arrowGrace[arrow] = grace; continue; }
-            arrowGrace.Remove(arrow);
-
-            // No time gate: walking into an arrow early is a real failure mode. world.Obstacles
-            // makes bots steer around arrows without preventing the interaction.
-            foreach (var role in state.Debuffs.Keys)
-            {
-                if (party.Get(role) is not { } member) continue;
-                var dx = member.Position.X - arrow.Position.X;
-                var dz = member.Position.Z - arrow.Position.Z;
-                if (dx * dx + dz * dz > ArrowTriggerRadius * ArrowTriggerRadius)
-                {
-                    arrowDwell.Remove((arrow, role));
-                    continue;
-                }
-                // Counts through a carry, so a ride ending on the next arrow fires it as Bind lifts.
-                var dwell = arrowDwell.GetValueOrDefault((arrow, role)) + delta;
-                arrowDwell[(arrow, role)] = dwell;
-                if (dwell < ArrowTriggerDwell || arrowPushLock.GetValueOrDefault(role) > 0f) continue;
-                // Logged unconditionally with positions, so an early trigger can be checked
-                // against the knockback's own logged spots.
-                // Confused as the 0x52 says: Indulgent Will puts the status on at the hit,
-                // hidden until its EffectResult.
-                var confused = member.ActorControl.Confused;
-                DiagnosticLog.Info(
-                    $"[UmadP1TeleTrouncing] {role} used an arrow at t={elapsed:F2}s ({(elapsed < ConfusedChaseStart ? "BEFORE confused-chase start" : "during/after confused-chase")}, {(confused ? "Confused" : "NOT Confused")}) -- "
-                    + $"member at ({member.Position.X:F1},{member.Position.Z:F1}), arrow at ({arrow.Position.X:F1},{arrow.Position.Z:F1}).");
-                if (confused) arrowsSoakedByConfused++;
-                else NoteArrowSoakFailure($"{role} used the arrow at ({arrow.Position.X:F1},{arrow.Position.Z:F1}) at t={elapsed:F2}s while not Confused");
-                UseArrow(role, member, arrow);
-                RetireArrow(arrow);
-                break;
-            }
-        }
-    }
-
-    // Both exit paths go through here so no stale entry survives; despawning is the caller's job.
-    private void UntrackArrow(SimEventObject arrow)
-    {
-        activeArrows.Remove(arrow);
-        arrowGrace.Remove(arrow);
-        arrowLifespan.Remove(arrow);
-        foreach (var key in arrowDwell.Keys.Where(k => k.Arrow == arrow).ToArray()) arrowDwell.Remove(key);
-    }
-
-    private bool ArrowSoakFailed => arrowSoakFailures.Count > 0 || arrowsSoakedByConfused < arrowsPlaced;
-
-    private void NoteArrowSoakFailure(string what)
-    {
-        arrowSoakFailures.Add(what);
-        DiagnosticLog.Warn($"[UmadP1TeleTrouncing] Arrow-soak failure {arrowSoakFailures.Count}: {what}.");
-        world.Fail($"Arrow soak failed: {what}");
-    }
-
-    private void JudgeArrowSoaks()
-    {
-        var summary = $"{arrowsSoakedByConfused}/{arrowsPlaced} arrows soaked by Confused players";
-        if (!ArrowSoakFailed)
-        {
-            DiagnosticLog.Info($"[UmadP1TeleTrouncing] Arrow soaks passed: {summary}.");
-            return;
-        }
-        DiagnosticLog.Warn($"[UmadP1TeleTrouncing] Arrow soaks FAILED ({summary}): {string.Join("; ", arrowSoakFailures)}.");
-        if (arrowSoakFailures.Count == 0) world.Fail($"Arrow soak failed: only {summary}");
-    }
-
     private void PlayFireLine()
     {
-        if (ArrowSoakFailed) return;
+        if (arrows.Failed) return;
         PlayKefkaLine(0xCU);
         kefka?.PlayActionTimeline(Constants.TimelineId.KefkaFireLine);
     }
 
     private void PlayFailedP1EndLine()
     {
-        if (ArrowSoakFailed) PlayKefkaLine(0x5U);
+        if (arrows.Failed) PlayKefkaLine(0x5U);
     }
 
     private void PlayP1EndLine()
     {
-        if (ArrowSoakFailed) return;
+        if (arrows.Failed) return;
         PlayKefkaLine(0xDU);
         kefka?.PlayActionTimeline(Constants.TimelineId.KefkaP1End);
     }
@@ -637,109 +483,24 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         if (kefka is { } boss) world.Map.DirectorUpdate(0x80000027U, line, 0x2U, 0x1BDBU, boss.EntityId);
     }
 
-    // Collisions and resets only: a used or expired arrow is retired first and removed later.
-    private void RemoveArrow(SimEventObject arrow)
-    {
-        UntrackArrow(arrow);
-        arrow.Despawn();
-    }
-
-    private const float RetiredArrowDespawnDelay = 3.26f;
-
-    private void RetireArrow(SimEventObject arrow)
-    {
-        UntrackArrow(arrow);
-        arrow.DirectorEObjMod(Constants.EObjState.TelePortentUsed);
-        world.Events.Add(RetiredArrowDespawnDelay, arrow.Despawn);
-    }
-
-    // 0x52 off ends the chase (SimParty).
-    private void ReleaseConfusedControl()
-    {
-        foreach (var role in state.Debuffs.Keys)
-        {
-            if (UmadP1TeleTrouncingState.IsDps(role) != state.DpsGetsConfused) continue;
-            if (party.Get(role) is not { } member) continue;
-            member.ActorControl.SetConfused(false);
-        }
-    }
-
-    // The carry holds the chase while it flies; the post-carry wait holds it after.
-    private void UseArrow(PartyRole role, SimCharacter member, SimEventObject arrow)
-    {
-        member.HoldConfusedChase(ArrowBindDuration + PostCarryWaitDuration);
-        member.AddStatus(Constants.StatusId.Bind, ArrowBindDuration);
-        arrowPushLock[role] = ArrowBindDuration;
-        var heading = arrow.Rotation;
-        var destination = arrow.Position + new Vector3(MathF.Sin(heading), 0f, MathF.Cos(heading)) * ArrowPushDistance;
-        member.CarryTo(destination);
-    }
-
-    // Heading as SimCast's facing calc: south=0, increasing clockwise toward east (north matches
-    // Kefka's own logged heading).
-    private static float Heading(TelePortentDirection direction) => direction switch
-    {
-        TelePortentDirection.Up => float.Pi,
-        TelePortentDirection.Down => 0f,
-        TelePortentDirection.Right => float.Pi / 2f,
-        TelePortentDirection.Left => -float.Pi / 2f,
-        _ => 0f,
-    };
-
-    // Resolved by SpawnArrowBursts, consumed by SpawnArrowObjects ~0.8s later; the waves never overlap.
-    private readonly Dictionary<PartyRole, Placement> pendingArrowPlacements = [];
-
     // Under the member's live position, not the Ai target: the real teleporter drops wherever the
     // player stands when the debuff expires. Locked in at the resolve and reused unchanged for
     // the EObj 0.8s later.
     private void SpawnArrowBursts(bool first)
     {
-        pendingArrowPlacements.Clear();
         var helperIndex = 0;
         foreach (var role in state.Debuffs.Keys)
         {
             var member = party.Get(role);
             if (member == null) continue;
-            var (at7, at10) = state.ExpiryDirections(role);
-            var direction = first ? at7 : at10;
-            var placement = new Placement(member.Position, Heading(direction));
-            pendingArrowPlacements[role] = placement;
+            arrows.Queue(role, member.Position, first);
             // The 0-damage placement tell, from a helper wherever it stands, as the real 8 are.
             if (Helper(helperIndex++) is { } caster)
                 caster.Cast(UmadActions.TeleTrouncingArrowSpawn, member);
         }
     }
 
-    private void SpawnArrowObjects()
-    {
-        foreach (var placement in pendingArrowPlacements.Values)
-        {
-            // ActorControl 106 routes by entity id; an arrow left at 0 never receives it.
-            var arrow = world.SpawnEventObject(new EventObjectSpawnConfig
-            {
-                EObjId = Constants.EObjId.TelePortent,
-                Placement = placement,
-                TargetableStatus = 5,
-                EventId = Constants.EObjId.PropEventId,
-                EntityId = Constants.Spawn.TelePortentEntityIdBase + (uint)arrowsPlaced,
-                Arg2 = ((uint)(Constants.Spawn.TelePortentArg2Serial + arrowsPlaced) << 16) | 0x3U,
-            });
-            if (arrow == null)
-            {
-                // Tagged here too so the symptom ("stepped on the arrow, nothing happened") and
-                // its cause share a grep.
-                DiagnosticLog.Warn($"[UmadP1TeleTrouncing] Arrow failed to spawn at ({placement.Position.X:F1},{placement.Position.Z:F1}) -- it will never trigger for anyone.");
-                continue;
-            }
-            activeArrows.Add(arrow);
-            arrowsPlaced++;
-            arrowGrace[arrow] = ArrowGraceDuration;
-            arrowLifespan[arrow] = ArrowLifespanAfterSpawn;
-            // Cleared in one shot as Confused starts (see Run).
-            world.Obstacles.Add(new CircleObstacle(new Vector2(placement.Position.X, placement.Position.Z), ArrowTriggerRadius));
-        }
-        pendingArrowPlacements.Clear();
-    }
+    private void SpawnArrowObjects() => arrows.Spawn(Constants.EObjId.PropEventId);
 
     private void ResolveConfettiKnockback()
     {
@@ -837,64 +598,8 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         }
     }
 
-    // 6.00s each, at the real EffectResult time: the chase starts with the status, not the hit.
-    // Confused itself comes from Indulgent Will's hit.
-    private void ApplyConfusedAndSleepStatuses()
-    {
-        foreach (var role in state.Debuffs.Keys)
-        {
-            var confused = UmadP1TeleTrouncingState.IsDps(role) == state.DpsGetsConfused;
-            if (party.Get(role) is not { } member || !member.IsAlive()) continue;
-            // No freeze on apply: confused players walk at once, and a freeze pushed the last arrow
-            // past its expiry.
-            if (confused)
-            {
-                member.ActorControl.SetConfused(true);
-                continue;
-            }
-            var status = member.AddStatus(Constants.StatusId.Sleep, 6.000f);
-            if (tetherStatues.GetValueOrDefault(role) is { } statue) status?.ShownAsFrom(statue);
-        }
-    }
-
-    // A matching pair uses the primary id both times; a different pair's id form is fixed by
-    // cycle order (primary First + secondary Second, never the reverse), while the 7s/10s split
-    // is the independent coin flip (12 real resolves). A matching role's two AddStatus calls
-    // share one id, so distinct sourceObject tags keep them from collapsing into one refreshed
-    // stack; Kefka and a helper are just two stable ids.
-    private void ApplyDebuffs()
-    {
-        foreach (var (role, (first, second)) in state.Debuffs)
-        {
-            var member = party.Get(role);
-            var firstSource = kefka?.GameObjectId ?? default;
-            var secondSource = helpers[0]?.GameObjectId ?? default;
-            if (first == second)
-            {
-                member?.AddStatus(PrimaryStatusId(first), 7.000f, sourceObject: firstSource);
-                member?.AddStatus(PrimaryStatusId(second), 10.000f, sourceObject: secondSource);
-            }
-            else
-            {
-                var firstAt7 = !state.DifferentPolarity[role];
-                member?.AddStatus(PrimaryStatusId(first), firstAt7 ? 7.000f : 10.000f);
-                member?.AddStatus(SecondaryStatusId(second), firstAt7 ? 10.000f : 7.000f);
-            }
-        }
-    }
 
     // --- Mystery Magic (end of P1): line dodges + stack/spread + statue gaze ----------------
-
-    // Thrumming Thunder III's 4 line anchors, local, each rect heading -pi/4 (len 40, width 10):
-    // the same along=-20 / perp +-5,+-15 lattice P5 Flood's decode found. internal so the Ai
-    // derives its copy from this array instead of a hand-synced duplicate.
-    internal static readonly Placement[] ThunderAnchors =
-    [
-        new(new Vector3(24.75f, 0f, -3.54f), -MathF.PI / 4f),
-        new(new Vector3(17.68f, 0f, -10.61f), -MathF.PI / 4f),
-        new(new Vector3(10.61f, 0f, -17.68f), -MathF.PI / 4f),
-        new(new Vector3(3.54f, 0f, -24.75f), -MathF.PI / 4f),
-    ];
 
     // What the players see: a lie flips the icon vs the real outcome. Shown-stack marks only the
     // 2 targets, shown-spread everyone.
@@ -924,11 +629,11 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         // and adds Fake at the other slots.
         var realLine = state.ThunderIsLie ? UmadActions.ThrummingThunderReal2 : UmadActions.ThrummingThunderReal1;
         var lines = 0;
-        for (var i = 0; i < ThunderAnchors.Length; i++)
+        for (var i = 0; i < ThrummingThunder.Count; i++)
         {
-            var real = (i + state.ThunderRealOffset) % 2 == 0;
+            var real = ThrummingThunder.IsReal(i, state.ThunderRealOffset);
             if (!real && !state.ThunderIsLie) continue; // truth: fakes don't appear at all
-            var placement = ThunderAnchors[i].MulX(state.ThunderOrientation).MulRot(state.ThunderOrientation);
+            var placement = ThrummingThunder.PlacementAt(i, state.ThunderOrientation);
             if (Helper(i) is not { } helper) continue;
             helper.SetPosition(placement);
             lines++;
@@ -1000,7 +705,7 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
     private void EndP1()
     {
         // A failed set doesn't end P1, so Kefka stays targetable.
-        if (!ArrowSoakFailed)
+        if (!arrows.Failed)
         {
             kefka?.SetTargetable(false);
         }
@@ -1023,22 +728,4 @@ public sealed class UmadP1TeleTrouncingScenario : IMultiplayerReplayable
         foreach (var statue in tetherStatues.Values) statue.Despawn();
         tetherStatues.Clear();
     }
-
-    private static ushort PrimaryStatusId(TelePortentDirection direction) => direction switch
-    {
-        TelePortentDirection.Up => Constants.StatusId.TelePortentUpPrimary,
-        TelePortentDirection.Down => Constants.StatusId.TelePortentDownPrimary,
-        TelePortentDirection.Right => Constants.StatusId.TelePortentRightPrimary,
-        TelePortentDirection.Left => Constants.StatusId.TelePortentLeftPrimary,
-        _ => Constants.StatusId.TelePortentUpPrimary,
-    };
-
-    private static ushort SecondaryStatusId(TelePortentDirection direction) => direction switch
-    {
-        TelePortentDirection.Up => Constants.StatusId.TelePortentUpSecondary,
-        TelePortentDirection.Down => Constants.StatusId.TelePortentDownSecondary,
-        TelePortentDirection.Right => Constants.StatusId.TelePortentRightSecondary,
-        TelePortentDirection.Left => Constants.StatusId.TelePortentLeftSecondary,
-        _ => Constants.StatusId.TelePortentUpSecondary,
-    };
 }

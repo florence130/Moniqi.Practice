@@ -150,11 +150,10 @@ public sealed class PracticeMarkerRoomTests
         foreach (var c in new[] { h, p })
             c.Multiplayer.PrepareCombatJob = (job, ready) => { c.Fake.BattleCharas.Player.ClassJob = job; ready(null); };
         room.Lobby(host, [guest]);
+        room.AdvertiseDuty(entry);
         h.Do(() => h.Multiplayer.SelectRoomJob(30));
         p.Do(() => p.Multiplayer.SelectRoomJob(28));
-        room.RunUntil(() => h.Multiplayer.Session.JobOf(p.PeerId) == 28, 5, "seat job");
-        h.Do(() => h.Multiplayer.SelectRoomScenario(entry.Id));
-        room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == entry.WireId && p.Multiplayer.OwnAiConfirmed, 5, "duty");
+        room.WaitForLobbyChanges();
         h.Do(() => h.Multiplayer.StartScenario(new ScenarioSelection(h.Multiplayer.RoomChoice(entry), 0, 0, 633, null)));
         room.RunUntil(() => h.Game.Opening?.Ready == true && p.Game.Opening != null, 12, "party seated");
         Assert.That(room.Failure, Is.Null);

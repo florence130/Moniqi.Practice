@@ -139,7 +139,7 @@ public sealed partial class CombatJobModelBridgeTests
     [Test]
     public void BlackMage100IceParadoxRestoresManaAndColdOpenerLandsTwoFlareStars()
     {
-        Assert.That(CombatJobActionPolicy.CountdownSpell(25, 100), Is.EqualTo(154u));
+        Assert.That(CombatCountdown.Level100(25, 100), Is.EqualTo(154u));
         using var blm = PlayerPolicyModel("BLM", new ObserveTransport(transport), level: 100,
             rotationProfile: CombatJobActionPolicy.BlackMage100);
         ushort seq = 7400;

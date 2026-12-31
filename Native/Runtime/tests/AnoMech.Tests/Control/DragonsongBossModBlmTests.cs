@@ -31,8 +31,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
         Models().Remove(source);
         bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         boss = game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.KingThordanP5);
         source.SetPosition(boss.Position);
         Assert.That(owned.TryBind(boss, out var king), Is.True);
@@ -107,7 +107,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     {
         StartP1Source("BLM");
         owned.TryBind(boss, out var target);
-        bridge.BossModWindow = new(Phase: phase, MaxCastTime: moving ? 0 : float.MaxValue);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, MaxCastTime: moving ? 0 : float.MaxValue));
         var before = bridge.Snapshot.GetRawText();
         var chosen = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90,
             bridge, target!, bridge.NativeMetadata, a => hold && a.Key is "TRIPLECAST" or "SWIFTCAST", moving: moving);
@@ -136,7 +136,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         bridge.Advance(4, false);
         Assert.That(bridge.Press("AMPLIFIER", "movement-gauge", [actor], healing: true), Is.True);
         bridge.Advance(1, false);
-        bridge.BossModWindow = new(Phase: "P3", MaxCastTime: .4f);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3", MaxCastTime: .4f));
         var before = bridge.Snapshot.GetRawText();
         var next = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, bridge, target!, bridge.NativeMetadata,
             action => hold && action.Key == "XENOGLOSSY");
@@ -157,7 +157,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Resource("UMBRAL_ICE"), Is.EqualTo(3));
         Assert.That(bridge.Resource("UMBRAL_HEART"), Is.EqualTo(3));
         Assert.That(bridge.Resource("PARADOX"), Is.EqualTo(1));
-        bridge.BossModWindow = new(Phase: "P3", MaxCastTime: 0);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3", MaxCastTime: 0));
         var instant = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, bridge, target!, bridge.NativeMetadata, moving: true);
         Assert.That(instant?.Key, Is.EqualTo("PARADOX"));
         Assert.That(bridge.Press(instant!.Key, "ice-paradox", [target!]), Is.True);
@@ -204,12 +204,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Press("AMPLIFIER", "reserve-poly", [actor], healing: true), Is.True);
         bridge.Advance(1, false);
         var before = bridge.Snapshot.GetRawText();
-        bridge.BossModWindow = new(Phase: "P3", Now: 449, PhaseElapsed: 44, MaxCastTime: 5);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3", Now: 449, PhaseElapsed: 44, MaxCastTime: 5));
         bool Reserved(CombatJobModelAction a) => a.Kind == "ability" || a.Key == "THUNDER_III";
         var stationary = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, bridge, target!, bridge.NativeMetadata, Reserved);
         Assert.That(stationary, Is.Not.Null);
         Assert.That(stationary!.Key, Is.Not.AnyOf("XENOGLOSSY", "SCATHE"));
-        bridge.BossModWindow = new(Phase: "P3", Now: 456, PhaseElapsed: 51, MaxCastTime: 0);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3", Now: 456, PhaseElapsed: 51, MaxCastTime: 0));
         var travelling = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, bridge, target!, bridge.NativeMetadata, Reserved, moving: true);
         Assert.That(travelling?.Key, Is.EqualTo("XENOGLOSSY"));
         Assert.That(bridge.Snapshot.GetRawText(), Is.EqualTo(before));
@@ -239,7 +239,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Resource("ASTRAL_FIRE"), Is.EqualTo(1));
         Assert.That(bridge.Resource("UMBRAL_HEART"), Is.EqualTo(3));
         Assert.That(bridge.Resource("FIRESTARTER"), Is.EqualTo(1));
-        bridge.BossModWindow = new(Phase: phase, Now: 55, MaxCastTime: moving ? 0 : 5);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, Now: 55, MaxCastTime: moving ? 0 : 5));
         var decision = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, bridge, target!, bridge.NativeMetadata, moving: moving);
         Assert.That(decision?.Key, Is.EqualTo("FIRE_III"));
         Assert.That(decision!.CastSeconds, Is.Zero);
@@ -258,14 +258,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Press("AMPLIFIER", "reserve-poly", [actor], healing:true), Is.True);
         bridge.Advance(1, false);
         Assert.That(bridge.Resource("POLYGLOT"), Is.EqualTo(1));
-        bridge.BossModWindow = new(Phase:"P7", MaxCastTime:10, Now:30);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase:"P7", MaxCastTime:10, Now:30));
         var before = bridge.Snapshot.GetRawText();
         var stationary = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90,
             bridge, target!, bridge.NativeMetadata, a => a.Kind == "ability");
         Assert.That(stationary, Is.Not.Null);
         Assert.That(stationary!.Key, Is.Not.AnyOf("XENOGLOSSY", "SCATHE"));
         Assert.That(bridge.Snapshot.GetRawText(), Is.EqualTo(before));
-        bridge.BossModWindow = new(Phase:"P7", MaxCastTime:0, Now:30);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase:"P7", MaxCastTime:0, Now:30));
         var moving = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90,
             bridge, target!, bridge.NativeMetadata, a => a.Kind == "ability" || a.Key == "THUNDER_III", moving:true);
         Assert.That(moving?.Key, Is.EqualTo("XENOGLOSSY"));
@@ -297,8 +297,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                 seenLeyLines |= source.FindStatus(738, source.GameObjectId) is { IsActive: true };
                 if (tick % 5 == 0) frames.Add(new { At = now - 5, source.Casting.IsBusy,
                     NativeCast = source.Proxy!.IsCasting, source.Proxy.CastActionId, source.Proxy.CurrentCastTime,
-                    source.Proxy.TotalCastTime, SourceCanAct = CombatDragonsong90ActionPolicy.SourceCanAct(bridge),
-                    Gcd = CombatDragonsongP1Offense.GcdRemaining(bridge), Mana = bridge.Resource("MANA") });
+                    source.Proxy.TotalCastTime, SourceCanAct = bridge.SourceCanAct,
+                    Gcd = CombatJobActionPolicy.GcdRemaining(bridge), Mana = bridge.Resource("MANA") });
                 AdvanceP6Pet(.1);
             }
         }
@@ -398,7 +398,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                     decisions.Add(new { At = now - pullAt, Decision = CombatBossModBlm90.Snapshot(bridge) });
                     readyIdle = 0;
                 }
-                else if (now >= pullAt && !noTarget && pending == null && CombatDragonsong90ActionPolicy.SourceCanAct(bridge) &&
+                else if (now >= pullAt && !noTarget && pending == null && bridge.SourceCanAct &&
                     bridge.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(c => c.GetProperty("key").GetString() == "cd_GCD").GetProperty("stacks").GetInt32() > 0)
                 { readyIdle += frame; longestIdle = Math.Max(longestIdle, readyIdle); }
                 else readyIdle = 0;
@@ -461,7 +461,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         StartP1Source("BLM");
         owned.TryBind(boss, out var target);
         bridge.BossModWindow = new(MaxCastTime: 4, Dummy: true);
-        var selected = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        var selected = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, target!, bridge.NativeMetadata, movementRequired: true, moving: false);
         Assert.That(selected?.Key, Is.EqualTo("FIRE_III"));
         Assert.That(selected!.CastSeconds, Is.InRange(.1f, 4f));

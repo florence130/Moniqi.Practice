@@ -12,7 +12,7 @@ public sealed class TeaP3AlexanderPrimeSettingsWindow
     private PartyRole editingSeat = PartyRole.MainTank;
 
     private static readonly string[] PracticeLabels = TeaP3AlexanderPrimePractice.All.Select(e => e.Label).ToArray();
-    private static readonly string[] TankLabels = ["Random", "MT", "OT"];
+    private static readonly string[] TankLabels = ["Strategy default", "MT", "ST"];
     private static readonly string[] EdgeLabels = ["Random", "South", "North"];
     private static readonly string[] SpotLabels = ["Random", "NNE", "ENE", "ESE", "SSE", "SSW", "WSW", "WNW", "NNW"];
     private static readonly string[] BruteJusticeLabels = ["Random", "NW (4/1)", "NE (3/2)"];

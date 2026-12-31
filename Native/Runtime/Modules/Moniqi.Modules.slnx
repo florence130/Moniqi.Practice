@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="CombatRules/Moniqi.CombatRules.csproj" />
+  <Project Path="Control/Moniqi.Control.csproj" />
+  <Project Path="ControlClient/Moniqi.ControlClient.csproj" />
+  <Project Path="Protocol/Moniqi.Protocol.csproj" />
+  <Project Path="Simulation/Moniqi.Simulation.csproj" />
+  <Project Path="Tables/Moniqi.Tables.csproj" />
+</Solution>

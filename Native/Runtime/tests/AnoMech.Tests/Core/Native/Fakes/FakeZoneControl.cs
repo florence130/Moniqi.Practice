@@ -17,6 +17,9 @@ internal sealed class FakeZoneControl(FakeCharacter player, SimTimeline timeline
     private uint? loadedTerritory;
     public bool IsActive => loadedTerritory.HasValue;
     public bool DelayLoad { get; set; }
+    public string? EntryBlock { get; set; }
+    public string? Settling { get; set; }
+    public Action? EndingSpeedBuffs { get; set; }
     public bool DirectorReady { get; set; } = true;
     public bool MapEffectsReady { get; set; } = true;
     public bool IsReadyForEntry(uint territoryId, bool needsMapEffects) =>
@@ -27,11 +30,12 @@ internal sealed class FakeZoneControl(FakeCharacter player, SimTimeline timeline
 
     public string? StartBlockedReason(out string? settling)
     {
-        settling = null;
-        return PetRestoreGate==null?null:NativePetRetirementState.Capture().BlockReason;
+        settling = Settling;
+        if (EntryBlock != null) return EntryBlock;
+        return PetRestoreGate == null ? null : NativePetRetirementState.Capture().BlockReason;
     }
 
-    public void EndSpeedBuffs() { }
+    public void EndSpeedBuffs() => EndingSpeedBuffs?.Invoke();
 
     public bool Enter(uint territoryId, Vector3 playerSpawn, bool dutySync = true)
     {

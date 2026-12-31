@@ -18,12 +18,18 @@ public sealed record CombatDamageAdmissionDecision(CombatDamageAdmissionState St
     public CombatHitResult Adjust(CombatHitResult hit)
     {
         if (DamageDivisor == 1) return hit;
-        var steps = new Dictionary<string, decimal>(hit.Steps)
-        {
-            ["beforeDutyReduction"] = hit.Amount,
-            ["dutyDamageDivisor"] = DamageDivisor
-        };
-        return hit with { Amount = Adjust(hit.Amount), Steps = steps };
+        var (amount, steps) = Adjust(hit.Amount, hit.Steps);
+        return hit with { Amount = amount, Steps = steps! };
+    }
+
+    internal (uint Amount, IReadOnlyDictionary<string, decimal>? Steps) Adjust(uint amount,
+        IReadOnlyDictionary<string, decimal>? original)
+    {
+        if (DamageDivisor == 1) return (amount, original);
+        var steps = original == null ? new Dictionary<string, decimal>() : new Dictionary<string, decimal>(original);
+        steps["beforeDutyReduction"] = amount;
+        steps["dutyDamageDivisor"] = DamageDivisor;
+        return (Adjust(amount), steps);
     }
 }
 public sealed record CombatDamageAdmissionQuote(CombatActorToken Source, CombatActorToken Target, uint ActionId,
@@ -51,7 +57,7 @@ public static class CombatDamageAdmission
 }
 public sealed partial class OwnedWorldCombatTransport : ICombatDamageAdmissionTransport
 {
-    internal bool UwuPlumeArea70 { get; init; }
+    internal bool ResolveSecondaryAreaAtRelease70 { get; init; }
     internal ICombatEncounter90? Encounter90 => JobSync.IsSynchronized() &&
         world.SimEvents.Listener is ICombatEncounter90 encounter && encounter.Sync == JobSync ? encounter : null;
     public Func<SimCharacter, SimCharacter, uint, CombatDamageCategory, CombatDamageAdmissionDecision>? DamageAdmissionPolicy { get; set; }
@@ -67,9 +73,23 @@ public sealed partial class OwnedWorldCombatTransport : ICombatDamageAdmissionTr
         catch { return false; }
     }
     public uint ApplyAdmittedDamage(CombatDamageAdmissionQuote quote, uint amount, Guid execution)
+        => ApplyAdmittedDamage(quote, amount, execution, false);
+
+    internal uint ApplyResurrectionBypass(CombatResolutionPlan plan, Guid execution)
+    {
+        var request = plan.Request;
+        if (request.Formula != CombatResolutionFormula.IncomingDamage || request.LethalProtection != CombatLethalProtectionApplicability.Bypass ||
+            !ResurrectionImmune(request.Target) || Get(request.Target).Actor.LifeRevision != plan.Target.LifeRevision)
+            throw new InvalidOperationException("The reviewed incoming hit lost its original resurrection owner.");
+        ValidateResurrection(request.Target, resurrected[request.Target]);
+        return ApplyAdmittedDamage(QuoteDamage(request.Source, request.Target, request.ActionId, CombatDamageCategory.Direct),
+            plan.Amount, execution, true);
+    }
+
+    private uint ApplyAdmittedDamage(CombatDamageAdmissionQuote quote, uint amount, Guid execution, bool bypassResurrection)
     {
         if (quote.Decision.State != CombatDamageAdmissionState.Allowed || !DamageQuoteCurrent(quote))
             throw new InvalidOperationException("The admitted damage no longer belongs to the current policy and actor instances.");
-        return Get(quote.Target).Actor.ApplyDamage(amount, quote.ActionId, source: Get(quote.Source).Actor, executionId: execution);
+        return Get(quote.Target).Actor.ApplyDamageCore(amount, quote.ActionId, null, Get(quote.Source).Actor, execution, bypassResurrection);
     }
 }

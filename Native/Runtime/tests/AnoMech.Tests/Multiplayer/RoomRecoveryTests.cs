@@ -45,7 +45,12 @@ public sealed class RoomRecoveryTests
     [TestCase(false, true)]
     [TestCase(false, true, true)]
     [TestCase(true, true, true)]
-    public void AutomaticHealerTreatsThenOffersOneResurrectionToAHumanGuest(bool eden, bool guestHealer, bool simultaneous = false)
+    [TestCase(false, false, false, 3)]
+    [TestCase(true, false, false, 3)]
+    [TestCase(false, true, true, 3)]
+    [TestCase(true, true, true, 3)]
+    public void AutomaticHealerTreatsThenOffersOneResurrectionToAHumanGuest(bool eden, bool guestHealer,
+        bool simultaneous = false, int priority = 4)
     {
         var duty = ProjectRoomDuty.All.Single(d => d.Id == (eden ? "fru.full" : "dragonsong.combat90"));
         var peers = new List<PlayerSeat> { new(Patient, false) };
@@ -68,13 +73,9 @@ public sealed class RoomRecoveryTests
                 foreach (var bot in c.Game.World.Party.ActiveMembers().OfType<SimPartyNpc>()
                     .Where(b => b.Role != PartyRole.RegenHealer && PartyHealerRaise.RaiseId(b) != 0))
                     bot.AiEnabled = false;
-            c.Game.GodMode = false;
-            try
-            {
-                var enemy = c.Game.World.Children.OfType<SimEnemy>().First(b => b.IsAlive() && b.Targetable);
-                Assert.That(target.ApplyDamage(target.Health * 8 / 10, 40000, source: enemy), Is.Positive);
-            }
-            finally { c.Game.GodMode = true; }
+            using var exposure = c.ExposeToHit(target);
+            var enemy = c.Game.World.Children.OfType<SimEnemy>().First(b => b.IsAlive() && b.Targetable);
+            Assert.That(target.ApplyDamage(target.Health * 8 / 10, 40000, source: enemy), Is.Positive);
             injury = target.Health;
         }));
         inputs.Add((25.05, 0, c =>
@@ -87,27 +88,24 @@ public sealed class RoomRecoveryTests
             if (guestHealer)
                 Assert.That(c.StreamTaken.Select(t => t.Message).OfType<PeerCombatResultMessage>()
                     .Any(m => m.Results.Any(r => r.Healing && r.AppliedDelta > 0)), Is.True, trace);
-            c.Game.GodMode = false;
-            try
+            using var exposure = c.ExposeToHit(target);
+            if (simultaneous)
             {
-                if (simultaneous)
-                {
-                    var tank = c.Game.Player!;
-                    var enemy = c.Game.World.Children.OfType<SimEnemy>().First(b => b.IsAlive() && b.Targetable);
-                    var hit = tank.Health * 8 / 10;
-                    var impact = c.Game.World.PrepareEnemyDamageAbsorption?.Invoke(tank, tank.ConfirmedShieldHp + hit);
-                    var execution = Guid.NewGuid();
-                    Assert.That(impact, Is.Not.Null);
-                    Assert.That(impact!.IsCurrent(), Is.True);
-                    Assert.That(impact.Commit(execution), Is.True);
-                    Assert.That(tank.ApplyDamage(impact.HealthDamage, 40000, source: enemy, executionId: execution), Is.EqualTo(hit));
-                    impact.Confirm(execution);
-                    Assert.That(PartyRecovery.Critical(tank), Is.True);
-                    secondInjury = tank.Health;
-                }
-                Assert.That(c.Game.Kill((ISimPartyMember)target, "room recovery"), Is.True);
+                var tank = c.Game.Player!;
+                using var tankExposure = c.ExposeToHit(tank);
+                var enemy = c.Game.World.Children.OfType<SimEnemy>().First(b => b.IsAlive() && b.Targetable);
+                var hit = tank.Health * 8 / 10;
+                var impact = c.Game.World.PrepareEnemyDamageAbsorption?.Invoke(tank, tank.ConfirmedShieldHp + hit);
+                var execution = Guid.NewGuid();
+                Assert.That(impact, Is.Not.Null);
+                Assert.That(impact!.IsCurrent(), Is.True);
+                Assert.That(impact.Commit(execution), Is.True);
+                Assert.That(tank.ApplyDamage(impact.HealthDamage, 40000, source: enemy, executionId: execution), Is.EqualTo(hit));
+                impact.Confirm(execution);
+                Assert.That(PartyRecovery.Critical(tank), Is.True);
+                secondInjury = tank.Health;
             }
-            finally { c.Game.GodMode = true; }
+            Assert.That(c.Game.Kill((ISimPartyMember)target, "room recovery"), Is.True);
             death = target.LifeRevision;
         }));
         if (simultaneous)
@@ -149,7 +147,7 @@ public sealed class RoomRecoveryTests
             var run = MultiplayerRun.Play(duty.Create().GetType(), 0, 2026, new(PartyRole.MainTank, false),
                 peers, roomDuty: duty, immortal: true, publishDuty: true, timeout: 45, inputs: inputs, configure: c =>
                 {
-                    c.Config.AiHealingPriority = c.IsHost ? 4 : 0;
+                    c.Config.AiHealingPriority = c.IsHost ? priority : 0;
                     c.Fake.BattleCharas.Player.ClassJob = Job(c);
                     c.Fake.BattleCharas.Player.MaxMana = c.Fake.BattleCharas.Player.Mana = 10000;
                     if (eden) c.Fake.BattleCharas.Player.Level = 100;

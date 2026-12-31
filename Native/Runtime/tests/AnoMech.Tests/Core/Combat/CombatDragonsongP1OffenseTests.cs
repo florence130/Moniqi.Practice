@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -16,12 +17,12 @@ public sealed partial class CombatJobModelBridgeTests
     [TestCase("P1", true, true, 100, false)]
     public void P1OffenseAdmissionRequiresTheExplicitNumericalPhaseAndOriginalLevel(
         string phase, bool owned, bool selected, int level, bool expected)
-        => Assert.That(CombatDragonsongP1Offense.Selected(phase, owned, selected, level), Is.EqualTo(expected));
+        => Assert.That(DragonsongCombatWindows.UsesOpening(phase, owned, selected, level), Is.EqualTo(expected));
 
     private CombatJobModelAction? P1Action(CombatJobModelBridge model, float distance,
         bool moving = false, Func<CombatJobModelAction, bool>? held = null)
-        => CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target, id => P1Metadata(model, id),
-            action => CombatDragonsongP1Offense.CanSubmit(action, P1Metadata(model, action.ActionId),
+        => CombatOffense90.Select(CombatOffense90.Profile90, model, target, id => P1Metadata(model, id),
+            action => CombatAttackTarget.CanSubmit(action, P1Metadata(model, action.ActionId),
                 Vector3.Zero, game.Player!.HitboxRadius, new Vector3(distance, 0, 0), enemy.HitboxRadius, moving), held, moving, moving);
 
     private CombatJobActionMetadata? P1Metadata(CombatJobModelBridge model, uint action)
@@ -63,7 +64,7 @@ public sealed partial class CombatJobModelBridgeTests
         game.Player!.SetPosition(enemy.Position+new Vector3(15,0,0));
         var before=model.Snapshot.GetRawText();
         Assert.That(P1Action(model,15,moving,a=>a.Kind=="ability"),Is.Null);
-        var generic=CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,model,target,
+        var generic=CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,model,target,
             id=>P1Metadata(model,id),a=>a.ActionId!=90,movementRequired:moving);
         Assert.That(generic,Is.Null);
         Assert.That(model.Snapshot.GetRawText(),Is.EqualTo(before));
@@ -114,7 +115,7 @@ public sealed partial class CombatJobModelBridgeTests
         var model = PlayerPolicyModel(job, new ObserveTransport(transport));
         var before = model.Snapshot.GetRawText();
         Assert.That(P1Action(model, 100, true, action => action.Kind == "ability"), Is.Null);
-        Assert.That(CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model,
+        Assert.That(CombatOffense90.Select(CombatOffense90.Profile90, model,
             target, model.NativeMetadata, _ => false, moving: true), Is.Null);
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
     }
@@ -143,9 +144,9 @@ public sealed partial class CombatJobModelBridgeTests
     public void ThordanDragoonWeavesTheReservedDragonActionOnlyAfterTheReadyGcd()
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport));
-        CombatJobModelAction? Choose(bool hold, bool buffsReserved = true) => CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90,
+        CombatJobModelAction? Choose(bool hold, bool buffsReserved = true) => CombatOffense90.Select(CombatOffense90.Profile90,
             model, target, id => P1Metadata(model, id), _ => true, a => hold && a.Key == "GEIRSKOGUL" || buffsReserved && a.Key is "BATTLE_LITANY" or "LANCE_CHARGE",
-            lateStardiver: true, prioritizeThordanDragonActions: true);
+            lateStardiver: true, prioritizeDragonActions: true);
         var opener = Choose(false)!;
         Assert.That(opener.Kind, Is.Not.EqualTo("ability"));
         AcceptPlayerPolicyAction(model, opener, 1);
@@ -153,7 +154,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(Choose(false, buffsReserved: false)?.Key, Is.EqualTo("BATTLE_LITANY"));
         Assert.That(Choose(true)?.Key, Is.Not.EqualTo("GEIRSKOGUL"));
         Assert.That(Choose(false)?.Key, Is.EqualTo("GEIRSKOGUL"));
-        model.Advance(CombatDragonsongP1Offense.GcdRemaining(model) - .4, false);
+        model.Advance(CombatJobActionPolicy.GcdRemaining(model) - .4, false);
         Assert.That(Choose(false)?.Key, Is.Not.EqualTo("GEIRSKOGUL"));
     }
 
@@ -163,13 +164,13 @@ public sealed partial class CombatJobModelBridgeTests
     public void ThordanHighJumpUsesTheFirstLegalWeave(bool travelling, bool reserved, bool expectJump)
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport));
-        var opener = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        var opener = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => P1Metadata(model, id), _ => true)!;
         AcceptPlayerPolicyAction(model, opener, 1);
         model.Advance(.74, false);
-        var selected = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        var selected = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => P1Metadata(model, id), _ => true, a => a.Key is "BATTLE_LITANY" or "LANCE_CHARGE" or "GEIRSKOGUL" || reserved && a.Key == "HIGH_JUMP",
-            movementRequired: travelling, lateStardiver: true, prioritizeThordanDragonActions: true);
+            movementRequired: travelling, lateStardiver: true, prioritizeDragonActions: true);
         Assert.That(selected?.ActionId == 16478, Is.EqualTo(expectJump));
     }
 
@@ -179,13 +180,13 @@ public sealed partial class CombatJobModelBridgeTests
     public void ThordanDragonfireUsesAnOpenWeaveBeforeLifeSurge(bool travelling, bool reserved, bool expectDive)
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport));
-        var opener = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        var opener = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => P1Metadata(model, id), _ => true)!;
         AcceptPlayerPolicyAction(model, opener, 1);
         model.Advance(.74, false);
-        var next = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        var next = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => P1Metadata(model, id), _ => true, a => a.Key is "BATTLE_LITANY" or "LANCE_CHARGE" or "GEIRSKOGUL" or "HIGH_JUMP" or "STARDIVER" || reserved && a.Key == "DRAGONFIRE_DIVE",
-            movementRequired: travelling, lateStardiver: true, prioritizeThordanDragonActions: true);
+            movementRequired: travelling, lateStardiver: true, prioritizeDragonActions: true);
         Assert.That(next?.ActionId == 96, Is.EqualTo(expectDive));
     }
 
@@ -193,7 +194,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void P1OffenseRejectsAnUnselectedProfile()
     {
         var model = PlayerPolicyModel("DRG", new ObserveTransport(transport));
-        Assert.Throws<InvalidOperationException>(() => CombatDragonsongP1Offense.Select("legacy", model,
+        Assert.Throws<InvalidOperationException>(() => CombatOffense90.Select("legacy", model,
             target, model.NativeMetadata, _ => true));
     }
 
@@ -202,12 +203,12 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var skill = new CombatJobModelAction("TEST", 1, true, 0, 2.5f, 0, default, DamagePotency: 100);
         var metadata = new CombatJobActionMetadata(1, 3, 1);
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(skill, metadata, Vector3.Zero, .5f, new Vector3(5.5f, 0, 0), 2, false), Is.True);
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(skill, metadata, Vector3.Zero, .5f, new Vector3(5.51f, 0, 0), 2, false), Is.False);
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(skill with { CastSeconds = 1.5f }, metadata, Vector3.Zero, .5f, Vector3.Zero, 2, true), Is.False);
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(skill with { DamagePotency = 0 },
+        Assert.That(CombatAttackTarget.CanSubmit(skill, metadata, Vector3.Zero, .5f, new Vector3(5.5f, 0, 0), 2, false), Is.True);
+        Assert.That(CombatAttackTarget.CanSubmit(skill, metadata, Vector3.Zero, .5f, new Vector3(5.51f, 0, 0), 2, false), Is.False);
+        Assert.That(CombatAttackTarget.CanSubmit(skill with { CastSeconds = 1.5f }, metadata, Vector3.Zero, .5f, Vector3.Zero, 2, true), Is.False);
+        Assert.That(CombatAttackTarget.CanSubmit(skill with { DamagePotency = 0 },
             metadata with { CanTargetSelf = true, CanTargetHostile = false }, Vector3.Zero, .5f, new Vector3(50, 0, 0), 2, false), Is.True);
-        Assert.That(CombatDragonsongP1Offense.CanSubmit(skill, null, Vector3.Zero, .5f, Vector3.Zero, 2, false), Is.False);
+        Assert.That(CombatAttackTarget.CanSubmit(skill, null, Vector3.Zero, .5f, Vector3.Zero, 2, false), Is.False);
     }
 
     [Test]
@@ -228,7 +229,7 @@ public sealed partial class CombatJobModelBridgeTests
         model.Advance(30, false);
         model.Advance(30, false);
         Assert.That(model.Faulted, Is.False, model.Failure);
-        Assert.That(CombatDragonsong90ActionPolicy.SourceCanAct(model), Is.True);
+        Assert.That(model.SourceCanAct, Is.True);
         Assert.That(P1Action(model, 15, held: a => a.Key != "AETHERFLOW")?.Key, Is.EqualTo("AETHERFLOW"));
         TestContext.Out.WriteLine("This reproduces only original Broil/target-loss/Aetherflow source flow; it does not prove the unsampled native Scholar stopped for that reason.");
     }

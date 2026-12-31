@@ -15,11 +15,8 @@ namespace AnoMech.Scenarios.Tea;
 public static class TeaActions
 {
 
-    private static readonly VulnSpec MagicallyVulnerable = VulnerableTo(StatusId.MagicVulnerabilityUp);
-    private static readonly VulnSpec PhysicallyVulnerable = VulnerableTo(StatusId.PhysicalVulnerabilityUp);
-
-    // A second Limit Cut hit lands on the first's Physical Vulnerability Up.
-    private static readonly VulnSpec LimitCutHit = VulnerableTo(StatusId.PhysicalVulnerabilityUp);
+    internal static readonly VulnSpec MagicallyVulnerable = VulnerableTo(StatusId.MagicVulnerabilityUp);
+    internal static readonly VulnSpec PhysicallyVulnerable = VulnerableTo(StatusId.PhysicalVulnerabilityUp);
 
     // 90° wide. The bait takes it, and anyone else in it dies.
     public static EnemyAction AlphaSword(SimCharacter bait) => new(ActionId.AlphaSword)
@@ -28,7 +25,7 @@ public static class TeaActions
         Area = new() { Size = MathF.PI / 4f },
         Effects =
         [
-            OnOnly(bait, Damage(LimitCutHit), ApplyStatus(StatusId.MagicVulnerabilityUp, 10f), ApplyStatus(StatusId.PhysicalVulnerabilityUp, 17f),
+            OnOnly(bait, Damage(PhysicallyVulnerable), ApplyStatus(StatusId.MagicVulnerabilityUp, 10f), ApplyStatus(StatusId.PhysicalVulnerabilityUp, 17f),
                 Knockback(KnockbackId.AlphaSword, resistance: KnockbackResistance.Resistible)),
             OnAllBut(bait, Damage(Lethal)),
         ],
@@ -233,6 +230,8 @@ public static class TeaActions
     // mitigation that keeps the sum under it. UNVERIFIED inside 10y, where one crystal may hit harder still.
     public static EnemyAction Tetrashatter(Dictionary<SimCharacter, float> taken) => new(ActionId.Tetrashatter)
     {
+        PiercesTankProtection = true,
+        PiercesShields = true,
         Cast = new() { AnimationLock = 2.1f },
         Effects = [new TetrashatterEffect(taken, 52900f, 2370f)],
         Timing = new() { DamageDelay = 0.80f },
@@ -245,6 +244,8 @@ public static class TeaActions
     // anywhere from 41k to 61k.
     public static EnemyAction TetrashatterFail(Dictionary<SimCharacter, float> taken, string cause, Action spent) => new(ActionId.TetrashatterFail)
     {
+        PiercesTankProtection = true,
+        PiercesShields = true,
         Cast = new() { AnimationLock = 2.1f },
         Effects = [new TetrashatterEffect(taken, 86700f, 3960f, spent)],
         Timing = new() { DamageDelay = 1.21f },

@@ -170,7 +170,9 @@ internal static class DiagnosticLog
             SingleWriter = false,
             FullMode = BoundedChannelFullMode.DropWrite,
         });
-        writerTask = Task.Run(RunWriterLoopAsync);
+        // A slow startup rotation can outlive the bounded shutdown wait.
+        var reader = channel.Reader;
+        writerTask = Task.Run(() => RunWriterLoopAsync(reader));
     }
 
     private static void EnqueueForDisk(string line) => channel?.Writer.TryWrite(new LogCommand(line, false));
@@ -193,9 +195,16 @@ internal static class DiagnosticLog
         channel = null;
         writerTask = null;
         initialized = false;
+        ForcePersist = false;
+        lock (gate)
+        {
+            currentRunLines.Clear();
+            currentRunLines.TrimExcess();
+            currentRunBytes = 0;
+        }
     }
 
-    private static async Task RunWriterLoopAsync()
+    private static async Task RunWriterLoopAsync(ChannelReader<LogCommand> reader)
     {
         string activePath;
         FileStream activeStream;
@@ -214,7 +223,6 @@ internal static class DiagnosticLog
             return;
         }
 
-        var reader = channel!.Reader;
         await foreach (var cmd in reader.ReadAllAsync())
         {
             // Per-command try/catch -- one failed write/rotation shouldn't kill the writer.

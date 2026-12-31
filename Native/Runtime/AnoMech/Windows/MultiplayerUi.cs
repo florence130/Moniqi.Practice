@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using AnoMech.Core.Native.Implementations;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios;
 using Dalamud.Bindings.ImGui;
@@ -43,7 +43,7 @@ internal sealed class MultiplayerUi
         ImGui.TextUnformatted("联机房间");
         ImGui.Separator();
 
-        if (!Plugin.ClientState.IsLoggedIn || Plugin.Game.Zone != null || !ZoneControl.IsInInn())
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.Game.Zone != null || !Natives.Zone.IsInInn())
         {
             ImGui.TextWrapped("请先回到旅馆，再创建或加入房间。");
             return;
@@ -255,7 +255,7 @@ internal sealed class MultiplayerUi
 
     // What keeps this client out of a run, shown before anyone presses Start; a settle passes by itself.
     private string? OwnStartRefusal()
-        => mp.IsConnected && !mp.Session.Started && ZoneControl.StartBlockedReason(out var settling) is { } blocked && settling == null
+        => mp.IsConnected && !mp.Session.Started && Natives.Zone.StartBlockedReason(out var settling) is { } blocked && settling == null
             ? $"⚠ You can't start a run yet: {blocked}."
             : null;
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -129,6 +130,49 @@ namespace Moniqi.Desktop
 
         // Only the console's hash-named downloads are candidates. Newer launchers
         // need their publisher package to authenticate the installed files offline.
+        // Only retire package files tied to the desktop that this transaction replaced.
+        // A full bundle must match both its content address and the exact previous EXE.
+        private void RetireDesktopDownloads(IEnumerable<(string destination, string backup)> changed, ReleaseInfo selected)
+        {
+            if (!Directory.Exists(cache)) return;
+            RequireOrdinaryPath(cache);
+            foreach (var item in changed.Where(change => change.backup != null))
+            {
+                TryCleanup(() => {
+                    var digest = Hash(item.backup);
+                    if (selected.consoleFiles?.Values.Contains(digest, StringComparer.OrdinalIgnoreCase) == true) return;
+                    var path = Child(cache, digest + ".package");
+                    RequireOrdinaryPath(path);
+                    if (Matches(path, digest)) File.Delete(path);
+                    if (Path.GetFileName(item.destination) == "MoniqiConsole.exe")
+                        RetireWindowsBundles(digest, selected.consoleZipHash);
+                });
+            }
+        }
+
+        private void RetireWindowsBundles(string previousExe, string currentBundle)
+        {
+            foreach (var file in new DirectoryInfo(cache).EnumerateFiles("*.package"))
+            {
+                var digest = Path.GetFileNameWithoutExtension(file.Name);
+                if (!ReleaseValidation.IsHash(digest) || string.Equals(digest, currentBundle, StringComparison.OrdinalIgnoreCase) ||
+                    file.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                TryCleanup(() => {
+                    using (var input = file.OpenRead())
+                    {
+                        if (input.ReadByte() != 'P' || input.ReadByte() != 'K') return;
+                        input.Position = 0;
+                        using var zip = new ZipArchive(input, ZipArchiveMode.Read);
+                        if (!DesktopPayload.IsComplete(zip.Entries.Select(entry => entry.FullName))) return;
+                        var exe = zip.GetEntry("MoniqiConsole.exe");
+                        if (exe == null || exe.Length > 128L * 1024 * 1024) return;
+                        using (var stream = exe.Open()) if (StreamDigest(stream) != previousExe) return;
+                    }
+                    if (Matches(file.FullName, digest)) file.Delete();
+                });
+            }
+        }
+
         private static void PruneDownloads(string folder)
         {
             RequireOrdinaryPath(folder);

@@ -12,6 +12,9 @@ public sealed partial class CombatJobModelBridge
     private static CombatGroundEffectRule Indicator(string job, string resource, string key, uint action, float radius, string kind) =>
         new(job, resource, key, action, "", 0, "", 0, 90, 0, radius, kind);
 
+    // Peer presentation only. The channel owns its lifetime, separate from SelfFields.
+    private static readonly CombatGroundEffectRule CollectiveBoundary = Indicator("AST", CollectiveResource,
+        CollectiveResource, CollectiveAction, CollectiveRegenRange, "collective");
     private static readonly CombatGroundEffectRule LeyBoundary = Indicator("BLM", "LEY_LINES", "LEY_LINES",
         CombatDsrLeyLinesRules.Action, CombatDsrLeyLinesRules.Radius, "ley");
     private static readonly CombatGroundEffectRule LandscapeBoundary = Indicator("PCT", "INSPIRATION", "STARRY_MUSE", 34675, 7.5f, "landscape");
@@ -30,6 +33,7 @@ public sealed partial class CombatJobModelBridge
         if (CombatGroundEffectRules.Embedded.Placement(job, action, level) is { } placement) return placement;
         var rule = action switch
         {
+            CollectiveAction when level is 90 or 100 => CollectiveBoundary,
             3639 => CombatGroundEffectRules.Salt,
             CombatDsrLeyLinesRules.Action => LeyBoundary,
             25837 => Slipstream,

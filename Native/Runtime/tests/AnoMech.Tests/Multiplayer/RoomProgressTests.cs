@@ -76,6 +76,7 @@ public sealed class RoomProgressTests
             player.Mana = player.MaxMana = 10000;
             client.Multiplayer.PrepareCombatJob = (job, ready) => { player.ClassJob = job; ready(null); };
         }
+        host.Game.RequestAttackPull = () => Assert.That(h.BeginCountdown(), Is.True);
         guest.Do(() => runtime = new ClientCombatRuntime(guest.Game));
         void Until(Func<bool> ready, string stage)
         {
@@ -174,6 +175,30 @@ public sealed class RoomProgressTests
             host.Do(() => Assert.That(host.Game.PullOnAttack(Targets(host).Single().GameObjectId.Id), Is.True));
             Until(() => !guest.Game.CountingDown && p.EdenPlan?.Preparing == false, "host attack ends countdown");
             Assert.That(host.Game.Events.Elapsed, Is.LessThan(3));
+            CheckPhase(EdenPhase.Fatebreaker, EdenActor.Fatebreaker);
+
+            var retry = h.Session.PullId;
+            host.Do(() => Assert.That(h.ReturnToRoomOpening(), Is.True));
+            Until(() => h.Session.PullId != retry && h.Session.PullId == p.Session.PullId &&
+                host.Game.Opening?.Ready == true && p.CanReportSeatChanges && Targets(guest).Length == 1,
+                "guest ready before countdown");
+            var opening = h.Session.PullId;
+            var target = Targets(guest).Single();
+            guest.Do(() =>
+            {
+                p.ReportOpeningAttack(31, target.GameObjectId.Id, 0);
+                p.ReportOpeningAttack(31, guest.Game.Player!.GameObjectId.Id, 81);
+                p.ReportOpeningAttack(7531, target.GameObjectId.Id, 82);
+            });
+            var submitted = clock.Now;
+            Until(() => clock.Now > submitted + .4, "invalid opening attacks ignored");
+            Assert.That(host.Game.Opening?.Ready, Is.True);
+            guest.Do(() => p.ReportOpeningAttack(31, target.GameObjectId.Id, 83));
+            Assert.That(guest.StreamSent.Select(t => t.Message).OfType<ActedMessage>().Count(a => a.Pull == opening && a.Preparation != null && a.Input is >= 81 and <= 83), Is.EqualTo(1));
+            Until(() => host.Game.Opening == null && guest.Game.Opening == null && host.Game.Events.Elapsed > 0 &&
+                p.EdenPlan?.Preparing == false, "guest attack starts both clients without countdown");
+            Assert.That(h.Session.PullId, Is.EqualTo(opening));
+            Assert.That(p.Session.PullId, Is.EqualTo(opening));
             CheckPhase(EdenPhase.Fatebreaker, EdenActor.Fatebreaker);
         }
         finally

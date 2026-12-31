@@ -3,7 +3,6 @@ using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
@@ -38,13 +37,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         return queries;
     }
 
-    private DsrNpcSupportPlan? ReadPreflightSupport()
+    private PartySupportPlan? ReadPreflightSupport()
     {
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         object?[] args = [source, preset, null];
         var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!;
         Assert.That(accepted, Is.EqualTo(args[2] != null));
-        return (DsrNpcSupportPlan?)args[2];
+        return (PartySupportPlan?)args[2];
     }
 
     private void ComparePreflightLookupWithFullRows(uint actionId)
@@ -225,7 +224,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         // Use the actual original cast costs and natural MP ticks, with unchanged
         // fixture stats. No direct resource write, recast bypass or cancelled cast.
         Assert.That(bridge.Resource("MANA"), Is.LessThan(6000));
-        Assert.That(CombatDragonsong90ActionPolicy.SourceCanAct(bridge), Is.True);
+        Assert.That(bridge.SourceCanAct, Is.True);
         Assert.That(fake.BattleCharas.ActionEffects.Any(effect => effect.Source == source.EntityId && effect.Effect.ActionId == 7562), Is.False);
     }
 
@@ -239,14 +238,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var manaBefore = bridge.Resource("MANA");
         Assert.That(manaBefore, Is.LessThan(6000));
         var before = bridge.Snapshot.GetRawText();
-        DsrNpcCastPlan? cast;
+        PartyCastPlan? cast;
         if (supportPath) cast = ReadPreflightSupport()?.Cast;
         else
         {
             NpcCombatPresets.TryGet(source.ClassJob, out var preset);
             object?[] args = [source, boss, preset, null];
             Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModel", Private)!.Invoke(runtime, args)!, Is.True);
-            cast = (DsrNpcCastPlan?)args[3];
+            cast = (PartyCastPlan?)args[3];
         }
         Assert.That(cast?.ActionId, Is.EqualTo(7562));
         Assert.That(queries, Is.EqualTo(new uint?[] { 7562 }));

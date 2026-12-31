@@ -16,19 +16,32 @@ public sealed partial class CombatJobModelBridge
         (target == source || actor.PartyMember) && Vector3.Distance(p.Position, actor.Position) <= p.Rule.HealingRadius + actor.HitboxRadius;
     private void SynchronizeFieldGeometry()
     {
-        if (pendingGroundPlacements.Count == 0 && groundPlacements.Count == 0) return;
-        foreach (var placement in pendingGroundPlacements.Values.Concat(groundPlacements.Values))
-        {
-            if (placement.Rule.Kind != "periodic") continue;
-            int mask = 0;
-            for (int i = 0; i < placement.Recipients.Length; i++)
-                if (InField(placement, placement.Recipients[i])) mask |= 1 << i;
-            if (mask == placement.LastInsideMask) continue;
-            var inside = Enumerable.Range(1, placement.Recipients.Length).Where(index => (mask & (1 << (index - 1))) != 0).ToArray();
-            var result = dispatch(new { op = "fieldGeometry", id, instance = placement.Instance, inside });
-            if (result.GetProperty("updated").GetBoolean()) placement.LastInsideMask = mask;
-        }
+        foreach (var placement in pendingGroundPlacements.Values) ProjectFieldGeometry(placement);
+        foreach (var placement in groundPlacements.Values) ProjectFieldGeometry(placement);
     }
+
+    private void ProjectFieldGeometry(GroundPlacement placement)
+    {
+        if (placement.Rule.Kind != "periodic") return;
+        int mask = 0;
+        for (int i = 0; i < placement.Recipients.Length; i++)
+            if (InField(placement, placement.Recipients[i])) mask |= 1 << i;
+        if (mask == placement.LastInsideMask) return;
+        var result = dispatch(new { op = "fieldGeometry", id, instance = placement.Instance, inside = RecipientIndices(mask) });
+        if (result.GetProperty("updated").GetBoolean()) placement.LastInsideMask = mask;
+    }
+
+    // The engine uses one-based positions in the immutable party selected by the original input.
+    private static int[] RecipientIndices(int mask)
+    {
+        if (mask == 0) return [];
+        var indices = new int[BitOperations.PopCount((uint)mask)];
+        int next = 0;
+        for (var i = 1; mask != 0; i++, mask >>>= 1)
+            if ((mask & 1) != 0) indices[next++] = i;
+        return indices;
+    }
+
     private bool ApplyFieldApplication(JsonElement emitted)
     {
         var potency=emitted.GetProperty("args")[0];var origin=Origin(emitted)!;
@@ -117,6 +130,8 @@ public sealed partial class CombatJobModelBridge
         lastBell = null;
         pendingStarView = null;
         ClearDetonation();
+        stellarPlayback?.Dispose();
+        stellarPlayback = null;
         foreach (var p in pendingGroundPlacements.Values.Where(p => p.Rule.Kind == "periodic")) RetireGroundField(p);
         pendingGroundPlacements.Clear();
         foreach (var p in groundPlacements.Values.ToArray()) RetirePlacement(p);

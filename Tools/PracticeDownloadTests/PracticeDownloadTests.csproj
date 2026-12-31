@@ -7,5 +7,6 @@
   <ItemGroup>
     <Reference Include="System.Net.Http" />
     <Compile Include="../PracticeConsole/ComponentDownload.cs" Link="ComponentDownload.cs"/>
+    <Compile Include="../PracticeConsole/Updates/UpdateRoutes.cs" Link="UpdateRoutes.cs"/>
   </ItemGroup>
 </Project>

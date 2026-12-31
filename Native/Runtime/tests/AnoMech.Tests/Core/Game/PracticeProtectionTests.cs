@@ -74,7 +74,7 @@ public sealed class PracticeProtectionTests
     }
 
     [Test]
-    public void ProtectionBlocksControlStatusesAndForcedMovementButKeepsMechanicStatuses()
+    public void ProtectionBlocksControlStatusesButAllowsMechanicMovementAndStatuses()
     {
         Assert.That(Natives.Data.Status(2), Is.Not.Null);
         Assert.That(Natives.Data.Status(2)!.LockMovement, Is.True);
@@ -82,9 +82,9 @@ public sealed class PracticeProtectionTests
         var start = Player.Position;
         Assert.That(Player.AddStatus(2, 10), Is.Null);
         Assert.That(Player.AddStatusParam(2, 0, 10), Is.Null);
-        Player.Push(0, 10, 1);
+        Player.Push(0, 10, .01f);
         Frame();
-        Assert.That(Player.Position, Is.EqualTo(start), "Practice protection must block a normal forced push.");
+        Assert.That(Player.Position, Is.Not.EqualTo(start), "Practice protection allows a normal forced push.");
         Player.TeleportTo(new Placement(new Vector3(10, 0, 10), 0));
         Player.ActorControl.SetConfused(true);
         Frame();
@@ -115,6 +115,28 @@ public sealed class PracticeProtectionTests
             Assert.That(fake.PlayerConditions.StatusAffliction, Is.False);
             Assert.That(fake.PlayerConditions.ControlAffliction, Is.False);
         });
+    }
+
+    [Test]
+    public void JobProtectionCoversBoundaryButNotEnrage()
+    {
+        Player.AddStatus(82, 10, sourceObject: Player.GameObjectId);
+        Player.Die(SimCharacterDeathExtensions.Environment, "boundary");
+        Assert.That(Player.Dead, Is.False);
+        Player.Die(9951, "enrage", piercesTankProtection: true);
+        Assert.That(Player.Dead, Is.True);
+    }
+
+    [TestCase(true, false, true)]
+    [TestCase(false, true, false)]
+    [TestCase(true, true, false)]
+    public void OnlyJobProtectionCoversPlatformFall(bool practice, bool job, bool dead)
+    {
+        game.GodMode = practice;
+        if (job) Player.AddStatus(82, 10, sourceObject: Player.GameObjectId);
+        Player.SetPosition(new Vector3(0, -10, 0));
+        Frame();
+        Assert.That(Player.Dead, Is.EqualTo(dead));
     }
 
     [Test]

@@ -30,6 +30,7 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
 
     private Trajectory? forcedMove;
     private bool skillTravel;
+    private bool marching;
 
     // The forced move's packet animates the model itself (a server carry, an NPC knockback), so no
     // ActorMove may cut across it.
@@ -217,8 +218,19 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
         WalkVelocity = default;
         RelayForcedMove?.Invoke(move);
         skillTravel = move is ForcedMove.Skill;
+        marching = move is ForcedMove.March;
         switch (move)
         {
+            case ForcedMove.March walk:
+            {
+                navigator.Clear();
+                forcedByActorControl = false;
+                var direction = walk.To - position;
+                forcedSpeed = walk.DurationSeconds > 0 ? direction.Length() / walk.DurationSeconds : 0;
+                if (forcedSpeed > 0) TurnTo(MathF.Atan2(direction.X, direction.Z));
+                forcedMove = Trajectory.Walk(position, walk.To, walk.DurationSeconds);
+                break;
+            }
             case ForcedMove.Skill skill:
                 navigator.Clear();
                 rotation = skill.To.Rotation;
@@ -307,13 +319,18 @@ internal sealed class SimulatedMotion : CharacterMotion, INavigated
             maxModelDivergence = MathF.Max(maxModelDivergence, modelDivergence);
         }
 
-        if (skillTravel && !gates.Alive) forcedMove = null;
+        if ((skillTravel || marching) && !gates.Alive) forcedMove = null;
         if (forcedMove is { } trajectory)
         {
             trajectory.Advance(deltaSeconds);
-            position = trajectory.Position;
+            if (marching && forcedSpeed > 0)
+            {
+                Step(trajectory.Position, trajectory.Ahead(ModelSync.LeadSeconds), forcedSpeed, trajectory.Done);
+                if (trajectory.Done) ((INavigated)this).Halt();
+            }
+            else position = trajectory.Position;
             if (skillTravel) model.SetPos(position, rotation);
-            else if (!forcedByActorControl)
+            else if (!marching && !forcedByActorControl)
             {
                 stepping = true;
                 model.Glide(trajectory.Ahead(ModelSync.LeadSeconds), ActorMoveFlags.Knockback, forcedSpeed, now: trajectory.Done);

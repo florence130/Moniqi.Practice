@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using AnoMech.Control;
+using AnoMech.Core.Combat;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using Moniqi.Control.Protocol;
@@ -8,7 +9,7 @@ using Moniqi.Control.Protocol;
 namespace AnoMech.Scenarios.Dsr;
 
 public sealed class DsrControlDuty(Game game, Func<bool>? entryReady = null, Func<bool>? presetsReady = null,
-    IDsrNpcCombatResolver? npcCombatResolver = null) : IControlDuty
+    IPartyCombatResolver? npcCombatResolver = null) : IControlDuty
 {
     private readonly Func<bool> entryReady = entryReady ?? (() => false);
     private readonly Func<bool> presetsReady = presetsReady ?? (() => DsrDuty.ExperimentalPresetsRunnable);

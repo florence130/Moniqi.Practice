@@ -61,12 +61,13 @@ public sealed class DragonsongP2SanctityOfTheWardMoguAi : IScenarioAi<Dragonsong
     internal void FaceAwayFromGazes(SimWorld world, bool refreshManaged = false)
     {
         var eye = Bearing(state.EyeBearing, 40f);
+        var king = Bearing(state.ThordanBearing, ThordanRimRadius);
         foreach (var member in world.Party.ActiveMembers().Where(m => m.IsAlive()))
         {
             if (refreshManaged && !DragonsongHelpers.CanRefreshFacing(member)) continue;
             var p = DragonsongHelpers.Flat(member.Position);
             var best = Enumerable.Range(0, 72).Select(i => i * MathF.PI / 36f)
-                .OrderByDescending(r => MathF.Min(Off(r, Vector3.Zero - p), Off(r, eye - p))).First();
+                .OrderByDescending(r => MathF.Min(Off(r, king - p), Off(r, eye - p))).First();
             member.TurnTo(best);
         }
     }

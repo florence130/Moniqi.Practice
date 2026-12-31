@@ -84,7 +84,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatWeaponRecoveryTrans
       (Get(target).Proxy.ClassJob switch
       {
        19=>sid is 1902 or 3827 or 3828 or 1368 or 3019,
-       32=>sid is 3836 or 3837,
+       32=>sid is 1972 or 3836 or 3837,
        37=>sid is 1831 or 1842 or 1843 or 1844 or 3839,
        _=>false
       }))return true;

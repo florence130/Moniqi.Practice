@@ -64,6 +64,9 @@ internal sealed class LimitBreakHandler : IUserActionHandler
             _ => 0,
         };
     }
+    // UNVERIFIED: Last Bastion currently shares the WAR/DRK application delay.
+    internal static float SupportImpactDelay(uint action) => action == 17105 ? 1.16f : 1.33f;
+
     internal const float MeleeThreeRange = 8f;
     internal const uint MeleeThreeDamage = 380_000;
 

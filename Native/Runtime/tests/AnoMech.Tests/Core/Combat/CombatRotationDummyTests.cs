@@ -21,7 +21,7 @@ public sealed partial class CombatJobModelBridgeTests
         {
             var now = model.Snapshot.GetProperty("time").GetDouble();
             var action = gcdAware
-                ? CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata)
+                ? CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target, model.NativeMetadata)
                 : CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata);
             if (action != null)
             {
@@ -79,13 +79,13 @@ public sealed partial class CombatJobModelBridgeTests
                 else if (tempestStarted) tempestMissing += frame;
             }
             var remaining = P1OriginalGcdRemaining(model);
-            CombatDragonsong90DragoonPlan.Entry? entry = null;
+            DragoonWeavePlan90.Entry? entry = null;
             var action = plan == null ? P1Action(model, 2)
                 : P1FixedDragoonChoice(model, plan, now, out entry, raidBuff: model.Resource("BATTLE_LITANY") > 0);
             if (plan != null && now >= 6 && now < 10 && remaining >= .75 && model.Actions(3557)
                 .FirstOrDefault(a => a.Key == "BATTLE_LITANY" && a.Ready) is { } litany)
             { action = litany; entry = null; }
-            action = CombatDragonsongP1Offense.SelectUtility(model, action,
+            action = CombatWeave90.SelectUtility(model, action,
                 id => P1Metadata(model, id), _ => true, _ => true, true) ?? action;
             if (action != null)
             {
@@ -105,7 +105,7 @@ public sealed partial class CombatJobModelBridgeTests
                 if (action.Kind != "ability") gcdDue = now + Math.Max(P1OriginalGcdRemaining(model), action.CastSeconds);
                 stalled = 0;
             }
-            else if (remaining <= .00001 && CombatDragonsong90ActionPolicy.SourceCanAct(model))
+            else if (remaining <= .00001 && model.SourceCanAct)
             {
                 stalled += frame;
                 if (stalled > .25 && stalled < .35)
@@ -161,7 +161,7 @@ public sealed partial class CombatJobModelBridgeTests
         if (plan != null)
         {
             Assert.That(plan.Entries, Has.Count.EqualTo(34));
-            Assert.That(plan.Entries.All(e => e.State == CombatDragonsong90DragoonPlan.State.CommandConfirmed &&
+            Assert.That(plan.Entries.All(e => e.State == DragoonWeavePlan90.State.CommandConfirmed &&
                 e.SourceSequence != null && model.HasConfirmedPlannedInput(e.SourceSequence)), Is.True,
                 "Every fixed opportunity needs its own original input and matching command receipt.");
         }

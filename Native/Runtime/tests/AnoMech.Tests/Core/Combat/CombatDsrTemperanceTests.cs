@@ -159,7 +159,9 @@ public sealed class CombatDsrTemperanceTests
         Assert.That(model.Resource("TEMPERANCE"), Is.EqualTo(1)); Assert.That(Commands, Is.Zero);
         Assert.That(Status(caster, 1872), Is.Null); Assert.That(Status(recipient), Is.Null); Assert.That(Covers(), Is.False);
         if (cancel) Assert.That(model.CancelInput("temp"), Is.True);
-        Assert.That(model.CompleteInput("temp"), Is.True, model.Failure); Step(.1);
+        Assert.That(model.CompleteInput("temp"), Is.EqualTo(!cancel), model.Failure); Step(.1);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        if (cancel) Assert.That(Status(caster, 1872), Is.Null);
         Assert.That(Status(recipient) != null, Is.EqualTo(!cancel)); Assert.That(Commands, Is.EqualTo(cancel ? 0 : 1));
         if (!cancel)
         {

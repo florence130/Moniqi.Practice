@@ -60,16 +60,23 @@ public sealed class EventScheduler
         public bool IsEmpty => !scheduler.entries.Exists(entry => ReferenceEquals(entry.Owner, this));
 
         // Scope ownership follows scheduled callbacks and their follow-ups, without changing the clock.
-        public void Run(Action action)
+        public void Run(Action action) => Run(action, static callback => callback());
+
+        internal void Run<T>(T state, Action<T> action)
         {
             if (IsCancelled) return;
             var previous = scheduler.currentScope;
             scheduler.currentScope = this;
-            try { action(); }
+            try { action(state); }
             finally { scheduler.currentScope = previous; }
         }
 
-        internal void CancelPending() => scheduler.entries.RemoveAll(entry => ReferenceEquals(entry.Owner, this));
+        internal void CancelPending() => scheduler.entries.RemoveAll(entry =>
+        {
+            if (!ReferenceEquals(entry.Owner, this)) return false;
+            entry.Release?.Invoke();
+            return true;
+        });
 
         public void Dispose()
         {
@@ -90,12 +97,20 @@ public sealed class EventScheduler
     public void AddUnowned(float offset, Action action, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
         => Schedule(offset, action, null, file, line);
 
-    private void Schedule(float offset, Action action, Scope? owner, string file, int line)
+    // Release removes a reservation from its owner's forecast. It must not schedule more events.
+    internal void AddTracked(float offset, Action action, Action release, string file, int line) =>
+        Schedule(offset, action, currentScope, file, line, release);
+
+    private void Schedule(float offset, Action action, Scope? owner, string file, int line, Action? release = null)
     {
-        if (owner?.IsCancelled == true) return;
+        if (owner?.IsCancelled == true)
+        {
+            release?.Invoke();
+            return;
+        }
         var time = elapsed + MathF.Max(0f, offset);
         var index = entries.FindIndex(e => e.Time > time);
-        var entry = new Entry(time, action, $"{Path.GetFileName(file)}:{line}", owner);
+        var entry = new Entry(time, action, $"{Path.GetFileName(file)}:{line}", owner, release);
         if (index < 0) entries.Add(entry);
         else entries.Insert(index, entry);
     }
@@ -107,6 +122,7 @@ public sealed class EventScheduler
         {
             var due = entries[0];
             entries.RemoveAt(0);
+            due.Release?.Invoke();
             if (due.Owner?.IsCancelled == true) continue;
             Plugin.Log.Verbose($"[EventScheduler] fired {due.Source} (due {due.Time:F2})");
             var previous = currentScope;
@@ -134,11 +150,12 @@ public sealed class EventScheduler
 
     public void Clear()
     {
+        foreach (var entry in entries) entry.Release?.Invoke();
         entries.Clear();
         elapsed = 0f;
         preparationSeconds = 0;
         generation++;
     }
 
-    private readonly record struct Entry(float Time, Action Action, string Source, Scope? Owner);
+    private readonly record struct Entry(float Time, Action Action, string Source, Scope? Owner, Action? Release);
 }

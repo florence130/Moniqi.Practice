@@ -1,6 +1,5 @@
 #nullable enable
 using System;
-using System.Buffers.Binary;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
@@ -8,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Moniqi.Control.Protocol;
+using Moniqi.Control.Transport;
 using Moniqi.Workbench.Plugin.Transport;
 
 namespace AnoMech.Control;
@@ -70,10 +70,7 @@ public sealed class ControlPipeServer : IDisposable
     }
     private static async Task<ControlRequest> Read(Stream stream, CancellationToken cancellation)
     {
-        var header = new byte[4]; await stream.ReadExactlyAsync(header, cancellation).ConfigureAwait(false);
-        var length = BinaryPrimitives.ReadInt32LittleEndian(header);
-        if (length <= 0 || length > ControlContract.MaxFrameBytes) throw new InvalidDataException("Invalid control frame size.");
-        var bytes = new byte[length]; await stream.ReadExactlyAsync(bytes, cancellation).ConfigureAwait(false);
+        var bytes = await ControlFraming.ReadBytesAsync(stream, cancellation).ConfigureAwait(false);
         return JsonSerializer.Deserialize<ControlRequest>(bytes, ControlJson.Options) ?? throw new JsonException("Null request.");
     }
     private static async Task Write(Stream stream, ControlResponse response, CancellationToken cancellation)
@@ -94,11 +91,7 @@ public sealed class ControlPipeServer : IDisposable
             report.logsTruncated = true;
             bytes = JsonSerializer.SerializeToUtf8Bytes(response, ControlJson.Options);
         }
-        if (bytes.Length > ControlContract.MaxFrameBytes) throw new InvalidDataException("Control response exceeds frame size.");
-        var header = new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(header, bytes.Length);
-        await stream.WriteAsync(header, cancellation).ConfigureAwait(false);
-        await stream.WriteAsync(bytes, cancellation).ConfigureAwait(false);
-        await stream.FlushAsync(cancellation).ConfigureAwait(false);
+        await ControlFraming.WriteBytesAsync(stream, bytes, cancellation).ConfigureAwait(false);
     }
     public void Dispose()
     {

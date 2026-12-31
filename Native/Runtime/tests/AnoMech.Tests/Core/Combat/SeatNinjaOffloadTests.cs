@@ -1,11 +1,37 @@
 using System.Text.Json;
 using AnoMech.Core.Combat;
 using AnoMech.Multiplayer;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
 public sealed partial class CombatJobModelBridgeTests
 {
+    [Test, Category("PriorityExactKey")]
+    public void LocalNinjaUsesTheSameOpenerAndSignRowsAsTheCompleteCatalog()
+    {
+        var model = PriorityCacheModel("NIN", out var queries);
+        string[] expected = ["TEN", "CHI", "JIN", "SUITON"];
+        for (var i = 0; i < expected.Length; ++i)
+        {
+            queries.Clear();
+            model.SeatCandidates = null;
+            var selected = PlayerPolicyAction(model);
+            Assert.That(selected?.Key, Is.EqualTo(expected[i]));
+            var query = i == 0 ? "batch:BUNSHIN,TEN" : "key:" + expected[i];
+            Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { query }));
+            model.SeatCandidates = _ => null;
+            var reference = PlayerPolicyAction(model);
+            Assert.That(queries.Select(PriorityQueryKind), Is.EqualTo(new[] { query, "full" }));
+            Assert.That(JsonSerializer.Serialize(selected), Is.EqualTo(JsonSerializer.Serialize(reference)));
+            if (i == expected.Length - 1) break;
+            var sign = expected[i];
+            Assert.That(model.Press(sign, sign, [model.SourceActor], true, true, [model.SourceActor], (ushort)(i + 1)), Is.True);
+            Assert.That(model.CompleteInput(sign), Is.True);
+            model.Advance(.8, false);
+        }
+    }
+
     [Test, Category("SeatNinjaOffload")]
     public void SeatNinjaOffloadReplaysOwnerSignsAndMatchesFullHostRows()
     {
@@ -45,14 +71,15 @@ public sealed partial class CombatJobModelBridgeTests
             Assert.That(narrow.Query, Is.EqualTo(step == 0 ? "batch:BUNSHIN,TEN" : "key:" + expected[step]));
             Assert.That(narrow.Rows, Is.EqualTo(step == 0 ? 2 : 1));
 
-            model.SeatCandidates = null;
+            // A disconnected seat must always execute the complete host fallback.
+            model.SeatCandidates = _ => null;
             var baseline = PlayerPolicyAction(model);
             Assert.That(JsonSerializer.Serialize(chosen), Is.EqualTo(JsonSerializer.Serialize(baseline)));
             Assert.That(reads, Has.Count.EqualTo(2));
             var full = reads.Last();
             Assert.That(full.Query, Is.EqualTo("full"));
             Assert.That(narrow.Characters, Is.LessThan(full.Characters));
-            TestContext.WriteLine($"{expected[step]} rows {full.Rows}->{narrow.Rows}, JSON chars {full.Characters}->{narrow.Characters}");
+            TestContext.Out.WriteLine($"{expected[step]} rows {full.Rows}->{narrow.Rows}, JSON chars {full.Characters}->{narrow.Characters}");
             if (step == expected.Length - 1) break;
             Assert.That(model.Press(expected[step], expected[step], [source!], true, true, [source!], (ushort)(step + 1)), Is.True);
             Assert.That(model.CompleteInput(expected[step]), Is.True);
@@ -112,7 +139,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void SeatNinjaOffloadP3HeldSignFallsBackOnceWithoutReplayingAdmission()
     {
         var model = PriorityCacheModel("NIN", out var queries);
-        model.BossModWindow = new(Phase: "P3");
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         Assert.That(model.Press("TEN", "sign", [model.SourceActor], true, true, [model.SourceActor], 1), Is.True);
         Assert.That(model.CompleteInput("sign"), Is.True);
         model.Advance(2.4, false);

@@ -10,7 +10,6 @@ using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 using AnoMech.Scenarios.Dragonsong.P5WrathOfTheHeavens;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
@@ -461,10 +460,10 @@ public sealed class DragonsongP5ProgressionTests
         Assert.That(strategy.AssignedLimitBreak(world, bard), Is.Null);
     }
 
-    private sealed class MeteorResolver : IDsrNpcCombatResolver
+    private sealed class MeteorResolver : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = null; return false; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => false;
     }
@@ -610,11 +609,66 @@ public sealed class DragonsongP5ProgressionTests
     }
 
     [Test]
-    public void RoomD4ConfirmsOnlyTheOriginalMeteorCastOnTheHost()
+    public void RoomD4ConfirmsOnlyTheOriginalMeteorCastOnTheHost() =>
+        WithGuestAtMeteors(PartyRole.CasterDps, 25, (h, p, meteors, advance) =>
+        {
+            var world = h.Game.World;
+            var fight = DragonsongFight.Of(world)!;
+            var point = world.Coordinates.ToGlobal(meteors[4].Position);
+            var cast = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 204, 0xE0000000, 3, 19, point);
+            var release = cast with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
+            p.Do(() => p.Fake.UserActions.Act(cast));
+            advance(3);
+            p.Do(() => p.Fake.UserActions.Act(release with { GroundPosition = point + Vector3.UnitX }));
+            advance(.15);
+            Assert.That(world.Party.LimitBreak.FilledBars, Is.EqualTo(2));
+            p.Do(() => { p.Fake.UserActions.Act(release); p.Fake.UserActions.Act(release); });
+            advance(.25);
+            Assert.That(world.Party.LimitBreak.FilledBars, Is.Zero);
+            var effect = h.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == 204);
+            Assert.That(effect.Source, Is.EqualTo(world.Party.Get(PartyRole.CasterDps)!.EntityId));
+            Assert.That(effect.Effect.Position, Is.EqualTo(point));
+            Assert.That(meteors.All(m => m.Health == m.MaxHealth), Is.True);
+            Assert.That(fight.MeteorStrategy!.RoomPlan(world).Covered,
+                Is.EquivalentTo(meteors.Skip(3).Take(3).Select(m => m.EntityId)));
+            advance(3.8);
+            Assert.That(meteors.Where(m => m.Dead), Is.EquivalentTo(meteors.Skip(3).Take(3)));
+        });
+
+    [TestCase(PartyRole.MeleeDpsA, 22, 201u, false)]
+    [TestCase(PartyRole.PhysRangedDps, 23, 4239u, false)]
+    [TestCase(PartyRole.MeleeDpsA, 22, 201u, true)]
+    [TestCase(PartyRole.PhysRangedDps, 23, 4239u, true)]
+    public void RoomGuestDamageBreakRequiresTheOriginalMeteorWindow(PartyRole role, byte job, uint action, bool closeWindow) =>
+        WithGuestAtMeteors(role, job, (h, p, meteors, advance) =>
+        {
+            var party = h.Game.World.Party;
+            var target = meteors[4];
+            var mirrored = p.Multiplayer.RoomEnemy(target.EntityId)!;
+            Assert.That(mirrored, Is.Not.Null);
+            p.Do(() => p.Game.Player!.SetPosition(target.Position - Vector3.UnitX * 2));
+            advance(.25);
+            var cast = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, action, mirrored.GameObjectId.Id, 3, 19);
+            p.Do(() => p.Fake.UserActions.Act(cast));
+            advance(3);
+            if (closeWindow) h.Do(() => { target.SetTargetable(false); target.SetTargetable(true); });
+            var release = cast with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
+            p.Do(() => { p.Fake.UserActions.Act(release); p.Fake.UserActions.Act(release); });
+            advance(.25);
+            Assert.That(party.LimitBreak.FilledBars, Is.EqualTo(closeWindow ? 2 : 0));
+            Assert.That(h.Fake.BattleCharas.ActionEffects.Count(e => e.Source == party.Get(role)!.EntityId &&
+                e.Effect.ActionId == action), Is.EqualTo(closeWindow ? 0 : 1));
+            Assert.That(target.Health, Is.EqualTo(target.MaxHealth));
+            advance(3.8);
+            Assert.That(target.Health, Is.EqualTo(closeWindow ? target.MaxHealth :
+                target.MaxHealth - Math.Min(target.MaxHealth, DragonsongLimitBreak.Damage(action))));
+        });
+
+    private static void WithGuestAtMeteors(PartyRole role, byte job, Action<TestClient, TestClient, SimEnemy[], Action<double>> check)
     {
         using var scope = new TestClient.RoomScope();
         var host = new PlayerSeat(PartyRole.MainTank, false);
-        var guest = new PlayerSeat(PartyRole.CasterDps, false);
+        var guest = new PlayerSeat(role, false);
         var room = new MultiplayerRun(2026, host, [guest], TestRelay.Perfect, TestRelay.Perfect);
         var h = room.Host;
         var p = room.Peers.Single();
@@ -630,11 +684,11 @@ public sealed class DragonsongP5ProgressionTests
         try
         {
             room.Lobby(host, [guest]);
+            room.ProtectPeers();
+            room.AdvertiseDuty(duty);
             h.Do(() => h.Multiplayer.SelectRoomJob(21));
-            p.Do(() => p.Multiplayer.SelectRoomJob(25));
-            room.RunUntil(() => h.Multiplayer.Session.JobOf(p.PeerId) == 25, 5, "D4 job");
-            h.Do(() => h.Multiplayer.SelectRoomScenario(duty.Id));
-            room.RunUntil(() => p.Multiplayer.Session.ScenarioIndex == duty.WireId && p.Multiplayer.OwnAiConfirmed, 5, "P5 duty");
+            p.Do(() => p.Multiplayer.SelectRoomJob(job));
+            room.WaitForLobbyChanges();
             h.Do(() => h.Multiplayer.StartScenario(new(h.Multiplayer.RoomChoice(duty), 0, 0, 2026, null)));
             room.RunUntil(() => h.Game.ActiveScenario is RoomDragonsongCombatRun { Current: DragonsongP5DeathOfTheHeavensScenario },
                 140, "Death of the Heavens");
@@ -647,25 +701,10 @@ public sealed class DragonsongP5ProgressionTests
             Advance(.5);
             var meteors = world.Party.LimitBreakEncounter!.LimitBreakTargets(world.Party.Player!).ToArray();
             Assert.That(meteors, Has.Length.EqualTo(8));
-            var point = world.Coordinates.ToGlobal(meteors[4].Position);
-            var cast = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 204, 0xE0000000, 3, 19, point);
-            var release = cast with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
-            p.Do(() => p.Fake.UserActions.Act(cast));
-            Advance(3);
-            p.Do(() => p.Fake.UserActions.Act(release with { GroundPosition = point + Vector3.UnitX }));
-            Advance(.15);
-            Assert.That(world.Party.LimitBreak.FilledBars, Is.EqualTo(2));
-            p.Do(() => { p.Fake.UserActions.Act(release); p.Fake.UserActions.Act(release); });
-            Advance(.25);
-            Assert.That(world.Party.LimitBreak.FilledBars, Is.Zero);
-            var effect = h.Fake.BattleCharas.ActionEffects.Single(e => e.Effect.ActionId == 204);
-            Assert.That(effect.Source, Is.EqualTo(world.Party.Get(guest.Role)!.EntityId));
-            Assert.That(effect.Effect.Position, Is.EqualTo(point));
-            Assert.That(meteors.All(m => m.Health == m.MaxHealth), Is.True);
-            Assert.That(fight.MeteorStrategy!.RoomPlan(world).Covered,
-                Is.EquivalentTo(meteors.Skip(3).Take(3).Select(m => m.EntityId)));
-            Advance(3.8);
-            Assert.That(meteors.Where(m => m.Dead), Is.EquivalentTo(meteors.Skip(3).Take(3)));
+            var caster = world.Party.Get(role)!;
+            Assert.That(caster.IsAlive(), Is.True);
+            Assert.That(caster.Proxy!.ClassJob, Is.EqualTo(job));
+            check(h, p, meteors, Advance);
             Assert.That(room.Relay.Rejected, Is.Empty);
         }
         finally

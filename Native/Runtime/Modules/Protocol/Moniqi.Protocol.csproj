@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <Import Project="$(SharedSource)/ControlProtocol/Wire.projitems" />
+  <Import Project="$(SharedSource)/ControlProtocol/Practice.projitems" />
+  <Import Project="$(SharedSource)/GameHall/Hall.projitems" />
+</Project>

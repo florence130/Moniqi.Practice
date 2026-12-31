@@ -23,9 +23,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(NpcCombatPresets.TryGet(id, out var preset), Is.True);
         var data = CombatJobNativeData.LoadEmbedded();
         var metadata = typeof(ClientCombatRuntime).GetMethod("ModelActionMetadata", Private)!;
-        var level100 = level == 100 ? CombatSyncedJob.Preset100(CombatJobCatalog.Find(id)!, player: true) : null;
-        var numeric = level100?.Numeric ?? preset!.Profile with { Level = level };
-        var attributes = level100?.Attributes ?? new CombatHitAttributes(preset!.CriticalHit, preset.DirectHit, numeric.Determination, preset.SkillSpeed, preset.SpellSpeed);
+        var synced = level switch
+        {
+            80 => CombatSyncedJob.Preset80(CombatJobCatalog.Find(id)!, [id], player: true),
+            100 => CombatSyncedJob.Preset100(CombatJobCatalog.Find(id)!, player: true),
+            _ => null
+        };
+        var numeric = synced?.Numeric ?? preset!.Profile with { Level = level };
+        var attributes = synced?.Attributes ?? new CombatHitAttributes(preset!.CriticalHit, preset.DirectHit, numeric.Determination, preset.SkillSpeed, preset.SpellSpeed);
         var hits = selectedDsr90 ? new CombatHitSettlementContext(CombatHitSettlement.Level90, attributes, () => new(.999m, .999m, 1)) : null;
         var model = synced90Settlement != null
             ? CombatSyncedJob.Preset90(preset!, [id], player: true).Create(engine.Dispatch, owned,
@@ -86,7 +91,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var model = PrepareP1AreaPlayer("DRG", selectedDsr90: true);
         try
         {
-            model.BossModWindow = new(Phase: "P1");
+            model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P1"));
             boss.SetPosition(new Vector3(1, 0, 0));
             var action = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, 75, boss.GameObjectId.Id, SourceSequence: 411);
             var hp = boss.Health;
@@ -162,7 +167,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var model = PrepareP1AreaPlayer("PCT", selectedDsr90: true);
         try
         {
-            model.BossModWindow = new(Phase: "P1");
+            model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P1"));
             boss.SetPosition(new Vector3(50, 0, 0));
             var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, 34650, boss.GameObjectId.Id, 1.5f, SourceSequence: 400);
             var health = boss.Health;
@@ -311,16 +316,25 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             var syncs = 0;
             Assert.That(runtime.BeginPlayerModelInput(input, reason != "unselected", () => syncs++), Is.True, "Owned request remains owned even when its settlement is rejected.");
             Assert.That(typeof(ClientCombatRuntime).GetField("playerModelFailure", Private)!.GetValue(runtime), Is.Null);
-            if (job == "WHM" && level is 90 or 100)
+            if (level != 70)
             {
-                // Assize retains its independent healing effect even when no enemy is nearby.
-                Assert.That(P1AreaPlayerInputs().Single().Value.Recipient, Is.SameAs(game.Player));
+                // Shared seats spend the original cooldown even on an empty circle. Assize also heals.
+                var retained = P1AreaPlayerInputs().Single();
+                Assert.That(retained.Key, Is.EqualTo(input.SourceSequence));
+                Assert.That(retained.Value.Recipient, Is.SameAs(game.Player));
+                Assert.That(retained.Value.Target, Is.EqualTo(input.TargetId));
                 Assert.That(syncs, Is.EqualTo(1));
                 Assert.That(runtime.CompletePlayerModelInput(input, () => syncs++), Is.EqualTo(PlayerActionResponseDisposition.Owned));
                 model.Advance(2, false);
                 Assert.That(boss.Health, Is.EqualTo(enemyHp));
                 Assert.That(model.Faulted, Is.False, model.Failure);
-                Assert.That(game.Player.Health, Is.GreaterThan(playerHp), "The independent in-range heal must really settle.");
+                Assert.That(model.Actions(actionId).Single(a => a.ActionId == actionId).Ready, Is.False);
+                Assert.That(game.Player.Health, job == "WHM" ? Is.GreaterThan(playerHp) : Is.EqualTo(playerHp));
+                var settled = (Health: game.Player.Health, Effects: fake.BattleCharas.ActionEffects.Count, Syncs: syncs);
+                Assert.That(runtime.BeginPlayerModelInput(input, reason != "unselected", () => syncs++), Is.True);
+                Assert.That(runtime.CompletePlayerModelInput(input, () => syncs++), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+                Assert.That((game.Player.Health, fake.BattleCharas.ActionEffects.Count, syncs), Is.EqualTo(settled));
+                Assert.That(boss.Health, Is.EqualTo(enemyHp));
                 return;
             }
             Assert.That(P1AreaPlayerInputs(), Is.Empty);

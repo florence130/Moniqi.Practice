@@ -18,7 +18,7 @@ namespace AnoMech.Tests;
 public sealed class TopP5Tests
 {
     [Test]
-    public void MlmDeltaMarksOnlyWorldsThenFourJumpsAndLeavesBothIdlePlayersUnmarked()
+    public void MlmDeltaClearsOpeningAttackMarksBeforeReassigningWorldJumps()
     {
         for (var seed = 0; seed < 48; ++seed)
         {
@@ -36,10 +36,18 @@ public sealed class TopP5Tests
                     int Count() => party.AllMembers().Count(m => Enum.GetValues<Sign>().Any(sign => party.HasMark(sign, m)));
                     if (probe.Crossed(10.5f))
                     {
-                        Assert.That(Count(), Is.EqualTo(2));
+                        Assert.That(Count(), Is.EqualTo(6));
+                        foreach (var sign in new[] { Sign.Attack1, Sign.Attack2, Sign.Attack3, Sign.Attack4 })
+                            Assert.That(Marked(sign), Is.Not.Null, $"{sign}, seed {seed}");
                         Assert.That(Marked(Sign.Bind1).HasStatus(StatusId.HelloDistantWorld), Is.True);
                         Assert.That(Marked(Sign.Bind2).HasStatus(StatusId.HelloNearWorld), Is.True);
                         ++checks;
+                    }
+                    if (probe.Crossed(30.25f))
+                    {
+                        Assert.That(Count(), Is.EqualTo(2), $"seed {seed}");
+                        Assert.That(Marked(Sign.Bind1).HasStatus(StatusId.HelloDistantWorld), Is.True);
+                        Assert.That(Marked(Sign.Bind2).HasStatus(StatusId.HelloNearWorld), Is.True);
                     }
                     if (probe.Crossed(55.16f))
                     {

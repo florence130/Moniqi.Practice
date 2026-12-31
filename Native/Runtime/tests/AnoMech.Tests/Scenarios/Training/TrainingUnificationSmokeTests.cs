@@ -70,6 +70,139 @@ public sealed class TrainingUnificationSmokeTests
         }
     }
 
+    [TestCase(28u, 25865u, 167u, 1.07, 3)]
+    [TestCase(33u, 25871u, 7444u, .62, 1)]
+    public void HealerWeaveKeepsBothReleasesAndEachTimedImpact(uint job, uint spell, uint ability,
+        double abilityDelay, int rounds)
+    {
+        foreach (var hz in new[] { 20, 60, 100 })
+        {
+            using var run = new RegisteredTraining(job);
+            var dummy = run.Dummy;
+            var actors = run.Fake.BattleCharas;
+            var runtime = run.Runtime;
+            run.Player.SetPosition(Vector3.Zero);
+            var frame = 1d / hz;
+            double Now() => run.Game.World.Events.Elapsed;
+            bool Watched(uint id) => id == spell || id == ability;
+            var releases = new List<(uint Id, int Sequence, double At)>();
+            var hits = new List<(uint Id, double At)>();
+            void Observe()
+            {
+                foreach (var e in actors.ActionEffects.Where(e => e.Source == run.Player.EntityId &&
+                             Watched(e.Effect.ActionId)).Skip(releases.Count))
+                    releases.Add((e.Effect.ActionId, e.Effect.SourceSequence, Now()));
+                var rows = runtime.Results.Where(r => Watched(r.ActionId) && r.TargetEntityId == dummy.EntityId &&
+                    r.State == "applied").ToArray();
+                var texts = actors.DirectDamageText.Where(t => Watched(t.Action) && t.Target == dummy.EntityId).ToArray();
+                Assert.That(texts.Length, Is.EqualTo(rows.Length), $"{hz} Hz at {Now():F4}");
+                while (hits.Count < rows.Length)
+                {
+                    var row = rows[hits.Count];
+                    var text = texts[hits.Count];
+                    Assert.That(text.Action, Is.EqualTo(row.ActionId));
+                    Assert.That(text.Amount, Is.Positive.And.EqualTo(row.HealthBefore - row.HealthAfter));
+                    hits.Add((row.ActionId, Now()));
+                }
+            }
+            void Advance(double seconds)
+            {
+                for (; seconds > .000001; seconds -= frame)
+                {
+                    run.Fake.Frame((float)Math.Min(frame, seconds), delta => { run.Game.Tick(delta); runtime.Tick(); });
+                    Observe();
+                }
+            }
+            if (job == 28)
+            {
+                run.Press(17870, dummy);
+                Advance(1.1);
+                run.Press(166, run.Player);
+                Advance(1.6);
+            }
+            else Advance(.2);
+            ushort sequence = 4;
+            for (var i = 0; i < rounds; i++)
+            {
+                runtime.PrepareNativeButton(spell);
+                var cast = run.Model.Actions(spell).Single(a => a.ActionId == spell);
+                Assert.That(cast.Ready, Is.True, $"{hz} Hz round {i}");
+                var application = cast.Availability.GetProperty("timeTillDamageApplication").GetDouble();
+                var start = Now();
+                var input = new PlayerAction(PlayerActionStep.CastStarted, ActionType.Action, spell,
+                    dummy.GameObjectId.Id, cast.CastSeconds, sequence++);
+                runtime.ObserveAccepted(input);
+                Advance(cast.CastSeconds);
+                Assert.That(run.Commit(input), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+                Observe();
+                Assert.That(releases, Has.Count.EqualTo(2 * i + 1));
+                Assert.That(releases[^1], Is.EqualTo((spell, (int)input.SourceSequence, Now())));
+                runtime.PrepareNativeButton(ability);
+                var weave = run.Model.Actions(ability).Single(a => a.ActionId == ability);
+                var wait = weave.Availability.GetProperty("timeTillAvailable").GetDouble();
+                Assert.That(wait, Is.GreaterThan(0).And.LessThan(.5));
+                var next = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, ability,
+                    job == 28 ? dummy.GameObjectId.Id : run.Player.GameObjectId.Id, SourceSequence: sequence++);
+                runtime.ObserveAccepted(next);
+                Assert.That(run.Commit(next), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+                Observe();
+                Assert.That(releases, Has.Count.EqualTo(2 * i + 1));
+                Assert.That(hits, Has.Count.EqualTo(2 * i));
+                Advance(cast.RecastSeconds - cast.CastSeconds + .02);
+                Assert.That(releases, Has.Count.EqualTo(2 * i + 2));
+                var released = releases[^1];
+                Assert.That((released.Id, released.Sequence), Is.EqualTo((ability, (int)next.SourceSequence)));
+                Assert.That(released.At - releases[^2].At, Is.InRange(wait - .001, wait + frame + .001));
+                Assert.That(hits[2 * i].Id, Is.EqualTo(spell));
+                Assert.That(hits[2 * i].At - start, Is.InRange(application - .001, application + frame + .001));
+                if (job == 28) Assert.That(hits, Has.Count.EqualTo(2 * i + 1));
+            }
+            Advance(1.5);
+            Assert.That(releases, Has.Count.EqualTo(2 * rounds));
+            Assert.That(hits.Select(h => h.Id), Is.EqualTo(releases.Select(r => r.Id)));
+            for (var i = 1; i < hits.Count; i += 2)
+                Assert.That(hits[i].At - releases[i].At, Is.InRange(abilityDelay - .001, abilityDelay + frame + .001));
+            Assert.That(run.Model.Faulted, Is.False, run.Model.Failure);
+        }
+    }
+
+    [Test]
+    public void ScholarCanReleaseEnergyDrainAgainBeforeThePreviousImpact()
+    {
+        using var run = new RegisteredTraining(28);
+        var dummy = run.Dummy;
+        var actors = run.Fake.BattleCharas;
+        run.Player.SetPosition(Vector3.Zero);
+        run.Press(17870, dummy);
+        run.Frames(22);
+        run.Press(166, run.Player);
+        run.Frames(16);
+        void Check(int releases, int impacts)
+        {
+            var sequences = actors.ActionEffects.Where(e => e.Effect.ActionId == 167).Select(e => (int)e.Effect.SourceSequence);
+            Assert.That(sequences, Is.EqualTo(Enumerable.Range(3, releases)));
+            var hits = run.Runtime.Results.Where(r => r.ActionId == 167 && r.State == "applied").ToArray();
+            Assert.That(hits, Has.Length.EqualTo(impacts));
+            var texts = actors.DirectDamageText.Where(t => t.Action == 167 && t.Target == dummy.EntityId);
+            Assert.That(texts.Select(t => t.Amount), Is.EqualTo(hits.Select(h => h.HealthBefore - h.HealthAfter)));
+            Assert.That(hits.All(h => h.HealthBefore > h.HealthAfter), Is.True);
+        }
+        run.Press(167, dummy);
+        Check(1, 0);
+        run.Frames(20);
+        run.Press(167, dummy);
+        Check(2, 0);
+        run.Frames(2);
+        Check(2, 1);
+        run.Frames(18);
+        Check(2, 1);
+        run.Frames(2);
+        Check(2, 2);
+        run.Frames(30);
+        Check(2, 2);
+        Assert.That(run.Model.Resource("AETHERFLOW"), Is.EqualTo(1));
+    }
+
     [TestCase(16498u, 1.15)]
     [TestCase(16500u, 1.15)]
     [TestCase(25788u, 1.03)]

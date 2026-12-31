@@ -67,16 +67,18 @@ public sealed class EnemyActionContext
     }
 
     // Decided now; the character dies to this action after TimingSpec.DamageDelay. The first kill wins.
-    public void Kill(SimCharacter who, string? explanation = null)
+    public void Kill(SimCharacter who, string? explanation = null, bool piercesTankProtection = false)
     {
         if (who.ResurrectionActionLocked) return;
         var outcome = Outcome(who);
         if (outcome.Killed) return;
+        outcome.PiercesTankProtection = Action.PiercesTankProtection || piercesTankProtection;
+        if (!outcome.PiercesTankProtection && IncomingDamage.HasSelfProtection(who)) return;
         outcome.Killed = true;
         outcome.Explanation = explanation;
     }
 
-    public bool IsKilled(SimCharacter who) => outcomes.TryGetValue(who, out var outcome) && outcome.Killed;
+    public bool IsKilled(SimCharacter who) => !who.PracticeProtected && outcomes.TryGetValue(who, out var outcome) && outcome.Killed;
 
     // The largest hit is the one shown.
     public void ShowDamage(SimCharacter who, uint amount, DamageKind kind)
@@ -91,7 +93,7 @@ public sealed class EnemyActionContext
     // row. The first push wins.
     public void Knockback(SimCharacter who, float distance, float speed, float? delay = null, uint? knockbackRow = null,KnockbackResistance resistance=KnockbackResistance.Unreviewed)
     {
-        if (who.ResurrectionActionLocked || who.PracticeProtected && !Action.KeepPracticeKnockback) return;
+        if (who.ResurrectionActionLocked) return;
         if(resistance==KnockbackResistance.Resistible&&who.HasConfirmedKnockbackImmunity)return;
         var row = knockbackRow is { } id ? Natives.Data.Knockback(id) : null;
         var from = row switch
@@ -177,7 +179,7 @@ public sealed class EnemyActionContext
         if (outcome.ConfirmedDamage != null || outcome.HealthDamage != 0 || outcome.Killed)
             throw new InvalidOperationException("One recipient cannot combine confirmed and default health settlement.");
         outcome.ConfirmedDamage = new(world, Caster, who, amount, kind, admitTankProtection && ResolvesProtectionAtImpact,
-            beforePartyDefense, admitTankProtection) { BeforeMitigation = beforeMitigation };
+            beforePartyDefense, admitTankProtection) { BeforeMitigation = beforeMitigation, PiercesShields = Action.PiercesShields };
         outcome.Damage = (amount, kind);
     }
     internal IReadOnlyList<(SimStatus Status, float RevealAt)> HiddenStatuses => hiddenStatuses;
@@ -205,6 +207,7 @@ public sealed class EnemyActionContext
         public DamageKind? HealthDamageKind { get; set; }
         internal ConfirmedEnemyDamage? ConfirmedDamage { get; set; }
         public bool Killed { get; set; }
+        public bool PiercesTankProtection { get; set; }
         public bool Dodged { get; set; }
         public bool VisualHit { get; set; }
         public string? Explanation { get; set; }

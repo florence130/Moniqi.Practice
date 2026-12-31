@@ -75,7 +75,7 @@ public sealed class CombatPlayerPlannedSupportTests
         bool Current() => selected && life.IsCurrent && ReferenceEquals(game.LastRun, run) &&
             run is { Ended: false } && game.World.DamageContext == context;
         return CombatPlannedNativeInput.Submit(action.ActionId, target, point, Current,
-            () => nativeReady && CombatDragonsong90ActionPolicy.SourceCanAct(model) && action.Ready, () => sequence,
+            () => nativeReady && model.SourceCanAct && action.Ready, () => sequence,
             () =>
             {
                 sequence++;
@@ -86,10 +86,10 @@ public sealed class CombatPlayerPlannedSupportTests
             }, n => sourceInputs.GetValueOrDefault(n), model.HasConfirmedPlannedInput, () => model.Faulted)!;
     }
 
-    private void Complete(CombatPlannedNativeInput input)
+    private void Complete(CombatPlannedNativeInput input, bool cancelled = false)
     {
         input.Refresh(); Assert.That(input.SourceSequence, Is.Not.Null);
-        Assert.That(model.CompleteInput(input.SourceSequence!), Is.True, model.Failure);
+        Assert.That(model.CompleteInput(input.SourceSequence!), Is.EqualTo(!cancelled), model.Failure);
     }
 
     private void Step(double seconds, Action? observe = null)
@@ -123,7 +123,7 @@ public sealed class CombatPlayerPlannedSupportTests
             Assert.That(Gcd(model.Snapshot), Is.EqualTo(before).Within(.000001));
         }
         var elapsed = .8;
-        while (elapsed < 4 && !(Gcd(model.Snapshot) == 0 && CombatDragonsong90ActionPolicy.SourceCanAct(model)))
+        while (elapsed < 4 && !(Gcd(model.Snapshot) == 0 && model.SourceCanAct))
         { Step(.01); elapsed += .01; }
         var second = Submit(next, false); Complete(second); Step(4);
         Assert.That(model.Faulted, Is.False, model.Failure);
@@ -195,7 +195,8 @@ public sealed class CombatPlayerPlannedSupportTests
         owned.SynchronizePartyEffects(source, model.ConfirmedGrants(), data.Action);
         Assert.That(nearby.FindStatus((ushort)status, player.GameObjectId), Is.Null);
         if (cancel) Assert.That(model.CancelInput(input.SourceSequence!), Is.True);
-        Complete(input); Step(.8);
+        Complete(input, cancel);
+        Step(.8);
         owned.SynchronizePartyEffects(source, model.ConfirmedGrants(), data.Action);
         Assert.That(input.CommandConfirmed, Is.EqualTo(!cancel));
         Assert.That(nearby.FindStatus((ushort)status, player.GameObjectId) != null, Is.EqualTo(!cancel),
@@ -264,7 +265,10 @@ public sealed class CombatPlayerPlannedSupportTests
         ObserveMana();
         Step(action.CastSeconds + .2, ObserveMana);
         Assert.That(model.Summons, Is.Empty, "A predicted source grant is not an accepted native pet.");
-        Complete(input); ObserveMana(); Step(.5, ObserveMana);
+        Complete(input, cancel);
+        if (cancel) Assert.That(fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == 17215), Is.False);
+        ObserveMana();
+        Step(.5, ObserveMana);
         Assert.That(input.CommandConfirmed, Is.EqualTo(!cancel));
         Assert.That(model.Summons.Count, Is.EqualTo(cancel ? 0 : 1));
         var costs = balances.Zip(balances.Skip(1), (before, after) => before.Mana - after.Mana).Where(delta => delta > 0).ToArray();

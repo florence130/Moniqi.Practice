@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
 using System;
 using System.Collections.Generic;
 using AnoMech.Core.Game.Party;
@@ -249,7 +250,7 @@ public sealed partial class Game : IDisposable
         }
         Opening = new(p) { Ready = Mode == SessionMode.Local, Session = new(World, instance, p, roster) };
         World.Party.DancePartnerSeat = p.Party.DancePartnerSeat;
-        Natives.UserActions.PrepareScenarioStart();
+        PrepareOpeningMediaAndActions(p.Scenario);
         OpeningPrepared?.Invoke();
     }
 
@@ -273,6 +274,7 @@ public sealed partial class Game : IDisposable
         DiagnosticLog.RotateNow();
         Plugin.Framework.Run(() =>
         {
+            // A requested exit depends on successful retirement of the party's native state.
             EndRun(exited: true);
             ExitInstance();
         });
@@ -345,32 +347,38 @@ public sealed partial class Game : IDisposable
     {
         RoomClockHeld = false;
         PeerClockDelay = 0;
-        if (run is { } ending)
-        {
-            ending.Settle(exited);
-            ending.Settled -= PublishLastRun;
-            RetireCombat(ending);
-            run = null;
-            lock (playerActionGate) playerActions.Clear();
-            endedRun = ending;
-            ending.Finished -= OnRunFinished;
-            ending.MechanicFailed -= OnMechanicFailed;
-            ending.End();
-            try { RunRetired?.Invoke(ending); }
-            catch (Exception e) { DiagnosticLog.Warn($"[Game] Post-run restoration failed: {e}"); }
-        }
+        if (run is not { } ending) return;
+
+        var cleanup = new CleanupSteps();
+        cleanup.Run(Natives.Bgm.CancelPreparation);
+        cleanup.Run(() => ending.Settle(exited));
+        ending.Settled -= PublishLastRun;
+        RetireCombat(ending);
+        run = null;
+        lock (playerActionGate) playerActions.Clear();
+        endedRun = ending;
+        ending.Finished -= OnRunFinished;
+        ending.MechanicFailed -= OnMechanicFailed;
+        // Unload retires the scenario now. SimWorld.Dispose will clear and despawn its actors in one pass.
+        cleanup.Run(disposed ? ending.RetireForUnload : ending.End);
+        var notifications = new CleanupSteps();
+        notifications.Notify(RunRetired, ending);
+        notifications.ReportFailures(LogRetirementFailure);
+        cleanup.ThrowIfFailed();
     }
 
     // A paused result may resume. Only the actual teardown releases the job
     // and restores the player's temporary vitals while the instance is valid.
     private void RetireCombat(ScenarioSession? ending)
     {
-        PartyCombat?.Dispose();
+        var cleanup = new CleanupSteps();
+        cleanup.Release(PartyCombat);
         PartyCombat = null;
-        if (ending == null) return;
-        try { RunEnding?.Invoke(ending); }
-        catch (Exception e) { DiagnosticLog.Warn($"[Game] Combat cleanup failed: {e}"); }
+        if (ending != null) cleanup.Notify(RunEnding, ending);
+        cleanup.ReportFailures(LogRetirementFailure);
     }
+
+    private static void LogRetirementFailure(Exception error) => DiagnosticLog.Warn($"[Game] Retirement failed. {error}");
 
     private void CancelStagedStart()
     {
@@ -381,23 +389,21 @@ public sealed partial class Game : IDisposable
 
     private void ExitInstance(string reason = "left the zone before it finished loading")
     {
-        ForgetOpening();
-        if (instance is not { } stay) return;
-        var resolved = entryResolved;
-        entryResolved = null;
-        var cancelled = stagedStart;
-        stagedStart = null;
-        try { stay.Exit(); }
-        finally
+        var cleanup = new CleanupSteps();
+        cleanup.Run(ForgetOpening);
+        if (instance is { } stay)
         {
+            var resolved = entryResolved;
+            entryResolved = null;
+            var cancelled = stagedStart;
+            stagedStart = null;
+            cleanup.Run(stay.Exit);
             instance = null;
-            try { InstanceExited?.Invoke(); }
-            finally
-            {
-                try { resolved?.Invoke(reason); }
-                finally { cancelled?.Resolved?.Invoke(reason); }
-            }
+            cleanup.Notify(InstanceExited);
+            cleanup.Notify(resolved, reason);
+            cleanup.Notify(cancelled?.Resolved, reason);
         }
+        cleanup.ThrowIfFailed();
     }
 
     private void AdvanceZoneEntry(float deltaSeconds)
@@ -427,8 +433,11 @@ public sealed partial class Game : IDisposable
         if (instance is { IsLoaded: false })
         {
             Plugin.Log.Warning($"Game: {instance.Zone.Name} is no longer loaded; ending the stay.");
-            EndRun(exited: true);
-            ExitInstance("the native zone closed before it finished loading");
+            // The native zone has already gone. Every remaining owner must receive its exit.
+            var cleanup = new CleanupSteps();
+            cleanup.Run(() => EndRun(exited: true));
+            cleanup.Run(() => ExitInstance("the native zone closed before it finished loading"));
+            cleanup.ThrowIfFailed();
         }
         if (instance is { IsInitialized: false })
         {
@@ -446,8 +455,12 @@ public sealed partial class Game : IDisposable
         instance?.Tick(deltaSeconds);
         if (Mode == SessionMode.Host && run != null && Plugin.Multiplayer?.HostSeatsReady(deltaSeconds) == false)
             return;
-        if (instance?.CatchFall() == true && run is not null)
-            World.Party.Player?.Die(SimCharacterDeathExtensions.Environment, "跌落场外");
+        if (instance?.CatchFall() == true && run is not null && World.Party.Player is { } fallen)
+        {
+            if (Mode == SessionMode.Peer && Plugin.Multiplayer is { InSession: true } room)
+                room.ReportPlatformFall(fallen);
+            else ResolvePlatformFall(fallen);
+        }
         if (Opening is { } opening)
         {
             TickPreparation(opening, deltaSeconds);
@@ -479,38 +492,59 @@ public sealed partial class Game : IDisposable
         if (ReturnDue && Mode == SessionMode.Local) ReturnToLocalOpening();
     }
 
-    // Reports the death even in godmode, so the user learns what would have killed them; only the
-    // actual kill is skipped. Returns false if nothing died (already dead or godmode), so callers
-    // gate their own on-death logic on it.
-    public bool Kill(ISimPartyMember target, string cause, uint? actionId = null, ushort? statusId = null, bool requiredSacrifice = false)
-        => ResolveDeath(target, cause, actionId, statusId, requiredSacrifice, false);
-
-    // Protection is checked at the host's damage snapshot. A later toggle cannot undo that death.
-    internal bool ApplyRoomDeath(ISimPartyMember target, string cause) =>
-        Mode == SessionMode.Peer && ResolveDeath(target, cause, null, null, false, true);
-
-    private bool ResolveDeath(ISimPartyMember target, string cause, uint? actionId, ushort? statusId, bool requiredSacrifice, bool confirmed)
+    private enum DeathCause
     {
-        if (target == null) return false;
-        if (target.Dead) return false;
-        // Scripted lethal actions can bypass the numerical damage pipeline.
-        // A peer still obeys a death that the host already confirmed.
-        if (!confirmed && !requiredSacrifice && target is SimCharacter { ResurrectionActionLocked: true }) return false;
-        var protectedPractice = !confirmed && target is SimCharacter { PracticeProtected: true };
+        Hit,
+        PlatformFall,
+        PiercingHit,
+        RequiredSacrifice,
+        ConfirmedByHost,
+        ResurrectionBypass
+    }
 
-        if (protectedPractice)
-        {
-            if (!requiredSacrifice) run?.RecordDeath(target.Role, cause, true);
-            DiagnosticLog.Info($"[Game] Practice protection prevented a lethal hit on {target.Role} from {cause}.");
-            return false;
-        }
+    public bool Kill(ISimPartyMember target, string cause, uint? actionId = null, ushort? statusId = null, bool requiredSacrifice = false)
+        => ResolveDeath(target, requiredSacrifice ? DeathCause.RequiredSacrifice : DeathCause.Hit, cause, actionId, statusId);
+
+    internal bool ResolvePlatformFall(ISimPartyMember member) =>
+        ResolveDeath(member, DeathCause.PlatformFall, "跌落场外", SimCharacterDeathExtensions.Environment);
+
+    internal bool KillPiercing(ISimPartyMember target, uint actionId, string cause) =>
+        ResolveDeath(target, DeathCause.PiercingHit, cause, actionId);
+
+    internal bool ApplyRoomDeath(ISimPartyMember target, string cause) =>
+        Mode == SessionMode.Peer && ResolveDeath(target, DeathCause.ConfirmedByHost, cause);
+
+    internal bool KillFromResurrectionBypass(ISimPartyMember target, uint actionId) =>
+        target is SimCharacter { Health: 0 } &&
+        ResolveDeath(target, DeathCause.ResurrectionBypass, Natives.Data.ActionName(actionId), actionId);
+
+    private bool PreventDeath(ISimPartyMember target, DeathCause kind, string cause)
+    {
+        // A peer cannot reverse the host's decision using its current local statuses.
+        if (kind == DeathCause.ConfirmedByHost || target is not SimCharacter actor) return false;
+        if (actor.ResurrectionActionLocked && kind is not (DeathCause.RequiredSacrifice or DeathCause.ResurrectionBypass))
+            return true;
+        // Numerical hits have already settled the HP floor. Only guard scripted deaths while alive.
+        if (kind is (DeathCause.Hit or DeathCause.PlatformFall) && actor.Health > 0 && IncomingDamage.HasSelfProtection(actor))
+            return true;
+        if (!actor.PracticeProtected || kind == DeathCause.PlatformFall) return false;
+        if (kind != DeathCause.RequiredSacrifice) run?.RecordDeath(target.Role, cause, true);
+        DiagnosticLog.Info($"[Game] Practice protection prevented a lethal hit from {cause}.");
+        return true;
+    }
+
+    private bool ResolveDeath(ISimPartyMember target, DeathCause kind, string cause, uint? actionId = null, ushort? statusId = null)
+    {
+        if (target == null || target.Dead) return false;
+        if (PreventDeath(target, kind, cause)) return false;
+        var requiredSacrifice = kind == DeathCause.RequiredSacrifice;
         DiagnosticLog.Warn(
             $"[Game] Kill: {target.Role} died at ({(target as IPositioned)?.Position.X:F1},{(target as IPositioned)?.Position.Z:F1}) -- {cause}");
         var deathMessage = $"{DescribeName(target)}因「{cause}」倒下了。";
         Plugin.ChatGui.Print(new XivChatEntry { Type = XivChatType.SystemMessage, Message = $"[副本练习室] {deathMessage}" });
         if (!requiredSacrifice)
         {
-            run?.RecordDeath(target.Role, cause, protectedPractice);
+            run?.RecordDeath(target.Role, cause, false);
             run?.OnDeathReported(deathMessage);
         }
 
@@ -532,24 +566,25 @@ public sealed partial class Game : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        ForgetOpening();
+        var cleanup = new CleanupSteps();
+        cleanup.Run(ForgetOpening);
         var resolved = entryResolved;
         entryResolved = null;
         var cancelled = stagedStart;
         stagedStart = null;
-        userActionSource.Acted -= QueuePlayerAction;
-        run?.Settle(exited: true);
+        cleanup.Run(() => userActionSource.Acted -= QueuePlayerAction);
+        if (run != null) cleanup.Run(() => EndRun(exited: true));
+        else cleanup.Run(() => RetireCombat(null));
         lock (playerActionGate) playerActions.Clear();
-        RetireCombat(run);
-        run = null;
-        Events.Clear();
-        instance?.Dispose();
+        cleanup.Run(Events.Clear);
+        if (instance != null) cleanup.Run(instance.Dispose);
         instance = null;
-        World.Dispose();
-        try { resolved?.Invoke("practice was unloaded before the zone finished loading"); }
-        finally { cancelled?.Resolved?.Invoke("practice was unloaded before the run started"); }
+        cleanup.Release(World);
+        cleanup.Notify(resolved, "practice was unloaded before the zone finished loading");
+        cleanup.Notify(cancelled?.Resolved, "practice was unloaded before the run started");
+        cleanup.ThrowIfFailed();
     }
-    
+
     private void OnRunFinished(bool clean) => RunFinished?.Invoke(clean);
     private void OnMechanicFailed(string reason) => MechanicFailed?.Invoke(reason);
     

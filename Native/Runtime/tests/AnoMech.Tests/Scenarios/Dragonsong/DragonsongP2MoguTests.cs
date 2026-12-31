@@ -21,6 +21,36 @@ public sealed class DragonsongP2MoguTests
     private static readonly PartyRole[] DamageByPoint = [MeleeDpsA, CasterDps, MeleeDpsB, PhysRangedDps];
 
     [Test]
+    public void SanctityGazesUseAllFiveNonAdjacentSpokesForEachEye()
+    {
+        var pairs = new HashSet<(float Eye, float King)>();
+        for (var seed = 0; seed < 1024; ++seed)
+        {
+            var state = new DragonsongP2SanctityOfTheWardState(new Rng(seed));
+            var eye = state.EyeBearing;
+            var king = state.ThordanBearing;
+            if (!pairs.Add((eye, king))) continue;
+            Assert.That(eye, Is.InRange(0f, 315f));
+            Assert.That(king, Is.InRange(0f, 315f));
+            Assert.That(eye % 45, Is.Zero);
+            Assert.That(king % 45, Is.Zero);
+            Assert.That((king - eye + 360) % 360, Is.InRange(90f, 270f));
+        }
+        Assert.That(pairs, Has.Count.EqualTo(40));
+    }
+
+    [Test]
+    public void OnlyThordansFirstArenaUsesTheThirteenPointTwoYalmRing()
+    {
+        var zone = DragonsongZone.Instance;
+        var first = zone.WaymarkPresetsFor(DragonsongZone.Thordan).Single().Markers;
+        Assert.That(first, Is.EqualTo(AnoMech.Core.Game.WaymarkPresets.Ring(13.2f)));
+        Assert.That(zone.WaymarkPresetsFor(DragonsongZone.Knights), Is.SameAs(zone.WaymarkPresets));
+        Assert.That(zone.WaymarkPresetsFor(DragonsongZone.ThordanReturns).Single().Markers,
+            Is.EqualTo(AnoMech.Core.Game.WaymarkPresets.Ring(12f)));
+    }
+
+    [Test]
     public void LightningFlanksRotateWithTheFourGapsFacingInward()
     {
         var seen = new HashSet<int>();
@@ -289,6 +319,38 @@ public sealed class DragonsongP2MoguTests
         });
         Assert.That(run.Passed, Is.True, run.ToString);
         Assert.That(checks, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void MarkedRegenHealerCanRequestSurecastDuringTheFirstHalfOfFaith()
+    {
+        var scenario = new DragonsongRun([new DragonsongP2SanctityMeteorsScenario()]);
+        scenario.ConfigureTargets([
+            new() { mechanic = "p2.meteor", seat = (int)RegenHealer, choice = "yes" },
+            new() { mechanic = "p2.meteor", seat = (int)ShieldHealer, choice = "yes" }
+        ]);
+        var checkedBar = false;
+        var run = ScenarioRun.Execute(typeof(DragonsongRun), 0, 2026, new()
+        {
+            CreateScenario = () => scenario, PlayerRole = RegenHealer, StopAt = 20.8f,
+            Configure = config => config.DragonsongRealDamage = true,
+            Probe = p =>
+            {
+                p.World.PrepareEnemyDamageAbsorption = (_, _) => new(0, () => true, _ => true, _ => { }, _ => { });
+                var fight = DragonsongFight.Of(p.World)!;
+                fight.SourceOwnsActions = fight.SourceOwnsP1Support = true;
+                if (!p.Crossed(20.5f)) return;
+                var job = p.Member(RegenHealer)!.Proxy!.ClassJob;
+                Assert.That(fight.PlayerResistanceDue(p.World, job, out _), Is.EqualTo(7559));
+                var plan = fight.RoomPlan(p.World);
+                Assert.That(plan.ShouldResist(RegenHealer), Is.True);
+                p.World.Numbers = null;
+                DragonsongFight.FollowRoomPlan(p.World, plan, _ => null);
+                Assert.That(DragonsongFight.Of(p.World)!.PlayerResistanceDue(p.World, job, out _), Is.EqualTo(7559));
+                checkedBar = true;
+            }
+        });
+        Assert.That(run.Passed && checkedBar, Is.True, run.ToString);
     }
 
     [TestCase(MeleeDpsB, true)] [TestCase(OffTank, false)]

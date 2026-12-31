@@ -8,6 +8,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr.Rules;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using static AnoMech.Scenarios.Dsr.DsrArena;
 
 namespace AnoMech.Scenarios.Dsr;
 
@@ -121,7 +122,6 @@ internal sealed class DsrP5FirstTrioScene
             if(actor.AddStatus(gain.Id,duration,overrideStacks:true)is{} status){status.ShownAsFrom(source);statuses.Add(status);}
         }
     }
-    private static Vector3 Position(Vec2 point)=>new(point.X,0,point.Y);
     private static bool Ready(SimEnemy? actor)=>actor is{IsActive:true,Dead:false,Health:>0,Proxy:{Exists:true,IsModelReady:true}};
     private static void CancelBar(SimEnemy actor){if(actor.Proxy is{IsCasting:true,CastActionId:27531})actor.Casting.Cancel(CastCancelReason.Silent);}
     internal void Clear()

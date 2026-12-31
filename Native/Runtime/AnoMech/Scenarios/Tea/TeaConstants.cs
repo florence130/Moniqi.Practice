@@ -34,6 +34,15 @@ public static class TeaConstants
 
     public static class BNpcBaseId
     {
+        public const uint LivingLiquid = 11335;
+        public const uint LiquidHand = 11336;
+        public const uint LiquidRage = 11337;
+        public const uint JagdDoll = 11338;
+        public const uint Embolus = 11339;
+        public const uint PlasmaShield = 11343;
+        public const uint GelidGaol = 11393;
+        public const uint PerfectAlexander = 11349;
+        public const uint FateProjection = 11350;
         public const uint BruteJustice = 11340;
         public const uint SteamChakram = 11341;
         public const uint CruiseChaser = 11342;
@@ -48,6 +57,14 @@ public static class TeaConstants
 
     public static class BNpcNameId
     {
+        public const uint LivingLiquid = 9211;
+        public const uint LiquidHand = 9212;
+        public const uint LiquidRage = 9213;
+        public const uint JagdDoll = 9214;
+        public const uint Embolus = 9215;
+        public const uint PlasmaShield = 8658;
+        public const uint GelidGaol = 9219;
+        public const uint PerfectAlexander = 9042;
         public const uint BruteJustice = 9216;
         public const uint SteamChakram = 9217;
         public const uint CruiseChaser = 9218;
@@ -65,6 +82,10 @@ public static class TeaConstants
     {
         // The content director every real voidzone is bound to.
         public const uint DirectorEventId = 0x80037586;
+        public const uint VoidzoneLiquidRage = 0x1E9998;
+        public const uint EarthMissileFire = 0x1E958C;
+        public const uint EarthMissileIceSmall = 0x1E958D;
+        public const uint EarthMissileIceLarge = 0x1E958E;
         public const uint VoidzoneJudgmentCrystal = 0x1E9E3C;
         public const uint VoidzonePlasmasphere = 0x1EA1C9;
         // The wormholes' three sizes, radius 8, 6 and 3: each soak swaps in the next.
@@ -78,6 +99,8 @@ public static class TeaConstants
 
     public static class ActionId
     {
+        // The replay catalogue harvests numeric action IDs, including the phase scripts' enum.
+        internal static readonly uint[] StageActionIds = Array.ConvertAll(Enum.GetValues<TeaSkill>(), id => (uint)id);
         public const uint AlphaSword = 18484;
         public const uint LinkUp = 18495;
         public const uint EyeOfTheChakram = 18517;
@@ -160,9 +183,11 @@ public static class TeaConstants
 
     public static class TetherId
     {
+        public const ushort Drainage = 3;
         public const ushort HouseArrest = 28;
         public const ushort RestrainingOrder = 29;
         public const ushort Plasmasphere = 12;
+        public const ushort FateProjection = 98;
     }
 
     public static readonly uint[] LimitCutLockons = [79, 80, 81, 82, 83, 84, 85, 86];

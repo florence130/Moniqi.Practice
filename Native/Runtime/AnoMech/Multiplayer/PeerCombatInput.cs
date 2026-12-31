@@ -13,7 +13,7 @@ namespace AnoMech.Multiplayer;
 internal sealed record PeerCast(ActedMessage Request, DamageEventContext Context, float Expires)
 {
     internal static PeerCast Start(SimWorld world, ActedMessage request, double castSeconds) =>
-        new(request, world.DamageContext, world.Events.Elapsed + (float)castSeconds + 2f);
+        new(request, world.DamageContext, world.Events.Elapsed + (float)castSeconds + CombatJobModelBridge.RoomCastGraceSeconds);
 
     internal bool IsCurrent(SimWorld world) => Context == world.DamageContext && world.Events.Elapsed < Expires;
     internal ushort Input => Request.Input;

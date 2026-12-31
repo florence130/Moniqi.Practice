@@ -38,7 +38,16 @@ public sealed partial class CombatJobModelBridgeTests
         }
         var config = CombatSyncedJob.Preset80(identity, [jobId], true);
         var id = $"level-80-{job}";
-        var model = config.Create(engine.Dispatch, transport, Metadata, results.Add, id, player!,
+        var fullCatalogReads = 0;
+        System.Text.Json.JsonElement Dispatch(object request)
+        {
+            var payload = System.Text.Json.JsonSerializer.SerializeToElement(request);
+            if (payload.GetProperty("op").ValueEquals("actions") && !payload.TryGetProperty("queryProfile", out _) &&
+                !payload.TryGetProperty("actionId", out _) && !payload.TryGetProperty("actionKey", out _))
+                fullCatalogReads++;
+            return engine.Dispatch(payload);
+        }
+        var model = config.Create(Dispatch, transport, Metadata, results.Add, id, player!,
             data, true, new Rng(1093).Fork, () => engine.SessionRevision(id));
         bridges.Add(model);
         model.SetFriendlyParty([player!]);
@@ -66,6 +75,11 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(actions.Count(a => a.Gcd), Is.GreaterThanOrEqualTo(16), Report);
         Assert.That(actions.Any(a => a.Gcd && a.Time > 54f), Is.True, Report);
         var gcds = actions.Where(a => a.Gcd).Select(a => a.Key).ToArray();
+        if (job == "BLM")
+        {
+            Assert.That(fullCatalogReads, Is.Zero, Report);
+            Assert.That(gcds, Does.Contain("FIRE_IV"), Report);
+        }
         if (job == "DRG")
         {
             Assert.That(gcds.Take(10), Is.EqualTo(new[] { "TRUE_THRUST", "DISEMBOWEL", "CHAOS_THRUST", "WHEELING_THRUST", "DRAKESBANE",

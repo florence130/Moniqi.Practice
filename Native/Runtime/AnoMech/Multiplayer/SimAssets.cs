@@ -123,7 +123,7 @@ internal static class SimAssets
             numbers[SimAssetKind.BNpcBase].Add(prop.Base);
             numbers[SimAssetKind.ModelChara].Add(prop.Model);
         }
-        foreach (var tether in new ulong[] { 8, 37, 84, 112, 114, 249, 287 })
+        foreach (var tether in new ulong[] { 8, 37, 59, 84, 112, 114, 249, 287 })
             numbers[SimAssetKind.Tether].Add(tether);
         for (uint fruAct = 40114; fruAct <= 40345; fruAct++)
             numbers[SimAssetKind.Action].Add(fruAct);

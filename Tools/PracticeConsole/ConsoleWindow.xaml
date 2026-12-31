@@ -678,7 +678,7 @@
        </Grid>
        <StackPanel Grid.Column="1" VerticalAlignment="Center">
         <TextBlock Text="塔塔露帮手" Foreground="{DynamicResource Ink}" FontWeight="Bold" FontSize="16" TextWrapping="NoWrap"/>
-        <TextBlock x:Name="VersionBadgeText" Text="绝境战练习台" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,1,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="VersionBadgeText" Text="" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,1,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
        </StackPanel>
       </Grid>
 
@@ -981,8 +981,9 @@
            <Button x:Name="CasterMobileCast" Tag="setCasterMobileCast" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="允许法系和治疗 AI 在正常跑位时继续读条，包括托管角色。手动操作、强制位移和极限技仍按原规则处理。"/>
            <Button x:Name="God" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,6" ToolTip="致死伤害免死"/>
            <Button x:Name="Teaching" Tag="setTeaching" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="场地内显示安全点与机制指引"/>
+           <Button x:Name="Briefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,10" ToolTip="在聊天栏提示已编写简述的机制，不影响场地指引。"/>
+           <Button x:Name="AutomaticMarks" Tag="setAutomaticMarks" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,10" ToolTip="关闭后撤销副本自动目标标记，保留手动标记、场地标点和机制点名。"/>
           </UniformGrid>
-          <Button x:Name="Briefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="在聊天栏提示已编写简述的机制，不影响场地指引。"/>
 
           <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,10"/>
 
@@ -1136,6 +1137,11 @@
            <Slider x:Name="AiHealingBonus" Grid.Row="1" Grid.Column="1" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="AI 治疗量增益百分比"/>
            <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Value, ElementName=AiHealingBonus, StringFormat='+{0:0}%'}" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
           </Grid>
+          <DockPanel x:Name="AiTankReductionRow" Height="30" Visibility="Collapsed">
+           <TextBlock x:Name="ReductionLabel" DockPanel.Dock="Left" Text="全局减伤" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+           <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=AiTankReduction, StringFormat='{}{0:0}%'}" Width="54" TextAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" FontWeight="SemiBold"/>
+           <Slider x:Name="AiTankReduction" Style="{StaticResource TacticalSlider}" Minimum="0" SmallChange="1" LargeChange="5" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AiBonusChanged" AutomationProperties.Name="{Binding Text, ElementName=ReductionLabel}"/>
+          </DockPanel>
           <StackPanel x:Name="AiAdvanced">
            <DockPanel Margin="0,5,0,7">
             <TextBlock DockPanel.Dock="Left" Text="AI 治疗优先级" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -1236,7 +1242,10 @@
          <Expander x:Name="RoomMeter" Margin="0,0,0,10" Visibility="Collapsed">
           <TextBlock x:Name="RoomMeterRows" Margin="4,6,0,0" LineHeight="21" TextWrapping="Wrap"/>
          </Expander>
-         <Button x:Name="RoomBriefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,6" ToolTip="仅对本人生效，在聊天栏提示已编写简述的机制。"/>
+         <UniformGrid Columns="2">
+          <Button x:Name="RoomBriefing" Tag="setBriefing" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,4,6" ToolTip="仅对本人生效，在聊天栏提示已编写简述的机制。"/>
+          <Button x:Name="RoomAutomaticMarks" Tag="setAutomaticMarks" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="4,0,0,6" ToolTip="由房主控制全队自动目标标记。保留手动标记和场地标点。"/>
+         </UniformGrid>
          <Button x:Name="RoomPersonalProtection" Tag="setInvincible" Click="Command" HorizontalContentAlignment="Stretch" Padding="9,5" Margin="0,0,0,10" ToolTip="只保护自己，仍记录失误。请先选择站位。"/>
          <ContentControl x:Name="RoomLimitBreak" HorizontalContentAlignment="Stretch" Margin="0,0,0,10" ToolTip="队伍共享极限技设置，调整后由房主同步。"/>
 

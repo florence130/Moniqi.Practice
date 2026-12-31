@@ -43,7 +43,7 @@ export function confirmedDamage(session:any,request:any) {
     if(typeof request.sequence!=="string" || !request.sequence || request.sequence.length>128 ||
         !Number.isInteger(request.healthDamage) || request.healthDamage<0 || request.healthDamage>4294967295 ||
         !Number.isFinite(request.time) || typeof request.protected!=="boolean")throw new Error("A current confirmed damage event is required");
-    const fingerprint=JSON.stringify([request.time,request.healthDamage,request.protected,request.groundInstance??null,request.healTargetCount??null,request.incomingAction??null]);
+    const fingerprint=JSON.stringify([request.time,request.healthDamage,request.protected,request.groundInstance??null,request.healTargetCount??null,request.incomingAction??null,request.eyeSnapshot??null]);
     const retained=session.reactions.get(request.sequence);
     if(retained){
         if(retained.fingerprint!==fingerprint)throw new Error("Damage sequence has a different frozen payload");
@@ -57,13 +57,17 @@ export function confirmedDamage(session:any,request:any) {
     const apply=()=>{
     delete result.queued;
     if(game.job==="SAM" && !request.protected && request.healthDamage>0){
-        const popKey=game.hasResourceAvailable("TENGENTSU")?"TENGENTSU_POP":game.hasResourceAvailable("THIRD_EYE")?"THIRD_EYE_POP":null;
+        const eye=session.nativeGrants?.get("TENGENTSU:self");
+        const delayed=eye && Number.isFinite(request.eyeSnapshot) && request.eyeSnapshot>=eye.eyeStart &&
+            request.eyeSnapshot<eye.eyeEnd && game.getDisplayTime()>=eye.eyeEnd && !eye.eyeConsumed;
+        const popKey=game.hasResourceAvailable("TENGENTSU")||delayed?"TENGENTSU_POP":game.hasResourceAvailable("THIRD_EYE")?"THIRD_EYE_POP":null;
         if(!popKey)return result;
         const sourceKey=popKey==="TENGENTSU_POP"?"TENGENTSU":"THIRD_EYE";
         const trigger:any=getAllSkills("SAM").get(popKey);
         const originSeq=session.nativeGrants?.get(sourceKey+":self")?.sequence??request.sequence;
         const node:any=skillNode(sourceKey);node.nativeSequence=originSeq;
         captureGrants(session,game,node,()=>trigger.onConfirm(game,node));
+        if (sourceKey==="TENGENTSU" && eye) eye.eyeConsumed=true;
         if (session.ownedSamurai90 && sourceKey === "TENGENTSU") foresightHealing(session, node);
         result.triggered=true;
         return result;

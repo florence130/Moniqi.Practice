@@ -6,17 +6,17 @@ using AnoMech.Scenarios.Dsr;
 namespace AnoMech.Tests;
 public sealed class DsrNpcSupportSchedulerTests
 {
-    private sealed class Resolver(SimCharacter target) : IDsrNpcCombatResolver
+    private sealed class Resolver(SimCharacter target) : IPartyCombatResolver
     {
         public int Begun, Released, Cancelled, Offensive;
-        public bool TryPrepare(SimWorld world,SimPartyNpc source,SimEnemy enemy,NpcCombatPreset preset,out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world,SimPartyNpc source,SimEnemy enemy,NpcCombatPreset preset,out PartyCastPlan? plan)
         { Offensive++;plan=null;return false; }
         public bool Resolve(SimWorld world,SimPartyNpc source,SimEnemy enemy,NpcCombatPreset preset,Guid id)=>throw new InvalidOperationException();
-        public bool TryPrepareSupport(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,out DsrNpcSupportPlan? plan)
+        public bool TryPrepareSupport(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,out PartySupportPlan? plan)
         {plan=new(target,new(1,2.5f,400,30,190));return true;}
-        public bool BeginPrepared(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,DsrNpcCastPlan plan){Begun++;return true;}
-        public void CancelPrepared(SimPartyNpc source,DsrNpcCastPlan plan)=>Cancelled++;
-        public bool ResolveSupportPrepared(SimWorld world,SimPartyNpc source,SimCharacter actual,NpcCombatPreset preset,Guid id,DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,PartyCastPlan plan){Begun++;return true;}
+        public void CancelPrepared(SimPartyNpc source,PartyCastPlan plan)=>Cancelled++;
+        public bool ResolveSupportPrepared(SimWorld world,SimPartyNpc source,SimCharacter actual,NpcCombatPreset preset,Guid id,PartyCastPlan plan)
         {Assert.That(actual,Is.SameAs(target));Released++;actual.ApplyHealing(1000);return true;}
     }
     [TestCase("release")] [TestCase("move")] [TestCase("target-death")] [TestCase("leave")]

@@ -8,6 +8,7 @@ namespace AnoMech.Core.Combat;
 
 public sealed partial class CombatJobModelBridge
 {
+    internal const string PriorityQuery80 = "cn-2026.10.06-policy-action-rows80-v1";
     internal const string PriorityQuery90 = "cn-2026.10.06-dsr-policy-action-rows90-v1";
     internal const string RangedPriority100 = "fru-ranged-policy-action-rows100-v1";
     internal const string EnragePriority100 = "fru-enrage-priority-action-rows100-v1";
@@ -18,6 +19,15 @@ public sealed partial class CombatJobModelBridge
     internal string? EnrageQueryProfile100 => UsesAutoTiming100 ? EnragePriority100 : null;
     private readonly record struct PriorityBatch(long Revision, string Profile, string[] Keys, bool CaptureRecast, JsonElement[] Rows)
     {
+        public bool Matches(IReadOnlyList<string> keys)
+        {
+            if (keys is string[] array) return Keys.AsSpan().SequenceEqual(array);
+            if (Keys.Length != keys.Count) return false;
+            for (var index = 0; index < Keys.Length; index++)
+                if (Keys[index] != keys[index]) return false;
+            return true;
+        }
+
         public bool Covers(string[] keys)
         {
             if (keys.Length > Keys.Length) return false;
@@ -43,11 +53,23 @@ public sealed partial class CombatJobModelBridge
     internal Func<JsonElement, string[]?>? SeatCandidates { get; set; }
     internal int RemoteRowsSaved { get; private set; }
 
+    private string? DefaultQueryProfile => profile.Level switch
+    {
+        80 when UsesLevel80JobRules => PriorityQuery80,
+        90 => PriorityQuery90,
+        _ => EnrageQueryProfile100
+    };
+
+    // Support must see unavailable buttons and their replacements. A remote seat only advises offense.
+    internal IReadOnlyList<CombatJobModelAction> SupportActions(IReadOnlyList<string> keys)
+    {
+        if (keys.Count == 0) return [];
+        return DefaultQueryProfile is { } query && keys.Count <= 64 ? ActionsForPriority(query, keys) : Actions();
+    }
+
     internal IReadOnlyList<CombatJobModelAction> RotationActions(string? queryProfile, string[] order)
     {
-        // Narrow only ordinary offense. Healing, explicit plans, movement checks and
-        // special job selectors keep their complete view, including unavailable rows.
-        var profileId = queryProfile ?? (profile.Level == 90 ? PriorityQuery90 : EnrageQueryProfile100);
+        var profileId = queryProfile ?? DefaultQueryProfile;
         if (profileId != null && job != "BLM" && order.Length is > 0 and <= 64 && SeatCandidates?.Invoke(snapshot) is { Length: > 0 } ready)
         {
             // Policy order can change with movement and job resources, even within a single reply.
@@ -80,28 +102,28 @@ public sealed partial class CombatJobModelBridge
 
     private IReadOnlyList<CombatJobModelAction> QueryPriorityRows(string queryProfile, IReadOnlyList<string> priorityKeys, bool seat)
     {
-        Guard();
-        SynchronizeDsrLeyLinesGeometry();
-        var keys = priorityKeys as string[] ?? priorityKeys?.ToArray();
-        bool supported = queryProfile == PriorityQuery90 && profile.Level == 90 ||
+        var canAct = PrepareActionRead();
+        string[] keys;
+        bool supported = queryProfile == PriorityQuery80 && UsesLevel80JobRules ||
+            queryProfile == PriorityQuery90 && profile.Level == 90 ||
             queryProfile == BardPriority100 && BardProfile == CombatBardSongPolicy.Level100 ||
             queryProfile == RangedPriority100 && UsesLevel100JobRules && job is ("BRD" or "MCH") ||
             queryProfile == EnragePriority100 && UsesAutoTiming100;
-        if (!supported || keys is not { Length: >= 1 and <= 64 })
+        if (!supported || priorityKeys is not { Count: >= 1 and <= 64 })
             throw new InvalidOperationException("Invalid selected priority action query.");
         ref var cache = ref (seat ? ref seatActionRows : ref priorityActionRows);
         var revision = sourceRevision?.Invoke();
         var captureRecast = CaptureSelectedRecast;
         // Only the validated key sequence survives a clock tick. Raw rows require the same revision.
-        if (cache is { } cached && cached.Profile == queryProfile && cached.Keys.AsSpan().SequenceEqual(keys))
+        if (cache is { } cached && cached.Profile == queryProfile && cached.Matches(priorityKeys))
         {
             if (cached.Revision == revision && cached.CaptureRecast == captureRecast)
-                return ReadActions(null, sourceRows: cached.Rows);
+                return ProjectActionRows(cached.Rows, canAct);
             keys = cached.Keys;
         }
         else
         {
-            if (priorityKeys is string[]) keys = keys.ToArray();
+            keys = priorityKeys.ToArray();
             if (keys.Any(key => string.IsNullOrWhiteSpace(key) || key.Length > 128 || key.Any(char.IsControl) || key.All(c => char.IsWhiteSpace(c) || c == '\uFEFF')) ||
                 keys.Distinct(StringComparer.Ordinal).Count() != keys.Length)
                 throw new InvalidOperationException("Invalid selected priority action query.");
@@ -119,14 +141,21 @@ public sealed partial class CombatJobModelBridge
                 : dispatch(new { op = "actions", id, queryProfile, priorityKeys = keys, captureRecast }).GetProperty("actions").Clone();
             all = raw.EnumerateArray().Where(row => InputActionId(row) > 0).ToArray();
         }
-        var rows = PriorityRows(all, keys);
+        var rows = PriorityRows(all, keys, queryProfile == PriorityQuery80);
         if (sourceRevision != null) cache = new PriorityBatch(sourceRevision(), queryProfile, keys, captureRecast, rows);
-        return ReadActions(null, sourceRows: rows);
+        return ProjectActionRows(rows, canAct);
     }
 
-    private static JsonElement[] PriorityRows(JsonElement[] all, IReadOnlyList<string> keys)
+    private static JsonElement[] PriorityRows(JsonElement[] all, IReadOnlyList<string> keys, bool synced80)
     {
         var candidates = new HashSet<string>(keys, StringComparer.Ordinal);
+        // A downgraded button inherits the upgrade's rank even when the upgrade is not a hotbar entry.
+        // This also applies when the source was a cached full catalog or a wider seat query.
+        if (synced80)
+            foreach (var row in all)
+                if (candidates.Contains(row.GetProperty("key").GetString()!) &&
+                    row.GetProperty("levelResolvedAction").GetString() is { } tier)
+                    candidates.Add(tier);
         // A later alias cannot retroactively propagate through an earlier row.
         foreach (var row in all)
             if (row.GetProperty("hotbarEntry").GetBoolean() && candidates.Contains(row.GetProperty("key").GetString()!) &&

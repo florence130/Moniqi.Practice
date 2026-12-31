@@ -1,9 +1,7 @@
 #nullable enable
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using AnoMech.Core.Native.Interfaces;
 
 namespace AnoMech.Core.Combat;
@@ -103,11 +101,26 @@ public sealed partial class CombatJobModelBridge
                 i.BasePotency != potency.GetProperty("base").GetDecimal() || i.SnapshotTime != potency.GetProperty("snapshotTime").GetDouble() ||
                 i.SourceTime != sourceTime || i.ApplicationTime != potency.GetProperty("applicationTime").GetDouble()))
             throw new InvalidOperationException("The source numerical snapshot differs from its retained session or event identity.");
-        foreach(var input in inputs) ValidateEncounterTargetSnapshot(input,healing);
+        foreach (var input in inputs) ValidateEncounterTargetSnapshot(input, healing);
+        if (!healing && !periodic && !isAuto)
+            petHelper = ClassifyDelayedHit(potency, inputs, petHelper);
+        ValidatePetInputs(potency, inputs, healing || periodic || isAuto);
+        var deferred = DeferredComponent(potency, inputs, healing, periodic, isAuto, petHelper, specializedHealing);
+        if (deferred != null)
+        {
+            numericDeferred[deferred] = numericDeferred.GetValueOrDefault(deferred) + 1;
+            return null;
+        }
+        if (!inputs.Select(i => i.Target).Order().SequenceEqual(potency.GetProperty("perTarget").EnumerateArray().Select(t => t.GetProperty("target").GetInt32()).Order()))
+            throw new InvalidOperationException("The direct-hit numerical and presentation target rosters differ.");
+        return inputs.ToDictionary(i => i.Target);
+    }
+
+    private bool ClassifyDelayedHit(JsonElement potency, CombatHitInput[] inputs, bool petHelper)
+    {
         // Only owned job contracts classify delayed direct hits. The encounter clock may have no phase yet.
         if ((UsesLevel80JobRules || selectedJob90 && NumericProfileId == CombatHitSettlement.Level90 ||
              JobRotationProfile == CombatJobActionPolicy.Machinist100 && NumericProfileId == CombatHitSettlement.Level100) &&
-            !healing && !periodic && !isAuto &&
             potency.TryGetProperty("overTime", out var tag) && tag.ValueKind == JsonValueKind.String)
         {
             var key = potency.GetProperty("skill").GetString();
@@ -126,25 +139,38 @@ public sealed partial class CombatJobModelBridge
                 petHelper = true;
             }
         }
-        foreach(var input in inputs.Where(i=>i.Pet!=null))
+        return petHelper;
+    }
+
+    private void ValidatePetInputs(JsonElement potency, CombatHitInput[] inputs, bool incompatible)
+    {
+        foreach (var input in inputs)
         {
-            if(PetProfileId==null||healing||periodic||isAuto)throw new InvalidOperationException("Unexpected pet numerical component.");
-            CombatPetSettlement.ValidateAction(input.Pet!,potency.GetProperty("skill").GetString()!,potency.GetProperty("actionId").GetUInt32(),hitSettlement.RecordedPetOwner?.Job ?? hitSettlement.Timeline!.At(input.SnapshotTime).Attributes.JobId);
-            if(input.Pet!.Kind=="summoner"&&input.Falloff!=(input.Target==inputs[0].Target?1:.5m))
+            if (input.Pet is not { } pet) continue;
+            if (PetProfileId == null || incompatible)
+                throw new InvalidOperationException("Unexpected pet numerical component.");
+            var owner = hitSettlement!.RecordedPetOwner?.Job ?? hitSettlement.Timeline!.At(input.SnapshotTime).Attributes.JobId;
+            CombatPetSettlement.ValidateAction(pet, potency.GetProperty("skill").GetString()!, potency.GetProperty("actionId").GetUInt32(), owner);
+            if (pet.Kind == "summoner" && input.Falloff != (input.Target == inputs[0].Target ? 1 : .5m))
                 throw new InvalidOperationException("SMN pet target order lost the CN primary/secondary potency contract.");
         }
-        var deferred = inputs.Any(i => i.Component == "limit-break") ? "limit-break" : healing && HealingProfileId == null ? "healing" : periodic && PeriodicProfileId==null ? "periodic" : isAuto && AutoProfileId==null ? "auto" : (petHelper || inputs.Any(i => i.PetModifier)) && inputs.Any(i=>i.Pet==null) ? "pet" :
-            periodic && inputs.Any(i=>i.Component!="periodic"||i.Periodic==null) ? "specialized-periodic" :
-            healing && specializedHealing ? "specialized-healing" :
-            inputs.Any(i => i.IndependentHitsRequired) && !(BarrageProfileId!=null&&potency.TryGetProperty("barrage",out _)||DreamProfileId!=null&&potency.TryGetProperty("dream",out _)) ? "independent-hit-sequence" : null;
-        if (deferred != null)
-        {
-            numericDeferred[deferred] = numericDeferred.GetValueOrDefault(deferred) + 1;
-            return null;
-        }
-        if (!inputs.Select(i => i.Target).Order().SequenceEqual(potency.GetProperty("perTarget").EnumerateArray().Select(t => t.GetProperty("target").GetInt32()).Order()))
-            throw new InvalidOperationException("The direct-hit numerical and presentation target rosters differ.");
-        return inputs.ToDictionary(i => i.Target);
+    }
+
+    // The first unsupported component owns the single deferral recorded for this event.
+    private string? DeferredComponent(JsonElement potency, CombatHitInput[] inputs, bool healing, bool periodic,
+        bool isAuto, bool petHelper, bool specializedHealing)
+    {
+        if (inputs.Any(i => i.Component == "limit-break")) return "limit-break";
+        if (healing && HealingProfileId == null) return "healing";
+        if (periodic && PeriodicProfileId == null) return "periodic";
+        if (isAuto && AutoProfileId == null) return "auto";
+        if ((petHelper || inputs.Any(i => i.PetModifier)) && inputs.Any(i => i.Pet == null)) return "pet";
+        if (periodic && inputs.Any(i => i.Component != "periodic" || i.Periodic == null)) return "specialized-periodic";
+        if (healing && specializedHealing) return "specialized-healing";
+        if (!inputs.Any(i => i.IndependentHitsRequired)) return null;
+        if (BarrageProfileId != null && potency.TryGetProperty("barrage", out _)) return null;
+        if (DreamProfileId != null && potency.TryGetProperty("dream", out _)) return null;
+        return "independent-hit-sequence";
     }
 
     private CombatHitResult SettlePetDamage(CombatNumericProfile numeric, CombatHitInput input, int primaryPercent)
@@ -168,22 +194,61 @@ public sealed partial class CombatJobModelBridge
 
     private CombatMedicineProfile? MedicineAt(CombatHitInput input)=>hitSettlement?.Timeline?.At(input.SnapshotTime).Medicine??hitSettlement?.Medicine;
 
-    private CombatResolutionResult WithHitEvidence(CombatResolutionResult receipt, CombatHitResult? hit, bool healing, bool periodic=false,bool isAuto=false)
+    private CombatResolutionResult WithHitEvidence(CombatResolutionResult receipt, CombatHitResult? hit,
+        bool healing, bool periodic = false, bool isAuto = false)
     {
         if (hit == null) return receipt;
-        var pet=hit.Steps.ContainsKey("pet");
-        if(pet)SettledPetHits++;
-        else if(isAuto)SettledAutoHits++;
-        else if(periodic){if(healing)SettledPeriodicHealing++;else SettledPeriodicDamage++;}
-        else if (healing) SettledDirectHeals++; else SettledDirectHits++;
-        var barrage=hit.Steps.ContainsKey("barrage");
-        var dream=hit.Steps.ContainsKey("dreamWithinADream");
-        var bunshin=hit.Steps.GetValueOrDefault("petKind")==3;
-        var steps=hit.Steps;
-        if(hit.Steps.GetValueOrDefault("petKind")==4&&receipt.CalculationSteps?.TryGetValue("smnAutoApplicationDelay",out var smnDelay)==true)
-            steps=new Dictionary<string,decimal>(hit.Steps){["smnAutoApplicationDelay"]=smnDelay};
-        return receipt with { FormulaRevision = hit.Steps.GetValueOrDefault("petKind")==4?CombatSmnPetSettlement.Revision:bunshin?CombatBunshinSettlement.Revision:barrage?CombatBarrageSettlement.Revision:dream?CombatDreamSettlement.Revision:pet?CombatPetSettlement.Revision:isAuto?CombatAutoSettlement.Revision:periodic ? healing ? CombatPeriodicSettlement.HealingRevision : CombatPeriodicSettlement.DamageRevision : healing ? CombatHealingSettlement.Revision : CombatHitSettlement.Revision,
-            Calibration = (bunshin?BunshinProfileId:barrage?BarrageProfileId:dream?DreamProfileId:pet?PetProfileId:isAuto?AutoProfileId:periodic ? PeriodicProfileId : healing ? HealingProfileId : NumericProfileId) + (hitSettlement?.CnPotencyProfileId is{} potencyProfile?";"+potencyProfile:"") + (hitSettlement?.CnConditionalProfileId is{} conditionalProfile?";"+conditionalProfile:"") + (EncounterTargetProfile is{} encounterProfile?";"+encounterProfile:"") + ";per-event-reference;retail-unvalidated", CalculationSteps = steps };
+        var steps = hit.Steps;
+        var pet = steps.ContainsKey("pet");
+        RecordSettlement(pet, isAuto, periodic, healing);
+        var (revision, profile) = HitContract(hit, pet, isAuto, periodic, healing);
+        if (steps.GetValueOrDefault("petKind") == 4 &&
+            receipt.CalculationSteps?.TryGetValue("smnAutoApplicationDelay", out var delay) == true)
+            steps = new Dictionary<string, decimal>(steps) { ["smnAutoApplicationDelay"] = delay };
+
+        return receipt with
+        {
+            FormulaRevision = revision,
+            Calibration = CalibrationEvidence(profile),
+            CalculationSteps = steps
+        };
+    }
+
+    private void RecordSettlement(bool pet, bool isAuto, bool periodic, bool healing)
+    {
+        if (pet) SettledPetHits++;
+        else if (isAuto) SettledAutoHits++;
+        else if (periodic && healing) SettledPeriodicHealing++;
+        else if (periodic) SettledPeriodicDamage++;
+        else if (healing) SettledDirectHeals++;
+        else SettledDirectHits++;
+    }
+
+    private (string Revision, string? Profile) HitContract(CombatHitResult hit, bool pet, bool isAuto, bool periodic, bool healing)
+    {
+        var petKind = hit.Steps.GetValueOrDefault("petKind");
+        if (petKind == 3) return (CombatBunshinSettlement.Revision, BunshinProfileId);
+        var contract = (hit.Steps.ContainsKey("barrage"), hit.Steps.ContainsKey("dreamWithinADream")) switch
+        {
+            (true, _) => (CombatBarrageSettlement.Revision, BarrageProfileId),
+            (_, true) => (CombatDreamSettlement.Revision, DreamProfileId),
+            _ when pet => (CombatPetSettlement.Revision, PetProfileId),
+            _ when isAuto => (CombatAutoSettlement.Revision, AutoProfileId),
+            _ when periodic && healing => (CombatPeriodicSettlement.HealingRevision, PeriodicProfileId),
+            _ when periodic => (CombatPeriodicSettlement.DamageRevision, PeriodicProfileId),
+            _ when healing => (CombatHealingSettlement.Revision, HealingProfileId),
+            _ => (CombatHitSettlement.Revision, NumericProfileId)
+        };
+        // Summoner pets retain the selected profile but use their own formula revision.
+        return petKind == 4 ? (CombatSmnPetSettlement.Revision, contract.Item2) : contract;
+    }
+
+    private string CalibrationEvidence(string? profile)
+    {
+        if (hitSettlement?.CnPotencyProfileId is { } potency) profile += ";" + potency;
+        if (hitSettlement?.CnConditionalProfileId is { } conditional) profile += ";" + conditional;
+        if (EncounterTargetProfile is { } encounter) profile += ";" + encounter;
+        return profile + ";per-event-reference;retail-unvalidated";
     }
 
     private static ActionEffectEntry WithHitFlags(ActionEffectEntry effect, CombatHitResult? hit)

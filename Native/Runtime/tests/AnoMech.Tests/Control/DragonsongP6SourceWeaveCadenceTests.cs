@@ -5,7 +5,6 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
@@ -13,21 +12,21 @@ namespace AnoMech.Tests;
 // No copied cast/GCD formula, synthetic cooldown reset, or private scheduler clock is used.
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
-    private sealed class P6WeaveResolver(DragonsongSourcePlannedActionsTests fixture, string[] keys, string supportKey) : IDsrNpcCombatResolver
+    private sealed class P6WeaveResolver(DragonsongSourcePlannedActionsTests fixture, string[] keys, string supportKey) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         public double SupportAt;
         public int Completed, Cancelled;
         public readonly List<string> Cancellations = [];
-        public readonly List<(string Key, double WorldTime, double SourceTime, DsrNpcCastPlan Plan)> Began = [];
+        public readonly List<(string Key, double WorldTime, double SourceTime, PartyCastPlan Plan)> Began = [];
         public readonly List<(string Key, double WorldTime, double GcdBefore, double GcdAfter, double AnimationLock, double Cooldown)> Released = [];
-        private readonly Dictionary<DsrNpcCastPlan, string> prepared = [];
+        private readonly Dictionary<PartyCastPlan, string> prepared = [];
 
-        private bool Prepare(SimWorld world, SimPartyNpc source, SimCharacter target, bool support, out DsrNpcCastPlan? plan)
+        private bool Prepare(SimWorld world, SimPartyNpc source, SimCharacter target, bool support, out PartyCastPlan? plan)
         {
             plan = null;
             if (Began.Count >= keys.Length || (keys[Began.Count] == supportKey) != support ||
-                support && world.Events.Elapsed + 1e-6 < SupportAt || !CombatDragonsong90ActionPolicy.SourceCanAct(fixture.bridge)) return false;
+                support && world.Events.Elapsed + 1e-6 < SupportAt || !fixture.bridge.SourceCanAct) return false;
             var action = fixture.bridge.Actions().Single(a => a.Key == keys[Began.Count]);
             if (!action.Ready || !action.ComboReady) return false;
             if (!fixture.runtime.BuildModelPlan(source, target, fixture.bridge, action, support, out plan) || plan == null) return false;
@@ -45,22 +44,22 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             prepared[plan] = action.Key;
             return true;
         }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
             => Prepare(world, source, target, false, out plan);
-        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
+        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out PartySupportPlan? plan)
         {
             plan = null;
             if (!Prepare(world, source, source, true, out var cast)) return false;
             plan = new(source, cast!);
             return true;
         }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         {
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("BeginModel", Private)!.Invoke(fixture.runtime, [source, plan])!;
             if (accepted) Began.Add((prepared[plan], world.Events.Elapsed, fixture.bridge.Snapshot.GetProperty("time").GetDouble(), plan));
             return accepted;
         }
-        private bool Release(SimWorld world, SimPartyNpc source, SimCharacter target, DsrNpcCastPlan plan)
+        private bool Release(SimWorld world, SimPartyNpc source, SimCharacter target, PartyCastPlan plan)
         {
             var key = prepared[plan];
             var before = P6WeaveCooldown(fixture.bridge.Snapshot, "cd_GCD");
@@ -75,13 +74,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             }
             return accepted;
         }
-        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => Release(world, source, target, plan);
-        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => Release(world, source, target, plan);
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
             => throw new InvalidOperationException("The exact source input owns this release.");
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan)
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan)
         {
             Cancelled++;
             Cancellations.Add($"t={fixture.game.Events.Elapsed:F3} key={prepared.GetValueOrDefault(plan)} begun={Began.Any(b => ReferenceEquals(b.Plan, plan))} " +
@@ -328,12 +327,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         StartP6WeaveSource("WHM");
         NpcCombatPresets.TryGet(24, out var original);
         var preset = original! with { Profile = original.Profile with { Level = level } };
-        var plan = new DsrNpcCastPlan(1.438f, 2.4f, 400, 25, 25859, SourceOwnedMana: true, SourceOwnedCadence: true);
-        var method = typeof(DragonsongPartyCombat).GetMethod("UsesOriginalSourceCast", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
-        bool Uses(DsrNpcCastPlan selected) => (bool)method.Invoke(null, [game.World, preset, selected])!;
+        var plan = new PartyCastPlan(1.438f, 2.4f, 400, 25, 25859, SourceOwnedMana: true, SourceOwnedCadence: true);
+        bool Uses(PartyCastPlan selected, NpcCombatPreset? job = null) =>
+            DragonsongPartyCombat.PhaseTiming(DragonsongFight.Of(game.World), job ?? preset, selected).OriginalCast(job ?? preset, selected);
         Assert.That(Uses(plan), Is.EqualTo(level == 90));
         foreach (var otherJob in new uint[] { 19, 25, 33, 40 })
-            Assert.That((bool)method.Invoke(null, [game.World, preset with { JobId = otherJob }, plan])!, Is.False);
+            Assert.That(Uses(plan, preset with { JobId = otherJob }), Is.False);
         Assert.That(Uses(plan with { SourceOwnedMana = false }), Is.False);
         Assert.That(Uses(plan with { SourceOwnedCadence = false }), Is.False);
         Assert.That(Uses(plan with { SourceOwnedAbility = true }), Is.False);
@@ -348,6 +347,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void P6MovementBeforeOriginalCastConfirmationCancelsWithoutAnyFallbackEffect(string job, string spell)
     {
         StartP6WeaveSource(job);
+        Plugin.Config.CasterAiMobileCast = false;
         var flow = new P6WeaveResolver(this, [spell], "no-support"); combat = new(flow); combat.Update(game.World);
         var action = flow.Began.Single().Plan.ActionId;
         fake.Frame(.1f, game.Tick); bridge.Advance(.1);

@@ -37,7 +37,7 @@ internal sealed class SeatRotation : IDisposable
     private static readonly HashSet<string> Operations = new(StringComparer.Ordinal)
     {
         "create", "advance", "press", "sourceDeath", "sourceRevived", "cancelInput", "partySize", "partyEffects", "partyAction", "releaseTarget",
-        "encounterTargetEffects", "dsrThordanOpening", "settleDsrColor", "settlePainterCast", "partnerLost",
+        "encounterTargetEffects", CombatEngineOperations.RestoreEncounterCharges, "settleDsrColor", "settlePainterCast", "partnerLost",
         "geometryDsrLeyLines", "confirmDsrLeyLines", "retireDsrLeyLines", "painterLandscape", "confirmedDamage",
         "confirmedAutoApplication", "confirmedBunshin", "confirmedShieldBreak", "confirmDeathDamage", "deathRecovery",
         "confirmDeathHealing", "confirmDeathProtection", "confirmedResurrection", "initializeResurrectionMana",

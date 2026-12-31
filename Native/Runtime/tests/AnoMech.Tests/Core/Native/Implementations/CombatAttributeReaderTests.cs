@@ -4,6 +4,27 @@ namespace AnoMech.Tests.Core.Native.Implementations;
 
 public class CombatAttributeReaderTests
 {
+    [TestCase(956)]
+    [TestCase(849)]
+    [TestCase(2283)]
+    public void CollectiveUnconsciousOnlyExemptsKnownPanelContext(int status)
+    {
+        var id = (ushort)status;
+        Assert.That(CombatAttributeReader.StatusContextRejection([(id, 0)], _ => throw new Exception()), Is.Null);
+        Assert.That(CombatAttributeReader.NonCombatStatus(id, 0), Is.False);
+        Assert.That(CombatNativeStatusPreservation.Retained(id, 0), Is.False);
+        Assert.That(CombatAttributeReader.StatusContextRejection([(id, 1)], _ => "Collective"), Does.Contain("parameter=1"));
+        Assert.That(CombatAttributeReader.StatusContextRejection([(id, 0), (id, 0)], _ => "Collective"), Does.Contain("duplicate"));
+    }
+
+    [Test] public void CollectiveDoesNotHideUnresolvedPanelModifiers()
+    {
+        Assert.That(CombatAttributeReader.StatusContextRejection([(849, 0), (956, 0), (2283, 0), (48, 11000)],
+            _ => throw new Exception()), Is.Null);
+        Assert.That(CombatAttributeReader.StatusContextRejection([(956, 0), (43, 0), (9999, 7)], id => id.ToString()),
+            Does.Contain("43 (43").And.Contain("9999 (9999").And.Not.Contain("956"));
+    }
+
     [Test] public void EmptyAndUniqueConsumableContextsRemainEligible()
     {
         Assert.That(CombatAttributeReader.StatusContextRejection([], _=>throw new Exception()),Is.Null);
@@ -50,8 +71,21 @@ public class CombatAttributeReaderTests
         Assert.That(CombatAttributeReader.NonCombatStatus(368,0),Is.False);
     }
 
+    [Test]
+    public void GearWearAndCompanyEffectsPreserveFoodAndRetainUnknownStatusGuards()
+    {
+        Assert.That(CombatAttributeReader.StatusContextRejection([(1085, 0), (353, 49), (48, 11000)],
+            _ => throw new InvalidOperationException()), Is.Null);
+        Assert.That(CombatAttributeReader.StatusContextRejection([(1085, 0), (1085, 30)], _ => "Gear wear"),
+            Does.Contain("duplicate"));
+        Assert.That(CombatAttributeReader.StatusContextRejection([(353, 49), (43, 0)], _ => "Weakness"),
+            Does.Contain("43 (Weakness").And.Not.Contain("353 ("));
+    }
+
     [TestCase(1086,1)]
-    [TestCase(1085,0)]
+    [TestCase(1085,1)]
+    [TestCase(353,48)]
+    [TestCase(353,50)]
     [TestCase(48,0)]
     [TestCase(49,0)]
     [TestCase(43,0)]

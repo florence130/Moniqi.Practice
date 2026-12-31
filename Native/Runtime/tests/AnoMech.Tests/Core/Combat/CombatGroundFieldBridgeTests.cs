@@ -52,6 +52,37 @@ public sealed class CombatGroundFieldBridgeTests
         Press("ASYLUM","asylum",point:point);Step(5);Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(results.Any(r=>r.ActionId==3569&&r.AppliedDelta>0),Is.True);Assert.That(results.Any(r=>r.ActionId==3569&&r.TargetEntityId==outside.EntityId),Is.False);var release=fake.BattleCharas.ActionEffects.Single(e=>e.Effect.ActionId==3569);Assert.That(release.Effect.Position,Is.EqualTo(point));
         Native(outside).Position=point;results.Clear();Step(4);Assert.That(results.Any(r=>r.ActionId==3569&&r.TargetEntityId==outside.EntityId&&r.AppliedDelta>0&&r.GlobalSequence==0),Is.True);Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Effect.ActionId==3569),Is.EqualTo(1));
     }
+    [Test]
+    public void AppliedSacredSoilKeepsItsFieldAndHealingAcrossDamageWindows()
+    {
+        Create(28);
+        var world = game.World;
+        var enemy = world.Children.OfType<SimEnemy>().First(e => e.SpawnConfig.IsHostile);
+        enemy.SetPosition(Vector3.Zero);
+        owned.TryBind(enemy, out var target);
+        Press("BROIL_IV", "combat", target, healing: false);
+        Step(4);
+        Press("AETHERFLOW", "flow");
+        Step(1);
+        var admitted = world.DamageContext;
+        model.InputContextCurrent = key => key != "soil" || world.DamageContext == admitted;
+        Press("SACRED_SOIL", "soil", point: Native(source).Position);
+        Step(2);
+        var field = fake.GroundVfx.Instances.Single(v => v.Row == 1770);
+        Assert.That(Native(source).Statuses.Values.Any(s => s.StatusId == 299), Is.True);
+        world.SetDamageContext("P3");
+        results.Clear();
+        Step(5);
+        Assert.That(field.Releases, Is.Zero);
+        Assert.That(Native(source).Statuses.Values.Any(s => s.StatusId == 299), Is.True);
+        Assert.That(results.Any(r => r.ActionId == 188 && r.NominalAmount > 0), Is.True);
+        Step(18);
+        Assert.That(field.Releases, Is.EqualTo(1));
+        Assert.That(fake.GroundVfx.Instances.Count(v => v.Row == 1770), Is.EqualTo(1));
+        Assert.That(Native(source).Statuses.Values.Any(s => s.StatusId == 299), Is.False);
+        Assert.That(fake.BattleCharas.ActionEffects.Count(e => e.Effect.ActionId == 188), Is.EqualTo(1));
+    }
+
     [Test]public void SacredSoilOriginalResourceRefreshAndExpiryReachActualRecipients()
     {
         Create(28);var enemy=game.World.Children.OfType<SimEnemy>().First(e=>e.SpawnConfig.IsHostile);enemy.SetPosition(Vector3.Zero);owned.TryBind(enemy,out var target);Press("BROIL_IV","combat",target,healing:false);Step(4);Press("AETHERFLOW","flow");Step(1);Press("SACRED_SOIL","soil",point:Native(source).Position);Step(5);Assert.That(model.Faulted,Is.False,model.Failure);Assert.That(model.Resource("AETHERFLOW"),Is.EqualTo(2));Assert.That(results.Any(r=>r.ActionId==188&&r.NominalAmount>0),Is.True);Assert.That(Native(source).Statuses.Values.Any(s=>s.StatusId==299),Is.True);Step(20);Assert.That(Native(source).Statuses.Values.Any(s=>s.StatusId==299),Is.False);

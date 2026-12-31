@@ -107,7 +107,16 @@ internal partial class CombatParty100
         try
         {
             if (PressManual(selected, model, key, action.SourceSequence))
+            {
                 pendingPlayer.Add(action.SourceSequence, new(action, player, selected.Target, key, selected.ReleaseAction, world.DamageContext));
+                if (action.Step == PlayerActionStep.CastStarted && Plugin.Game?.CombatSession?.IsCombatRoom == true)
+                    model.WatchRoomCast(key, action, skill.CastSeconds, () =>
+                    {
+                        if (ExistingPlayerModel(player) == model &&
+                            pendingPlayer.TryGetValue(action.SourceSequence, out var input) && input.Key == key)
+                            InterruptPlayer(action);
+                    });
+            }
             else
             {
                 Core.DiagnosticLog.Info($"[PartyCast] input={action.SourceSequence} button={action.ActionId} action={skill.ActionId} key={skill.Key} declined={model.UnsupportedActionReason ?? "admission"}");
@@ -226,7 +235,7 @@ internal partial class CombatParty100
         if (!disposed && current() && !model.Faulted) AdvanceModel(input.Source, model, world.Events.Elapsed);
         if (!disposed && current() && !model.Faulted && input.Source.IsAlive() && ReferenceEquals(world.Party.Player, input.Source) &&
             input.Context == world.DamageContext && (input.Target is not SimEnemy { SpawnConfig.IsHostile: true } enemy ||
-            arena.CanApplyPartyDamage(world, input.Source, enemy, input.ResolvedAction, input.Context)))
+            model.GrantsKaeshiOnCompletion(input.ResolvedAction) || arena.CanApplyPartyDamage(world, input.Source, enemy, input.ResolvedAction, input.Context)))
         {
             if (!Release(input.Source, input.Target, model, input.Key, input.ResolvedAction)) return PlayerActionResponseDisposition.Uncertain;
             Core.UserActions.SprintHandler.ApplyConfirmed(input.Source, action, model, input.Key);
@@ -309,7 +318,8 @@ internal partial class CombatParty100
                     return true; // The party must cancel the accepted cast.
                 }
                 if (!pending.Origin.IsCurrent(world) ||
-                    pending.Target is SimEnemy { SpawnConfig.IsHostile: true } enemy && !arena.CanApplyPartyDamage(world, puppet, enemy, pending.ResolvedAction, pending.Origin.Context))
+                    pending.Target is SimEnemy { SpawnConfig.IsHostile: true } enemy && !model.GrantsKaeshiOnCompletion(pending.ResolvedAction) &&
+                    !arena.CanApplyPartyDamage(world, puppet, enemy, pending.ResolvedAction, pending.Origin.Context))
                 {
                     Withdraw(model, pending.Key);
                     return false;

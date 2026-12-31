@@ -201,7 +201,7 @@ internal sealed unsafe class PracticeActionHotbar : IDisposable
     {
         var projected = Project(self, cell, out var action);
         render!.Original(self, cell, view);
-        if (!projected) return;
+        if (!projected) { HighlightGeneration(cell, view); return; }
         ProjectDisplay(ref *cell, action);
         if (view != null) Paint(ref *view, action);
     }
@@ -210,10 +210,45 @@ internal sealed unsafe class PracticeActionHotbar : IDisposable
     {
         var projected = Project(self, cell, out var action);
         var result = populate!.Original(self, cell, view);
-        if (!projected) return result;
+        if (!projected) { if (result) HighlightGeneration(cell, view); return result; }
         ProjectDisplay(ref *cell, action);
         if (view != null) Paint(ref *view, action);
         return action.Action != 0;
+    }
+
+    private static void HighlightGeneration(Cell* cell, Display* view)
+    {
+        if (cell == null || cell->CommandType != SlotType.Action || view == null ||
+            view->Type != Display.SlotType.Action || !Plugin.Framework.IsInFrameworkUpdateThread ||
+            Plugin.Game?.Player is not { Dead: false } player) return;
+        var star = cell->CommandId is 7439 or 8324 && player.Proxy?.ClassJob == 33;
+        if (!star && (view->ActionId is < 34627 or > 34630 || player.Proxy?.ClassJob != 41)) return;
+        var runtime = (Natives.UserActions as UserActions.UserActions)?.DirectResponseResolver as AnoMech.Control.ClientCombatRuntime
+            ?? Plugin.Multiplayer?.PeerCombatRuntime;
+        if (star)
+        {
+            if (runtime?.CurrentPlayerModel is { JobKey: "AST", SharedLocalInput: true, CanDetonateStar: true } modelAst &&
+                Natives.Data.Action(8324) is { Icon: > 0 } row)
+                PaintStellar(ref *view, modelAst.Snapshot, row.Icon);
+            return;
+        }
+        if (runtime?.CurrentPlayerModel is not { Faulted: false, AwaitingInputResponse: false, JobKey: "VPR", Level: >= 90 } model) return;
+        // The source's four highlightIf predicates read REAWAKEN_COMBO.
+        // Keep the native combo, input, icon and cooldown untouched.
+        view->DrawAnts = model.Resource("REAWAKEN_COMBO") == view->ActionId - 34626;
+    }
+
+    internal static void PaintStellar(ref Display view, System.Text.Json.JsonElement snapshot, uint icon)
+    {
+        // Only the rendered replacement changes. The placement group keeps its own 60s timer.
+        foreach (var cd in snapshot.GetProperty("cooldowns").EnumerateArray())
+        {
+            if (!cd.GetProperty("key").ValueEquals("cd_STELLAR_DETONATION")) continue;
+            var ready = cd.GetProperty("stacks").GetDouble() > 0;
+            Paint(ref view, new(8324, icon, ready, ready ? 0 : cd.GetProperty("nextStack").GetSingle(),
+                cd.GetProperty("currentStackCd").GetSingle()));
+            return;
+        }
     }
 
     internal static void Paint(ref Display view, LocalActionSlot action)

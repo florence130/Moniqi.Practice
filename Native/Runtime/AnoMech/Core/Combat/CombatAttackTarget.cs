@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 using System.Text.Json;
 using AnoMech.Core.Game;
@@ -10,15 +9,24 @@ namespace AnoMech.Core.Combat;
 
 internal static class CombatAttackTarget
 {
+    internal static bool IsOffensive(CombatJobModelAction action, CombatJobActionMetadata metadata) =>
+        action.DamagePotency > 0 || HasDamagingOverTime(action.OverTime) ||
+        metadata.CanTargetHostile && !metadata.CanTargetSelf && !metadata.CanTargetParty && !metadata.CanTargetAlly;
+
+    internal static bool HasDamagingOverTime(JsonElement effects)
+    {
+        if (effects.ValueKind != JsonValueKind.Array) return false;
+        foreach (var effect in effects.EnumerateArray())
+            if (!effect.GetProperty("healing").GetBoolean()) return true;
+        return false;
+    }
+
     internal static bool CanSubmit(CombatJobModelAction action, CombatJobActionMetadata? metadata,
         Vector3 source, float sourceRadius, Vector3 target, float targetRadius, bool moving)
     {
         if (metadata == null || !float.IsFinite(action.CastSeconds) || action.CastSeconds < 0 ||
             moving && action.CastSeconds > 0) return false;
-        var hostile = action.DamagePotency > 0 || action.OverTime.ValueKind == JsonValueKind.Array &&
-            action.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()) ||
-            metadata.CanTargetHostile && !metadata.CanTargetSelf && !metadata.CanTargetParty && !metadata.CanTargetAlly;
-        if (!hostile) return metadata.CanTargetSelf;
+        if (!IsOffensive(action, metadata)) return metadata.CanTargetSelf;
         var range = metadata is { Range: 0, CanTargetSelf: true, CastType: 2, EffectRange: > 0 }
             ? metadata.EffectRange + targetRadius : metadata.EffectiveRange + sourceRadius + targetRadius;
         return float.IsFinite(range) && range >= 0 && Vector3.Distance(source, target) <= range;

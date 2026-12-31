@@ -10,7 +10,7 @@ internal sealed record EnemyDamageConfirmation(Guid ExecutionId, uint ActionId, 
     DamageActorIdentity Target, IBattleCharaProxy TargetProxy, long TargetLifeRevision,
     uint HealthBefore, uint HealthAfter, uint MaxHealth, uint NominalHealthDamage, bool Protected, DamageKind? Kind,
     EnemyDamageSourcePermit? SourcePermit = null, uint BeforePartyDefense = 0, Guid? PeriodicApplication = null,
-    uint? ShieldAbsorbed = null, uint? BeforeMitigation = null)
+    uint? ShieldAbsorbed = null, uint? BeforeMitigation = null, double? ResolvedAt = null)
 {
     internal bool IsCurrent(SimWorld world) => Context == world.DamageContext &&
         ReferenceEquals(Source.Actor.Proxy, SourceProxy) && SourceProxy.Exists &&

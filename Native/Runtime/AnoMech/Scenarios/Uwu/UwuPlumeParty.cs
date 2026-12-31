@@ -35,7 +35,7 @@ internal sealed class UwuPlumeParty : IDisposable
         this.garuda = garuda;
         this.satins = satins;
         last = world.Events.Elapsed;
-        transport = new(world, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread, () => !disposed) { UwuPlumeArea70 = true };
+        transport = new(world, Guid.NewGuid(), () => 1, () => Plugin.Framework.IsInFrameworkUpdateThread, () => !disposed) { ResolveSecondaryAreaAtRelease70 = true };
         foreach (var actor in satins.Append(plume).Append(garuda))
         {
             if (!transport.TryBind(actor, out var binding)) throw new InvalidOperationException("Missing original Garuda opening actor");

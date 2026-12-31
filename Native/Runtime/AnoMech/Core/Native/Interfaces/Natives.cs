@@ -48,14 +48,17 @@ public static class Natives
     // that failed part-way through installing.
     public static void Dispose()
     {
-        PullCountdown?.Stop();
+        var cleanup = new CleanupSteps();
+        var countdown = PullCountdown;
         PullCountdown = null;
-        Bgm?.Dispose();
-        MapEffects?.Dispose();
-        Zone?.Dispose();
-        // Before PlayerInput: it unsubscribes from the hooks' event.
-        UserActions?.Dispose();
-        PlayerInput?.Dispose();
+        if (countdown != null) cleanup.Run(countdown.Stop);
+        cleanup.Release(Bgm);
+        cleanup.Release(MapEffects);
+        cleanup.Release(Zone);
+        // UserActions must unsubscribe before the input hooks are removed.
+        cleanup.Release(UserActions);
+        cleanup.Release(PlayerInput);
+        cleanup.ThrowIfFailed();
     }
 }
 

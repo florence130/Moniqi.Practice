@@ -13,8 +13,8 @@ namespace AnoMech.Core.Combat.Player;
 // A second issued action must not overwrite the first action's response.
 internal sealed class ManualActionQueue
 {
-    internal readonly record struct Retry(string Key, uint ActionId, SimCharacter Target, int Attempts,
-        Vector3? Ground = null, double Deadline = 0);
+    internal readonly record struct Retry(string Key, uint ActionId, SimCharacter Target,
+        Vector3? Ground, double Deadline, double QueuedAt, float InitialDelay);
 
     private readonly record struct Slot(ManualActionOrigin Origin, uint ResolvedAction, Vector3? Ground);
 
@@ -70,18 +70,24 @@ internal sealed class ManualActionQueue
             ManualActionOrigin.Capture(world, source, target, skill.Resurrection) is not { } origin) return false;
         // The native release and model clocks can straddle several frames.
         // A retry cannot extend the first press's deadline or wait out a new recast.
-        var due = world.Events.CombatElapsed + delay;
-        var deadline = previous?.Deadline ?? due + .15;
-        if (previous is { Attempts: >= 8 } || due > deadline) return false;
+        var now = world.Events.Elapsed;
+        var combatNow = world.Events.CombatElapsed;
+        var deadline = previous?.Deadline ?? combatNow + delay + .15;
+        // A short residual lock can wake once per frame. A frame-count limit
+        // drops the same committed input sooner on faster clients. The original
+        // deadline bounds retries, and each wake advances the scheduler clock.
+        // Compare on the same float timeline as EventScheduler.Schedule. Remove
+        // preparation time from the absolute deadline without rounding it on each retry.
+        var offset = MathF.Max(delay, MathF.BitIncrement(now) - now);
+        if (now + offset > (float)(deadline - (combatNow - now))) return false;
         var entry = new Entry(action, new(origin, skill.ActionId, action.GroundPosition));
         if (!pending.TryAdd(action.SourceSequence, entry)) return Matches(action);
-        var next = new Retry(skill.Key, skill.ActionId, target, (previous?.Attempts ?? 0) + 1, action.GroundPosition, deadline);
+        var next = previous ?? new Retry(skill.Key, skill.ActionId, target, action.GroundPosition, deadline, combatNow, delay);
 
         // A fixed margin can miss the first frame that is already off cooldown.
-        // Even a sub-ULP residual must wake on a later clock tick, never spin through
-        // all retries inside one scheduler callback. Admission rechecks readiness.
-        var now = world.Events.Elapsed;
-        world.Events.AddUnowned(MathF.Max(delay, MathF.BitIncrement(now) - now), () =>
+        // Even a sub-ULP residual must wake on a later clock tick, never spin
+        // inside one scheduler callback. Admission rechecks readiness.
+        world.Events.AddUnowned(offset, () =>
         {
             if (pending.GetValueOrDefault(action.SourceSequence) != entry) return;
             pending.Remove(action.SourceSequence);

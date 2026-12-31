@@ -263,8 +263,14 @@ foreach ($channel in 'Soil','Blue') {
         $good = $transport.OrangeLauncher
         try {
             $transport.OrangeLauncher = $good.Replace($pin,('4'*64))
+            $republished = Read-Offer $probe
+            Assert-BundledCheck ((Read-Internal $republished 'BundledPlugin') -and
+                (Read-Internal $republished 'Offer').pluginBuildId -eq $target.pluginBuildId -and
+                (Test-PreviousPlugin) -and [IO.File]::ReadAllText($receipt) -ceq $oldReceipt) 'A valid same-version launcher republication preserves the pending plugin and installed receipt'
+            $transport.OrangeLauncher = $good.Replace($pin,('Z'*64))
             $rejected = Read-Offer $probe
-            Assert-BundledCheck (!(Read-Internal $rejected 'Offer') -and (Read-Internal $rejected 'Status').Contains('校验值')) 'Invalid publisher digests are never treated as network failures'
+            Assert-BundledCheck (!(Read-Internal $rejected 'Offer') -and (Read-Internal $rejected 'Status').Contains('官方清单无效') -and
+                (Test-PreviousPlugin) -and [IO.File]::ReadAllText($receipt) -ceq $oldReceipt) 'Invalid publisher digests are never treated as network failures'
         } finally { $transport.OrangeLauncher = $good }
         $transport.HostTimeout = $true
         $hostDll = Join-Path $framework 'Dalamud.dll'

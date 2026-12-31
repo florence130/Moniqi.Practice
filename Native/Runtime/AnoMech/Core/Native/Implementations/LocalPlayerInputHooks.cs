@@ -67,6 +67,14 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     public bool MovementInputActive { get; private set; }
 
     public ulong AutoAttackTargetId => IsAutoAttacking ? Plugin.TargetManager.Target?.GameObjectId ?? 0 : 0;
+    public void StopAutoAttack(ulong expectedTarget)
+    {
+        var native = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
+        if (expectedTarget == 0 || native == null || native->CastInfo.IsCasting || AutoAttackTargetId != expectedTarget) return;
+        var ui = UIState.Instance();
+        if (ui != null && Hotbar.Addresses.CancelCast.Value != 0) ui->Hotbar.CancelCast();
+        if (Plugin.TargetManager.Target?.GameObjectId == expectedTarget) Plugin.TargetManager.Target = null;
+    }
     public bool IsAutoAttacking => UIState.Instance()->WeaponState.AutoAttackState.IsAutoAttacking;
 
     // State poll: a jump is always self-initiated.
@@ -154,41 +162,53 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
 
     public LocalPlayerInputHooks(IGameInteropProvider hook)
     {
-        hook.InitializeFromAttributes(this);
+        try
+        {
+            hook.InitializeFromAttributes(this);
 
-        updateHook = hook.HookFromAddress<ActionManager.Delegates.Update>(
-            ActionManager.Addresses.Update.Value, UpdateDetour);
-        useActionHook = hook.HookFromAddress<ActionManager.Delegates.UseAction>(
-            ActionManager.Addresses.UseAction.Value, UseActionDetour);
-        useActionLocationHook = hook.HookFromAddress<ActionManager.Delegates.UseActionLocation>(
-            ActionManager.Addresses.UseActionLocation.Value, UseActionLocationDetour);
-        adjustedCastHook = hook.HookFromAddress<ActionManager.Delegates.GetAdjustedCastTime>(
-            ActionManager.Addresses.GetAdjustedCastTime.Value, GetAdjustedCastTimeDetour);
-        cancelCastHook = hook.HookFromAddress<Hotbar.Delegates.CancelCast>(
-            Hotbar.Addresses.CancelCast.Value, CancelCastDetour);
+            updateHook = hook.HookFromAddress<ActionManager.Delegates.Update>(
+                ActionManager.Addresses.Update.Value, UpdateDetour);
+            useActionHook = hook.HookFromAddress<ActionManager.Delegates.UseAction>(
+                ActionManager.Addresses.UseAction.Value, UseActionDetour);
+            useActionLocationHook = hook.HookFromAddress<ActionManager.Delegates.UseActionLocation>(
+                ActionManager.Addresses.UseActionLocation.Value, UseActionLocationDetour);
+            adjustedCastHook = hook.HookFromAddress<ActionManager.Delegates.GetAdjustedCastTime>(
+                ActionManager.Addresses.GetAdjustedCastTime.Value, GetAdjustedCastTimeDetour);
+            cancelCastHook = hook.HookFromAddress<Hotbar.Delegates.CancelCast>(
+                Hotbar.Addresses.CancelCast.Value, CancelCastDetour);
 
-        rmiWalkHook.Enable();
-        updateHook.Enable();
-        useActionHook.Enable();
-        useActionLocationHook.Enable();
-        adjustedCastHook.Enable();
-        cancelCastHook.Enable();
-        practiceHotbar = new PracticeActionHotbar(hook);
-        markers = new PracticeMarkerInput(hook, practiceHotbar);
+            rmiWalkHook.Enable();
+            updateHook.Enable();
+            useActionHook.Enable();
+            useActionLocationHook.Enable();
+            adjustedCastHook.Enable();
+            cancelCastHook.Enable();
+            practiceHotbar = new PracticeActionHotbar(hook);
+            markers = new PracticeMarkerInput(hook, practiceHotbar);
+        }
+        catch (Exception installation)
+        {
+            // Installation publishes this owner only after construction succeeds.
+            try { Dispose(); }
+            catch (Exception rollback) { throw new AggregateException(installation, rollback); }
+            throw;
+        }
     }
 
     public void Dispose()
     {
-        markers.Dispose();
-        practiceHotbar.Dispose();
+        var cleanup = new CleanupSteps();
+        cleanup.Release(markers);
+        cleanup.Release(practiceHotbar);
         groundAction = null;
         Array.Clear(issuedFields);
-        rmiWalkHook?.Dispose();
-        updateHook?.Dispose();
-        useActionHook?.Dispose();
-        useActionLocationHook?.Dispose();
-        adjustedCastHook?.Dispose();
-        cancelCastHook?.Dispose();
+        cleanup.Release(rmiWalkHook);
+        cleanup.Release(updateHook);
+        cleanup.Release(useActionHook);
+        cleanup.Release(useActionLocationHook);
+        cleanup.Release(adjustedCastHook);
+        cleanup.Release(cancelCastHook);
+        cleanup.ThrowIfFailed();
     }
 
     // The client decides whether to begin a cast before publishing the issued
@@ -357,6 +377,18 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
     {
         var runtime = (Natives.UserActions as UserActions.UserActions)?.DirectResponseResolver as AnoMech.Control.ClientCombatRuntime
             ?? Plugin.Multiplayer?.PeerCombatRuntime;
+        // UseAction and non-nested UseActionLocation share this decision. Only the
+        // initial placement goes to the client. A follow-up retains the placed center.
+        if (type == ActionType.Action && action is 7439 or 8324 && game.World.Map.IsInInstance &&
+            game.Player is { Proxy.ClassJob: 33 } astrologian && Plugin.ObjectTable.LocalPlayer?.EntityId == astrologian.EntityId &&
+            runtime != null && (runtime.CurrentPlayerModel ?? runtime.RoomPlayerModel) is { SharedLocalInput: true } starModel &&
+            (action == 8324 || starModel.CanDetonateStar))
+        {
+            var failure = runtime.PrepareNativeButton(8324) ?? starModel.DetonatePracticeStar(game);
+            if (failure == null) return true;
+            Core.DiagnosticLog.Info($"[PracticeStar] button={action} declined: {failure}");
+            return DeclinePracticeCommand(failure);
+        }
         if (type == ActionType.PetAction || Multiplayer.MultiplayerManager.IsJobButton(action))
         {
             if (game.WaitingForPartySelection)
@@ -374,8 +406,10 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
                 // selection. Freeze it before the native call consumes a soft target.
                 if (current.RequiresManualTarget(action))
                 {
-                    targetId = (Plugin.TargetManager.SoftTarget ?? Plugin.TargetManager.Target)?.GameObjectId ?? 0;
-                    if (Combat.Player.PlayerTargeting.MissingSelection(targetId))
+                    // Preserve the original sentinel for UseAction. The client owns
+                    // automatic enemy selection and its camera/nearest preference.
+                    targetId = (Plugin.TargetManager.SoftTarget ?? Plugin.TargetManager.Target)?.GameObjectId ?? targetId;
+                    if (Combat.Player.PlayerTargeting.MissingSelection(targetId) && !current.AllowsNativeEnemySelection(action))
                         return DeclinePracticeCommand("请先选择技能目标。");
                 }
                 else if (current.AcceptsSelectedPartyMember(action) &&
@@ -383,6 +417,11 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
                     Combat.Player.PlayerTargeting.FindSelected(game.World.Party.AllMembers(), selected.GameObjectId) != null)
                     targetId = selected.GameObjectId;
             }
+            if (type == ActionType.Action && action == 7437 && game.Player is { Proxy.ClassJob: 28 } scholar &&
+                runtime?.CurrentPlayerModel?.AcceptsSelectedPartyMember(action) == true &&
+                Combat.Player.PlayerTargeting.FindSelected(game.World.Children.OfType<SimObjects.SimEnemy>(), targetId)
+                    is SimObjects.SimEnemy { SpawnConfig.IsHostile: true, IsActive: true, Dead: false, Proxy: { Exists: true, Health: > 0 } })
+                targetId = scholar.GameObjectId.Id;
             if (type == ActionType.Action && point == null && runtime?.AlreadyQueued(action, targetId) == true)
                 return true;
         }
@@ -432,9 +471,23 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         return false;
     }
 
+    // Repair starts a real inventory transaction. Reject it before the client
+    // enters item processing, without changing inventory or clearing native flags.
+    // The entrance and the gap between pulls can have no live combat session.
+    internal static bool IsPracticeRepair(ActionType type, uint action, bool contained, bool running, bool inInstance) =>
+        contained && (running || inInstance) && type == ActionType.GeneralAction && action == 6; // CN GeneralAction 6, Repair
+
+    private static bool PracticeRepair(ActionType type, uint action)
+    {
+        if (type != ActionType.GeneralAction || !IsPracticeRepair(type, action, ZoneControl.Current?.IsContained == true,
+            Plugin.Game?.CombatSession is { Ended: false }, Plugin.Game?.World.Map.IsInInstance == true)) return false;
+        Plugin.ChatGui.Print("练习期间无法修理装备，请退出练习后回旅馆修理。");
+        return true;
+    }
+
     private bool UseActionDetour(ActionManager* self, ActionType actionType, uint actionId, ulong targetId, uint extraParam, ActionManager.UseActionMode mode, uint comboRouteId, bool* outOptAreaTargeted)
     {
-        if (ResurrectionInputLocked)
+        if (ResurrectionInputLocked || PracticeRepair(actionType, actionId))
         {
             if (outOptAreaTargeted != null) *outOptAreaTargeted = false;
             return false;
@@ -447,15 +500,6 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
         RecordRecentAction(actionId, actionType);
         var before = self->LastUsedActionSequence;
         var adjusted = CaptureAction(self, actionType, actionId);
-        // A placed star replaces the cursor spell before native admission. The
-        // client still owns queueing, action lock and the issued sequence.
-        if (actionType == ActionType.Action && actionId == 7439 && ZoneControl.Current?.IsContained == true &&
-            Plugin.Framework.IsInFrameworkUpdateThread && Natives.UserActions is UserActions.UserActions actions &&
-            actions.HasActiveEarthlyStar())
-        {
-            actionId = adjusted = Combat.CombatGroundEffectRules.Star.PopInputAction;
-            targetId = Plugin.Game.Player!.GameObjectId.Id;
-        }
         var issuedTarget = targetId;
         if (PracticeCommand(actionType, adjusted == 0 ? actionId : adjusted, ref issuedTarget) is { } handled)
         {
@@ -528,7 +572,7 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             placingFairy = null;
             return accepted == true;
         }
-        if (ResurrectionInputLocked || PracticeActions(actionType) != null) return false;
+        if (ResurrectionInputLocked || PracticeRepair(actionType, actionId) || PracticeActions(actionType) != null) return false;
         var before = self->LastUsedActionSequence;
         var adjusted = CaptureAction(self, actionType, actionId);
         var nested = actionType == ActionType.Action && admittedButton is { } parent &&
@@ -537,6 +581,14 @@ public sealed unsafe class LocalPlayerInputHooks : ILocalPlayerInput, IPlayerGro
             ? admittedButton!.Value.Target : targetId;
         if (!nested && PracticeCommand(actionType, adjusted == 0 ? actionId : adjusted, ref issuedTarget, location == null ? null : *location) is { } handled)
             return handled;
+        // The nested callback publishes first. Keep the admitted friendly target
+        // when native targeting substitutes the caster for a practice party NPC.
+        if (nested && actionId is 189 or 7434 or 7437 && ZoneControl.Current?.IsContained == true &&
+            Plugin.Framework.IsInFrameworkUpdateThread && Plugin.Game?.Player is { Proxy.ClassJob: 28 } scholar &&
+            targetId == scholar.GameObjectId.Id &&
+            Combat.Player.PlayerTargeting.FindSelected(Plugin.Game.World.Party.AllMembers(), admittedButton!.Value.Target)
+                is SimObjects.SimPartyNpc)
+            issuedTarget = admittedButton.Value.Target;
         var result = useActionLocationHook.Original(self, actionType, actionId, targetId, location, extraParam, a7);
         if (result)
         {

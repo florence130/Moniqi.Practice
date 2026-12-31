@@ -102,6 +102,7 @@ public sealed class PeerEdenOwnershipTests
         var duty = ProjectRoomDuty.All.Single(entry => entry.Id == "fru.full");
         ClientCombatRuntime? runtime = null;
         CombatJobModelBridge? initial = null;
+        Delegate? firstBinding = null;
         var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
         for (double t = 17; t < 27; t += .1) inputs.Add((t, 1, _ => runtime!.Tick()));
         inputs.Add((19.02, 1, c =>
@@ -114,15 +115,24 @@ public sealed class PeerEdenOwnershipTests
             Assert.That(initial!.Resource("TINCTURE"), Is.EqualTo(1));
             Assert.That(c.Multiplayer.SetDebugBotControlled(true), Is.True);
         }));
+        inputs.Add((21.52, 1, c =>
+        {
+            firstBinding = c.Game.PartyCombat!.RequestPlayerInput;
+            Assert.That(firstBinding, Is.Not.Null);
+        }));
         inputs.Add((22.02, 1, c =>
         {
             Assert.That(runtime!.PlayerAiEnabled, Is.True);
+            Assert.That(c.Game.PartyCombat!.RequestPlayerInput, Is.SameAs(firstBinding));
+            Assert.That(c.Game.PartyCombat.RequestPlayerField, Is.Not.Null);
             Assert.That(c.Game.PartyCombat!.ExistingPlayerModel(c.Game.Player!), Is.SameAs(initial));
             Assert.That(c.Multiplayer.SetDebugBotControlled(false), Is.True);
         }));
         inputs.Add((25.02, 1, c =>
         {
             Assert.That(c.Multiplayer.OwnAiConfirmed && !runtime!.PlayerAiEnabled, Is.True);
+            Assert.That(c.Game.PartyCombat!.RequestPlayerInput, Is.Null);
+            Assert.That(c.Game.PartyCombat.RequestPlayerField, Is.Null);
             Assert.That(c.Game.PartyCombat!.ExistingPlayerModel(c.Game.Player!), Is.SameAs(initial));
             Assert.That(initial!.Resource("TINCTURE"), Is.EqualTo(1));
             var remaining = initial.Snapshot.GetProperty("cooldowns").EnumerateArray()

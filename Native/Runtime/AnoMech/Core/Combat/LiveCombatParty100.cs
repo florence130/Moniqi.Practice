@@ -158,7 +158,7 @@ internal sealed partial class LiveCombatParty100 : CombatParty100
                 Submit(actor, actor, model, canvas, now)) continue;
             if (data.ClassJob == 38 && TryPartner(actor, model, now)) continue;
             if (remaining > 6 || encounter.CountdownTarget is not { } boss) continue;
-            var id = CombatJobActionPolicy.CountdownSpell(data.ClassJob, data.Level);
+            var id = CombatCountdown.Level100(data.ClassJob, data.Level);
             if (id == 0 || model.Actions(id).FirstOrDefault(a => a.ActionId == id && a.Ready) is not { } spell ||
                 Moving(spell) || !encounter.CanPrecast(actor, boss, id, spell.CastSeconds)) continue;
             Submit(actor, boss, model, spell, now);
@@ -218,11 +218,21 @@ internal sealed partial class LiveCombatParty100 : CombatParty100
             MeleeApproach.Recover(world, actor, target ?? approach);
 
         if (job.JobId == 38 && TryPartner(actor, model, now)) return;
-        if (PartyHealerRaise.RaiseId(job.JobId) != 0 && TryRescue(actor, model, now)) return;
         var moving = actor.IsForcedMoving || actor.NeedsCastTravel && !CanCastWhileSteering(actor);
         bool Busy(CombatJobModelAction choice) => choice.CastSeconds > 0 &&
             (moving || !actor.CastFitsBeforeDeparture(now, choice.CastSeconds));
         SimCharacter? recipient = null;
+        if (PartyHealerRaise.RaiseId(job.JobId) != 0)
+        {
+            // Keep a committed instant raise. Before starting another one, use the
+            // same admission, range and deadline checks as normal healing.
+            if (job.Role == "healer" && primer?.Spell.Caster != actor &&
+                !(actor is SimPlayer local && rescue.Reserved(world, local)) &&
+                world.Party.AllMembers().Any(member => member.Dead) &&
+                clock.TrySubmit(now, held => Support(actor, model, job, now, a => held(a) || Busy(a),
+                    out recipient, emergencyOnly: true), Send, modelRecovery: CombatJobActionPolicy.GcdRemaining(model))) return;
+            if (TryRescue(actor, model, now)) return;
+        }
         CombatJobModelAction? Choose(Func<CombatJobModelAction, bool> held)
         {
             recipient = null;
@@ -281,8 +291,8 @@ internal sealed partial class LiveCombatParty100 : CombatParty100
             return rescue.Reserved(world, player);
         }
         if (actor is not SimPartyNpc bot || raising != null || primer != null && primer.Spell.Caster != bot) return false;
-        var victim = primer?.Spell.Target ?? PartyHealerRaise.Candidates(world).FirstOrDefault();
-        if (victim == null || !PartyHealerRaise.CanReachRaise(world, bot, victim)) return false;
+        var victim = primer?.Spell.Target ?? PartyHealerRaise.FirstReachable(world, bot);
+        if (victim == null || primer != null && !PartyHealerRaise.CanReachRaise(world, bot, victim)) return false;
         var id = PartyHealerRaise.RaiseId(bot);
         if (Metadata(actor, id) is not { } row ||
             model.Actions(id).FirstOrDefault(a => a.ActionId == id && a.Ready && a.Resurrection) is not { } raise ||

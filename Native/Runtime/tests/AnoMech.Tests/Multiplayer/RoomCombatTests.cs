@@ -116,6 +116,7 @@ public class RoomCombatTests
     public void HostSwitchesToEdenBeforeStartAndConsentingPeerFollowsOneCombatSeat()
     {
         var duty = ProjectRoomDuty.ListedDuties.Single(entry => entry.Id == "fru.full");
+        var initial = ProjectRoomDuty.ListedDuties.Single(entry => entry.Id == "dragonsong.p5");
         var role = PartyRole.CasterDps;
         long damage = 0, reported = 0;
         System.Numerics.Vector3 hostPosition = default, peerPosition = default;
@@ -130,8 +131,7 @@ public class RoomCombatTests
                 if (c.IsHost)
                 {
                     Assert.Throws<System.InvalidOperationException>(() => c.Multiplayer.SelectRoomScenario("missing"));
-                    c.Multiplayer.SelectRoomScenario("dragonsong.p5");
-                    Assert.That(c.Multiplayer.Session.ToMessage().ScenarioIndex, Is.EqualTo(ProjectRoomDuty.ListedDuties.Single(d => d.Id == "dragonsong.p5").WireId));
+                    Assert.That(c.Multiplayer.Session.ToMessage().ScenarioIndex, Is.EqualTo(initial.WireId));
                 }
                 else
                 {
@@ -139,7 +139,7 @@ public class RoomCombatTests
                     Assert.That(c.Multiplayer.SetDebugBotControlled(true), Is.True);
                 }
                 c.Multiplayer.SelectRoomJob(c.IsHost ? 19 : 25);
-            }, publishDuty: true, inputs: [
+            }, lobbyDuty: initial, inputs: [
                 (18, 0, c =>
                 {
                     Assert.That(c.Multiplayer.RoomJob, Is.Zero);
@@ -226,7 +226,7 @@ public class RoomCombatTests
         uint displayed = 0;
         long delta = 0, damage = 0;
         var run = MultiplayerRun.Play(typeof(RoomDragonsongCombatRun), 0, 2026,
-            new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(PartyRole.MeleeDpsA, false)], roomDuty: duty, immortal: true,
+            new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(PartyRole.MeleeDpsA, false)], roomDuty: duty, immortal: true, publishDuty: true,
             configure: c => c.Multiplayer.PrepareCombatJob = (selected, ready) => { c.Fake.BattleCharas.Player.ClassJob = selected; ready(null); },
             inLobby: c => c.Multiplayer.SelectRoomJob(c.IsHost ? 19 : 30), inputs: [
                 (23, 1, c => c.Game.Player!.SetPosition(Boss(c).Position)),
@@ -248,14 +248,15 @@ public class RoomCombatTests
                 }),
                 (28.5, 1, c =>
                 {
-                    // The original request carries the hit on the same enemy, without a second text packet.
+                    // The adjusted signs produce one release and one timed hit on the same enemy.
                     var owner = c.Game.Player!.EntityId;
                     var target = Boss(c).EntityId;
                     var release = c.Fake.BattleCharas.ActionEffects.Single(e => e.Source == owner && e.Effect.ActionId == 2271);
                     Assert.That(release.Effect.SourceSequence, Is.EqualTo(15));
-                    var hit = release.Effect.Targets!.Single(t => t.Id.Id == Boss(c).GameObjectId.Id).Effects!.Single(e => e.Type == 3);
-                    displayed = (uint)(hit.Value | hit.Param3 << 16);
-                    Assert.That(c.Fake.BattleCharas.DirectDamageText.Any(e => e.Source == owner && e.Target == target && e.Action == 2271), Is.False);
+                    Assert.That(release.Effect.Targets!.Single(t => t.Id.Id == Boss(c).GameObjectId.Id).Effects,
+                        Is.EqualTo(new[] { ActionEffectEntry.ActionMarker(2271) }));
+                    displayed = c.Fake.BattleCharas.DirectDamageText.Single(e =>
+                        e.Source == owner && e.Target == target && e.Action == 2271).Amount;
                 }),
                 (29, 0, c => c.Game.Reset())]);
         Assert.That(run.Failure, Is.Null);

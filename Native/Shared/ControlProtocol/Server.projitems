@@ -1,0 +1,5 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)LocalPipeSecurity.cs" Link="ControlProtocol/LocalPipeSecurity.cs" />
+  </ItemGroup>
+</Project>

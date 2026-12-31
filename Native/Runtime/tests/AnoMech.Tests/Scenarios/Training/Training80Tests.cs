@@ -202,6 +202,8 @@ public sealed class Training80Tests
         Assert.That(release, Is.Not.Null, runtime.Capture().reason);
         Assert.That(release!.Commit(), Is.EqualTo(PlayerActionResponseDisposition.Owned));
         Assert.That(release.Commit(), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+        Assert.That(Count(), Is.EqualTo(1), $"Release of {action}");
+        Assert.That(fake.BattleCharas.DirectDamageText.Any(t => t.Source == source.EntityId && t.Action == action), Is.False);
         ProjectGauge(job, model, true);
         Assert.Throws<InvalidOperationException>(() => ProjectGauge(job, model, false));
         var original = new RecastDetail[80];
@@ -218,14 +220,11 @@ public sealed class Training80Tests
         Assert.That(Count(), Is.EqualTo(1));
         var hits = runtime.Results.Where(r => r.ActionId == action && r.SourceEntityId == source.EntityId &&
             r.TargetEntityId == target.EntityId && r.AppliedDelta > 0).ToArray();
-        if (action is 84 or 88)
-        {
-            var direct = hits.Single(r => r.FormulaRevision != CombatPeriodicSettlement.DamageRevision);
-            var text = fake.BattleCharas.DirectDamageText.Where(t => t.Source == source.EntityId &&
-                t.Target == target.EntityId && t.Action == action).ToArray();
-            Assert.That(text, Has.Length.EqualTo(1));
-            Assert.That(text[0].Amount, Is.EqualTo(direct.NominalAmount));
-        }
+        var direct = hits.Single(r => r.FormulaRevision != CombatPeriodicSettlement.DamageRevision);
+        var text = fake.BattleCharas.DirectDamageText.Where(t => t.Source == source.EntityId &&
+            t.Target == target.EntityId && t.Action == action).ToArray();
+        Assert.That(text, Has.Length.EqualTo(1));
+        Assert.That(text[0].Amount, Is.EqualTo(direct.NominalAmount));
         if (action == 88)
         {
             Assert.That(target.FindStatus(118, source.GameObjectId), Is.Not.Null);

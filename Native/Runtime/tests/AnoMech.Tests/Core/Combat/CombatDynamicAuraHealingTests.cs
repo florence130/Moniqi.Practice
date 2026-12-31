@@ -4,7 +4,33 @@ public sealed class CombatDynamicAuraHealingTests
 {
  private FakeGame fake=null!;private Game game=null!;private EmbeddedJobEngine engine=null!;private OwnedWorldCombatTransport transport=null!;private CombatJobModelBridge model=null!;private SimCharacter caster=null!,near=null!,outside=null!;private CombatActorToken source=null!;private CombatActorToken[] roster=[];private readonly List<CombatResolutionResult> results=[];
  [SetUp]public void Start(){fake=FakeGame.Install();game=new();DalamudServices.Install(nameof(Plugin.Game),game);DalamudServices.Install(nameof(Plugin.Log),TraceLog.Create(()=>game.Events.Elapsed));DalamudServices.Install(nameof(Plugin.Config),new Configuration());game.ZoneIn(DsrZone.Instance,SessionMode.Local);fake.Frame(.1f,game.Tick);game.StartScenario(new(new DsrScenario(DsrStart.P1Knights),new LocalPartyProvider(),null,0,7));fake.Frame(.1f,game.Tick);var actors=game.World.Party.AllMembers().ToArray();foreach(var a in actors){if(a is SimPartyNpc npc)npc.AiEnabled=false;a.SetPosition(new Vector3(100+20*Array.IndexOf(actors,a),0,0));var n=fake.BattleCharas.Find(a.EntityId)!;n.MaxHealth=100000;n.Health=1;}caster=actors[5];near=actors[0];outside=actors[1];caster.SetPosition(Vector3.Zero);near.SetPosition(new Vector3(7,0,0));outside.SetPosition(new Vector3(20,0,0));Native(caster).ClassJob=38;transport=new(game.World,Guid.NewGuid(),()=>1,()=>true,()=>game.LastRun is{Ended:false});roster=actors.Select(a=>{transport.TryBind(a,out var t);return t!;}).ToArray();source=roster[5];engine=new();model=Create(source,false);}
- private CombatJobModelBridge Create(CombatActorToken token,bool local){NpcCombatPresets.TryGet(38,out var preset);var data=CombatJobNativeData.LoadEmbedded();var m=new CombatJobModelBridge(engine.Dispatch,transport,data.Action,results.Add,local?"aura-player":"aura","DNC",token,preset!.Profile,preset.Action.Formula,nativeData:data,localPlayer:local);m.SetFriendlyParty(roster);return m;}
+ private CombatJobModelBridge Create(CombatActorToken token,bool local){NpcCombatPresets.TryGet(38,out var preset);var data=CombatJobNativeData.LoadEmbedded();var m=new CombatJobModelBridge(Dispatch,transport,data.Action,results.Add,local?"aura-player":"aura","DNC",token,preset!.Profile,preset.Action.Formula,nativeData:data,localPlayer:local);m.SetFriendlyParty(roster);return m;}
+    private int geometryUpdates;
+
+    private JsonElement Dispatch(object request)
+    {
+        if (request.GetType().GetProperty("op")?.GetValue(request) is "auraGeometry") geometryUpdates++;
+        return engine.Dispatch(request);
+    }
+
+    [Test]
+    public void StableRecipientsSkipRedispatchButMotionStillEndsTheChannel()
+    {
+        Aura();
+        Step(1);
+        var first = geometryUpdates;
+        Step(2);
+        Assert.That(geometryUpdates, Is.EqualTo(first));
+        outside.SetPosition(new Vector3(5, 0, 0));
+        Step(.2);
+        Assert.That(geometryUpdates, Is.EqualTo(first + 1));
+        Native(caster).Rotation += .5f;
+        Step(.2);
+        Assert.That(model.Resource("IMPROVISATION"), Is.Zero);
+        Assert.That(geometryUpdates, Is.EqualTo(first + 2));
+        Assert.That(Status(near, 2695), Is.True);
+    }
+
  [TearDown]public void End(){model?.Dispose();engine?.Dispose();game?.Dispose();results.Clear();}
  private FakeCharacter Native(SimCharacter actor)=>fake.BattleCharas.Find(actor.EntityId)!;
  private void Step(double seconds){for(var t=0d;t<seconds-1e-6;t+=.1){var dt=Math.Min(.1,seconds-t);fake.Frame((float)dt,d=>{game.Events.Advance(d);game.World.Tick(d);});model.Advance(dt,false);}}

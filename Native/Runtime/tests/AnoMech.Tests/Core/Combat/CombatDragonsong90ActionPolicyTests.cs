@@ -2,6 +2,7 @@ using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
 using Lumina;
 using Lumina.Data;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -47,7 +48,7 @@ public sealed partial class CombatJobModelBridgeTests
     }
 
     private CombatJobModelAction? PlayerPolicyAction(CombatJobModelBridge model, Func<CombatJobModelAction, bool>? denied = null)
-        => CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata, denied);
+        => CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target, model.NativeMetadata, denied);
 
     private void AcceptPlayerPolicyAction(CombatJobModelBridge model, CombatJobModelAction action, ushort request)
     {
@@ -130,7 +131,7 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var model = PlayerPolicyModel(job, new ObserveTransport(transport), level);
         Assert.Throws<InvalidOperationException>(() => PlayerPolicyAction(model));
-        Assert.Throws<InvalidOperationException>(() => CombatDragonsong90ActionPolicy.Select("unselected", model, target, model.NativeMetadata));
+        Assert.Throws<InvalidOperationException>(() => CombatActionPolicy90.Select("unselected", model, target, model.NativeMetadata));
         Assert.That(CombatJobActionPolicy.Select(job, model, target, model.NativeMetadata), Is.Not.Null);
     }
 
@@ -156,7 +157,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void Selected90GenericPolicyAdmitsAReadyGcdBeforeAnyWeave(string job, string expected)
     {
         var model = PlayerPolicyModel(job, new ObserveTransport(transport));
-        var selected = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        var selected = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             model, target, model.NativeMetadata);
         Assert.That(selected?.Key, Is.EqualTo(expected), job);
         Assert.That(selected?.Kind, Is.Not.EqualTo("ability"), job);
@@ -166,7 +167,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void Selected90GenericPolicyPrioritizesP7TeamBuffOverPersonalBuff()
     {
         var model = PlayerPolicyModel("BRD", new ObserveTransport(transport));
-        model.BossModWindow = new(Phase: "P7", RaidBuffsLeft: 15);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7", RaidBuffsLeft: 15));
         var action = CombatJobActionPolicy.Select("BRD", model, target, model.NativeMetadata,
             a => a.Kind != "ability" || a.Key is "WANDERERS_MINUET" or "MAGES_BALLAD" or "ARMYS_PAEON");
         Assert.That(action?.Key, Is.EqualTo("BATTLE_VOICE"));
@@ -184,10 +185,10 @@ public sealed partial class CombatJobModelBridgeTests
     public void Selected90ScholarUsesSlidecastBudgetBeforeInstantFallback(string phase, bool moving, float castBudget, string expected)
     {
         var model = PlayerPolicyModel("SCH", new ObserveTransport(transport));
-        model.BossModWindow = new(Phase: phase, MaxCastTime: castBudget);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, MaxCastTime: castBudget));
         AcceptPlayerPolicyAction(model, model.Actions().Single(a => a.Key == "BIOLYSIS"), 1);
         model.Advance(3, false);
-        var selected = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        var selected = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             model, target, model.NativeMetadata, movementRequired: moving, moving: moving);
         Assert.That(selected?.Key, Is.EqualTo(expected));
         Assert.That(selected?.Kind, Is.Not.EqualTo("ability"));
@@ -250,14 +251,14 @@ public sealed partial class CombatJobModelBridgeTests
         var model = PlayerPolicyModel(casting ? "WHM" : "DRG", new ObserveTransport(transport));
         var key = casting ? "GLARE_III" : "LANCE_CHARGE";
         AcceptPlayerPolicyAction(model, model.Actions().Single(a => a.Key == key), 1);
-        Assert.That(CombatDragonsong90ActionPolicy.SourceCanAct(model), Is.False);
+        Assert.That(model.SourceCanAct, Is.False);
         var revision = engine.DispatchRevision;
         var before = model.Snapshot.GetRawText();
         for (var i = 0; i < 30; i++) Assert.That(PlayerPolicyAction(model), Is.Null);
         Assert.That(engine.DispatchRevision, Is.EqualTo(revision), "A locked source should not regenerate its entire skill catalog.");
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));
         model.Advance(casting ? 3 : 1, false);
-        Assert.That(CombatDragonsong90ActionPolicy.SourceCanAct(model), Is.True);
+        Assert.That(model.SourceCanAct, Is.True);
         Assert.That(PlayerPolicyAction(model), Is.Not.Null);
     }
 

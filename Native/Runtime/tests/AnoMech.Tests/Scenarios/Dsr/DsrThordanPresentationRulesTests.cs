@@ -28,6 +28,7 @@ public sealed class DsrThordanPresentationRulesTests
         var encounter = Create(19); Advance(encounter, 117.1f);
         var departure = encounter.Cues.Single(cue => cue.Kind == "ThordanDeparture");
         Assert.That(departure.ActionId, Is.EqualTo(25540));
+        Assert.That(encounter.SourceSanctityThordanPosition, Is.Not.Null);
         Assert.That(departure.Position, Is.EqualTo(encounter.SourceSanctityThordanPosition.Value));
         Advance(encounter, 151.3f);
         Assert.That(encounter.FindActor("BossP2").Position, Is.EqualTo(new Vec2(0, -19)));

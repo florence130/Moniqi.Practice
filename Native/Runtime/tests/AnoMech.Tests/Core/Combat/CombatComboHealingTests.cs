@@ -8,6 +8,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr;
 using AnoMech.Tests.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -274,7 +275,7 @@ public sealed class CombatComboHealingTests
     [Test]
     public void SelectedDsrCompositeDamageRespectsEncounterFloorAndKeepsOneOriginalSelfHeal()
     {
-        PreparePld("HOLY_SPIRIT");model.BossModWindow=new(Phase:"P4.5");
+        PreparePld("HOLY_SPIRIT");model.BossModWindow=DragonsongCombatWindows.Apply(new(Phase:"P4.5"));
         enemyActor.HealthFloor=1;fake.BattleCharas.ActorAt(enemyActor.Proxy!.Slot)!.Health=10;
         var before=actor.Health;Press("HOLY_SPIRIT","floor-composite");model.Advance(3);
         Assert.That(model.Faulted,Is.False,model.Failure);
@@ -294,7 +295,7 @@ public sealed class CombatComboHealingTests
         sourceJob = job;
         fake.BattleCharas.ActorAt(actor.Proxy!.Slot)!.ClassJob = job == "WAR" ? (byte)21 : (byte)19;
         Create(configured: true);
-        model.BossModWindow = new(Phase: "P3");
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         if (job == "WAR")
         {
             Press("HEAVY_SWING", "first"); model.Advance(3);
@@ -327,7 +328,7 @@ public sealed class CombatComboHealingTests
         var heal = results.Single(r => r.TargetEntityId == source.EntityId && r.State == "applied");
         Assert.That(heal.CalculationSteps!["sourceCritical"], Is.Zero);
         Assert.That(heal.AppliedDelta, Is.GreaterThan(0));
-        Assert.That(release.Targets.Count, Is.EqualTo(targets.Count + 1));
+        Assert.That(release.Targets, Has.Count.EqualTo(targets.Count + 1));
         model.CompleteInput("tank-composite"); model.Advance(1);
         Assert.That(transport.Releases, Has.Count.EqualTo(1));
     }

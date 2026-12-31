@@ -6,6 +6,12 @@ using AnoMech.Core.Native.Interfaces;
 
 namespace AnoMech.Scenarios;
 
+// Encounters with per-member action handling must receive the actor that used the skill.
+internal interface IPartyActionListener
+{
+    void OnMemberAction(SimCharacter actor, PlayerAction action);
+}
+
 // The mechanic timeline for one encounter fragment. Shared identity lives on the owning
 // IZone (via Phase.Zone) and IPhase; a scenario declares only what is its own.
 public interface IScenario : IWorldEventListener
@@ -41,6 +47,7 @@ public interface IScenario : IWorldEventListener
     float BgmSecondsAtStart => 0f;
     // A staged entrance can defer the track to the authoritative pull cue.
     ushort OpeningBgm => Phase.Bgm;
+    void PrepareMusic(IBgm music) => music.Prepare(OpeningBgm, BgmSecondsAtStart);
 
     bool AcceptEntranceEnemy(SimEnemy enemy) => false;
 

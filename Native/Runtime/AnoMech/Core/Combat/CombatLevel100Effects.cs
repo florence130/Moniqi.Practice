@@ -65,6 +65,10 @@ internal sealed partial class CombatLevel100Effects(
                 : ReferenceEquals(enemy, target))
             .Where(enemy => transport.DamageAdmissionPolicy?.Invoke(source, enemy, action, CombatDamageCategory.Direct).State
                 is null or CombatDamageAdmissionState.Allowed).ToArray();
+        // A manual Feint can land while an automated one is in flight. Preserve that new grant.
+        var automatedFeint = action == 7549 && world.Party.IsBotDriven(source);
+        var prior = automatedFeint ? target.ActiveStatuses.FirstOrDefault(s => s.StatusId == status) : null;
+        var priorRevision = prior?.Revision;
         var context = world.DamageContext;
         var sourceId = source.GameObjectId;
         var life = source.LifeRevision;
@@ -72,7 +76,14 @@ internal sealed partial class CombatLevel100Effects(
         {
             if (!Active || world.DamageContext != context || !source.IsAlive() || source.LifeRevision != life) return;
             foreach (var enemy in eligible)
-                if (enemy.IsAlive() && enemies(source).Contains(enemy)) enemy.AddStatus(status, 15, sourceObject: sourceId);
+            {
+                if (!enemy.IsAlive() || !enemies(source).Contains(enemy)) continue;
+                if (automatedFeint && enemy.ActiveStatuses.FirstOrDefault(s => s.StatusId == status) is { } active &&
+                    (!ReferenceEquals(active, prior) || active.Revision != priorRevision) &&
+                    world.Party.AllMembers().Any(m => m.GameObjectId == active.SourceObject && !world.Party.IsBotDriven(m)))
+                    continue;
+                enemy.AddStatus(status, 15, sourceObject: sourceId);
+            }
         });
     }
 }

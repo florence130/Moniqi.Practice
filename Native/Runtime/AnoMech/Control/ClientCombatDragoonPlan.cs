@@ -8,7 +8,6 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Fight = AnoMech.Scenarios.Dragonsong.DragonsongFight;
@@ -22,8 +21,8 @@ public sealed partial class ClientCombatRuntime
         public CombatJobModelBridge Model { get; } = model;
         public SimCharacter Actor { get; } = actor;
         public float Epoch { get; } = epoch;
-        public CombatDragonsong90DragoonPlan Plan { get; } = new(model, current);
-        public CombatDragonsong90DragoonPlan.Entry? Choice;
+        public DragoonWeavePlan90 Plan { get; } = new(model, current, DragonsongDragoonOpening.Steps);
+        public DragoonWeavePlan90.Entry? Choice;
         public Func<bool>? EligibleChoice;
         public Action<CombatJobConfirmedAction>? ReceiptObserver;
         public void Retire(string reason)
@@ -104,9 +103,9 @@ public sealed partial class ClientCombatRuntime
                 e.Targetable && e.IsAlive() && e.Casting.IsCasting && e.Casting.ActionId == DragonsongConstants.ActionId.MornAfahsEdge)
                 is { } king && transport != null && transport.TryBind(king, out var current) && current == target)
             swordIn = king.Casting.Total * (1f - king.Casting.Progress);
-        return CombatDragonsong90DragoonRotation.Select(model, target, metadata, admitted, futureGcdAdmission,
-            HoldPlayerPlannedResource, moving, movementRequired, fight.Phase, swordIn,
-            fight.Phase == "P7" ? fight.FinalMovementIn(actor) : float.MaxValue);
+        return CombatDragoon90Rotation.Select(model, target, metadata, admitted, futureGcdAdmission,
+            HoldPlayerPlannedResource, moving, movementRequired,
+            DragonsongCombatWindows.ForDragoon(fight.Phase, swordIn, fight.Phase == "P7" ? fight.FinalMovementIn(actor) : double.MaxValue));
     }
 
     private static bool DragoonOpeningLitanyActive(SimCharacter source)
@@ -135,9 +134,9 @@ public sealed partial class ClientCombatRuntime
             game.ActiveScenario is DragonsongRun { PreparingThordan: true } ||
             P1DragoonJumpDisplacesRequiredPosition(candidate.Key, now) ||
             CombatNavigationActions.DragoonJumpCrossesDeparture(candidate.Key, binding.Actor.PlannedDepartureAt, game.World.Events.Elapsed);
-        var action = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, binding.Model, target,
+        var action = CombatOffense90.Select(CombatOffense90.Profile90, binding.Model, target,
             metadata, LiveAdmission, Held, moving, movementRequired, futureGcdAdmission,
-            binding.Plan, now, DragoonOpeningLitanyActive(binding.Actor), entry => binding.Choice = entry);
+            new(binding.Plan, now, DragoonOpeningLitanyActive(binding.Actor), entry => binding.Choice = entry));
         if (binding.Choice is { } choice)
             binding.EligibleChoice = () => binding.Plan.Eligible(choice, game.World.Events.Elapsed - binding.Epoch,
                 target, metadata, LiveAdmission, Held, futureGcdAdmission, PlayerMustTravel(binding.Actor),
@@ -155,13 +154,13 @@ public sealed partial class ClientCombatRuntime
             e.EntityId == target.EntityId && transport!.TryBind(e, out var current) && current == target);
         if (enemy == null) return true;
         var p1PositionClock = P1PositionClock(preset.Profile.Level);
-        bool Geometry(CombatJobModelAction a) => !HoldsP1Displacement(a.ActionId, p1PositionClock) && CombatDragonsongP1Offense.CanSubmit(a,
+        bool Geometry(CombatJobModelAction a) => !HoldsP1Displacement(a.ActionId, p1PositionClock) && CombatAttackTarget.CanSubmit(a,
             NpcModelActionMetadata(source, a.ActionId), source.Position, source.HitboxRadius, enemy.Position,
             enemy.HitboxRadius, source.MoveDestination is { } to && Vector3.DistanceSquared(source.Position, to) > .01f);
         bool Future(CombatJobModelAction a) => enemy.IsAlive() && enemy.Targetable &&
             enemy.Health > (game.World.Numbers?.HealthFloor(enemy.BNpcBaseId) ?? 0) && Geometry(a);
         // This fixed personal table replaces the older broad burst hold for its owned keys only.
-        bool Held(CombatJobModelAction a) => !CombatDragonsong90DragoonPlan.Owns(a.Key) && held?.Invoke(a) == true;
+        bool Held(CombatJobModelAction a) => !DragonsongDragoonOpening.Owns(a.Key) && held?.Invoke(a) == true;
         selected = SelectFixedDragoonOffense(binding, target, id => NpcModelActionMetadata(source, id),
             Geometry, Future, Held, source.MoveDestination is { } to && Vector3.DistanceSquared(source.Position, to) > .01f,
             source.MoveDestination != null);
@@ -172,9 +171,9 @@ public sealed partial class ClientCombatRuntime
         => dragoonPlans.TryGetValue(model, out var binding) && binding.Plan.IsCurrent &&
             (binding.Choice is { } entry && entry.Step.Key == action.Key ||
              binding.Plan.ReferenceEnded(game.World.Events.Elapsed - binding.Epoch) &&
-             CombatDragonsong90DragoonPlan.Owns(action.Key));
+             DragonsongDragoonOpening.Owns(action.Key));
 
-    private bool BindFixedDragoonNpcPlan(SimPartyNpc source, CombatJobModelBridge model, CombatJobModelAction action, DsrNpcCastPlan cast)
+    private bool BindFixedDragoonNpcPlan(SimPartyNpc source, CombatJobModelBridge model, CombatJobModelAction action, PartyCastPlan cast)
     {
         if (!dragoonPlans.TryGetValue(model, out var binding) || binding.Choice is not { } entry || entry.Step.Key != action.Key)
             return true;
@@ -251,14 +250,14 @@ public sealed partial class ClientCombatRuntime
     private object FixedDragoonPlanSnapshot => dragoonPlans.Values.Select(binding =>
     {
         binding.Plan.Refresh(game.World.Events.Elapsed - binding.Epoch);
-        return new { Profile = CombatDragonsong90DragoonPlan.Profile, binding.Actor.EntityId, binding.Epoch,
+        return new { Profile = DragonsongDragoonOpening.Profile, binding.Actor.EntityId, binding.Epoch,
             PullTime = game.World.Events.Elapsed - binding.Epoch, binding.Plan.FirstMeleeInputAt,
             binding.Plan.FirstMeleeSourceSequence, PlanTime = binding.Plan.PlanTime(game.World.Events.Elapsed - binding.Epoch),
             binding.Plan.IsCurrent,
             Mode = !binding.Plan.IsCurrent ? "Fixed plan retired; no slot replay" :
                 binding.Plan.ReferenceEnded(game.World.Events.Elapsed - binding.Epoch)
                     ? "Reference plan exhausted; original legal weave fallback" : "Reference timing with bounded missed-slot recovery",
-            Entries = binding.Plan.Entries.Select(e => new { e.Step.Id, e.Step.Action, e.Step.ReferenceAt, e.Step.From, e.Step.Until, RecoveryUntil = binding.Plan.OpportunityEnd(e),
+            Entries = binding.Plan.Entries.Select(e => new { e.Step.Id, e.Step.Action, e.Step.ReferenceAt, e.Step.From, e.Step.Until, RecoveryUntil = e.ClosesAt,
                 State = e.State.ToString(), e.SourceSequence, e.SubmittedAt, e.ConfirmedAt, e.Reason, e.LastSlot,
                 EffectSettlement = "Original delayed source effect receipts; command confirmation is separate" }).ToArray() };
     }).ToArray();

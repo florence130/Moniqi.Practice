@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.InteropServices;
 using AnoMech.Core.Native.Implementations.Pointers;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -9,8 +8,13 @@ namespace AnoMech.Core.Native.Implementations;
 // to a copy of JobGaugeManager; disposing sends the packet if the copy differs. One edit at a time.
 internal unsafe ref struct JobGaugeEdit
 {
-    private static readonly JobGaugeManager* Scratch =
-        (JobGaugeManager*)NativeMemory.AllocZeroed((nuint)sizeof(JobGaugeManager));
+    // Keep the address stable across edits while allowing plugin unload to
+    // release the buffer with the rest of this assembly's static state.
+    private static readonly byte[] ScratchStorage = GC.AllocateArray<byte>(sizeof(JobGaugeManager), pinned: true);
+    private static JobGaugeManager* Scratch
+    {
+        get { fixed (byte* storage = ScratchStorage) return (JobGaugeManager*)storage; }
+    }
     private static bool open;
 
     // Null when the player has no gauge; still dispose it.

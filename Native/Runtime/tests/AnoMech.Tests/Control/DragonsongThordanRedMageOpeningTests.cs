@@ -11,8 +11,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     private (SimPartyNpc Healer, CombatJobModelBridge Model) ThordanOpeningHealer(PartyRole role)
     {
         var healer = (SimPartyNpc)game.World.Party.Get(role)!;
-        NpcCombatPresets.TryGet(healer.ClassJob, out var preset);
-        var model = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [healer, preset])!;
+        var preset = NpcCombatFixture.Preset(healer.ClassJob);
+        var model = runtime.GetOrCreateNpcModel(healer, preset)!;
         return (healer, model);
     }
 
@@ -41,7 +41,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Actions().Any(a => a.Key == finisher && a.Ready && a.CastSeconds == 0), Is.True);
         Assert.That(fight.SelectOpeningSpell(game.World, source, bridge), Is.Null);
         var spell = fight.SelectOpeningSpell(game.World, healer, model);
-        Assert.That(spell?.ActionId, Is.EqualTo(DragonsongFight.OpeningSpell(healer.ClassJob)));
+        Assert.That(spell?.ActionId, Is.EqualTo(CombatCountdown.Level90(healer.ClassJob)));
         Assert.That(spell!.CastSeconds, Is.Positive);
         fight.OpeningCastStarted(game.World, source, 7526, 0);
         fight.OpeningCastStarted(game.World, healer, spell.ActionId, spell.CastSeconds);

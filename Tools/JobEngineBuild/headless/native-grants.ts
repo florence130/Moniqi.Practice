@@ -95,6 +95,8 @@ export function captureGrants(session:any,game:any,node:any,callback:()=>void){
             owned && game.job==="BRD" && item.key==="WANDERERS_MINUET"?minuetId:
             partyResourceIds.get(normalize((RESOURCES as any)[item.key]?.name??item.key));
         const grant={
+            ...(game.job==="SAM" && item.key==="TENGENTSU" && timer ?
+                {eyeStart:game.getDisplayTime(),eyeEnd:game.getDisplayTime()+timer.timeTillEvent} : {}),
             sequence:node.nativeSequence,actionId,revision:++session.grantRevision,
             partyStatusId:statusId??null,partyStacks:item.key==="RADIANT_FINALE"?game.resources.get("RADIANT_CODA").availableAmount():
                 item.key==="STANDARD_FINISH"?game.resources.get("STANDARD_BONUS").availableAmount():

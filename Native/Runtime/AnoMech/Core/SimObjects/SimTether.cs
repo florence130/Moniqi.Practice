@@ -212,20 +212,34 @@ public sealed class SimTether : ISimObject
         if (WaitingForSpawn) currentSource.TetherVfxOwner?.ClearTetherVfxIfOwned();
         currentSource.TetherVfxOwner = this;
         vfxPending = true;
-        TryShowVfx();
+        try { TryShowVfx(); }
+        catch
+        {
+            // A failed constructor has no later Despawn to release the slot.
+            ClearTetherVfxIfOwned();
+            throw;
+        }
     }
 
     private bool WaitingForSpawn => currentSource is SimNpc { PacketSpawnPending: true } ||
         currentTarget is SimNpc { PacketSpawnPending: true };
 
-    private void TryShowVfx()
+    internal void RestoreMissingVfx()
+    {
+        if (active && !vfxPending && currentSource is { Proxy: { Exists: true, IsModelReady: true } source } owner &&
+            owner.TetherVfxOwner == this && currentTarget?.Proxy is { Exists: true, IsModelReady: true } &&
+            source.GetTetherId(Slot) == 0)
+            TryShowVfx(logEvent: false);
+    }
+
+    private void TryShowVfx(bool logEvent = true)
     {
         if (WaitingForSpawn) return;
         vfxPending = false;
         if (currentSource is not { } source || source.TetherVfxOwner != this ||
             currentTarget is not { } target || !source.IsAlive() || !target.IsAlive()) return;
         source.ActorControl.SetTether(TetherId, target.GameObjectId);
-        if (events?.Raidboss is { Enabled: true } log) log.Tether(source, target, TetherId);
+        if (logEvent && events?.Raidboss is { Enabled: true } log) log.Tether(source, target, TetherId);
     }
 
     // A replacement can have the same sheet id or still be waiting for its target.

@@ -254,6 +254,182 @@ public class InstanceSessionTests
     }
 
     [Test]
+    public void FailingExitHandlersCannotSuppressOtherRestorationsOrCancelTheNextEntry()
+    {
+        using var game = InstallGame(out var native);
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        native.Frame(.04f, game.Tick);
+        Assert.That(game.ZoneReady, Is.True);
+        var steps = new List<string>();
+        native.UserActions.Ending = () =>
+        {
+            steps.Add("session");
+            throw new InvalidOperationException("session cleanup fault");
+        };
+        void FailExit() => throw new InvalidOperationException("subscriber fault");
+        game.InstanceExited += FailExit;
+        game.InstanceExited += () => steps.Add("exited");
+        game.Leave();
+        var failure = Assert.Throws<AggregateException>(native.Framework.RunPending)!;
+        Assert.That(failure.ToString(), Does.Contain("session cleanup fault").And.Contain("subscriber fault"));
+        Assert.That(steps, Is.EqualTo(new[] { "session", "exited" }));
+        Assert.That(native.Zone.IsActive, Is.False);
+        Assert.That(game.Zone, Is.Null);
+        Assert.That(native.EventObjects.Live, Is.Zero);
+        native.UserActions.Ending = null;
+        game.InstanceExited -= FailExit;
+        game.ZoneIn(FruZone.Instance, SessionMode.Local);
+        native.Frame(.04f, game.Tick);
+        Assert.That(game.ZoneReady, Is.True);
+        game.Leave();
+        native.Frame(.04f, game.Tick);
+        Assert.That(native.UserActions.SessionEnds, Is.EqualTo(2));
+    }
+
+    [Test]
+    public void UnloadResolvesStagedStartOnceEvenIfEntryCallbackThrows()
+    {
+        using var game = InstallGame(out var native);
+        native.Zone.DelayLoad = true;
+        var entries = 0;
+        game.ZoneIn(FruZone.Instance, SessionMode.Local, _ =>
+        {
+            entries++;
+            throw new InvalidOperationException("entry callback fault");
+        });
+        native.Frame(.04f, game.Tick);
+        var scenario = game.Catalog.Scenarios.First(s => s.Phase.Zone == FruZone.Instance);
+        var start = new List<string?>();
+        game.StartScenario(new(scenario, new LocalPartyProvider(), 0, 0, 35), start.Add);
+        var failure = Assert.Throws<InvalidOperationException>(game.Dispose)!;
+        Assert.That(failure.ToString(), Does.Contain("entry callback fault"));
+        game.Dispose();
+        native.Frame(.04f, game.Tick);
+        Assert.That(entries, Is.EqualTo(1));
+        Assert.That(start.Single(), Does.Contain("unloaded"));
+        Assert.That(native.UserActions.SessionStarts, Is.Zero);
+    }
+
+    [TestCase(PartyRole.MainTank)]
+    [TestCase(PartyRole.RegenHealer)]
+    public void DisposalKeepsOnlyTheSeatWithAnUnresolvedLeaseAndDoesNotRetryItInPlace(PartyRole role)
+    {
+        using var game = InstallGame(out var native);
+        var scenario = game.Catalog.Scenarios.Single(s => s is UcobP5ExaflaresScenario);
+        native.BattleCharas.Player.ClassJob = PartyPresets.Standard[(int)PartyRole.RegenHealer].ClassJob;
+        game.ZoneIn(scenario.Phase.Zone, SessionMode.Local);
+        native.Frame(.04f, game.Tick);
+        game.StartScenario(new(scenario, new LocalPartyProvider { RoleOverride = PartyRole.RegenHealer }, 0, 0, 35));
+        native.Frame(.04f, game.Tick);
+        var party = game.World.Party;
+        var target = party.Get(role)!;
+        var lease = new object();
+        var effect = new object();
+        var attempts = 0;
+        var restored = 0;
+        target.RegisterLifeCleanup(lease, () =>
+        {
+            if (++attempts == 1) throw new InvalidOperationException("unresolved lease");
+            target.UnregisterLifeCleanup(lease);
+        });
+        target.RegisterLifeCleanup(effect, () =>
+        {
+            restored++;
+            target.UnregisterLifeCleanup(effect);
+        });
+
+        var failure = Assert.Throws<InvalidOperationException>(party.RetireAndDespawn)!;
+        Assert.That(failure.Message, Is.EqualTo("unresolved lease"));
+        Assert.That(attempts, Is.EqualTo(1));
+        Assert.That(restored, Is.EqualTo(1));
+        Assert.That(party.AllMembers().Single(), Is.SameAs(target));
+        Assert.That(party.Get(role), Is.SameAs(target));
+        Assert.That(party.Player, Is.SameAs(target as SimPlayer));
+        party.RetireAndDespawn();
+        Assert.That(attempts, Is.EqualTo(2));
+        Assert.That(restored, Is.EqualTo(1));
+        Assert.That(party.AllMembers(), Is.Empty);
+        Assert.That(party.Player, Is.Null);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void RetirementFailureStillCleansOtherMembersAndOnlyAnExternalUnloadForcesExit(bool zoneLost)
+    {
+        using var game = InstallGame(out var native);
+        var scenario = game.Catalog.Scenarios.Single(s => s is UcobP5ExaflaresScenario);
+        native.BattleCharas.Player.ClassJob = PartyPresets.Standard[(int)PartyRole.RegenHealer].ClassJob;
+        game.ZoneIn(scenario.Phase.Zone, SessionMode.Local);
+        native.Frame(.04f, game.Tick);
+        game.StartScenario(new(scenario, new LocalPartyProvider { RoleOverride = PartyRole.RegenHealer }, 0, 0, 35));
+        native.Frame(.04f, game.Tick);
+        var first = game.World.Party.Get(0)!;
+        var last = game.World.Party.Get(7)!;
+        var owner = new object();
+        var restored = false;
+        first.RegisterLifeCleanup(owner, () =>
+        {
+            first.UnregisterLifeCleanup(owner);
+            throw new InvalidOperationException("unresolved life owner");
+        });
+        last.RegisterLifeCleanup(owner, () =>
+        {
+            last.UnregisterLifeCleanup(owner);
+            restored = true;
+        });
+        var exits = 0;
+        game.InstanceExited += () => exits++;
+        if (zoneLost) native.Zone.Revert();
+        else game.Leave();
+        var failure = Assert.Throws<InvalidOperationException>(() => native.Frame(.04f, game.Tick))!;
+        Assert.That(failure.Message, Is.EqualTo("unresolved life owner"));
+        Assert.That(restored, Is.True);
+        Assert.That(game.Zone == null, Is.EqualTo(zoneLost));
+        Assert.That(exits, Is.EqualTo(zoneLost ? 1 : 0));
+        if (!zoneLost)
+        {
+            game.Leave();
+            native.Frame(.04f, game.Tick);
+        }
+        Assert.That(exits, Is.EqualTo(1));
+        Assert.That(native.UserActions.SessionEnds, Is.EqualTo(1));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void EndRunRestoresEverySubscriberEvenWhenAnEarlierOwnerThrows(bool unload)
+    {
+        using var game = InstallGame(out var native);
+        var scenario = game.Catalog.Scenarios.Single(s => s is UcobP5ExaflaresScenario);
+        native.BattleCharas.Player.ClassJob = PartyPresets.Standard[(int)PartyRole.RegenHealer].ClassJob;
+        game.ZoneIn(scenario.Phase.Zone, SessionMode.Local);
+        native.Frame(.04f, game.Tick);
+        game.StartScenario(new(scenario, new LocalPartyProvider { RoleOverride = PartyRole.RegenHealer }, 0, 0, 34));
+        native.Frame(.04f, game.Tick);
+        Assert.That(game.ActiveScenario, Is.SameAs(scenario));
+        var calls = new List<string>();
+        game.RunEnding += _ => throw new InvalidOperationException("run ending fault");
+        game.RunEnding += _ => calls.Add("ending");
+        game.RunRetired += _ => throw new InvalidOperationException("run retired fault");
+        game.RunRetired += _ => calls.Add("retired");
+        game.InstanceExited += () => calls.Add("exited");
+        if (unload)
+        {
+            game.Dispose();
+            game.Dispose();
+            Assert.That(calls, Is.EqualTo(new[] { "ending", "retired" }));
+        }
+        else
+        {
+            game.Leave();
+            native.Frame(.04f, game.Tick);
+            Assert.That(calls, Is.EqualTo(new[] { "ending", "retired", "exited" }));
+            Assert.That(native.Zone.IsActive, Is.False);
+        }
+        Assert.That(native.UserActions.SessionEnds, Is.EqualTo(1));
+    }
+
+    [Test]
     public void TwoRunsResetInsideOneStayAndLeaveRestoresTheOriginalPose()
     {
         var fake = FakeGame.Install();

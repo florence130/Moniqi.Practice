@@ -5,7 +5,6 @@ using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
-using AnoMech.Scenarios.Dsr;
 using Fight=AnoMech.Scenarios.Dragonsong.DragonsongFight;
 
 namespace AnoMech.Control;
@@ -87,12 +86,12 @@ public sealed partial class ClientCombatRuntime
         return CanFinishP1RecoveryWeave(entry.Action, gcd, remaining) && fight.P1ReferenceRecoveryRequired(game.World, source, model);
     }
 
-    private bool TryPrepareP1Support(SimPartyNpc source,CombatJobModelBridge model,out DsrNpcSupportPlan? support)
+    private bool TryPrepareP1Support(SimPartyNpc source,CombatJobModelBridge model,out PartySupportPlan? support)
     {
         support=null;
         if(Fight.Of(game.World) is not{} fight)return false;
         var entries = fight.PlannedP1Support(game.World, source, out var now);
-        var gcdRemaining = P6GcdRemaining(model);
+        var gcdRemaining = ProjectedGcdRemaining(model);
         foreach(var entry in OrderP1Support(entries, gcdRemaining, now))
         {
             var readiness=fight.EvaluateP1Support(game.World,source,model,entry,now,out var reason);

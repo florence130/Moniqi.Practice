@@ -1,12 +1,17 @@
+using static FrameworkPlugin;
 using System.Collections;
 using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
-using System.Security.Cryptography;
 using System.Text.Json;
 
 // Run in separate processes so the two frameworks cannot share loaded assemblies.
-// Inputs are the isolated profiles created by verify-practice-logins.ps1.
+if (args.Length == 4 && args[0] is "candidate-blue" or "candidate-soil")
+{
+    CandidateCheck.Run(args[0].Split('-')[1], Path.GetFullPath(args[1]), Path.GetFullPath(args[2]), Path.GetFullPath(args[3]));
+    return;
+}
+// Other modes use the isolated profiles created by verify-practice-logins.ps1.
 if (args.Length == 3 && args[0] is "patch-blue" or "patch-soil" or "host-blue" or "host-soil")
 {
     var mode = args[0].Split('-');
@@ -58,17 +63,12 @@ if (args[0] == "soil-config")
     return;
 }
 
-using (var stream = File.OpenRead(pluginPath))
-    if (!string.Equals(Convert.ToHexString(SHA256.HashData(stream)),
-        receipt.RootElement.GetProperty("files").GetProperty("tataruhelper.dll").GetString(), StringComparison.OrdinalIgnoreCase))
-        throw new InvalidDataException("The fixture does not contain the recorded plugin.");
+if (!string.Equals(FileHash(pluginPath), receipt.RootElement.GetProperty("files").GetProperty("tataruhelper.dll").GetString(),
+    StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The fixture does not contain the recorded plugin.");
 // The game normally provides the host's dependency graph. Resolve only from the
 // installed framework's own .deps.json, leaving plugin-private dependencies to its loader.
 var frameworkPath = Path.Combine(host, "Dalamud.dll");
-var dependencies = new AssemblyDependencyResolver(frameworkPath);
-AssemblyLoadContext.Default.Resolving += (context, name) =>
-    dependencies.ResolveAssemblyToPath(name) is { } file ? context.LoadFromAssemblyPath(file) : null;
-var framework = AssemblyLoadContext.Default.LoadFromAssemblyPath(frameworkPath);
+var framework = LoadFramework(frameworkPath);
 const BindingFlags anyStatic = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 static object? ReadMember(object value, string name)
 {
@@ -110,11 +110,6 @@ using var loader = OpenPlugin(framework, pluginPath, out var plugin, out var con
 if (plugin.ManifestModule.ModuleVersionId != Guid.Parse(Field("pluginBuildId")))
     throw new InvalidDataException("Loaded the wrong plugin build.");
 var binding = plugin.GetType("AnoMech.Cn.CnBuildBinding", true)!;
-static string FileHash(string path)
-{
-    using var stream = File.OpenRead(path);
-    return Convert.ToHexString(SHA256.HashData(stream));
-}
 var structsPath = Path.Combine(host, "FFXIVClientStructs.dll");
 var version = framework.GetName().Version;
 var channel = binding.GetMethod("ValidateLoaded", anyStatic)!.Invoke(null, ["ffxiv_dx11.exe", Field("gameHash"),
@@ -139,28 +134,12 @@ foreach (var name in required)
 }
 Console.WriteLine($"{args[0]} {plugin.ManifestModule.ModuleVersionId} resolved {plugin.GetTypes().Length} plugin types.");
 
-static IDisposable OpenPlugin(Assembly framework, string path, out Assembly plugin, out AssemblyLoadContext context)
-{
-    var loaderType = framework.GetType("Dalamud.Plugin.Internal.Loader.PluginLoader", true)!;
-    var configType = framework.GetType("Dalamud.Plugin.Internal.Loader.LoaderConfig", true)!;
-    var localType = framework.GetType("Dalamud.Plugin.Internal.Types.LocalPlugin", true)!;
-    var configure = localType.GetMethod("SetupLoaderConfig", BindingFlags.NonPublic | BindingFlags.Static)!
-        .CreateDelegate(typeof(Action<>).MakeGenericType(configType));
-    var loader = (IDisposable)loaderType.GetMethod("CreateFromAssemblyFile")!.Invoke(null, [path, configure])!;
-    context = (AssemblyLoadContext)loaderType.GetProperty("LoadContext")!.GetValue(loader)!;
-    plugin = (Assembly)loaderType.GetMethod("LoadDefaultAssembly")!.Invoke(loader, null)!;
-    return loader;
-}
-
 // Exercise the .NET Framework desktop -> .NET 10 plugin handoff even when the
 // test distribution happens to be one of the embedded, already known pairs.
 static void CheckHost(string channel, string host, string path, bool requireReceipt)
 {
     var dll = Path.Combine(host, "Dalamud.dll");
-    var resolver = new AssemblyDependencyResolver(dll);
-    AssemblyLoadContext.Default.Resolving += (context, name) =>
-        resolver.ResolveAssemblyToPath(name) is { } file ? context.LoadFromAssemblyPath(file) : null;
-    var framework = AssemblyLoadContext.Default.LoadFromAssemblyPath(dll);
+    var framework = LoadFramework(dll);
     using var loader = OpenPlugin(framework, path, out var plugin, out var context);
     var binding = plugin.GetType("AnoMech.Cn.CnBuildBinding", true)!;
     var version = framework.GetName().Version;

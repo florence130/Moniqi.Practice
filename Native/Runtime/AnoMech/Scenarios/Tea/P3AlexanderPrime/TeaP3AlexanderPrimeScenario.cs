@@ -18,7 +18,7 @@ namespace AnoMech.Scenarios.Tea.P3AlexanderPrime;
 
 // The duty starts with Temporal Stasis. Prime's clock starts 2s before he turns targetable.
 // The standalone drills can start later and retain the replay's scripted kill times.
-public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90, IPartyEnmitySource
+public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90, IPartyEnmityControl
 {
     // The fight's own clock counts from Temporal Stasis' cast start.
     private const float StasisToStart = 17.25f;
@@ -164,12 +164,45 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
     private void StartPrime(int? selectedAi)
     {
         origin = world.Events.Elapsed;
-        state = new TeaP3AlexanderPrimeState(world.Rng, party, settingsWindow.Overrides) { Commands = this };
+        state = new TeaP3AlexanderPrimeState(world.Rng, party, settingsWindow.Overrides,
+            selectedAi == 1 || selectedAi == null && OpeningId == TeaControlDuty.P3Cn) { Commands = this };
         LastState = state;
+        ResetPrimeActors();
+        ResetInception();
+        ResetWormholes();
+        var practice = TeaP3AlexanderPrimePractice.Of(state.Practice);
+        DiagnosticLog.Info($"[TeaP3AlexanderPrime] Roll: practice {practice.Label}, orbs {string.Join(" ", state.OrbHolders)}, Restraining Order {state.RestrainingOrderTank}+{state.RestrainingOrderDps}, "
+                           + $"Shared Sentence {state.SharedSentence}, Alexander Prime {(state.AlexanderPrimeNorth ? "north" : "south")}, "
+                           + $"Sacrament spot {state.SacramentSpot}, Brute Justice {(state.BruteJusticeNorthWest ? "NW" : "NE")}, "
+                           + $"wormholes {(state.PuddlesMirrored ? "WSW/ENE" : "WNW/ESE")}, numbers {string.Join(" ", state.Numbers.Select((r, k) => $"{k + 1}={r}"))}, "
+                           + $"enumerations {string.Join(" ", state.Enumerations)}.");
+
+        if (selectedAi is >= 0 and { } idx)
+        {
+            var strategies = AiStrats;
+            if (idx < strategies.Count) ((IScenarioAi<TeaP3AlexanderPrimeState>)strategies[idx]).Run(state, world);
+        }
+
+        if (practice.Start > 0f) At(practice.Start, PickUpAtPractice);
+        SchedulePrimeOpening();
+        ScheduleInception();
+        ScheduleWormholes();
+        ScheduleJudgment();
+        if (practice.Start > 0f) world.Events.Advance(practice.Start);
+    }
+
+    private void ResetPrimeActors()
+    {
         alexanderPrime = bruteJustice = cruiseChaser = shanoa = trueHeart = punisher = alexander = countdown = null;
         alexanderPrimeTank = PartyRole.MainTank;
         alexanderPrimeHelpers.Clear();
         bruteJusticeHelpers.Clear();
+        Array.Clear(robotTethers);
+        combatComplete = false;
+    }
+
+    private void ResetInception()
+    {
         Array.Clear(orbs);
         Array.Clear(orbTethers);
         Array.Clear(orbsHoming);
@@ -189,35 +222,38 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
         heartGoldAt = 0f;
         heartSteps = 0;
         restrainingOrderTether = null;
+    }
+
+    private void ResetWormholes()
+    {
         flareBaits.Clear();
         swordBaits.Clear();
         swordBait = null;
         Array.Clear(numberBaits);
         Array.Clear(wormholes);
-        Array.Clear(robotTethers);
-        combatComplete = false;
-        var practice = TeaP3AlexanderPrimePractice.Of(state.Practice);
-        DiagnosticLog.Info($"[TeaP3AlexanderPrime] Roll: practice {practice.Label}, orbs {string.Join(" ", state.OrbHolders)}, Restraining Order {state.RestrainingOrderTank}+{state.RestrainingOrderDps}, "
-                           + $"Shared Sentence {state.SharedSentence}, Alexander Prime {(state.AlexanderPrimeNorth ? "north" : "south")}, "
-                           + $"Sacrament spot {state.SacramentSpot}, Brute Justice {(state.BruteJusticeNorthWest ? "NW" : "NE")}, "
-                           + $"wormholes {(state.PuddlesMirrored ? "WSW/ENE" : "WNW/ESE")}, numbers {string.Join(" ", state.Numbers.Select((r, k) => $"{k + 1}={r}"))}, "
-                           + $"enumerations {string.Join(" ", state.Enumerations)}.");
+    }
 
-        if (selectedAi is >= 0 and { } idx && idx < AiStrats.Count)
-            ((IScenarioAi<TeaP3AlexanderPrimeState>)AiStrats[idx]).Run(state, world);
-
-        if (practice.Start > 0f) At(practice.Start, PickUpAtPractice);
+    private void SchedulePrimeOpening()
+    {
         At(0f, SpawnActors);
         At(2.00f, () => AlexanderPrimeAppears(Vector3.Zero));
         // None before the first Chastening Heat; each 2.0s after his last action, then every 3.03s.
         foreach (var t in (float[])[14.25f, 21.57f, 24.60f, 92.57f, 95.60f, 103.66f, 106.69f, 113.03f, 116.07f, 165.82f, 168.85f, 175.89f, 182.94f, 185.97f])
             At(t, AutoAttack);
-        At(7.21f, () => AtTank(TeaActions.ChasteningHeat));
-        At(15.37f, () => AtTank(TeaActions.DivineSpear));
-        At(17.46f, () => AtTank(TeaActions.DivineSpear));
-        At(19.56f, () => AtTank(TeaActions.DivineSpear));
+        ScheduleTankSwap(7.21f, 15.37f, 17.46f, 19.56f);
         At(24.78f, () => alexanderPrime?.Cast(TeaActions.InceptionFormation));
+    }
 
+    private void ScheduleTankSwap(float heat, float firstSpear, float secondSpear, float thirdSpear)
+    {
+        At(heat, () => AtTank(TeaActions.ChasteningHeat));
+        At(firstSpear, () => AtTank(TeaActions.DivineSpear));
+        At(secondSpear, () => AtTank(TeaActions.DivineSpear));
+        At(thirdSpear, () => AtTank(TeaActions.DivineSpear));
+    }
+
+    private void ScheduleInception()
+    {
         At(31.85f, AlexanderPrimeLeaves);
         At(34.00f, InceptionLayout);
         At(34.10f, () =>
@@ -293,12 +329,12 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
         });
         At(91.53f, () => bruteJustice?.PlayActionTimeline(ActionTimelineId.WarpStart));
 
-        At(96.67f, () => AtTank(TeaActions.ChasteningHeat));
-        At(106.83f, () => AtTank(TeaActions.DivineSpear));
-        At(108.93f, () => AtTank(TeaActions.DivineSpear));
-        At(111.03f, () => AtTank(TeaActions.DivineSpear));
+        ScheduleTankSwap(96.67f, 106.83f, 108.93f, 111.03f);
         At(116.20f, () => alexanderPrime?.Cast(TeaActions.WormholeFormation));
+    }
 
+    private void ScheduleWormholes()
+    {
         At(123.27f, AlexanderPrimeLeaves);
         At(125.47f, WormholeLayout);
         At(126.66f, () => cruiseChaser?.Cast(TeaActions.LimitCutP3));
@@ -368,7 +404,10 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
         At(165.64f, ResolveEnumerations);
         At(169.92f, () => alexanderPrime?.Cast(TeaActions.MegaHoly));
         At(177.06f, () => alexanderPrime?.Cast(TeaActions.MegaHoly));
+    }
 
+    private void ScheduleJudgment()
+    {
         At(187.45f, () => world.Talk(BattleTalkId.TimeOfJudgment, BNpcNameId.AlexanderPrime, false, 4f, 0));
         At(187.57f, () => alexanderPrime?.Cast(TeaActions.SummonAlexander));
         At(194.65f, () => alexanderPrime?.PlayActionTimeline(ActionTimelineId.WarpStart));
@@ -403,13 +442,14 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
         }
         if (!numerical) ScheduleDowns();
         else enrageScope!.Run(() => At(DivineJudgmentEnds, DivineJudgmentEnrage));
-
-        if (practice.Start > 0f) world.Events.Advance(practice.Start);
     }
 
     // A wormhole nobody soaks goes off on everyone.
     public void OnActionResolved(ActionResolved resolved)
     {
+        if (resolved.Action.ActionId == ActionId.TrueHeartSuccess && resolved.Caster == trueHeart)
+            foreach (var member in resolved.Hits)
+                if (member.FindStatus(StatusId.EnigmaCodex) is { } codex) codex.SurvivesDeath = true;
         if (numerical && primeDown && !failed && resolved.Action.ActionId == ActionId.DivineJudgmentRaidwide &&
             resolved.Caster == alexander)
         {
@@ -443,7 +483,7 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
     public void RunInstanceEvents(SimWorld instanceWorld)
     {
         Natives.TimelinePreload.Preload(HelperTimelines, "TeaP3AlexanderPrime");
-        instanceWorld.Party.LimitBreak.Set(3f);
+        if (ParentRun == null) instanceWorld.Party.LimitBreak.Set(3f);
         if (IncludeStasis) stasis.RunInstanceEvents(instanceWorld);
     }
 
@@ -518,12 +558,16 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
 
     private void TurnOnProvoke(SimCharacter by)
     {
-        if (by is not ISimPartyMember tank) return;
+        var target = alexanderPrime;
         world.Events.Add(ProvokeTurnSeconds, () =>
         {
-            if (!by.IsAlive()) return;
-            alexanderPrimeTank = tank.Role;
-            FaceTank();
+            if (target == null || target != alexanderPrime || !TeaCombatRoster.CurrentTank(world, by)) return;
+            if (numerical)
+            {
+                if (!CanSwitchPrime(target)) return;
+                world.SimEvents.Threat.Provoke(target, by);
+            }
+            SetPrimeTank(by);
         });
     }
 
@@ -675,6 +719,8 @@ public partial class TeaP3AlexanderPrimeScenario : IScenario, ICombatEncounter90
             orb.AddStatus(StatusId.DamageDown, 30f);
         }
     }
+
+    internal bool OrbPopped(int index) => orbsPopped[index];
 
     private void BurstUnpoppedOrbs()
     {

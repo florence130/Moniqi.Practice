@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -49,7 +50,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void SelectedDsrBardStartsShortRecoveryBeforeOptionalOpenerBuffs(string phase, string expected)
     {
         var model = BardWithPitchStacks(0, 40);
-        model.BossModWindow = new(Phase: phase);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
         AcceptPlayerPolicyAction(model, model.Actions().Single(a => a.Key == "BURST_SHOT"), 3200);
         model.Advance(.8, false);
         var before = model.Snapshot.GetRawText();

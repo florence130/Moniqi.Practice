@@ -1,3 +1,4 @@
+using AnoMech.Core.Combat;
 using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Game;
@@ -164,7 +165,7 @@ public sealed class NpcControlServiceTests
         Assert.That(caster.Proxy!.ClassJob, Is.EqualTo(25));
         var pulls = 0;
         fight.WaitForOpeningCast(game.World, () => pulls++);
-        fight.OpeningCastStarted(game.World, caster, AnoMech.Scenarios.Dragonsong.DragonsongFight.OpeningSpell(25), 3f);
+        fight.OpeningCastStarted(game.World, caster, CombatCountdown.Level90(25), 3f);
         game.Events.Tick(2.9f);
         Assert.That(pulls, Is.Zero);
         game.Events.Tick(.15f);

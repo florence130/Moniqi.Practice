@@ -2,6 +2,7 @@ using System;
 using System.Numerics;
 using AnoMech.Control;
 using AnoMech.Core.Game;
+using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.ActionLab;
@@ -192,11 +193,43 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             return;
         }
         var mp = Plugin.Multiplayer;
+        RefreshDuty(game, controls, mp);
+        var busy = pending != null || controls.Busy;
+        if (game.Zone == null || mp.InSession && !mp.IsRunning && mp.IsLan && game.ZoneReady &&
+            game.Mode is SessionMode.Host or SessionMode.Peer)
+        {
+            DrawLobby(controls, mp, busy);
+            DrawNotice();
+            return;
+        }
+        if (!mp.InSession && game.Zone == ActionLabZone.Instance)
+        {
+            DrawLabPanel(game, busy);
+            return;
+        }
+
+        var panel = new PracticePanel(game, mp, busy, duty?.id == "training", PullCountdown.Remaining(game));
+        var preview = !panel.InRoom && panel.Waiting && duty != null
+            ? PracticeEntry.Selected(entries, controls.EntryPreview(duty.id)) : null;
+        var toConfirm = EntryToConfirm(game, preview);
+        Header(panel.Status(toConfirm), panel.Color, panel.Role, panel.Elapsed);
+        if (!compact || panel.Waiting) DrawDutyHeading(controls, panel, preview);
+
+        ImGui.BeginDisabled(busy);
+        DrawPrimaryAction(panel, toConfirm);
+        if (game.ZoneReady && !panel.InRoom && panel.Waiting && game.Opening == null && controls.DragonsongEquipmentNotice is { } notice)
+            ImGui.TextWrapped(notice);
+        if (game.ZoneReady && confirm == null) DrawTools(game, controls, mp, panel.Active);
+        ImGui.EndDisabled();
+        if (panel.Active && game.World.UnconfirmedHits > 0 && !compact)
+            ImGui.TextColored(Amber, $"有 {game.World.UnconfirmedHits} 次效果未确认，练习继续");
+        DrawNotice();
+    }
+
+    private void RefreshDuty(Game game, GameRuntimeControlAdapter controls, MultiplayerManager mp)
+    {
         var inRoom = mp.InSession;
-        var owner = !inRoom || mp.IsHost;
-        var active = game.ActiveScenario;
-        var opening = game.Opening;
-        var current = (object?)opening ?? active ?? (object?)game.Zone ?? (inRoom ? mp.Session : null);
+        var current = (object?)game.Opening ?? game.ActiveScenario ?? (object?)game.Zone ?? (inRoom ? mp.Session : null);
         if (!ReferenceEquals(current, context))
         {
             confirm = null;
@@ -204,133 +237,132 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             dutyRevision = -1;
             if (game.Zone != null && !inRoom) ResetLobby();
         }
-        if (controls.Revision != dutyRevision)
-        {
-            duty = inRoom ? null : controls.SelectedDuty();
-            if (duty != null && duty.id != ActionLabDuty.Id) lobbyDutyId = duty.id;
-            entries = PracticeEntry.Available(duty);
-            var selectedPhase = inRoom ? "" : controls.SelectedPhase;
-            selectedEntry = PracticeEntry.Selected(entries, selectedPhase);
-            dutyRevision = controls.Revision;
-        }
+        if (controls.Revision == dutyRevision) return;
+        duty = inRoom ? null : controls.SelectedDuty();
+        if (duty != null && duty.id != ActionLabDuty.Id) lobbyDutyId = duty.id;
+        entries = PracticeEntry.Available(duty);
+        var selectedPhase = inRoom ? "" : controls.SelectedPhase;
+        selectedEntry = PracticeEntry.Selected(entries, selectedPhase);
+        dutyRevision = controls.Revision;
+    }
 
-        var busy = pending != null || controls.Busy;
-        if (game.Zone == null || inRoom && !mp.IsRunning && mp.IsLan && game.ZoneReady &&
-            game.Mode is SessionMode.Host or SessionMode.Peer)
+    internal readonly record struct PracticePanel(Game Game, MultiplayerManager Room, bool Busy, bool Training, float? Countdown)
+    {
+        internal bool InRoom => Room.InSession;
+        internal bool Owner => !InRoom || Room.IsHost;
+        internal bool Active => Game.ActiveScenario != null;
+        internal bool CountingDown => Countdown is > 0 || Game.Opening?.Requested == true;
+        internal bool Waiting => !Active && !CountingDown;
+        internal bool CannotRequestRestart => !Owner && (!Room.IsConnected || Room.MyClaimedRole == null);
+        internal Vector4 Color => CountingDown ? Gold : Active || Game.Opening != null ? Good : Quiet;
+        internal string Role => !InRoom ? "单人" : Owner ? "房主" : "队员";
+        internal float? Elapsed => Active && !CountingDown ? Room.PeerEncounterTime ?? Game.Events.Elapsed : null;
+
+        internal string Status(PracticeEntry? toConfirm)
         {
-            DrawLobby(controls, mp, busy);
-            DrawNotice();
-            return;
-        }
-        var counting = PullCountdown.Remaining(game);
-        var countingDown = counting is > 0 || opening?.Requested == true;
-        var waiting = active == null && !countingDown;
-        var ready = game.ZoneReady;
-        if (!inRoom && game.Zone == ActionLabZone.Instance)
-        {
-            DrawLabPanel(game, busy);
-            return;
-        }
-        var training = duty?.id == "training";
-        var preview = !inRoom && waiting && duty != null
-            ? PracticeEntry.Selected(entries, controls.EntryPreview(duty.id)) : null;
-        var toConfirm = EntryToConfirm(game, preview);
-        var state = !ready ? "载入中" : busy ? "处理中" : countingDown ? "开场倒计时" :
-            active != null ? game.Paused ? "已暂停" : game.Status switch
+            if (!Game.ZoneReady) return "载入中";
+            if (Busy) return "处理中";
+            if (CountingDown) return "开场倒计时";
+            if (Active) return Game.Paused ? "已暂停" : Game.Status switch
             {
-                SessionStatus.Succeeded => "已完成",
-                SessionStatus.CompletedWithMistake => "已完成",
+                SessionStatus.Succeeded or SessionStatus.CompletedWithMistake => "已完成",
                 SessionStatus.Failed or SessionStatus.CompletedFailed => "本轮结束",
                 _ => "练习中"
-            } : opening != null ? inRoom && !owner ? "等待房主" : game.CanPull ? "已就位" : "等待队伍" :
-                inRoom ? "等待队伍" : toConfirm != null ? "待确认起点" : training ? "请选择木人配置" : "请选择起点";
-        var statusColor = countingDown ? Gold : active != null || opening != null ? Good : Quiet;
-        Header(state, statusColor, inRoom ? owner ? "房主" : "队员" : "单人",
-            active != null && !countingDown ? mp.PeerEncounterTime ?? game.Events.Elapsed : null);
-        var title = game.Zone == DragonsongZone.Instance ? "龙诗绝境战" : game.Zone == FruZone.Instance ? "伊甸绝境战" : duty?.name ?? game.Zone.Name;
-        if (!compact || waiting)
-        {
-            var stage = active switch
-            {
-                DragonsongRun dragon => PracticeEntry.ForStage("dragonsong", dragon.Current.Phase.Name),
-                Scenarios.Umad.UmadRun umad => PracticeEntry.ForStage("umad", $"P{umad.Stage}"),
-                FruEncounterScenario eden => PracticeEntry.ForStage("fru", mp.DisplayedEdenPhase(eden).ToString()),
-                _ => null
             };
-            var entry = inRoom ? ProjectRoomDuty.FromWire(mp.Session.ScenarioIndex)?.Title : selectedEntry?.Label;
-            ImGui.Separator();
-            ImGui.TextColored(Gold, title);
-            if (ImGui.IsItemHovered() && Plugin.ObjectTable.LocalPlayer is { } local)
-                ImGui.SetTooltip($"{local.ClassJob.ValueNullable?.Name.ExtractText()}  Lv.{local.Level}");
-            if (game.Zone == Scenarios.Umad.UmadZone.Instance && waiting) DrawUmadCredit();
-            if (!inRoom && waiting && duty != null)
+            if (Game.Opening != null)
             {
-                PhasePicker(duty, busy || !ready, preview);
-                if (duty.id == "top" && (selectedEntry ?? preview)?.Id is not (TopControlDuty.Opening or TopControlDuty.P6))
-                    DrawTopP5Strategy(game, controls, busy || !ready || pending != null);
+                if (!Owner) return "等待房主";
+                return Game.CanPull ? "已就位" : "等待队伍";
             }
-            else if ((stage?.Label ?? entry) is { Length: > 0 } phase)
-            {
-                if (ImGui.CalcTextSize(phase).X + ImGui.GetStyle().ItemSpacing.X <=
-                    Width - ImGui.CalcTextSize(title).X) ImGui.SameLine();
-                ImGui.TextWrapped(phase);
-                if (!string.IsNullOrEmpty(entry) && ImGui.IsItemHovered()) ImGui.SetTooltip("练习起点  " + entry);
-            }
+            if (InRoom) return "等待队伍";
+            if (toConfirm != null) return "待确认起点";
+            return Training ? "请选择木人配置" : "请选择起点";
+        }
+    }
+
+    private void DrawDutyHeading(GameRuntimeControlAdapter controls, PracticePanel panel, PracticeEntry? preview)
+    {
+        var game = panel.Game;
+        var title = game.Zone == DragonsongZone.Instance ? "龙诗绝境战" : game.Zone == FruZone.Instance ? "伊甸绝境战" : duty?.name ?? game.Zone!.Name;
+        ImGui.Separator();
+        ImGui.TextColored(Gold, title);
+        if (ImGui.IsItemHovered() && Plugin.ObjectTable.LocalPlayer is { } local)
+            ImGui.SetTooltip($"{local.ClassJob.ValueNullable?.Name.ExtractText()}  Lv.{local.Level}");
+        if (game.Zone == Scenarios.Umad.UmadZone.Instance && panel.Waiting) DrawUmadCredit();
+        if (!panel.InRoom && panel.Waiting && duty != null)
+        {
+            var disabled = panel.Busy || !game.ZoneReady;
+            PhasePicker(duty, disabled, preview);
+            if (duty.id == "top" && (selectedEntry ?? preview)?.Id is not (TopControlDuty.Opening or TopControlDuty.P6))
+                DrawTopP5Strategy(game, controls, disabled || pending != null);
+            return;
         }
 
-        ImGui.BeginDisabled(busy);
-        if (confirm != null) ConfirmAction(inRoom, owner);
-        else if (active is DragonsongRun { ShowingVictory: true } && owner)
+        var stage = game.ActiveScenario switch
+        {
+            DragonsongRun dragon => PracticeEntry.ForStage("dragonsong", dragon.Current.Phase.Name),
+            Scenarios.Umad.UmadRun umad => PracticeEntry.ForStage("umad", $"P{umad.Stage}"),
+            FruEncounterScenario eden => PracticeEntry.ForStage("fru", panel.Room.DisplayedEdenPhase(eden).ToString()),
+            _ => null
+        };
+        var entry = panel.InRoom ? ProjectRoomDuty.FromWire(panel.Room.Session.ScenarioIndex)?.Title : selectedEntry?.Label;
+        if ((stage?.Label ?? entry) is not { Length: > 0 } phase) return;
+        if (ImGui.CalcTextSize(phase).X + ImGui.GetStyle().ItemSpacing.X <= Width - ImGui.CalcTextSize(title).X)
+            ImGui.SameLine();
+        ImGui.TextWrapped(phase);
+        if (!string.IsNullOrEmpty(entry) && ImGui.IsItemHovered()) ImGui.SetTooltip("练习起点  " + entry);
+    }
+
+    private void DrawPrimaryAction(PracticePanel panel, PracticeEntry? toConfirm)
+    {
+        if (confirm != null) ConfirmAction(panel.InRoom, panel.Owner);
+        else if (panel.Game.ActiveScenario is DragonsongRun { ShowingVictory: true } && panel.Owner)
         {
             if (Button("victory", PracticeIcon.Victory, "跳过胜利演出", Width, "跳过托尔丹倒下动作。", color: Primary)) Send("victory");
         }
-        else if (countingDown)
+        else if (panel.CountingDown) DrawCancelCountdown(panel);
+        else if (panel.Active) DrawRetry(panel);
+        else if (panel.Game.Opening != null || panel.InRoom) DrawStartCountdown(panel);
+        else if (toConfirm != null && Button("prepare", PracticeIcon.Ready, "确认起点并就位", Width,
+            "按上方起点安排队伍。就位后可开始倒计时。", color: Primary, large: true))
+            SelectEntry(toConfirm);
+    }
+
+    private void DrawCancelCountdown(PracticePanel panel)
+    {
+        var label = panel.Countdown is > 0 ? $"开战倒计时  {PullCountdown.DisplaySeconds(panel.Countdown.Value)} 秒" : "等待开战";
+        if (!Button("cancel", PracticeIcon.Countdown, label + (panel.Owner ? "   ·   取消" : "   ·   请求重开"), Width,
+            panel.Owner ? "停止倒计时并返回本次选择的开场。" : "请求房主停止倒计时，让全队回到所选开局。",
+            panel.CannotRequestRestart, Enabled)) return;
+        if (panel.Owner) Send("returnToOpening");
+        else confirm = "returnToOpening";
+    }
+
+    private void DrawRetry(PracticePanel panel)
+    {
+        var label = panel.Training ? "结束木人练习" : panel.Owner ? "返回开局" : "请求返回开局";
+        if (!Button("retry", PracticeIcon.Reset, label, Width,
+            panel.Owner ? "结束本轮，返回所选开场。" : "请求房主让全队回到所选开局，保留房间与席位。",
+            panel.CannotRequestRestart)) return;
+        var reset = !panel.InRoom && (panel.Training || !panel.Game.ManualPulls || panel.Game.LastRun?.Interactive != true);
+        confirm = reset ? "reset" : "returnToOpening";
+    }
+
+    private void DrawStartCountdown(PracticePanel panel)
+    {
+        var canPull = panel.Owner && (panel.InRoom ? panel.Room.CanBeginCountdown : panel.Game.CanPull);
+        var seconds = PullCountdown.Clamp(Plugin.Config.PracticeCountdownSeconds);
+        if (panel.Owner)
         {
-            var label = counting is > 0 ? $"开战倒计时  {PullCountdown.DisplaySeconds(counting.Value)} 秒" : "等待开战";
-            if (Button("cancel", PracticeIcon.Countdown, label + (owner ? "   ·   取消" : "   ·   请求重开"), Width,
-                owner ? "停止倒计时并返回本次选择的开场。" : "请求房主停止倒计时，让全队回到所选开局。",
-                !owner && (!mp.IsConnected || mp.MyClaimedRole == null), Enabled))
-            {
-                if (owner) Send("returnToOpening");
-                else confirm = "returnToOpening";
-            }
+            ImGui.SetNextItemWidth(Width);
+            if (ImGui.SliderInt("##pullSeconds", ref seconds, PullCountdown.Minimum, PullCountdown.Maximum, "倒计时  %d 秒"))
+                Plugin.Config.PracticeCountdownSeconds = seconds = PullCountdown.Clamp(seconds);
+            if (ImGui.IsItemDeactivatedAfterEdit()) Plugin.Config.Save();
         }
-        else if (active != null)
-        {
-            if (Button("retry", PracticeIcon.Reset, training ? "结束木人练习" : owner ? "返回开局" : "请求返回开局", Width,
-                owner ? "结束本轮，返回所选开场。" : "请求房主让全队回到所选开局，保留房间与席位。",
-                !owner && (!mp.IsConnected || mp.MyClaimedRole == null)))
-                confirm = inRoom ? "returnToOpening" : training || !game.ManualPulls || game.LastRun?.Interactive != true ? "reset" : "returnToOpening";
-        }
-        else if (opening != null || inRoom)
-        {
-            var canPull = owner && (inRoom ? mp.CanBeginCountdown : game.CanPull);
-            var seconds = PullCountdown.Clamp(Plugin.Config.PracticeCountdownSeconds);
-            if (owner)
-            {
-                ImGui.SetNextItemWidth(Width);
-                if (ImGui.SliderInt("##pullSeconds", ref seconds, PullCountdown.Minimum, PullCountdown.Maximum, "倒计时  %d 秒"))
-                    Plugin.Config.PracticeCountdownSeconds = seconds = PullCountdown.Clamp(seconds);
-                if (ImGui.IsItemDeactivatedAfterEdit()) Plugin.Config.Save();
-            }
-            var label = !owner ? "等待房主开始倒计时" : canPull ? $"开始倒计时   ·   {seconds} 秒" :
-                mp.WaitingForEntry > 0 ? $"等待 {mp.WaitingForEntry} 名队员入场" : "等待队伍就位";
-            if (Button("pull", PracticeIcon.Countdown, label, Width,
-                canPull ? "倒数结束时开战。倒数期间可取消。" : "全员进入场地并同步后，由房主发起。", !canPull, Primary, large: true)) Send("pull");
-        }
-        else if (toConfirm != null)
-        {
-            if (Button("prepare", PracticeIcon.Ready, "确认起点并就位", Width,
-                "按上方起点安排队伍。就位后可开始倒计时。", color: Primary, large: true))
-                SelectEntry(toConfirm);
-        }
-        if (!inRoom && ready && waiting && opening == null && controls.DragonsongEquipmentNotice is { } notice)
-            ImGui.TextWrapped(notice);
-        if (ready && confirm == null) DrawTools(game, controls, mp, active != null);
-        ImGui.EndDisabled();
-        if (active != null && game.World.UnconfirmedHits > 0 && !compact)
-            ImGui.TextColored(Amber, $"有 {game.World.UnconfirmedHits} 次效果未确认，练习继续");
-        DrawNotice();
+        var label = !panel.Owner ? "等待房主开始倒计时" : canPull ? $"开始倒计时   ·   {seconds} 秒" :
+            panel.Room.WaitingForEntry > 0 ? $"等待 {panel.Room.WaitingForEntry} 名队员入场" : "等待队伍就位";
+        if (Button("pull", PracticeIcon.Countdown, label, Width,
+            canPull ? "倒数结束时开战。倒数期间可取消。" : "全员进入场地并同步后，由房主发起。", !canPull, Primary, large: true)) Send("pull");
     }
 
     private void Header(string state, Vector4 color, string role, float? elapsed)
@@ -459,7 +491,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
         var cooldown = CooldownLabel(controls.MedicineCooldown);
         var gap = 4 * ImGuiHelpers.GlobalScale;
         var inPull = room && (active || game.Opening?.Requested == true);
-        int count = compact || room ? 1 : 5;
+        int count = compact || room ? 1 : 6;
         var working = Width - count * gap;
         var width = MathF.Floor((working - MathF.Min(working * .42f, 4.65f * Em)) / count);
         var medicineWidth = working - width * count;
@@ -504,7 +536,7 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
         if (!room && Tool("brief", PracticeIcon.Briefing, "简", "机制简述", "提示与自己有关的机制。", brief)) Send("setBriefing", !brief);
         if (room)
         {
-            var tools = (mp.IsHost ? 2 : 1) + (inPull ? 0 : 1);
+            var tools = (mp.IsHost ? 3 : 2) + (inPull ? 0 : 1);
             width = MathF.Floor((Width - (tools - 1) * gap) / tools);
             if (Button("roomBrief", PracticeIcon.Briefing, "", width, "机制简述", color: brief ? Enabled : Base))
                 Send("setBriefing", !brief);
@@ -521,6 +553,9 @@ public sealed partial class ClientBridgeWindow : Window, IDisposable
             var teach = game.World.Teaching.Enabled;
             if (Tool("teach", PracticeIcon.Teaching, "教", "机制教学", "显示场地标记与教学说明。", teach)) Send("setTeaching", !teach);
         }
+        var marks = SimParty.AutomaticMarksEnabled;
+        if (Tool("marks", PracticeIcon.TargetSign, "标", "开启科技", "切换副本自动目标标记。联机时由房主设置。",
+            marks, room && !mp.CanSetRoomAiBonuses)) Send("setAutomaticMarks", !marks);
         if (!inPull)
         {
             var exit = room ? mp.IsHost ? "结束练习并返回旅馆" : "离开房间并返回旅馆" : "返回旅馆";

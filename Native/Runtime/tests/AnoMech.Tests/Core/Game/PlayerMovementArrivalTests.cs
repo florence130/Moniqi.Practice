@@ -7,6 +7,30 @@ namespace AnoMech.Tests;
 
 public sealed class PlayerMovementArrivalTests
 {
+    [TestCase(0f)]
+    [TestCase(12f)]
+    public void MarchSteersAtConstantSpeedAndReleasesOnFinishOrReset(float distance)
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => 0));
+        var player = new SimPlayer(new Coordinates(() => Vector3.Zero), ObstacleField.Empty);
+        var start = player.Position;
+        var end = start + Vector3.UnitX * distance;
+        player.ForceMarchTo(end, 4);
+        for (var i = 0; i < 40; i++) fake.Frame(.05f, player.Tick);
+        Assert.That(fake.PlayerInput.SteerDestination, Is.Not.Null);
+        Assert.That(Vector3.Distance(player.Position, start), Is.EqualTo(distance / 2).Within(.3f));
+        for (var i = 0; i < 43; i++) fake.Frame(.05f, player.Tick);
+        Assert.That(Vector3.Distance(player.Position, end), Is.LessThan(.2f));
+        Assert.That(fake.PlayerInput.SteerDestination, Is.Null);
+        player.ForceMarchTo(start, 4);
+        fake.Frame(.05f, player.Tick);
+        player.ClearRunState();
+        Assert.That(fake.PlayerInput.SteerDestination, Is.Null);
+    }
+
     [TestCase(1f / 60f)][TestCase(.1f)][TestCase(.3f)][TestCase(1f)]
     public void PreciseApproachConvergesAndReleasesWithoutSnapping(float frame)
     {

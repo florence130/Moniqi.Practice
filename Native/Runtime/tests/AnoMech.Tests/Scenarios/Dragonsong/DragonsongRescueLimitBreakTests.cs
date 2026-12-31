@@ -56,6 +56,7 @@ public sealed class DragonsongRescueLimitBreakTests
         var original = f.Game.World.Children.OfType<SimEnemy>().Single(e => e.BNpcBaseId == BNpcBaseId.Haurchefant);
         f.Step(14.6f);
         Assert.That(f.Ally, Is.SameAs(original));
+        Assert.That(f.Game.World.Numbers!.LimitBreakAlly, Is.SameAs(original));
         Assert.That(f.Ally.ActiveStatuses.Any(s => s.StatusId == 863), Is.True);
         Assert.That(f.Ally.ActiveStatuses.Any(s => s.StatusId == 2977), Is.True);
         Assert.That(f.Game.World.Party.LimitBreak.FilledBars, Is.Zero);
@@ -80,6 +81,7 @@ public sealed class DragonsongRescueLimitBreakTests
         else if (operation == "new-life") { original.Defeat(); original.ClearRunState(); }
         f.Step(14f);
         Assert.That(DragonsongFight.Of(f.Game.World)!.RescueRecipient, Is.Null);
+        Assert.That(f.Game.World.Numbers!.LimitBreakAlly, Is.Null);
         Assert.That(failures, Has.Some.StartsWith("Haurchefant's original spawn"));
         Assert.That(f.Fake.BattleCharas.ActionEffects.Any(p => p.Effect.ActionId is 199 or 4240), Is.False);
     }

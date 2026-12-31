@@ -11,8 +11,8 @@ namespace AnoMech.Scenarios.Top.P5Sigma;
 internal sealed class TopP5SigmaMlmAi
 {
     private static readonly Sign[] Signs = [
-        Sign.Attack4, Sign.Attack3, Sign.Attack2, Sign.Attack1,
-        Sign.Bind1, Sign.Bind2, Sign.Bind3, Sign.Circle
+        Sign.Bind1, Sign.Bind2, Sign.Bind3, Sign.Circle,
+        Sign.Attack4, Sign.Attack3, Sign.Attack2, Sign.Attack1
     ];
     private readonly TopP5SigmaState state;
     private readonly PartyRole[] queue;

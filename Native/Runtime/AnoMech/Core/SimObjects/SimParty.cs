@@ -26,11 +26,8 @@ public sealed partial class SimParty : ISimObject
     internal Combat.CombatAutoStop AutoStop { get; } = new();
     public static readonly SimParty Empty = new();
 
-    private readonly SimCharacter?[] slots = new SimCharacter?[8];
+    private readonly SimCharacter?[] slots = new SimCharacter?[Capacity];
     // The local character exists at the entrance before the player has a seat.
-    private readonly ActorControl signControl = new(() => Natives.BattleCharas.LocalPlayer);
-    private readonly Dictionary<Sign, (IBattleCharaProxy Target, ulong Id, object? Owner)> signs = new();
-
     public SimParty()
     {
         Find = new CharacterFind<SimCharacter>(ActiveMembers);
@@ -78,7 +75,9 @@ public sealed partial class SimParty : ISimObject
         var actionId = LimitBreakHandler.ActionId(bot.ClassJob, level);
         var ranged = LimitBreakHandler.RangedDamage(actionId);
         var melee = LimitBreakHandler.IsMeleeThree(actionId);
-        if (level == 0 || actionId == 0 || (aim == null ? !JobActions.Knows(actionId) : !melee && ranged.Damage == 0) || Natives.Data.Action(actionId) is not { ActionCategory: 9 } row ||
+        var tank = TankLimitBreak.Actions.TryGetValue(actionId, out var effect);
+        if (level == 0 || actionId == 0 || (aim == null ? !tank : !melee && ranged.Damage == 0) ||
+            Natives.Data.Action(actionId) is not { ActionCategory: 9 } row ||
             !float.IsFinite(row.CastSeconds) || row.CastSeconds < 0) return false;
         if (ActionActorSnapshot.Capture(bot) is not { } source || source.Proxy.ClassJob != bot.ClassJob) return false;
         var alliedRecipient = ally == null ? null : ActionActorSnapshot.Capture(ally);
@@ -114,7 +113,6 @@ public sealed partial class SimParty : ISimObject
         };
         if (alliedRecipient != null || partyTankThree)
         {
-            ushort status = actionId switch { 199 => 196, 4240 => 863, 4241 => 864, 17105 => 1931, _ => 0 };
             action = action with
             {
                 PrepareExternalResponse = null,
@@ -126,10 +124,9 @@ public sealed partial class SimParty : ISimObject
                     .Concat(alliedRecipient is { IsCurrent: true } ? [alliedRecipient.Actor] : [])
                     .Where(member => member.IsAlive() && Vector3.Distance(member.Position, bot.Position)
                         <= row.EffectRange + member.HitboxRadius).ToArray() },
-                Effects = [EnemyActionEffects.ApplyImpactStatus(status, 8f)],
-                // UNVERIFIED: Last Bastion currently shares the WAR/DRK application delay.
+                Effects = [EnemyActionEffects.ApplyImpactStatus(effect.Status, effect.Duration)],
                 Timing = new() { DamageDelay = (row.CastSeconds > 0 ? CastSpec.ActionEffectOffset : 0f)
-                    + (actionId == 17105 ? 1.16f : 1.33f) }
+                    + LimitBreakHandler.SupportImpactDelay(actionId) }
             };
         }
         if (aim != null)
@@ -178,9 +175,7 @@ public sealed partial class SimParty : ISimObject
             PlayerSourceSequence = sequence,
             OnNativeRelease = _ => LimitBreakHandler.Resolve(this, player, actionId),
         };
-        if (!actionHandlers.TryGetValue(player, out var handler))
-            actionHandlers[player] = handler = new EnemyActionHandler(player, player.Casting, world);
-        handler.TryResolveAndReleaseNow(DamageLimitBreakAction(world, player, aim, action, 0), aim, 0);
+        ActionHandlerFor(player).TryResolveAndReleaseNow(DamageLimitBreakAction(world, player, aim, action, 0), aim, 0);
     }
 
     private sealed class DamageLimitBreakHit(Func<SimEnemy, uint> quote) : IEnemyActionEffect
@@ -323,12 +318,14 @@ public sealed partial class SimParty : ISimObject
         if (pendingLimitBreak is { } lb && ReferenceEquals(lb.User, member) &&
             action.ActionId != LimitBreakHandler.ActionId(lb.Job, lb.Level)) CancelLimitBreak();
         if (!AllMembers().Any(m => ReferenceEquals(m, member))) throw new InvalidOperationException("Only a currently seated party member can act.");
-        if (!actionHandlers.TryGetValue(member, out var handler))
-        {
-            var w = world ?? throw new InvalidOperationException("SimParty.Act before the party was seated.");
-            actionHandlers[member] = handler = new EnemyActionHandler(member, member.Casting, w);
-        }
-        handler.Start(action, target, 0);
+        ActionHandlerFor(member).Start(action, target, 0);
+    }
+
+    private EnemyActionHandler ActionHandlerFor(SimCharacter member)
+    {
+        if (actionHandlers.TryGetValue(member, out var handler)) return handler;
+        var active = world ?? throw new InvalidOperationException("SimParty.Act before the party was seated.");
+        return actionHandlers[member] = new EnemyActionHandler(member, member.Casting, active);
     }
 
     // Navigation and the source job use the same bar deadline, even before the client draws it.
@@ -351,7 +348,7 @@ public sealed partial class SimParty : ISimObject
     // Kills every alive member with the given cause. Raidwide wipe primitive
     // used by mechanics whose failure is unsurvivable.
     public void WipeAllPlayers(uint actionId, string? explanation = null)
-        => ForEachActive(m => { if (m.IsAlive()) m.Die(actionId, explanation); });
+        => ForEachActive(m => { if (m.IsAlive()) m.Die(actionId, explanation, piercesTankProtection: true); });
 
     // The seats people play: this client's own, and the other players' puppets.
     internal IEnumerable<SimCharacter> Players() => AllMembers().Where(m => m is SimPlayer or SimNetworkPuppet);
@@ -387,6 +384,18 @@ public sealed partial class SimParty : ISimObject
         for (int i = 0; i < slots.Length; i++)
             if (slots[i] is { } m) yield return m;
     }
+
+    internal const int Capacity = 8;
+
+    internal int CopyNpcs(Span<SimPartyNpc> destination)
+    {
+        var count = 0;
+        foreach (var member in slots)
+            if (member is SimPartyNpc bot) destination[count++] = bot;
+        return count;
+    }
+
+    internal bool ContainsMember(SimCharacter member) => Array.IndexOf(slots, member) >= 0;
 
     public bool IsAlive
     {
@@ -434,8 +443,9 @@ public sealed partial class SimParty : ISimObject
         var aim = member.Placement().Face(nearest.Position);
         var query = new AoeQuery(attack.ActionId, aim, attack.Cast.Rotation, attack.Area.Size, attack.Area.CastTypeOverride, member.HitboxRadius);
         if (!query.Run(Find).Any(h => h != member)) return;
-        Act(member, attack, nearest);
-        member.HoldConfusedChase(attack.Cast.AnimationLock);
+        if (world == null || !AllowsActionLevel(attack.ActionId)) return;
+        if (ActionHandlerFor(member).TryConfusedSwing(nearest))
+            member.HoldConfusedChase(attack.Cast.AnimationLock);
     }
 
     public void Tick(float deltaSeconds)
@@ -463,9 +473,7 @@ public sealed partial class SimParty : ISimObject
                 slots[i] = null;
             }
         }
-        foreach (var (sign, marked) in signs)
-            if (!marked.Target.Exists || marked.Target.GameObjectId.Id != marked.Id)
-                ClearMark(sign);
+        RetireStaleMarks();
         Natives.PartyHud.Refresh(this);
     }
 
@@ -475,107 +483,65 @@ public sealed partial class SimParty : ISimObject
         foreach (var member in AllMembers()) member.ActorControl.SetInCombat(inCombat);
     }
 
-    // Automatic assignments set a sign. Only a player's second press toggles it off.
-    internal bool ToggleMark(Sign sign, IBattleCharaProxy target, uint? placedBy = null)
-        => SetMark(sign, target, toggle: true, placedBy);
-
-    public void Mark(Sign sign, SimCharacter target)
+    private void RetirePartyEffects(CleanupSteps cleanup)
     {
-        if (Player != null && target.Proxy is { } proxy) SetMark(sign, proxy, toggle: false);
+        cleanup.Run(CancelLimitBreak);
+        cleanup.Run(ClearMarks);
+        foreach (var member in AllMembers())
+            cleanup.Run(() => member.ActorControl.SetInCombat(false));
+        cleanup.Run(LimitBreak.Restore);
     }
 
-    internal bool TryMarkUnassigned(Sign sign, SimCharacter member, object owner)
+    internal void EndRun() => ResetRun(despawn: false);
+
+    internal void RetireAndDespawn() => ResetRun(despawn: true);
+
+    private void ResetRun(bool despawn)
     {
-        if (Player == null || !member.IsAlive() || member.Proxy is not { } target ||
-            signs.ContainsKey(sign) || signs.Values.Any(mark => mark.Id == target.GameObjectId.Id)) return false;
-        return SetMark(sign, target, false, owner: owner);
-    }
-
-    internal void ClearOwnedMarks(object owner)
-    {
-        foreach (var (sign, mark) in signs)
-            if (ReferenceEquals(mark.Owner, owner)) ClearMark(sign);
-    }
-
-
-    internal bool HasMark(Sign sign, SimCharacter member) =>
-        signs.TryGetValue(sign, out var mark) && mark.Id == member.GameObjectId.Id &&
-        ReferenceEquals(mark.Target, member.Proxy);
-
-    private bool SetMark(Sign sign, IBattleCharaProxy target, bool toggle, uint? placedBy = null, object? owner = null)
-    {
-        if (!Enum.IsDefined(sign) || !Natives.BattleCharas.LocalPlayer.Exists || !target.Exists ||
-            target.EntityId is 0 or 0xE0000000) return false;
-        var id = target.GameObjectId;
-        if (toggle && signs.TryGetValue(sign, out var current) && current.Id == id.Id)
-        {
-            ClearMark(sign, placedBy);
-            return true;
-        }
-        foreach (var (other, marked) in signs)
-            if (other != sign && marked.Id == id.Id) ClearMark(other, placedBy);
-        signControl.Mark(sign, id, placedBy);
-        signs[sign] = (target, id.Id, owner);
-        return true;
-    }
-
-    public void ClearMark(Sign sign) => ClearMark(sign, null);
-
-    private void ClearMark(Sign sign, uint? placedBy)
-    {
-        if (!Enum.IsDefined(sign)) return;
-        if (signs.Remove(sign) || Player != null) signControl.ClearMark(sign, placedBy);
-    }
-
-    public void ClearMarks()
-    {
-        if (Player != null || signs.Count != 0) signControl.ClearMarks();
-        signs.Clear();
-    }
-
-    internal void ClearPreparedMarks()
-    {
-        foreach (var sign in signs.Keys) ClearMark(sign);
-    }
-
-    // Between runs of one zone stay: the members stay spawned, what the run left on them goes.
-    internal void EndRun()
-    {
-        CancelLimitBreak();
-        ClearMarks();
-        SetInCombat(false);
-        LimitBreak.Restore();
-        // A cast still on its bar when the run ends never resolves: its resolve and release were on
-        // the old run's scheduler. Left alone the handler stays AwaitingRelease and the native bar stays
-        // up, so the member reads Casting.IsBusy for the whole next run (both healers in a P2 restart,
-        // game run 2026-11-13 23:13, cast and healed nothing). The handlers also hold cadence times on
-        // the old clock.
-        foreach (var handler in actionHandlers.Values) handler.CancelCast(CastCancelReason.Silent);
+        var cleanup = new CleanupSteps();
+        RetirePartyEffects(cleanup);
+        foreach (var handler in actionHandlers.Values)
+            cleanup.Run(() => handler.CancelCast(CastCancelReason.Silent));
         actionHandlers.Clear();
         AutoStop.Clear();
         seatPull = Guid.Empty;
         Array.Clear(seatRecovery);
-        foreach (var member in AllMembers()) member.ClearRunState();
         confusedChases.Clear();
+
+        // Retire cross-seat effects while every actor is still present. A failed life lease
+        // keeps its slot for a retry and must not be released again during the same attempt.
+        var retained = 0;
+        for (var i = 0; i < slots.Length; i++)
+            if (slots[i] is { } member && !cleanup.Run(member.ClearRunState))
+                retained |= 1 << i;
+        if (despawn) ReleaseSeats(cleanup, retained);
+        cleanup.ThrowIfFailed();
     }
 
     public void Despawn()
     {
-        CancelLimitBreak();
-        ClearMarks();
-        SetInCombat(false);
-        LimitBreak.Restore();
-        for (int i = 0; i < slots.Length; i++)
-        {
-            slots[i]?.Despawn();
-            slots[i] = null;
-            seated[i] = null;
-            savedVoices[i] = null;
-        }
-        player = null;
+        var cleanup = new CleanupSteps();
+        RetirePartyEffects(cleanup);
         confusedChases.Clear();
         actionHandlers.Clear();
-        Natives.PartyHud.Clear();
+        ReleaseSeats(cleanup);
+        cleanup.ThrowIfFailed();
+    }
+
+    private void ReleaseSeats(CleanupSteps cleanup, int retained = 0)
+    {
+        for (var i = 0; i < slots.Length; i++)
+        {
+            if ((retained & (1 << i)) != 0) continue;
+            if (slots[i] is { } member && !cleanup.Run(member.Despawn)) continue;
+            slots[i] = null;
+            seated[i] = null;
+            seatedModels[i] = 0;
+            seatedLevelCaps[i] = null;
+            savedVoices[i] = null;
+        }
+        player = Player;
+        cleanup.Run(() => Natives.PartyHud.Clear());
     }
 
     public SimCharacter? GetRandom(Rng rng)

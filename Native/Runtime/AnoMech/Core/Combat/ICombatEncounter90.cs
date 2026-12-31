@@ -22,6 +22,9 @@ internal interface ICombatEncounter90
     // A tactical pause only affects new delegated attacks. Manual admission,
     // support, and hits already in flight still use the live target list.
     bool HoldsOffense(SimCharacter source) => false;
+    // Candidate filter for delegated rotation choices only. An area action
+    // already in flight must still resolve against every physical recipient.
+    bool HoldsAttack(SimCharacter source, uint action) => false;
     CombatEquipment90 Equipment(uint job, IReadOnlyList<uint> party);
     // Ordered for AI. A manual attack can choose any eligible target without
     // being redirected to another actor when its original target goes away.
@@ -79,7 +82,13 @@ internal interface ICombatEncounter90
     // successful release can change the encounter's enmity holder.
     uint? AssignedAbility(SimCharacter source, SimEnemy target) => null;
     void ConfirmAbility(SimCharacter source, SimEnemy target, uint action, uint global) { }
+    // A completed input may still be awaiting its damage response. This is an
+    // AI forecast only, never authority for a hit, status or enmity change.
+    void AttackCommitted(SimCharacter source, SimEnemy target, uint action) { }
 
+    // An assignment supersedes a stale client selection only for delegated input.
+    SimEnemy? AssignedTarget(SimCharacter source) => null;
+    bool RequiresStillness(SimCharacter actor) => false;
     SimEnemy? PreferredTarget(SimCharacter source) =>
         !HoldsOffense(source) && TargetsFor(source) is [var first, ..] ? first : null;
 

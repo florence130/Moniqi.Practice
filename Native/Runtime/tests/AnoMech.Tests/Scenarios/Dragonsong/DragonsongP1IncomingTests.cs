@@ -189,12 +189,17 @@ public sealed class DragonsongP1IncomingTests
         Assert.That(DragonsongNumbersTests.Shown(f.Fake, 28531)[tank.GameObjectId.Id], Is.EqualTo(nominal - 1000));
     }
 
-    [TestCase(ActionId.PlanarPrison)]
-    [TestCase(ActionId.Brightwing)]
-    [TestCase(ActionId.PureOfHeart)]
-    public void PrisonOrdinaryHitsSpendTheDisplayedDamage(uint actionId)
+    [TestCase(ActionId.PlanarPrison, 0)]
+    [TestCase(ActionId.Brightwing, 0)]
+    [TestCase(ActionId.PureOfHeart, 0)]
+    [TestCase(ActionId.PlanarPrison, 10)]
+    [TestCase(ActionId.Brightwing, 10)]
+    [TestCase(ActionId.PureOfHeart, 10)]
+    public void PrisonOrdinaryHitsSpendTheDisplayedDamage(uint actionId, int reduction)
     {
         using var f = new Fixture();
+        Assert.That(Plugin.Config.AiTankReductionPercent, Is.EqualTo(10));
+        Plugin.Config.AiTankReductionPercent = reduction;
         var fight = DragonsongFight.Of(f.Game.World)!;
         fight.SourceOwnsActions = true;
         var numbers = DragonsongNumbers.For("P1.5", fight)!;
@@ -204,7 +209,8 @@ public sealed class DragonsongP1IncomingTests
         var before = tank.Health;
         Assert.That(f.Sword.TryResolveAndReleaseNow(DragonsongAutoAttack.Swing(actionId), tank), Is.True);
         f.Advance(1.5f);
-        Assert.That(before - tank.Health, Is.InRange(hit.Tank * .94, hit.Tank * 1.06));
+        var expected = hit.Tank * (1 - reduction / 100d);
+        Assert.That(before - tank.Health, Is.InRange(expected * .94, expected * 1.06));
         Assert.That(DragonsongNumbersTests.Shown(f.Fake, actionId)[tank.GameObjectId.Id], Is.EqualTo(before - tank.Health));
     }
 
@@ -271,8 +277,8 @@ public sealed class DragonsongP1IncomingTests
     [TestCase(194f, 3500, 0, false)]
     public void FinalTowersReserveOnePaidNight(float time, int mana, int arts, bool expected)
     {
-        Assert.That(DragonsongFight.ReserveDarkKnightShield("P7", time, mana, arts, [25.01f, 103.89f, 183.84f]), Is.EqualTo(expected));
-        Assert.That(DragonsongFight.ReserveDarkKnightShield("P7", time, mana, arts), Is.False);
+        Assert.That(DragonsongReservation.ReserveDarkKnightShield("P7", time, mana, arts, [25.01f, 103.89f, 183.84f]), Is.EqualTo(expected));
+        Assert.That(DragonsongReservation.ReserveDarkKnightShield("P7", time, mana, arts), Is.False);
     }
 
     [TestCase("P2", 23f, 3200, 0, false)]
@@ -290,7 +296,7 @@ public sealed class DragonsongP1IncomingTests
     [TestCase("P6", 60f, 3500, 0, false)]
     [TestCase("P1", 145f, 3500, 0, false)]
     public void FinalMightsReserveOnlyPaidShadowSpenders(string phase, float time, int mana, int arts, bool expected) =>
-        Assert.That(DragonsongFight.ReserveDarkKnightShield(phase, time, mana, arts), Is.EqualTo(expected));
+        Assert.That(DragonsongReservation.ReserveDarkKnightShield(phase, time, mana, arts), Is.EqualTo(expected));
 
     [Test]
     public void FinalMightsCoverTheDarkKnightAfterThePaladinSpentHallowedGround()

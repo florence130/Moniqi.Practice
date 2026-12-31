@@ -15,6 +15,12 @@ public sealed partial class CombatJobModelBridge
         if(amount==0||!transport.TryRead(recipient,out var owner,out _)||owner is not{Alive:true,Hostile:false})return false;
         if(amount>0xFFFFFF||parent.State!="applied"||parent.GlobalSequence==0||parent.SourceEntityId!=source.EntityId)
             throw new InvalidOperationException("Derived recovery requires its actual bounded native parent receipt.");
+        return ApplyRecoveryAmount(owner,amount,presentation,calibration,reason,parent.ActionId,parent.ExecutionId,parent.GlobalSequence);
+    }
+    private bool ApplyRecoveryAmount(CombatActorState owner,uint amount,ICombatPeriodicTransport presentation,
+        string calibration,string reason,uint action,Guid? parentExecution=null,uint parentSequence=0)
+    {
+        var recipient=owner.Token;
         var expected=Math.Min(amount,owner.MaxHealth-owner.Health);var after=owner.Health+expected;
         var delta=transport.ApplyHealing(recipient,amount);
         if(delta!=expected||!transport.TryRead(recipient,out var applied,out _)||applied?.Health!=after)
@@ -22,8 +28,8 @@ public sealed partial class CombatJobModelBridge
         presentation.PresentPeriodicTick(recipient,amount,true);
         if(!transport.TryRead(recipient,out applied,out _)||applied?.Health!=after)
             throw new InvalidOperationException("Derived recovery presentation changed the confirmed HP.");
-        var recovery=new CombatResolutionResult(Guid.NewGuid(),"applied",reason,amount,delta,owner.Health,after,0,false,Revision,calibration,false,parent.ActionId,source.EntityId,recipient.EntityId,
-            ParentExecutionId:parent.ExecutionId,ParentGlobalSequence:parent.GlobalSequence);
+        var recovery=new CombatResolutionResult(Guid.NewGuid(),"applied",reason,amount,delta,owner.Health,after,0,false,Revision,calibration,false,action,source.EntityId,recipient.EntityId,
+            ParentExecutionId:parentExecution,ParentGlobalSequence:parentSequence);
         ConfirmHealingFeedback(recovery,recipient);completed(recovery);
         return true;
     }

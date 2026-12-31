@@ -126,7 +126,7 @@ public static class PlayerTargeting
     // Hostile-targeted actions still require a living primary.
     internal static bool AllowsEmptyAttack(CombatJobModelAction skill, CombatJobActionMetadata row) =>
         row is { Range: 0, CanTargetSelf: true, CanTargetHostile: false, CanTargetParty: false, CanTargetAlly: false } &&
-        EffectArea(row).Active && !IsDotonInput(skill) && !IsSaltInput(skill) &&
+        EffectArea(row).Active && !IsDotonInput(skill) && !IsSaltInput(skill) && !IsStarInput(skill) &&
         (skill.DamagePotency > 0 || skill.OverTime.ValueKind == System.Text.Json.JsonValueKind.Array &&
             skill.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()));
 

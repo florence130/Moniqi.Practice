@@ -29,6 +29,7 @@ internal sealed class ConfirmedEnemyDamage
     internal uint? ConfirmedShieldAbsorbed { get; private set; }
     internal uint BeforePartyDefense { get; }
     internal uint? BeforeMitigation { get; init; }
+    internal bool PiercesShields { get; init; }
     internal DamageKind Kind { get; }
     internal SimCharacter Target => target.Actor;
 
@@ -133,9 +134,9 @@ internal sealed class ConfirmedEnemyDamage
     internal bool Prepare()
     {
         if (Released || !source.IsCurrent || !TargetCurrent) return false;
-        if (Immune)
+        if (Immune || PiercesShields)
         {
-            absorption = new(0, () => true, _ => true, _ => { }, _ => { });
+            absorption = new(Immune ? 0 : amount, () => true, _ => true, _ => { }, _ => { }, ShieldAbsorbed: 0);
             return true;
         }
         absorption = world.PrepareEnemyDamageAbsorption?.Invoke(target.Actor, amount);

@@ -13,14 +13,14 @@ namespace Moniqi.Desktop
     // Public release notes are display data only. Installation always resolves the CN update manifest again.
     internal sealed class GitHubReleaseNews : IDisposable
     {
-        private const string Repository = "florence130/Moniqi.Practice";
-        internal const string Feed = "https://raw.githubusercontent.com/" + Repository + "/updates";
+        private const string Repository = UpdateRoutes.Repository;
+        internal const string Feed = UpdateRoutes.Feed;
         private const string Releases = "https://github.com/" + Repository + "/releases/";
         internal const string LatestWindows = Releases + "latest/download/Moniqi-Practice-Windows.zip";
         private const string Latest = "https://api.github.com/repos/" + Repository + "/releases/latest";
         private readonly HttpClient http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
         {
-            Timeout = TimeSpan.FromSeconds(7),
+            Timeout = TimeSpan.FromSeconds(3),
             MaxResponseContentBufferSize = 256 * 1024
         };
         private EntityTagHeaderValue etag;

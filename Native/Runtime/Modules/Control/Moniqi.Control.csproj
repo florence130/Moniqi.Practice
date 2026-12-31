@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+  </PropertyGroup>
+  <Import Project="$(SharedSource)/ControlProtocol/Server.projitems" />
+  <ItemGroup>
+    <ProjectReference Include="../Protocol/Moniqi.Protocol.csproj" />
+    <Compile Include="$(RuntimeSource)/Control/ControlRuntime.cs" />
+    <Compile Include="$(RuntimeSource)/Control/Commands/RuntimeOperationSlot.cs" />
+    <Compile Include="$(RuntimeSource)/Control/Commands/RuntimeCommandPolicy.cs" />
+    <Compile Include="$(RuntimeSource)/Control/Snapshots/RuntimeCapabilities.cs" />
+    <Compile Include="$(RuntimeSource)/Control/ControlPipeServer.cs" />
+    <Compile Include="$(RuntimeSource)/Control/DutyRegistry.cs" />
+    <Compile Include="$(RuntimeSource)/GameHall/Stage/HallServer.cs" />
+  </ItemGroup>
+</Project>

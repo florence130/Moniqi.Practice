@@ -1,0 +1,58 @@
+UmadP1TeleTrouncingScenario	1363	P1	Tele-trouncing	P1	True	True	False	Tele-trouncing
+UmadP2ForsakenScenario	1363	P2	Forsaken	P2	False	True	False	Kroxy-Rinon 341 (melee flex)|South Flex 341|[LPDU] Buddies|[Old] p3Z Buddy Meow|[Old] zP6 South adjust|Yan
+UmadP3LimitCutScenario	1363	P3	Limit Cut	P3	True	True	False	Standard
+UmadP3BlackHoleScenario	1363	P3	Black Hole	P3	False	True	False	Black Hole: D>S>A|Black Hole: S>D>A
+UmadP4KefkaSaysScenario	1363	P4	Kefka Says	P4	False	True	False	Kefka Says, gazes: supports N / DPS S|Kefka Says
+UmadP5FloodScenario	1363	P5	Flood	P5	True	True	False	Rotate
+UmadP5CelestriadScenario	1363	P5	Celestriad	P5	False	True	False	Standard
+UmadP5ExaflaresScenario	1363	P5	Exaflares	P5	True	True	False	Spread
+UmadP5ForsakenNull	1363	P5	Forsaken Null	P5	False	False	False	-
+FruP2DiamondDustScenario	1238	P2	Diamond Dust	P2	False	False	False	国服 · 冰花换位，双组同向跑圈
+FruP2LightRampantScenario	1238	P2	Light Rampant	P2	False	False	False	国服 · 正六芒星，顺时针 30° 起跑
+FruP3UltimateRelativityScenario	1238	P3	Ultimate Relativity	P3	False	False	False	国服 · 黄灯基准
+FruP3ApocalypseScenario	1238	P3	Apocalypse	P3	False	False	False	国服 · 人群车头
+FruP4DarklitDragonsongScenario	1238	P4	Darklit Dragonsong	P4	False	False	False	国服 · 翻花绳|国服 · 翻花绳（玩家坦克引导真夜舞踏）
+FruP4CrystallizeTimeScenario	1238	P4	Crystallize Time	P4	False	False	False	国服 · 17Y（Y 字击退、死亡轮回一七）
+FruP5FulgentBladeScenario	1238	P5	Fulgent Blade	P5	True	False	False	Standard
+FruP5ParadiseRegainedScenario	1238	P5	Paradise Regained	P5	False	False	False	国服 · 人群无脑塔（近一奶左远右）
+TopP2PartySynergyScenario	1122	P2	Party Synergy	P2	True	True	False	NA pf|LPDU|莫古力
+TopP5DeltaScenario	1122	P5	Delta	P5	False	True	False	Standard
+TopP5SigmaScenario	1122	P5	Sigma	P5	False	True	False	Standard
+TopP5OmegaScenario	1122	P5	Omega	P5	True	True	False	Standard
+TopP6WaveCannon2Scenario	1122	P6	Exasquares/WC2	P6	True	True	False	Standard
+UwuGarudaOpening	777	P1	Garuda opening	P1	False	False	False	Off-tank intercept
+UwuGarudaThermal	777	P1	Garuda awakening: Thermal Low	P1	False	False	False	Staggered cleanses and tether intercepts
+UltimatePredationScenario	777	-	Ultimate Predation	-	False	True	False	NAUR
+UltimateSuppressionScenario	777	-	Ultimate Suppression	-	False	True	False	NAUR
+UcobP5ExaflaresScenario	733	P5	Exaflares	P5	True	True	False	Dodge
+DragonsongP1KnightsScenario	968	P1	Knights	P1	True	False	False	国服 · 莫古力
+DragonsongP1PureOfHeartScenario	968	P1.5	Pure of Heart	P1.5	True	False	False	国服 · 莫古力
+DragonsongP2StrengthOfTheWardScenario	968	P2	Strength of the Ward	P2	True	False	False	国服 · 莫古力
+DragonsongP2SanctityOfTheWardScenario	968	P2	Sanctity of the Ward	P2	True	False	False	国服 · 莫古力
+DragonsongP2SanctityMeteorsScenario	968	P2	Sanctity of the Ward II	P2	True	False	False	国服 · 莫古力
+DragonsongP2UltimateEndScenario	968	P2	Ultimate End	P2	True	False	False	国服 · 莫古力
+DragonsongP3DiveFromGraceScenario	968	P3	Dive from Grace	P3	True	False	False	国服 · 莫古力
+DragonsongP4EyesScenario	968	P4	Eyes	P4	True	False	False	国服 · 莫古力
+DragonsongP45RescueScenario	968	P4.5	Haurchefant	P4.5	True	False	False	国服 · 莫古力
+DragonsongP5WrathOfTheHeavensScenario	968	P5	Wrath of the Heavens	P5	True	False	False	国服 · 子言
+DragonsongP5DeathOfTheHeavensScenario	968	P5	Death of the Heavens	P5	True	False	False	国服 · 子言横排法
+DragonsongP6WyrmsbreathScenario	968	P6	Wyrmsbreath I	P6	True	False	False	国服 · 莫古力
+DragonsongP6WrothFlamesScenario	968	P6	Wroth Flames	P6	True	False	False	国服 · 莫古力
+DragonsongP6TouchdownScenario	968	P6	Touchdown	P6	True	False	False	国服 · 莫古力
+DragonsongP7Scenario	968	P7	Dragon-king Thordan	P7	True	False	False	国服 · 莫古力
+TopRun	1122	P1	循环程序	P1	False	False	False	莫古力 · 循环程序
+TopP1StackChasesFire	1122	P1	循环程序至波动炮 · 莫古力 · 分摊追火	P1	False	False	False	莫古力 · 分摊追火
+TopP1FireChasesStack	1122	P1	循环程序至波动炮 · 莫古力 · 火追分摊	P1	False	False	False	莫古力 · 火追分摊
+TopPantokratorStackChasesFire	1122	P1	全能之主 · 莫古力 · 分摊追火	P1	False	False	False	莫古力 · 分摊追火
+TopPantokratorFireChasesStack	1122	P1	全能之主 · 莫古力 · 火追分摊	P1	False	False	False	莫古力 · 火追分摊
+TopTwinsOpening	1122	P2	防御程序至宇宙记忆	P2	False	False	False	莫古力
+TopIntermissionOpening	1122	P3	转场 · 狙击式波动炮	P3	False	False	False	莫古力 · 转场
+TopHelloWorldOpening	1122	P3	你好，世界	P3	False	False	False	莫古力 · 你好，世界
+TopMonitorOpening	1122	P3	探测式波动炮 · 固定小电视	P3	False	False	False	莫古力 · 固定小电视
+TopP4Opening	1122	P4	P4 · 八方向波动炮	P4	False	False	False	莫古力 · P4 八方向炮
+TopP5Opening	1122	P5	P5 · 三次代码至盲信	P5	False	False	False	Standard · 太阳射线换坦
+TopP6Opening	1122	P6	P6 · 宇宙记忆至代码：＊能＊	P6	False	False	False	Standard · 极限技与宇宙流星
+TeaP1OpeningScenario	887	P1	P1 有生命活水 · CN 鱼子酱	P1	True	False	False	CN 鱼子酱
+TeaP2OpeningScenario	887	P2	P2 残暴正义号 / 巡航驱逐者 · CN 鱼子酱	P2	True	False	False	CN 鱼子酱
+TeaP3AlexanderPrimeScenario	887	P3	Alexander Prime	P3	False	False	False	NAUR|CN 鱼子酱
+TeaP4OpeningScenario	887	P4	P4 完美亚历山大 · CN 鱼子酱	P4	True	False	False	CN 鱼子酱

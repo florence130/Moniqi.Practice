@@ -9,6 +9,7 @@ public sealed record CombatConfirmedIncomingDamage(Guid ReceiptId,Guid Execution
     bool Protected,double WorldTime,uint MaxHealth=0,IncomingDamageType? DamageType=null,
     bool ShieldAbsorbedKnown=true,string DamageBasis="explicit-incoming-resolution")
 {
+    public double? ResolvedAt { get; init; }
     public uint HealthDamage=>HealthBefore>=HealthAfter?HealthBefore-HealthAfter:0;
 }
 public interface ICombatIncomingDamageFeedbackTransport
@@ -32,7 +33,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatIncomingDamageFeedb
             nominalHealthDamage,shieldAbsorbed,protectedTarget,damageType,true,"explicit-incoming-resolution");
     private void ConfirmIncomingDamageCore(Guid executionId,CombatActorToken source,CombatActorToken target,uint actionId,uint globalSequence,
         byte targetIndex,uint healthBefore,uint healthAfter,uint nominalHealthDamage,uint shieldAbsorbed,bool protectedTarget,
-        IncomingDamageType? damageType,bool shieldAbsorbedKnown,string damageBasis,bool permittedAlly=false)
+        IncomingDamageType? damageType,bool shieldAbsorbedKnown,string damageBasis,bool permittedAlly=false,double? resolvedAt=null)
     {
         var key=(executionId,target);
         if(incomingDamageReceipts.TryGetValue(key,out var prior))
@@ -40,7 +41,7 @@ public sealed partial class OwnedWorldCombatTransport:ICombatIncomingDamageFeedb
             if(prior.Source!=source||prior.ActionId!=actionId||prior.GlobalSequence!=globalSequence||prior.TargetIndex!=targetIndex||
                 prior.HealthBefore!=healthBefore||prior.HealthAfter!=healthAfter||prior.NominalHealthDamage!=nominalHealthDamage||
                 prior.ShieldAbsorbed!=shieldAbsorbed||prior.Protected!=protectedTarget||prior.DamageType!=damageType||
-                prior.ShieldAbsorbedKnown!=shieldAbsorbedKnown||prior.DamageBasis!=damageBasis)
+                prior.ShieldAbsorbedKnown!=shieldAbsorbedKnown||prior.DamageBasis!=damageBasis||prior.ResolvedAt!=resolvedAt)
                 throw new InvalidOperationException("A confirmed incoming execution changed its frozen target payload.");
             return;
         }
@@ -50,7 +51,8 @@ public sealed partial class OwnedWorldCombatTransport:ICombatIncomingDamageFeedb
             healthBefore<healthAfter||healthBefore-healthAfter>nominalHealthDamage||recipient.PracticeProtected!=protectedTarget||protectedTarget&&healthBefore!=healthAfter)
             throw new InvalidOperationException("Native incoming feedback requires final owned HP readback and matching execution context.");
         var receipt=new CombatConfirmedIncomingDamage(Guid.NewGuid(),executionId,source,target,actionId,globalSequence,targetIndex,healthBefore,healthAfter,
-            nominalHealthDamage,shieldAbsorbed,protectedTarget,world.Events.Elapsed,recipient.MaxHealth,damageType,shieldAbsorbedKnown,damageBasis);
+            nominalHealthDamage,shieldAbsorbed,protectedTarget,world.Events.Elapsed,recipient.MaxHealth,damageType,shieldAbsorbedKnown,damageBasis)
+            { ResolvedAt = resolvedAt };
         incomingDamageReceipts.Add(key,receipt);
         if (damageBasis != PeriodicHealthDamageBasis) ApplyArmsLengthRetaliation(receipt);
         IncomingDamageConfirmed?.Invoke(receipt);

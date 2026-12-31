@@ -7,16 +7,6 @@ using AnoMech.Control;
 
 namespace AnoMech.Core.Combat;
 
-public sealed record CombatBossModWindow(float? Countdown = null, float MaxCastTime = float.MaxValue,
-    float DowntimeIn = float.MaxValue, bool Dummy = false, string? Phase = null, float Now = 0f,
-    float RaidBuffsLeft = 0f, float RaidBuffsIn = float.MaxValue, float UntargetableDuration = 0f, float? PhaseElapsed = null,
-    bool HasMovementPlan = false, float CastWindowAfterArrival = 0, bool TargetWillChange = false,
-    float SlideSeconds = CombatCastMovement.MaximumSlideSeconds, float? SecondTargetIn = null,
-    float? ProjectedKillMargin = null)
-{
-    internal bool CastFits(double seconds) => Math.Max(0, seconds - SlideSeconds) <= MaxCastTime;
-}
-
 public static class CombatBossModBlm90
 {
     public const string Profile90 = "cn-2026.10.06-bossmod-kage-blm90-v1";
@@ -48,7 +38,7 @@ public static class CombatBossModBlm90
         if (profile != Profile90 || state.GetProperty("job").GetString() != "BLM" || state.GetProperty("level").GetInt32() != 90 ||
             model.DsrLeyLinesProfile != CombatDsrLeyLinesRules.Profile90)
             throw new InvalidOperationException("BossMod BLM requires its independently selected numerical90 and original ground contract.");
-        if (!CombatDragonsong90ActionPolicy.SourceCanAct(model)) return null;
+        if (!model.SourceCanAct) return null;
         var source = model.BossModActor(model.SourceActor);
         if (source is not { Alive: true }) return null;
         var enemy = target == null ? null : model.BossModActor(target);
@@ -57,7 +47,7 @@ public static class CombatBossModBlm90
         var cooldowns = state.GetProperty("cooldowns").EnumerateArray().ToDictionary(c => c.GetProperty("key").GetString()!);
         var astral = (int)model.Resource("ASTRAL_FIRE");
         var umbral = (int)model.Resource("UMBRAL_ICE");
-        var gcdRemaining = CombatDragonsongP1Offense.GcdRemaining(model);
+        var gcdRemaining = CombatJobActionPolicy.GcdRemaining(model);
         double? Remaining(string key, bool enabled = true)
         {
             var resource = state.GetProperty("resources").EnumerateArray().FirstOrDefault(r => r.GetProperty("key").GetString() == key &&

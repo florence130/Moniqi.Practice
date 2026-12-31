@@ -41,7 +41,7 @@ public sealed class FruControlDuty : IControlDuty
     private string lastPhaseId = "";
 
     private static IReadOnlyList<IScenario> Scenarios
-        => ScenarioCatalog.Create().Scenarios.Where(s => s.Phase.Zone == FruZone.Instance).ToArray();
+        => FruRegistration.Scenarios().ToArray();
 
     private static string Id(IScenario scenario) => scenario is FruEncounterScenario encounter
         ? Entries.Single(entry => entry.Phase == encounter.StartingPhase).Id : scenario.GetType().Name;
@@ -95,6 +95,11 @@ public sealed class FruControlDuty : IControlDuty
         game.EnterPractice(FruZone.Opening, error => completed(new(error == null, error ?? "Entered Futures Rewritten")),
             expectsPlayerJob: true);
     }
+
+    DutyTargetFamily IControlDuty.TargetFamily => DutyTargetFamily.Eden;
+
+    void IControlDuty.Launch(DutyLaunch launch, Action<ControlOutcome> completed) =>
+        Start(launch.Opening, launch.Seed, launch.Targets, completed, launch.RerollOnRetry);
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, null, completed, false);
 

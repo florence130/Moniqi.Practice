@@ -33,6 +33,7 @@ async Task Serve()
             {
                 var request = JsonSerializer.Deserialize<ControlRequest>(await ControlFraming.ReadAsync(pipe, CancellationToken.None), json);
                 lock (operations) operations.Add(request.operation);
+                if (request.operation == "hello" && connection == 0) await Task.Delay(450);
                 var response = new ControlResponse { requestId = request.requestId, session = session, ok = true, snapshot = Snapshot(connection == 0 ? 10 : 20) };
                 if (request.operation == "command")
                 {
@@ -59,9 +60,11 @@ _ = JsonSerializer.Deserialize<ControlResponse>(Encode(new ControlResponse { sna
 _ = JsonSerializer.Deserialize<ControlRequest>(Encode(new ControlRequest { operation = "hello" }), json);
 var server = Serve();
 await serverReady.Task;
-using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<ControlResponse>(s, json), pipeName, 250))
+using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<ControlResponse>(s, json), pipeName, 250,
+    initialHandshakeTimeoutMs: 1500))
 {
     client.Connect(); await Until(() => client.View.State == "connected");
+    Check(client.View.Diagnostic == null, "a slow initial hello can finish beyond the command deadline");
     Check(client.View.Can("enter") && !client.View.Can("start"), "capabilities determine enabled commands");
     var exposed = client.View.Snapshot; exposed.generation = -999; exposed.capabilities[0] = "command.start";
     exposed.diagnostic.code = "changed";
@@ -96,6 +99,8 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var caller = new ControlCommand { action = "enter", dutyId = "dsr", phaseId = "p1", strategy = "sample", runtimeId = "caller-stale", expectedGeneration = -1 };
     var id = client.Submit(caller); caller.dutyId = "mutated";
     await Until(() => client.View.State == "error");
+    Check(client.View.Diagnostic?.code == PracticeFault.PipeTimeout.Code, "the longer startup allowance does not hide a command timeout");
+    Check(client.View.TimeoutStage == ControlTimeoutStage.Command, "the diagnostic identifies a missing command acknowledgement");
     Check(client.View.Receipts.Single().status == "unknown", "lost acknowledgement becomes unknown instead of failed or completed");
     Check(client.View.Message.Contains(PracticeFault.Unconfirmed.Code) && client.View.Message.Contains("不会重复执行"),
         "uncertain delivery has its own code and preserves the no-retry warning");
@@ -107,6 +112,7 @@ using (var client = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     await Task.Delay(650);
     client.Connect(); await Until(() => client.View.State == "connected" && client.View.Receipts.Single().status == "completed");
     Check(queryCount == 1 && commandCount == 1, "reconnect queries receipt without resubmitting command");
+    Check(client.View.TimeoutStage == ControlTimeoutStage.None, "reconnect clears the previous timeout stage");
     Check(client.View.Snapshot.generation == 20, "late lower-generation receipt snapshot cannot rewind runtime state");
     client.QueryReceipt(id); await Until(() => queryCount == 2); await Task.Delay(80);
     Check(client.View.Receipts.Single().status == "completed", "late queued receipt cannot regress terminal completion");
@@ -298,18 +304,7 @@ foreach (var badField in new[] { "session", "requestId", "protocol", "limitBreak
     Check(testClient.View.Snapshot == null, "mismatched " + badField + " invalidates connection without accepting state");
     Check(testClient.View.Diagnostic?.code == PracticeFault.Protocol.Code, "invalid " + badField + " is a protocol fault");
 }
-using (var stream = new MemoryStream())
-{
-    await ControlFraming.WriteAsync(stream, "龙诗绝境战", CancellationToken.None); stream.Position = 0;
-    Check(await ControlFraming.ReadAsync(stream, CancellationToken.None) == "龙诗绝境战", "v2 framing round-trips strict UTF8");
-}
-foreach (var bytes in new[] { new byte[] { 0, 0, 0, 0 }, new byte[] { 1, 0, 4, 0 }, new byte[] { 2, 0, 0, 0, 65 } })
-{
-    var rejected = false;
-    try { await ControlFraming.ReadAsync(new MemoryStream(bytes), CancellationToken.None); }
-    catch (Exception e) when (e is IOException || e is InvalidDataException) { rejected = true; }
-    Check(rejected, "invalid length or truncated frame rejected");
-}
+await FramingChecks.Run(Check);
 Check(JsonSerializer.Deserialize<RuntimeSnapshot>("{}",json).limitBreak==null,"missing LB field remains backward compatible");
 Check(JsonSerializer.Deserialize<RuntimeSnapshot>("{\"limitBreak\":null}",json).limitBreak==null,"explicit null LB field remains backward compatible");
 var validLb=new LimitBreakSnapshot{barUnits=10000,barCount=3,currentUnits=30000,filledBars=3,sourceKind="reference",generationEnabled=true};
@@ -327,7 +322,20 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
 {
     absent.Connect(); await Until(() => absent.View.State == "error");
     Check(absent.View.Diagnostic?.code == PracticeFault.PipeTimeout.Code, "unanswered control pipe has a timeout diagnosis");
+    Check(absent.View.TimeoutStage == ControlTimeoutStage.Connect, "a missing endpoint is distinct from a slow handshake");
     Check(!absent.View.Message.Contains("结果尚未确认") && absent.View.Receipts.Length == 0, "initial connection timeout does not invent an uncertain command");
+}
+{
+    var name = "Moniqi.SlowHello." + Guid.NewGuid().ToString("N");
+    using var pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+    using var slow = new ControlClient(Encode, s => JsonSerializer.Deserialize<ControlResponse>(s, json), name, 500, initialHandshakeTimeoutMs: 250);
+    slow.Connect();
+    using var deadline = new CancellationTokenSource(3000);
+    await pipe.WaitForConnectionAsync(deadline.Token);
+    await ControlFraming.ReadAsync(pipe, deadline.Token);
+    await Until(() => slow.View.State == "error");
+    Check(slow.View.Diagnostic?.code == PracticeFault.PipeTimeout.Code && slow.View.TimeoutStage == ControlTimeoutStage.Hello,
+        "an unanswered hello is reported as a handshake timeout");
 }
 {
     var sharedPipe = "Moniqi.Control.Test." + Guid.NewGuid().ToString("N");
@@ -337,6 +345,8 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
     var dropOneHello = 1;
     var advancedSent = 0;
     var restart = 0;
+    var staleQueries = 0;
+    var restartOnCommand = 0;
     async Task ServeShared()
     {
         try
@@ -360,7 +370,16 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
                             request.queryCommandId == ControlContract.AiSettingsFeature && request.command.aiBonuses is { muteVoices: true, model: 2 })
                             Interlocked.Increment(ref advancedSent);
                         if (request.operation != "status" || !request.queryCommandId.Split('+').Contains(ControlContract.LastRunFeature)) snapshot.lastRun = null;
-                        if (Volatile.Read(ref restart) == 1) snapshot.runtimeId = "runtime-B";
+                        if (Volatile.Read(ref restart) == 1)
+                        {
+                            snapshot.runtimeId = "runtime-B";
+                            snapshot.pluginVersion = "1.1.0.0";
+                            snapshot.pluginBuildId = "replacement";
+                            snapshot.generation = 1;
+                            snapshot.capabilities = new[] { "command.leave" };
+                            snapshot.lastRun = null;
+                            if (request.operation == "receipt") Interlocked.Increment(ref staleQueries);
+                        }
                         var response = new ControlResponse { requestId = request.requestId, session = session, ok = true, snapshot = snapshot };
                         if (request.operation == "hello")
                         {
@@ -371,7 +390,11 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
                         else
                         {
                             if (!handshake || request.session != session) throw new InvalidDataException("Wrong pipe session");
-                            if (request.operation == "command") commandIds.Enqueue(request.requestId);
+                            if (request.operation == "command")
+                            {
+                                commandIds.Enqueue(request.requestId);
+                                if (Interlocked.Exchange(ref restartOnCommand, 0) == 1) Interlocked.Exchange(ref restart, 1);
+                            }
                             var commandId = request.operation == "command" ? request.requestId : request.queryCommandId;
                             response.receipt = new CommandReceipt { commandId = commandId, action = "enter",
                                 status = request.operation == "command" ? "queued" : "completed", generation = 10 };
@@ -400,9 +423,15 @@ using (var absent = new ControlClient(Encode, s => JsonSerializer.Deserialize<Co
             aiBonuses = new() { damagePercent = 0, healingPercent = 0, model = 2, muteVoices = true } });
         await Until(() => desktop.View.Receipts.Any(r => r.commandId == personal && r.status == "completed"));
         Check(advancedSent == 1, "an AI appearance command carries its version across a new handshake");
-        Interlocked.Exchange(ref restart, 1);
-        await Until(() => desktop.View.State == "error" && meter.View.State == "error");
-        Check(desktop.View.Snapshot == null && commandIds.Count == 2, "a replaced runtime invalidates both views without replaying a command");
+        Interlocked.Exchange(ref restartOnCommand, 1);
+        var interrupted = desktop.Submit(new ControlCommand { action = "enter" });
+        await Until(() => desktop.View.Snapshot?.runtimeId == "runtime-B" && meter.View.Snapshot?.runtimeId == "runtime-B" &&
+            desktop.View.StatusResponses >= 2 && meter.View.StatusResponses >= 2);
+        Check(desktop.View.State == "connected" && desktop.View.Snapshot is { generation: 1, pluginBuildId: "replacement", lastRun: null }
+            && desktop.View.Can("leave") && !desktop.View.Can("enter"), "a replacement plugin starts with its own generation, report and command set");
+        Check(!desktop.View.CommandPending && desktop.View.Receipts.Single(r => r.commandId == interrupted).status == "unknown" &&
+            commandIds.SequenceEqual(new[] { id, personal, interrupted }) && staleQueries == 0,
+            "a replaced runtime gets neither an old command nor a query for its receipt");
     }
     finally { stop.Cancel(); await serving; }
 }

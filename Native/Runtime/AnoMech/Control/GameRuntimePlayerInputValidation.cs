@@ -13,16 +13,16 @@ public sealed partial class GameRuntimeControlAdapter
 {
     private object? practiceJobInputRun;
     private readonly PracticeSupportProbeReservations practiceJobSupportProbes=new();
-    private bool PracticeJobProbeContextReady => completed == null && WorldReady() && game.Mode == Core.Game.SessionMode.Local &&
+    private bool PracticeJobProbeContextReady => !Busy && WorldReady() && game.Mode == Core.Game.SessionMode.Local &&
         game.ActiveScenario is DsrScenario && game.LastRun is { Ended: false, Paused: false } &&
         practiceJob.ConfirmedProfile != null &&
         combat?.OwnsJobState == true && Natives.UserActions.Enabled;
-    private bool NumericalTrainingProbeContextReady => completed == null && WorldReady() && game.Mode == Core.Game.SessionMode.Local &&
+    private bool NumericalTrainingProbeContextReady => !Busy && WorldReady() && game.Mode == Core.Game.SessionMode.Local &&
         game.ActiveScenario is AnoMech.Scenarios.Training.TrainingScenario && game.LastRun is { Ended: false, Paused: false } &&
         game.Player is { Dead: false, ActionsLocked: false } && combat is { OwnsJobState: true, TrainingPlayerReady: true, PlayerAiEnabled: false } &&
         (practiceJob.ConfirmedProfile is { Level: 90 } selected && selected.JobId == practiceJob.EffectiveJob && practiceJob.EffectiveLevel == 90 ||
          practiceJob.ConfirmedProfile == null && practiceJob.EffectiveLevel == 100 && game.PartyCombat?.OwnsPlayerJobState == true) && Natives.UserActions.Enabled;
-    private bool DragonsongInputProbeContextReady => completed == null && WorldReady() && game.Mode == Core.Game.SessionMode.Local &&
+    private bool DragonsongInputProbeContextReady => !Busy && WorldReady() && game.Mode == Core.Game.SessionMode.Local &&
         game.Zone == AnoMech.Scenarios.Dragonsong.DragonsongZone.Instance && game.LastRun is { Ended: false, Paused: false } &&
         practiceJob.ConfirmedProfile is { Level: 90 } && combat?.DragonsongPlayerReady == true && Natives.UserActions.Enabled;
     private bool CanValidatePracticeJobInput => (PracticeJobProbeContextReady || NumericalTrainingProbeContextReady || DragonsongInputProbeContextReady) && !ReferenceEquals(practiceJobInputRun,game.LastRun);

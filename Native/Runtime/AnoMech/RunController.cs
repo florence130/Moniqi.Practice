@@ -2,6 +2,7 @@ using AnoMech.Core;
 using AnoMech.Core.Game;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Implementations;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Multiplayer;
 
 namespace AnoMech;
@@ -37,7 +38,7 @@ internal sealed class RunController
             return "In a multiplayer session -- only the host's Start button runs it.";
         if (startWait.WaitingOn is { } waiting) return $"Waiting for {waiting} to settle before starting...";
         // A settle only delays the start; Start waits it out.
-        if (ZoneControl.StartBlockedReason(out var settling) is { } blocked && settling == null)
+        if (Natives.Zone.StartBlockedReason(out var settling) is { } blocked && settling == null)
             return $"Cannot start: {blocked}.";
         if (!solo && selection.Strat is null) return "No strat available for this region yet.";
         return null;
@@ -45,23 +46,38 @@ internal sealed class RunController
 
     public void Start(ScenarioSelection? selection, bool solo)
     {
-        if (StartRefusal(selection, solo) is { } refusal)
-        {
-            Plugin.Log.Warning(refusal);
-            return;
-        }
-        var party = new LocalPartyProvider { RoleOverride = selection!.RoleOverride, Solo = solo,
-            FixedDpsParty = selection.Scenario.Phase.Zone == Scenarios.Dragonsong.DragonsongZone.Instance &&
-                PracticeJobOverride.Current is { Active: true, EffectiveLevel: 90 } };
-        var p = new RunScenarioParams(selection.Scenario, party, solo ? null : selection.Strat, selection.Waymark, selection.Seed);
-        ZoneControl.EndSpeedBuffs();
-        if (ZoneControl.StartBlockedReason(out var settling) != null && settling != null)
+        if (TryStart(selection, solo) is { } refusal) Plugin.Log.Warning(refusal);
+    }
+
+    // Admission is synchronous. Map entry and the eventual scenario start can still fail later.
+    internal string? TryStart(ScenarioSelection? selection, bool solo)
+    {
+        if (StartRefusal(selection, solo) is { } refusal) return refusal;
+        Natives.Zone.EndSpeedBuffs();
+        var blocked = Natives.Zone.StartBlockedReason(out var settling);
+        if (blocked != null && settling == null) return $"Cannot start: {blocked}.";
+
+        var request = LocalRequest(selection!, solo);
+        void StartLocal() => game.EnterAndStart(request, SessionMode.Local);
+        if (blocked == null) StartLocal();
+        else
         {
             DiagnosticLog.Info($"[RunController] Start waiting for {settling} to settle.");
-            startWait.Hold(settling, () => game.EnterAndStart(p, SessionMode.Local));
-            return;
+            startWait.Hold(settling!, StartLocal);
         }
-        game.EnterAndStart(p, SessionMode.Local);
+        return null;
+    }
+
+    private static RunScenarioParams LocalRequest(ScenarioSelection selection, bool solo)
+    {
+        var party = new LocalPartyProvider
+        {
+            RoleOverride = selection.RoleOverride,
+            Solo = solo,
+            FixedDpsParty = selection.Scenario.Phase.Zone == Scenarios.Dragonsong.DragonsongZone.Instance &&
+                PracticeJobOverride.Current is { Active: true, EffectiveLevel: 90 }
+        };
+        return new(selection.Scenario, party, solo ? null : selection.Strat, selection.Waymark, selection.Seed);
     }
 
     public void Reset()

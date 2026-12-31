@@ -10,7 +10,6 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P1Knights;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
@@ -26,7 +25,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         public void OnTetherEnded(TetherEnded e)=>inner?.OnTetherEnded(e);
     }
     private sealed record P1ScenarioAdmission(float World,float? Phase,uint Actor,byte Job,uint Action,float Cast,bool Ability,Vector3 Position,decimal LowestPartyHealth);
-    private sealed class P1ScenarioResolver(ClientCombatRuntime runtime) : IDsrNpcCombatResolver
+    private sealed class P1ScenarioResolver(ClientCombatRuntime runtime) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions=>true;
         // Forward the production scheduler contract; null defaults hide every short healer weave.
@@ -35,42 +34,42 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         public string? DescribeModel(SimPartyNpc source)=>runtime.DescribeModel(source);
         internal readonly List<P1ScenarioAdmission> Admissions=[];
         internal readonly List<object> Cancelled=[];
-        public bool TryPrepareSupport(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,out DsrNpcSupportPlan? plan)
+        public bool TryPrepareSupport(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,out PartySupportPlan? plan)
         {
             object?[] args=[source,preset,null];
             var ok=(bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport",Private)!.Invoke(runtime,args)!;
-            plan=(DsrNpcSupportPlan?)args[2];return ok;
+            plan=(PartySupportPlan?)args[2];return ok;
         }
-        public bool TryPrepare(SimWorld world,SimPartyNpc source,SimEnemy target,NpcCombatPreset preset,out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world,SimPartyNpc source,SimEnemy target,NpcCombatPreset preset,out PartyCastPlan? plan)
         {
             object?[] args=[source,target,preset,null];
             var ok=(bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModel",Private)!.Invoke(runtime,args)!;
-            plan=(DsrNpcCastPlan?)args[3];return ok;
+            plan=(PartyCastPlan?)args[3];return ok;
         }
-        public bool TryPrepareRequiredAction(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,DsrNpcActionIntent intent,out DsrNpcCastPlan? plan)
+        public bool TryPrepareRequiredAction(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,PartyActionIntent intent,out PartyCastPlan? plan)
         {
             object?[] args=[source,preset,intent,null];
             var ok=(bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareRequiredModel",Private)!.Invoke(runtime,args)!;
-            plan=(DsrNpcCastPlan?)args[3];return ok;
+            plan=(PartyCastPlan?)args[3];return ok;
         }
-        public bool BeginPrepared(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world,SimPartyNpc source,NpcCombatPreset preset,PartyCastPlan plan)
         {
             var ok=(bool)typeof(ClientCombatRuntime).GetMethod("BeginModel",Private)!.Invoke(runtime,[source,plan])!;
             if(ok)Admissions.Add(new(world.Events.Elapsed,DragonsongFight.Of(world)?.LogTime(world),source.EntityId,
                 source.ClassJob,plan.ActionId,plan.CastSeconds,plan.SourceOwnedAbility,source.Position,world.Party.AllMembers().Where(m=>!m.Dead&&m.MaxHealth>0).Min(m=>m.Health/(decimal)m.MaxHealth)));
             return ok;
         }
-        public void CancelPrepared(SimPartyNpc source,DsrNpcCastPlan plan)
+        public void CancelPrepared(SimPartyNpc source,PartyCastPlan plan)
         {
             Cancelled.Add(new{source.EntityId,plan.ActionId,source.Position,source.MoveDestination,source.Dead,source.ActionsLocked});
             runtime.CancelPrepared(source,plan);
         }
         public bool Resolve(SimWorld world,SimPartyNpc source,SimEnemy target,NpcCombatPreset preset,Guid executionId)=>throw new InvalidOperationException();
-        public bool ResolvePrepared(SimWorld world,SimPartyNpc source,SimEnemy target,NpcCombatPreset preset,Guid executionId,DsrNpcCastPlan plan)
+        public bool ResolvePrepared(SimWorld world,SimPartyNpc source,SimEnemy target,NpcCombatPreset preset,Guid executionId,PartyCastPlan plan)
             =>Release(source,target,plan);
-        public bool ResolveSupportPrepared(SimWorld world,SimPartyNpc source,SimCharacter target,NpcCombatPreset preset,Guid executionId,DsrNpcCastPlan plan)
+        public bool ResolveSupportPrepared(SimWorld world,SimPartyNpc source,SimCharacter target,NpcCombatPreset preset,Guid executionId,PartyCastPlan plan)
             =>Release(source,target,plan);
-        private bool Release(SimPartyNpc source,SimCharacter target,DsrNpcCastPlan plan)
+        private bool Release(SimPartyNpc source,SimCharacter target,PartyCastPlan plan)
             =>(bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel",Private)!.Invoke(runtime,[source,target,plan])!;
     }
 
@@ -112,7 +111,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             typeof(ClientCombatRuntime).GetMethod(method,Private)!.Invoke(runtime,[owned]);
         var route=new P1ScenarioResolver(runtime);
         var scheduler=new DragonsongPartyCombat(route,ordinaryDecisionBudget:2);
-        typeof(ClientCombatRuntime).GetField("dragonsongCombat",Private)!.SetValue(runtime,scheduler);
+        typeof(ClientCombatRuntime).GetField("partyController",Private)!.SetValue(runtime,scheduler);
         var configured=new HashSet<SimPartyNpc>();
         var frames=new List<object>();
         var incoming=new List<object>();
@@ -180,7 +179,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                             Assert.That(ClientCombatRuntime.TryInitializeNpcVitals(bot,composed.MaxHealth,owned.TryBind(bot,out _),maximum=>
                                 {native.Health=native.MaxHealth=maximum;return true;}),Is.EqualTo(ClientCombatRuntime.NpcVitalsInitialization.Complete));
                         }
-                        typeof(ClientCombatRuntime).GetMethod("Model",Private)!.Invoke(runtime,[bot,preset]);
+                        runtime.GetOrCreateNpcModel(bot, preset);
                     }
                 }
                 typeof(ClientCombatRuntime).GetMethod("TickModels",Private)!.Invoke(runtime,[(double)game.World.Events.Elapsed]);
@@ -268,7 +267,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         {
             if(runtime==null||owned==null||world.Party.AllMembers().Count()!=8||Models().Count!=7||
                 world.Party.AllMembers().Any(m=>m.Dead||m.ActionsLocked||m.Casting.IsBusy||m.MoveDestination!=null)||
-                Models().Values.Any(model=>model.Faulted||!CombatDragonsong90ActionPolicy.SourceCanAct(model)||
+                Models().Values.Any(model=>model.Faulted||!model.SourceCanAct||
                     model.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(c=>c.GetProperty("key").GetString()=="cd_GCD").GetProperty("stacks").GetInt32()==0)||
                 !runtime.P1PreparationInputsConfirmed)return false;
             var scholar=Models().SingleOrDefault(pair=>pair.Key.ClassJob==28).Value;

@@ -63,6 +63,26 @@ public sealed partial class MultiplayerManager
             CombatResurrectionRules.Embedded.Find(job.Key, id, proxy.Level) != null;
     }
 
+    private static bool OpeningAttack(uint action) => IsJobButton(action) &&
+        Natives.Data.Action(action) is { IsPvP: false, CanTargetHostile: true };
+
+    // An accepted hostile input can start the encounter before a damage owner exists.
+    // This cue asks for a pull only. It never replays the button or applies a hit.
+    internal void ReportOpeningAttack(uint action, ulong targetId, ushort input)
+    {
+        if (IsHost || !CanReportPreparation || input == 0 || !OpeningAttack(action) ||
+            Plugin.Game.Player is not { } source || replay is not { } mirror) return;
+        var target = mirror.HostActorOfObject(targetId);
+        if (!PacketActor.IsSpawned(target) || mirror.MirrorOfHost(target) is not SimEnemy enemy ||
+            !enemy.IsAlive() || !enemy.Targetable) return;
+        _ = Send(new ActedMessage(MyPeerId, PlayerActionStep.Resolved, ActionType.Action, action,
+            target, 0, Session.PullId, input)
+        {
+            OwnerSettled = true, UtilitySpawn = mirror.GenerationOf(target),
+            Preparation = new(++preparationRevision, source.LifeRevision, enemy.LifeRevision)
+        });
+    }
+
     private void ReportOpeningAction(PlayerAction action)
     {
         if (!CanReportPreparation || action.SourceSequence == 0 || action.ActionType != ActionType.Action ||
@@ -86,6 +106,20 @@ public sealed partial class MultiplayerManager
 
     private void ShowOpeningAction(PartyRole seat, ActedMessage message, RoomPreparationCue cue)
     {
+        if (PacketActor.IsSpawned(message.Target))
+        {
+            if (!CanBeginCountdown || !CurrentOpeningOwner(message.PeerId, seat) ||
+                !CurrentLanReporter(seat, message.Pull, cue.SourceLife) || !message.OwnerSettled ||
+                message.Input == 0 || message.Step != PlayerActionStep.Resolved || message.CastSeconds != 0 ||
+                message.Ground != null || message.Vital != null || message.Resurrection != null ||
+                !OpeningAttack(message.ActionId) || !CurrentEnemySpawn(message.Target, message.UtilitySpawn) ||
+                Plugin.Game.World.Party.Get(seat) is not { ActionsLocked: false } ||
+                Plugin.Game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => e.EntityId == message.Target)
+                    is not { IsOpeningTarget: true } enemy || enemy.LifeRevision != cue.TargetLife ||
+                !AdmitPreparation(message.PeerId, cue.Revision)) return;
+            Plugin.Game.PullOnAttack((ulong)enemy.GameObjectId);
+            return;
+        }
         // A vital or raise is released by its typed application, never by the
         // ordinary animation message. A raise binds a corpse, not a living seat.
         if (message.Vital != null || message.Resurrection != null)

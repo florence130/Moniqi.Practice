@@ -218,7 +218,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var charibert = game.World.Children.OfType<SimEnemy>().Single(enemy => enemy.Casting.ActionId == 25316);
         var cast = fake.BattleCharas.ActorAt(charibert.Proxy!.Slot)!;
         cast.CurrentCastTime = cast.TotalCastTime - 10;
-        Assert.That(DragonsongFight.SecondsToSourceCooldown(bridge, "cd_BENEDICTION"), Is.EqualTo(177 - priorCooldownElapsed).Within(.05));
+        Assert.That(bridge.SecondsToNextCharge("cd_BENEDICTION"), Is.EqualTo(177 - priorCooldownElapsed).Within(.05));
         fake.BattleCharas.ActorAt(ally.Proxy!.Slot)!.Health = 65779;
         fake.BattleCharas.ActorAt(game.Player!.Proxy!.Slot)!.Health = game.Player.MaxHealth * 3 / 4;
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
@@ -310,21 +310,21 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var failures = new List<string>();
         game.World.Failed += (reason, _) => failures.Add(reason);
         game.World.EnemyDamageConfirmed += rows => receipts.AddRange(rows.Where(r => r.ActionId == 25316 && ReferenceEquals(r.Target.Actor, ally)));
-        foreach (var enemy in game.World.Children.OfType<SimEnemy>())
-            ((FakeBattleChara)enemy.Proxy!).ActionEffectReceiptOverride = release =>
+        // Immunity is captured before native delivery. Isolate the actual cast while its bar is still live.
+        var caster = game.World.Children.OfType<SimEnemy>().Single(enemy => enemy.Casting.ActionId == 25316);
+        var bar = fake.BattleCharas.ActorAt(caster.Proxy!.Slot)!;
+        for (var i = 0; i < 600 && bar.IsCasting && bar.TotalCastTime - bar.CurrentCastTime > .15f; i++)
+            Step(.05);
+        Assert.That(bar.IsCasting && bar.CastActionId == 25316, Is.True);
+        Assert.That(bar.TotalCastTime - bar.CurrentCastTime, Is.InRange(0f, .15f));
+        foreach (var member in game.World.Party.AllMembers())
         {
-            if (release.ActionId != 25316) return null;
-            // Isolate the ally's real HP result from the movement-only party fixture.
-            foreach (var member in game.World.Party.AllMembers())
-            {
-                var proxy = fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
-                proxy.Health = proxy.MaxHealth = 1000000;
-            }
-            if (lethal) fake.BattleCharas.ActorAt(ally.Proxy!.Slot)!.Health = 50000;
-            game.GodMode = false;
-            return null;
-        };
-        for (var i = 0; i < 650 && receipts.Count == 0; i++) Step(.05);
+            var proxy = fake.BattleCharas.ActorAt(member.Proxy!.Slot)!;
+            proxy.Health = proxy.MaxHealth = 1000000;
+        }
+        if (lethal) fake.BattleCharas.ActorAt(ally.Proxy!.Slot)!.Health = 50000;
+        game.GodMode = false;
+        for (var i = 0; i < 70 && receipts.Count == 0; i++) Step(.05);
         Assert.That(receipts, Has.Count.EqualTo(1));
         Assert.That(receipts[0].NominalHealthDamage, Is.InRange(60800u, 67200u));
         Assert.That(receipts[0].HealthBefore - receipts[0].HealthAfter,

@@ -19,11 +19,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start(job, scenarioOverride: encounter == "continuous" ? new DragonsongRun([block]) : block);
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
         Models().Remove(source); bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.TankStatusProfile, Is.EqualTo(CombatDsrTankStatusRules.Profile90));
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
-        Assert.That(runtime.DsrTankStatusProfileFor(job, 90, true), Is.EqualTo(bridge.TankStatusProfile),
+        Assert.That(Level90JobSupport.Select(job, 90, runtime.UsesSynchronized90(90, true)).Tank, Is.EqualTo(bridge.TankStatusProfile),
             "The actual local-player attributes and NPC numeric factories select the same explicit contract.");
     }
 
@@ -32,10 +32,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     {
         Start(job);
         Models().Remove(source); bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.TankStatusProfile, Is.Null);
-        Assert.That(runtime.DsrTankStatusProfileFor(job, 90, false), Is.Null);
+        Assert.That(Level90JobSupport.Select(job, 90, runtime.UsesSynchronized90(90, false)).Tank, Is.Null);
     }
 
     [TestCase("PLD", 70)] [TestCase("PLD", 80)] [TestCase("PLD", 100)]
@@ -44,7 +44,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void TankStatusFactoriesCannotSelectAnotherJobOrLevel(string job, int level)
     {
         Start("WAR");
-        Assert.That(runtime.DsrTankStatusProfileFor(job, level, true), Is.Null);
+        Assert.That(Level90JobSupport.Select(job, level, runtime.UsesSynchronized90(level, true)).Tank, Is.Null);
     }
 
 }
@@ -57,6 +57,6 @@ public sealed class DragonsongTankStatusWorldTests
         FakeGame.Install();
         using var other = new Game();
         using var otherRuntime = new ClientCombatRuntime(other);
-        Assert.That(otherRuntime.DsrTankStatusProfileFor(job, 90, true), Is.Null);
+        Assert.That(Level90JobSupport.Select(job, 90, otherRuntime.UsesSynchronized90(90, true)).Tank, Is.Null);
     }
 }

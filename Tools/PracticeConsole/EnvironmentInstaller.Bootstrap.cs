@@ -65,39 +65,8 @@ namespace Moniqi.Desktop
             }
         }
 
-        internal static IReadOnlyList<string> CandidateDownloadUrls(params string[] baseUrls)
-        {
-            var result = new List<string>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            void AddCandidate(string candidate)
-            {
-                if (string.IsNullOrWhiteSpace(candidate)) return;
-                if (Uri.TryCreate(candidate, UriKind.Absolute, out var u) && u.Scheme == "https" && u.UserInfo.Length == 0 && seen.Add(u.AbsoluteUri))
-                    result.Add(u.AbsoluteUri);
-            }
-
-            var primaries = (baseUrls ?? Array.Empty<string>()).Where(u => !string.IsNullOrWhiteSpace(u)).Select(u => u.Trim()).ToList();
-            foreach (var primary in primaries) AddCandidate(primary);
-            foreach (var primary in primaries)
-            {
-                if (!Uri.TryCreate(primary, UriKind.Absolute, out var uri) || uri.Scheme != "https" || uri.UserInfo.Length != 0)
-                    continue;
-                if (string.Equals(uri.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
-                {
-                    var segments = uri.AbsolutePath.Trim('/').Split(new[] { '/' }, 4);
-                    if (segments.Length == 4)
-                        AddCandidate("https://fastly.jsdelivr.net/gh/" + segments[0] + "/" + segments[1] + "@" + segments[2] + "/" + segments[3]);
-                    AddCandidate("https://ghfast.top/" + uri.AbsoluteUri);
-                    AddCandidate("https://gh-proxy.com/" + uri.AbsoluteUri);
-                }
-                else if (string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
-                {
-                    AddCandidate("https://ghfast.top/" + uri.AbsoluteUri);
-                    AddCandidate("https://gh-proxy.com/" + uri.AbsoluteUri);
-                }
-            }
-            return result;
-        }
+        internal static IReadOnlyList<string> CandidateDownloadUrls(params string[] baseUrls) =>
+            UpdateRoutes.Downloads(baseUrls);
 
         internal static string RequiredRuntimeVersion(ReleaseInfo selected)
         {
@@ -121,13 +90,16 @@ namespace Moniqi.Desktop
             if (string.IsNullOrWhiteSpace(profileRoot) || string.IsNullOrWhiteSpace(runtimeVersion)) return false;
             var root = Path.Combine(profileRoot, "runtime");
             var versionFile = Path.Combine(root, "version");
-            var hashesFile = Path.Combine(root, "hashes-" + runtimeVersion + ".json");
-            if (!File.Exists(versionFile) || !File.Exists(hashesFile)) return false;
-            if (!string.Equals(File.ReadAllText(versionFile).Trim(), runtimeVersion, StringComparison.OrdinalIgnoreCase)) return false;
-            return File.Exists(Path.Combine(root, "host", "fxr", runtimeVersion, "hostfxr.dll")) &&
-                File.Exists(Path.Combine(root, "shared", "Microsoft.NETCore.App", runtimeVersion, "coreclr.dll")) &&
-                File.Exists(Path.Combine(root, "shared", "Microsoft.NETCore.App", runtimeVersion, "hostpolicy.dll")) &&
-                File.Exists(Path.Combine(root, "shared", "Microsoft.WindowsDesktop.App", runtimeVersion, "PresentationFramework.dll"));
+            if (!File.Exists(versionFile) || new FileInfo(versionFile).Length > 128 ||
+                !Version.TryParse(runtimeVersion, out var minimum)) return false;
+            var installed = File.ReadAllText(versionFile).Trim();
+            if (!Regex.IsMatch(installed, @"\A[0-9]+\.[0-9]+\.[0-9]+\z") || !Version.TryParse(installed, out var actual) ||
+                actual.Major != minimum.Major || actual.Minor != minimum.Minor || actual < minimum) return false;
+            return File.Exists(Path.Combine(root, "hashes-" + installed + ".json")) &&
+                File.Exists(Path.Combine(root, "host", "fxr", installed, "hostfxr.dll")) &&
+                File.Exists(Path.Combine(root, "shared", "Microsoft.NETCore.App", installed, "coreclr.dll")) &&
+                File.Exists(Path.Combine(root, "shared", "Microsoft.NETCore.App", installed, "hostpolicy.dll")) &&
+                File.Exists(Path.Combine(root, "shared", "Microsoft.WindowsDesktop.App", installed, "PresentationFramework.dll"));
         }
 
         internal static string SystemDesktopRuntime10Root(string minimumVersionText = "10.0.0")
@@ -243,7 +215,7 @@ namespace Moniqi.Desktop
                 {
                     // The Windows distribution is flat. Never unpack a user profile, a
                     // transaction marker, or a second file over a staged rollback copy.
-                    if (consoleBundle && (entry.FullName != entry.Name || !IsConsoleFile(entry.Name)))
+                    if (consoleBundle && (entry.FullName != entry.Name || !DesktopPayload.Contains(entry.Name)))
                         throw new InvalidDataException("控制台发布包包含非预期文件。");
                     if (string.IsNullOrEmpty(entry.Name) && (entry.FullName.EndsWith("/") || entry.FullName.EndsWith("\\")))
                         continue;
@@ -418,8 +390,9 @@ namespace Moniqi.Desktop
         internal async Task<DalamudLaunchSpec> PrepareLocalWorldDalamud(string game, string updateSource, string zipOverride, IProgress<string> progress)
         {
             if (IsSoil) throw new InvalidOperationException("免登录启动需要蓝月组件。");
-            await PreparePracticeLogin(game, updateSource, zipOverride, progress).ConfigureAwait(false);
+            await PrepareVerifiedPractice(game, updateSource, zipOverride, progress, requireVerifiedRunner: true).ConfigureAwait(false);
             var prepared = InstalledRelease() ?? release;
+            if (blueFolder == null) throw new InvalidDataException("免登录启动需要通过校验的蓝月卫月。");
             var installer = ForSelection(prepared);
             await installer.EnsureDotNetRuntime(progress, requirePortable: true).ConfigureAwait(false);
             var assetDir = await installer.EnsureDalamudAssets(progress).ConfigureAwait(false);
@@ -458,173 +431,6 @@ namespace Moniqi.Desktop
                 : location;
         }
 
-        internal static bool ConsoleUpdateAvailable(string executablePath, ReleaseInfo selected)
-        {
-            var running = typeof(EnvironmentInstaller).Assembly.GetName().Version;
-            if (UpdateInspection.Number(selected?.version) < running || UpdateInspection.RequiresFullDownload(running.ToString(), selected))
-                return false;
-            if (selected == null || string.IsNullOrWhiteSpace(selected.consoleHash) || string.IsNullOrWhiteSpace(selected.consoleZipHash))
-                return false;
-            if (string.IsNullOrWhiteSpace(selected.consoleZipUrl) && string.IsNullOrWhiteSpace(selected.FeedConsoleZipUrl))
-                return false;
-            if (string.IsNullOrWhiteSpace(executablePath) || !File.Exists(executablePath))
-                return false;
-            return !Matches(executablePath, selected.consoleHash);
-        }
-
-        // Also bounds startup cleanup of old backups. A System.* prefix alone does
-        // not establish that an assembly belongs to this Windows distribution.
-        private static readonly HashSet<string> ConsoleFiles = new(StringComparer.OrdinalIgnoreCase)
-        {
-            "MoniqiConsole.exe", "MoniqiConsole.exe.config", "首次使用.txt", "THIRD-PARTY-NOTICES.txt",
-            "tataruhelper.zip", "tataruhelper-soil.zip", "Microsoft.Bcl.AsyncInterfaces.dll", "SharpCompress.dll",
-            "System.Buffers.dll", "System.Memory.dll", "System.Numerics.Vectors.dll",
-            "System.Runtime.CompilerServices.Unsafe.dll", "System.Text.Encoding.CodePages.dll", "System.Threading.Tasks.Extensions.dll"
-        };
-        private static bool IsConsoleFile(string name) => ConsoleFiles.Contains(name);
-
-        internal static void CleanupReplacedConsoleFiles(string directory)
-        {
-            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) return;
-            try
-            {
-                // 1.0.3.2 leaves loaded binaries beside the new EXE until the old process exits.
-                foreach (var bak in Directory.GetFiles(directory, "*.old.bak"))
-                {
-                    var match = Regex.Match(Path.GetFileName(bak), @"\A(.+)\.[0-9]{18}\.old\.bak\z", RegexOptions.IgnoreCase);
-                    if (!match.Success || !IsConsoleFile(match.Groups[1].Value) ||
-                        !File.Exists(Path.Combine(directory, match.Groups[1].Value))) continue;
-                    try { File.Delete(bak); }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
-                }
-                foreach (var folder in Directory.GetDirectories(directory, ".moniqi-update-*"))
-                {
-                    if (!Regex.IsMatch(Path.GetFileName(folder), @"\A\.moniqi-update-[a-f0-9]{32}\z") ||
-                        (File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0 ||
-                        !File.Exists(Path.Combine(folder, ".committed"))) continue;
-                    CleanupConsoleStage(folder);
-                }
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
-        private static void CleanupConsoleStage(string folder)
-        {
-            // Leave the marker in place while an older process still has a backup mapped.
-            try
-            {
-                foreach (var file in Directory.GetFiles(folder))
-                {
-                    var name = Path.GetFileName(file);
-                    if (name == ".committed") continue;
-                    if (name.EndsWith(".previous", StringComparison.Ordinal)) name = name.Substring(0, name.Length - ".previous".Length);
-                    if (IsConsoleFile(name)) File.Delete(file);
-                }
-                File.Delete(Path.Combine(folder, ".committed"));
-                Directory.Delete(folder);
-            }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
-        }
-
-        internal Task ApplyConsoleUpdateToDirectory(string targetDirectory, ReleaseInfo selected, string localFeedRoot,
-            IProgress<string> progress) => StageAndApplyConsoleUpdate(targetDirectory, selected, localFeedRoot, progress, null);
-
-        private async Task StageAndApplyConsoleUpdate(string targetDirectory, ReleaseInfo selected, string localFeedRoot,
-            IProgress<string> progress, Func<string, Task> installComponents)
-        {
-            UpdateInspection.RequireSupportedUpdate(selected);
-            if (selected == null || string.IsNullOrWhiteSpace(selected.consoleHash) || string.IsNullOrWhiteSpace(selected.consoleZipHash))
-                return;
-            var running = typeof(EnvironmentInstaller).Assembly.GetName().Version;
-            Directory.CreateDirectory(targetDirectory);
-            using var gate = new FileStream(Child(targetDirectory, ".moniqi-update.lock"), FileMode.CreateNew,
-                FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
-            if (installComponents != null && AssemblyName.GetAssemblyName(CurrentConsoleExecutablePath()).Version != running)
-                throw new IOException("另一个控制台已经更新了程序，请重新打开帮手。");
-            progress?.Report("正在下载新版塔塔露帮手控制台…");
-            string zipPath = null;
-            if (!string.IsNullOrWhiteSpace(localFeedRoot))
-            {
-                var localCandidate = Path.Combine(localFeedRoot, "packages", selected.consoleZipHash.ToLowerInvariant(), "Moniqi-Practice-Windows.zip");
-                if (Matches(localCandidate, selected.consoleZipHash))
-                    zipPath = localCandidate;
-            }
-            if (zipPath == null)
-            {
-                var primary = !string.IsNullOrWhiteSpace(selected.consoleZipUrl) ? selected.consoleZipUrl : selected.FeedConsoleZipUrl;
-                var fallback = !string.IsNullOrWhiteSpace(selected.consoleZipUrl) ? selected.FeedConsoleZipUrl : null;
-                if (string.IsNullOrWhiteSpace(primary))
-                    throw new IOException("更新清单未提供控制台发布包下载地址。");
-                zipPath = await Fetch("帮手控制台", primary, selected.consoleZipHash, progress, fallback).ConfigureAwait(false);
-            }
-
-            // Stage on the destination volume for atomic per-file replacement, even when
-            // the download cache is on another drive. Publish the EXE last.
-            var stageRoot = Child(targetDirectory, ".moniqi-update-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(stageRoot);
-            var changed = new Stack<(string destination, string backup)>();
-            bool keepBackups = false;
-            try
-            {
-                using (File.OpenRead(zipPath))
-                {
-                    if (!Matches(zipPath, selected.consoleZipHash))
-                        throw new InvalidDataException("控制台发布包校验失败。");
-                    ExtractZipSafely(zipPath, stageRoot, overwrite: false, consoleBundle: true);
-                }
-                var stagedExe = Path.Combine(stageRoot, "MoniqiConsole.exe");
-                if (!Matches(stagedExe, selected.consoleHash) ||
-                    AssemblyName.GetAssemblyName(stagedExe).Version.ToString() != selected.version)
-                    throw new InvalidDataException("新版控制台主程序校验失败。");
-                if (!Matches(Path.Combine(stageRoot, selected.ArchiveName), selected.pluginHash) ||
-                    (selected.soilPlugin != null && !Matches(Path.Combine(stageRoot, "tataruhelper-soil.zip"), selected.soilPlugin.pluginHash)))
-                    throw new InvalidDataException("控制台发布包与练习插件清单不匹配。");
-
-                var files = Directory.GetFiles(stageRoot)
-                    .OrderBy(path => string.Equals(path, stagedExe, StringComparison.OrdinalIgnoreCase)).ToArray();
-                foreach (var file in files) RequireOrdinaryPath(Child(targetDirectory, Path.GetFileName(file)));
-                if (installComponents != null) await installComponents(stageRoot).ConfigureAwait(false);
-                progress?.Report("正在替换控制台文件，完成后将自动重启…");
-                foreach (var file in files)
-                {
-                    var name = Path.GetFileName(file);
-                    var dest = Child(targetDirectory, name);
-                    string backup = null;
-                    if (File.Exists(dest))
-                    {
-                        if (Matches(dest, Hash(file))) continue;
-                        backup = Path.Combine(stageRoot, name + ".previous");
-                        File.Replace(file, dest, backup);
-                    }
-                    else File.Move(file, dest);
-                    changed.Push((dest, backup));
-                }
-                File.WriteAllText(Path.Combine(stageRoot, ".committed"), "");
-            }
-            catch
-            {
-                foreach (var pair in changed)
-                {
-                    try
-                    {
-                        if (pair.backup == null) File.Delete(pair.destination);
-                        else if (File.Exists(pair.destination)) File.Replace(pair.backup, pair.destination, null);
-                        else File.Move(pair.backup, pair.destination);
-                    }
-                    catch (IOException) { keepBackups = true; }
-                    catch (UnauthorizedAccessException) { keepBackups = true; }
-                }
-                throw;
-            }
-            finally
-            {
-                if (!keepBackups) CleanupConsoleStage(stageRoot);
-            }
-        }
-
         private static string GameFromLauncherConfig(string cfgPath)
         {
             if (!File.Exists(cfgPath)) return null;
@@ -632,7 +438,7 @@ namespace Moniqi.Desktop
             if (cfg == null) return null;
             if (cfg.TryGetValue("SchemaVersion", out var schema))
             {
-                if (!Equals(schema, 4) || !cfg.TryGetValue("Game", out var game) || !(game is Dictionary<string, object> settings))
+                if (!(schema is int revision) || revision < 1 || !cfg.TryGetValue("Game", out var game) || !(game is Dictionary<string, object> settings))
                     return null;
                 cfg = settings;
             }

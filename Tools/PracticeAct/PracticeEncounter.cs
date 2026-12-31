@@ -26,7 +26,15 @@ namespace Moniqi.PracticeAct
         internal ZoneData Zone { get; private set; }
         internal EncounterData Encounter { get; private set; }
         internal bool FocusPending { get; private set; }
-        internal PracticeEncounter(FormActMain form) => main = form;
+        private readonly object actionDataLock;
+
+        internal PracticeEncounter(FormActMain form)
+        {
+            main = form;
+            // ACT 3.5 has no public action-data monitor. Both hosts dispatch
+            // practice pages to the UI thread and only mutate our own encounter.
+            actionDataLock = typeof(FormActMain).GetProperty("AfterCombatActionDataLock")?.GetValue(form);
+        }
 
         internal static string Duty(int zone) => zone switch
         {
@@ -145,68 +153,86 @@ namespace Moniqi.PracticeAct
         internal Receipt Accept(PracticeActPage page)
         {
             Validate(page);
-            lock (main.AfterCombatActionDataLock)
+            if (main.InvokeRequired) throw new InvalidOperationException("Practice imports must run on the ACT UI thread.");
+            if (actionDataLock == null) return ImportPage(page);
+            lock (actionDataLock) return ImportPage(page);
+        }
+
+        private Receipt ImportPage(PracticeActPage page)
+        {
+            if (page.pull != pull) Start(page);
+            // A manual clear stays cleared until a different pull arrives.
+            if (Zone != null && !main.ZoneList.Contains(Zone))
+                return new Receipt { pull = pull, next = next, status = "cleared" };
+            if (faulted) return ReadBack("error");
+            lost = Math.Max(lost, page.lost);
+            if (!AlignCursor(page)) return ReadBack("sync");
+            if (!ended) AppendPage(page);
+            return ReadBack(Status(page.count));
+        }
+
+        private bool AlignCursor(PracticeActPage page)
+        {
+            if (page.first <= next) return true;
+            // The desktop can still hold a receipt from a previous process.
+            // Only a journal prefix outside the retention window is really lost.
+            if (page.first != Math.Max(0, page.count - PracticeActPage.RetainedHits)) return false;
+            missing += page.first - next;
+            next = page.first;
+            return true;
+        }
+
+        private void AppendPage(PracticeActPage page)
+        {
+            try
             {
-                if (page.pull != pull) Start(page);
-                if (Zone != null && !main.ZoneList.Contains(Zone))
+                var before = next;
+                for (int i = next - page.first; i < page.hits.Length; ++i)
                 {
-                    // Respect a user's manual clear. No silent re-import until the next pull.
-                    return new Receipt { pull = pull, next = next, status = "cleared" };
+                    var hit = page.hits[i];
+                    if (Encounter == null) Open(page, hit);
+                    AppendHit(hit);
+                    next++;
                 }
-                if (faulted) return ReadBack("error");
-                lost = Math.Max(lost, page.lost);
-                if (page.first > next)
-                {
-                    // An older desktop may have a receipt from an ACT process that was restarted.
-                    // Ask for our own cursor first. Only the journal's true retained prefix is lost.
-                    if (page.first != Math.Max(0, page.count - PracticeActPage.RetainedHits)) return ReadBack("sync");
-                    missing += page.first - next;
-                    next = page.first;
-                }
-                if (!ended)
-                {
-                    try
-                    {
-                        bool changed = false;
-                        for (int i = next - page.first; i < page.hits.Length; ++i)
-                        {
-                            var hit = page.hits[i];
-                            if (Encounter == null) Open(page, hit);
-                            bool healing = hit.target >= 0;
-                            string target = healing ? names[hit.target] : "练习目标 " + (-hit.target).ToString(CultureInfo.InvariantCulture);
-                            string skill = string.IsNullOrWhiteSpace(hit.skill) || hit.skill == hit.action.ToString(CultureInfo.InvariantCulture)
-                                ? hit.action switch { 802 => "仙光的拥抱", 16548 => "炽天的幕帘", 0 => "未标注", _ => "技能 " + hit.action }
-                                : hit.skill;
-                            var swing = new MasterSwing((int)(healing ? SwingTypeEnum.Healing :
-                                hit.action == 7 ? SwingTypeEnum.Melee : SwingTypeEnum.NonMelee),
-                                false, new Dnum(hit.amount), origin.AddMilliseconds(hit.ms), next + 1,
-                                skill, names[hit.seat], healing ? "有效治疗" : "伤害", target)
-                                { ParentEncounter = Encounter };
-                            swing.Tags[Key + "action"] = hit.action;
-                            Encounter.AddCombatAction(swing);
-                            next++;
-                            changed = true;
-                        }
-                        if (changed) Refresh();
-                        if (page.ended && next == page.count) Close();
-                        if (next == page.count && missing == 0 &&
-                            ((Encounter?.Damage ?? 0) != page.damage || (Encounter?.Healed ?? 0) != page.healed))
-                        {
-                            faulted = true;
-                            if (Encounter != null) Refresh();
-                        }
-                    }
-                    catch
-                    {
-                        // A failing host callback may already have applied a swing. Never retry it.
-                        faulted = true;
-                        throw;
-                    }
-                    finally { Remember(); }
-                }
-                return ReadBack(faulted ? "error" : next < page.count ? "sync" : missing + lost > 0 ? "partial" :
-                    ended ? "ended" : next > 0 ? "ok" : "waiting");
+                if (next != before) Refresh();
+                if (next != page.count) return;
+                if (page.ended) Close();
+                if (missing != 0 || ((Encounter?.Damage ?? 0) == page.damage && (Encounter?.Healed ?? 0) == page.healed)) return;
+                faulted = true;
+                if (Encounter != null) Refresh();
             }
+            catch
+            {
+                // A host callback may have applied a swing before throwing.
+                faulted = true;
+                throw;
+            }
+            finally { Remember(); }
+        }
+
+        private void AppendHit(PracticeActHit hit)
+        {
+            bool healing = hit.target >= 0;
+            string target = healing ? names[hit.target] : "练习目标 " + (-hit.target).ToString(CultureInfo.InvariantCulture);
+            string skill = string.IsNullOrWhiteSpace(hit.skill) || hit.skill == hit.action.ToString(CultureInfo.InvariantCulture)
+                ? hit.action switch { 802 => "仙光的拥抱", 16548 => "炽天的幕帘", 0 => "未标注", _ => "技能 " + hit.action }
+                : hit.skill;
+            var swing = new MasterSwing((int)(healing ? SwingTypeEnum.Healing :
+                hit.action == 7 ? SwingTypeEnum.Melee : SwingTypeEnum.NonMelee),
+                false, new Dnum(hit.amount), origin.AddMilliseconds(hit.ms), next + 1,
+                skill, names[hit.seat], healing ? "有效治疗" : "伤害", target)
+                { ParentEncounter = Encounter };
+            swing.Tags[Key + "action"] = hit.action;
+            Encounter.AddCombatAction(swing);
+        }
+
+        private string Status(int count)
+        {
+            if (faulted) return "error";
+            if (next < count) return "sync";
+            if (missing + lost > 0) return "partial";
+            if (ended) return "ended";
+            return next > 0 ? "ok" : "waiting";
         }
 
         private Receipt ReadBack(string status) => new Receipt { pull = pull, next = next, missing = missing, lost = lost,

@@ -11,6 +11,8 @@ internal sealed class CnClientRelease
 {
     internal static readonly CnClientRelease Current = Read();
 
+    [DataMember(IsRequired = true)] public string BlueNativeLayout { get; private set; } = string.Empty;
+    [DataMember(IsRequired = true)] public string SoilNativeLayout { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string GameVersion { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string ExecutableSha256 { get; private set; } = string.Empty;
     [DataMember(IsRequired = true)] public string FfcsSha256 { get; private set; } = string.Empty;
@@ -70,11 +72,7 @@ internal sealed class CnClientRelease
             if (Soil == null) yield break;
             yield return Soil;
             if (CompatibleSoil == null) yield break;
-            foreach (var build in CompatibleSoil)
-                if (CnFrameworkPatch.AcceptsDalamud(Version.Parse(build.DalamudVersion)) &&
-                    CnFrameworkPatch.SameNativeFamily(Version.Parse(Soil.FfcsVersion), Version.Parse(build.FfcsVersion)) &&
-                    (build.LuminaVersion == null || build.LuminaVersion == Soil.LuminaVersion || build.LuminaSha256?.Length == 64))
-                    yield return build;
+            foreach (var build in CompatibleSoil) yield return build;
         }
     }
 
@@ -111,6 +109,11 @@ internal sealed class CnClientRelease
     {
         using var stream = typeof(CnClientRelease).Assembly.GetManifestResourceStream("Moniqi.CnClientBuild.json")
             ?? throw new InvalidDataException("Missing embedded CN client build.");
+        return Decode(stream);
+    }
+
+    internal static CnClientRelease Decode(Stream stream)
+    {
         return new DataContractJsonSerializer(typeof(CnClientRelease)).ReadObject(stream) as CnClientRelease
             ?? throw new InvalidDataException("Invalid embedded CN client build.");
     }

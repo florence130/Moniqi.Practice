@@ -95,7 +95,8 @@ public sealed partial class OwnedWorldCombatTransport
             confirmation.GlobalSequence, confirmation.TargetIndex, confirmation.HealthBefore, confirmation.HealthAfter,
             confirmation.NominalHealthDamage, confirmation.ShieldAbsorbed ?? 0, confirmation.Protected, kind,
             confirmation.ShieldAbsorbed.HasValue,
-            confirmation.PeriodicApplication.HasValue ? PeriodicHealthDamageBasis : EncounterHealthDamageBasis, permittedAlly);
+            confirmation.PeriodicApplication.HasValue ? PeriodicHealthDamageBasis : EncounterHealthDamageBasis, permittedAlly,
+            confirmation.PeriodicApplication.HasValue ? null : confirmation.ResolvedAt);
         return true;
     }
 }

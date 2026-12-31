@@ -67,14 +67,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
             var route = new P1ScenarioResolver(runtime);
             combat = new(route, ordinaryDecisionBudget: 1);
-            typeof(ClientCombatRuntime).GetField("dragonsongCombat", Private)!.SetValue(runtime, combat);
+            typeof(ClientCombatRuntime).GetField("partyController", Private)!.SetValue(runtime, combat);
             foreach (var bot in game.World.Party.AllMembers().OfType<SimPartyNpc>())
             {
                 Assert.That(NpcCombatPresets.TryGet(bot.ClassJob, out var preset), Is.True);
                 var native = fake.BattleCharas.ActorAt(bot.Proxy!.Slot)!;
                 native.Mana = native.MaxMana = 10000;
                 native.Health = native.MaxHealth = CombatConfiguredPartyAttributes.ComposeNpc(preset!, jobs).MaxHealth;
-                Assert.That(typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [bot, preset]), Is.Not.Null);
+                Assert.That(runtime.GetOrCreateNpcModel(bot, preset!), Is.Not.Null);
             }
             var tick = typeof(ClientCombatRuntime).GetMethod("TickModels", Private)!;
             float? firstHit = null;

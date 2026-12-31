@@ -16,7 +16,12 @@ public sealed class CombatHealingPayloadTests
     {
         public readonly List<ActionEffectData> Releases=[];public bool FailConfirmation;
         public bool IsFrameworkThread=>owned.IsFrameworkThread;public bool Ready=>owned.Ready;
-        public bool TryRead(CombatActorToken token,out CombatActorState? actor,out string reason)=>owned.TryRead(token,out actor,out reason);
+        public readonly Dictionary<CombatActorToken, int> Reads = [];
+        public bool TryRead(CombatActorToken token, out CombatActorState? actor, out string reason)
+        {
+            Reads[token] = Reads.GetValueOrDefault(token) + 1;
+            return owned.TryRead(token, out actor, out reason);
+        }
         public uint Emit(CombatActorToken source,ActionEffectData action){Releases.Add(action);return owned.Emit(source,action);}
         public uint ApplyDamage(CombatActorToken target,uint amount,uint action)=>owned.ApplyDamage(target,amount,action);
         public uint ApplyHealing(CombatActorToken target,uint amount)=>owned.ApplyHealing(target,amount);
@@ -183,6 +188,43 @@ public sealed class CombatHealingPayloadTests
         foreach(var member in new[]{actor,first,second}){Assert.That(member.FindStatus(3365,actor.GameObjectId),Is.Not.Null);Assert.That(member.FindStatus(3003,actor.GameObjectId),Is.Not.Null);}
         model.CompleteInput("holos");Assert.That(transport.Releases,Has.Count.EqualTo(1));
     }
+    [Test]
+    public void HolosStopsReadingExpiredRecipientsWithoutDroppingTheOriginalReceipt()
+    {
+        Create("SGE");
+        Holos();
+        model!.Advance(.621);
+        Assert.That(first.FindStatus(3003, actor.GameObjectId), Is.Not.Null);
+        model.Advance(21);
+        Assert.That(first.FindStatus(3003, actor.GameObjectId), Is.Null);
+        transport.Reads.Clear();
+        for (var step = 0; step < 10; step++) model.Advance(.04);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        Assert.That(transport.Reads.GetValueOrDefault(one), Is.Zero);
+        Assert.That(transport.Reads.GetValueOrDefault(two), Is.Zero);
+        Assert.That(model.Snapshot.GetProperty("healingPayloads").GetArrayLength(), Is.EqualTo(1));
+        Assert.That(transport.Releases, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void HolosLosingOneMemberNeverReattachesOrRemovesAnotherMembersStatus()
+    {
+        Create("SGE");
+        Holos();
+        model!.Advance(.621);
+        var survivor = second.FindStatus(3003, actor.GameObjectId);
+        Assert.That(survivor, Is.Not.Null);
+        var recipient = fake.BattleCharas.ActorAt(first.Proxy!.Slot)!;
+        recipient.Health = 0;
+        model.Advance(.1);
+        recipient.Health = 100000;
+        model.Advance(.1);
+        Assert.That(model.Faulted, Is.False, model.Failure);
+        Assert.That(first.FindStatus(3003, actor.GameObjectId), Is.Null);
+        Assert.That(second.FindStatus(3003, actor.GameObjectId), Is.SameAs(survivor));
+        Assert.That(transport.Releases, Has.Count.EqualTo(1));
+    }
+
     [Test]public void HolosActualRecipientKrasisAffectsOnlyItsHealingAndNominalShield()
     {
         Create("SGE");first.AddStatus(2622,10,1,true,second.GameObjectId);first.Tick(0);Holos();model!.Advance(.621);

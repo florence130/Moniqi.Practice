@@ -343,24 +343,9 @@ public sealed class UmadP3LimitCutScenario : IMultiplayerReplayable
     // A dead number's clone still charges someone; none of the 8 real retargets fit a rule
     // (nearest, farthest, next slot, next number, enmity, or excluding a vuln carrier), so
     // uniformly random.
-    private SimCharacter? ChargeTarget(int k)
-    {
-        if (party.Get(state.Numbers[k]) is { } numbered && numbered.IsAlive()) return numbered;
-        var alive = party.ActiveMembers().Where(m => m.IsAlive()).ToArray();
-        return alive.Length == 0 ? null : state.PickRandom(alive);
-    }
+    private void PrepareCharge(int k) => LimitCutCharge.Prepare(party, state.Objects.Clones[k],
+        state.Numbers[k], state.ChargeSpot(k), state.PickRandom);
 
-    private void PrepareCharge(int k)
-    {
-        if (state.Objects.Clones[k] is not { } clone) return;
-        var target = ChargeTarget(k);
-        var spot = SpotPosition(state.ChargeSpot(k));
-        var facing = target != null ? MathF.Atan2(target.Position.X - spot.X, target.Position.Z - spot.Z) : SpotHeading(state.ChargeSpot(k)) + MathF.PI;
-        clone.SetPosition(new Placement(spot, facing));
-    }
-
-    // Self-targeted along the facing PrepareCharge gave the clone, so a misplaced number drags
-    // the rect across whoever is between.
     private void ResolveCharge(int k)
     {
         state.Objects.Clones[k]?.Cast(UmadActions.UltimaBlasterCharge);

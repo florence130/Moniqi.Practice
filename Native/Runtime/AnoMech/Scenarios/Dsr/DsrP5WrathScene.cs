@@ -8,6 +8,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr.Rules;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using static AnoMech.Scenarios.Dsr.DsrArena;
 
 namespace AnoMech.Scenarios.Dsr;
 
@@ -145,7 +146,6 @@ internal sealed class DsrP5WrathScene
         destination=Position(cue.Position);return true;
     }
 
-    private static Vector3 Position(Vec2 p)=>new(p.X,0,p.Y);
     private static void CancelNative(SimEnemy? actor,int action)
     {if(actor?.Proxy is{Exists:true,IsCasting:true} native&&native.CastActionId==action)actor.Casting.Cancel(CastCancelReason.Silent);}
     internal void Clear()

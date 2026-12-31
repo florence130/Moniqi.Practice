@@ -29,17 +29,17 @@ public sealed class TeaControlDuty(Game game) : IControlDuty
         id = "tea",
         name = "绝亚历山大",
         available = true,
-        validation = "Lv.80 / i475。P1、P2、P4 仅开放阶段入口，P3 提供 NAUR 与 CN 鱼子酱完整路线。",
+        validation = "Lv.80 / i475。鱼子酱路线从 P1 或 P2 连续练习至 P4，P3 另有 NAUR 与鱼子酱单段练习。",
         phases = Entries()
     };
 
     internal static PhaseInfo[] Entries() =>
         [
-            Entry(P1, "P1 有生命活水 · 阶段入口"),
-            Entry(P2, "P2 残暴正义号 / 巡航驱逐者 · 阶段入口"),
+            Entry(P1, "P1 有生命活水 · CN 鱼子酱", "CN 鱼子酱"),
+            Entry(P2, "P2 残暴正义号 / 巡航驱逐者 · CN 鱼子酱", "CN 鱼子酱"),
             Entry(P3Na, "P3 至尊亚历山大 · NAUR", "NAUR"),
             Entry(P3Cn, "P3 至尊亚历山大 · CN 鱼子酱", "CN 鱼子酱"),
-            Entry(P4, "P4 完美亚历山大 · 阶段入口"),
+            Entry(P4, "P4 完美亚历山大 · CN 鱼子酱", "CN 鱼子酱"),
         ];
 
     public void Enter(Action<ControlOutcome> completed) => Enter(P1, completed);
@@ -69,9 +69,9 @@ public sealed class TeaControlDuty(Game game) : IControlDuty
             completed(new(false, "未开放的绝亚阶段入口。"));
             return;
         }
-        int? selectedAi = phaseId == P3Cn ? 1 : phaseId == P3Na ? 0 : null;
+        var selectedAi = phaseId == P3Cn ? 1 : 0;
         RunScenarioParams Create() => new(CreateScenario(phaseId)!, new Party(NpcControlService.For(game).CreateLocalParty()),
-            selectedAi, phaseId == P3Cn ? 1 : 0, seed);
+            selectedAi, phaseId == P3Na ? 0 : TeaZone.CnWaymark, seed);
         game.SelectPractice(Create, error => completed(new(error == null, error ??
             (game.Opening == null ? $"已开始{selected.Name}。" : game.OpeningNotice))));
     }
@@ -107,19 +107,17 @@ public sealed class TeaControlDuty(Game game) : IControlDuty
 
     private static string Id(IScenario scenario) => scenario switch
     {
-        TeaP1OpeningScenario => P1,
-        TeaP2OpeningScenario => P2,
+        TeaRun run => run.OpeningId,
         TeaP3AlexanderPrimeScenario run => run.OpeningId,
-        TeaP4OpeningScenario => P4,
         _ => scenario.GetType().Name,
     };
 
     internal static IScenario? CreateScenario(string id) => id switch
     {
-        P1 => new TeaP1OpeningScenario(),
-        P2 => new TeaP2OpeningScenario(),
+        P1 => new TeaP1OpeningScenario { Numerical = true },
+        P2 => new TeaP2OpeningScenario { Numerical = true },
         P3Na or P3Cn => new TeaP3AlexanderPrimeScenario(numerical: true) { OpeningId = id },
-        P4 => new TeaP4OpeningScenario(),
+        P4 => new TeaP4OpeningScenario { Numerical = true },
         _ => null,
     };
 

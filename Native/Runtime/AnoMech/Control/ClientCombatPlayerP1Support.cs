@@ -53,7 +53,7 @@ public sealed partial class ClientCombatRuntime
     private bool HoldPlayerP1Resource(CombatJobModelAction action)
         => PlayerOwnsP1Support && (Fight.Of(game.World)!.HoldsP1Axis(game.World,playerModelActor!,playerModel!,action) ||
             playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
-            Fight.Of(game.World)!.P1ReservedAetherflow(game.World, playerModelActor!,playerModel) is > 0 and var reserved &&
+            Fight.Of(game.World)!.P1ReservedAetherflow(game.World, playerModelActor!) is > 0 and var reserved &&
             playerModel!.Resource("AETHERFLOW") <= reserved);
 
     private unsafe bool TrySubmitPlayerP1Support(out (bool Accepted, ushort Before, ushort After)? result)
@@ -63,12 +63,12 @@ public sealed partial class ClientCombatRuntime
             Fight.Of(game.World) is not { } fight || transport == null)
             return false;
         var entries = fight.PlannedP1Support(game.World, player, out var now);
-        if (!CombatDragonsong90ActionPolicy.SourceCanAct(model))
+        if (!model.SourceCanAct)
         {
             foreach (var waiting in entries) waiting.Reason = "Player source model cannot act";
             return false;
         }
-        var gcd = P6GcdRemaining(model);
+        var gcd = ProjectedGcdRemaining(model);
         foreach (var entry in OrderP1Support(entries, gcd, now))
         {
             var readiness = fight.EvaluateP1Support(game.World, player, model, entry, now, out var reason);
@@ -133,7 +133,7 @@ public sealed partial class ClientCombatRuntime
                     PendingPlayerBattleInput(local->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
                         manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed,
                         manager->AreaTargetingActionId != 0, manager->LastUsedActionSequence, manager->LastHandledActionSequence) != null ||
-                    !CombatDragonsong90ActionPolicy.SourceCanAct(model) ||
+                    !model.SourceCanAct ||
                     model.Actions(entry.InputAction).FirstOrDefault(a => a.Key == sourceKey) is not { } live ||
                     !OriginalP1ReferenceAction(live, entry.Step.ReferenceGcd >= 0) ||
                     live.CastSeconds > 0 && player.IsMoving || model.Resource("MANA") < live.ManaCost ||

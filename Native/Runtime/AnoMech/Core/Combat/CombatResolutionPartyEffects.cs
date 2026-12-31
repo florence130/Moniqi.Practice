@@ -87,7 +87,7 @@ public sealed partial class OwnedWorldCombatTransport : ICombatPartyEffectTransp
                  grant.Scope != "party" || grant.Stacks != 1 || grant.Remaining > CombatMantraRules.Embedded.Rule.DurationSeconds))
                 throw new InvalidOperationException("Mantra grant does not match its reviewed provider/resource/level/scope/window.");
             if (grant.StatusId == 1182 &&
-                (caster.Hostile || Get(source).Proxy.ClassJob != 20 || grant.SourceLevel is <70 or >90 ||
+                (caster.Hostile || Get(source).Proxy.ClassJob != 20 || (grant.SourceLevel is < 70 or > 90 && !(UsesLevel100Rules && grant.SourceLevel == 100)) ||
                  grant.SourceKey != "MEDITATIVE_BROTHERHOOD" || grant.ActionId != 7396 || grant.Scope != "party" ||
                  grant.Stacks != 1 || grant.Remaining > 20))
                 throw new InvalidOperationException("Meditative Brotherhood grant does not match its reviewed provider/resource/level/scope/window.");

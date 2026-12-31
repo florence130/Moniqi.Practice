@@ -123,6 +123,36 @@ public sealed class FruRoomMovementTests
         }
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public void HostResolvesProtectedGuestsPlatformFallOnce(bool jobProtection)
+    {
+        const PartyRole role = PartyRole.PhysRangedDps;
+        var duty = ProjectRoomDuty.All.Single(entry => entry.Id == "fru.full");
+        var run = MultiplayerRun.Play(typeof(FruEncounterScenario), 0, 1079, new PlayerSeat(PartyRole.MainTank, false),
+            [new PlayerSeat(role, false)], roomDuty: duty, immortal: true, publishDuty: true,
+            configure: c =>
+            {
+                c.Fake.BattleCharas.Player.Level = 100;
+                c.Fake.BattleCharas.Player.ClassJob = c.IsHost ? (byte)21 : (byte)31;
+            }, inputs:
+            [
+                (2.1, 0, c =>
+                {
+                    var guest = c.Game.World.Party.Get(role)!;
+                    if (jobProtection) guest.AddStatus(82, 10, sourceObject: guest.GameObjectId);
+                }),
+                (2.5, 1, c => c.Game.Player!.SetPosition(new Vector3(0, -10, 0))),
+                (3.5, 0, c => Assert.That(c.Game.World.Party.Get(role)!.Dead, Is.EqualTo(!jobProtection))),
+                (3.6, 1, c => Assert.That(c.Game.Player!.Dead, Is.EqualTo(!jobProtection))),
+                (3.9, 0, c => c.Game.Reset())
+            ]);
+        Assert.That(run.Failure, Is.Null);
+        Assert.That(run.InputsLeft, Is.Zero);
+        Assert.That(run.Relay.Sends.Count(row => row.Message is PeerPlatformFallMessage), Is.EqualTo(1));
+        Assert.That(run.Relay.Rejected, Is.Empty);
+    }
+
     [TestCase(false, false)]
     [TestCase(true, false)]
     [TestCase(true, true)]
@@ -152,8 +182,8 @@ public sealed class FruRoomMovementTests
                 (3.05, 0, c =>
                 {
                     var member = c.Game.World.Party.Get(role)!;
-                    if (radial) member.Push(member.Position - Vector3.UnitX, 10, 1f / 3f, keepInPractice: true);
-                    else member.Push(MathF.PI / 2, 15, .5f, keepInPractice: true);
+                    if (radial) member.Push(member.Position - Vector3.UnitX, 10, 1f / 3f);
+                    else member.Push(MathF.PI / 2, 15, .5f);
                 }),
                 (4.3, 1, c =>
                 {

@@ -180,8 +180,8 @@ public sealed partial class DragonsongFight
              e.State == P1SupportState.Planned && (!recoveryDue || e.Step.BossBase == 0)));
     }
 
-    internal bool UsesP1ReferenceHealer(SimWorld world,SimCharacter source,CombatJobModelBridge model)
-        =>P1Enabled(world)&&model.Snapshot.GetProperty("level").GetInt32()==90&&P1Job(source) is 24 or 28&&
+    internal bool UsesP1ReferenceHealer(SimWorld world,SimCharacter source,ICombatPlanningSource model)
+        =>P1Enabled(world)&&model.Level==90&&P1Job(source) is 24 or 28&&
             P1Eligible(world,ActionActorSnapshot.Capture(source));
 
     internal P1SupportEntry? NextP1ReferenceGcd(SimWorld world,SimCharacter source)
@@ -200,7 +200,7 @@ public sealed partial class DragonsongFight
         return health<=.35m?health:Math.Min(1m,(actor.Health+(decimal)actor.ConfirmedShieldHp)/actor.MaxHealth);
     }
 
-    internal bool P1ReferenceRecoveryRequired(SimWorld world,SimCharacter source,CombatJobModelBridge model)
+    internal bool P1ReferenceRecoveryRequired(SimWorld world,SimCharacter source,ICombatPlanningSource model)
     {
         if(!UsesP1ReferenceHealer(world,source,model)||!P1PlanClock(world,out var now))return true;
         var imminent=P1SupportSnapshots.FirstOrDefault(t=>t>=now,float.PositiveInfinity)-now;

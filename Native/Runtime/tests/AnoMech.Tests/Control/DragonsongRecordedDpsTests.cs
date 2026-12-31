@@ -34,8 +34,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         P6Fight.SourceOwnsActions = P6Fight.SourceOwnsP1Support = true;
         Models().Remove(source); bridge.Dispose();
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         var advance = typeof(ClientCombatRuntime).GetMethod("AdvanceEncounterIncomingOwner", Private)!
             .CreateDelegate<Action<CombatJobModelBridge, double>>(runtime);
         resolver.OffenseEnabled = true;

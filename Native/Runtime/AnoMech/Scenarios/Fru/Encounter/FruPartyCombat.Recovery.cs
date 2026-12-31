@@ -8,7 +8,7 @@ namespace AnoMech.Scenarios.Fru.Encounter;
 
 internal sealed partial class FruPartyCombat
 {
-    private void RecoverBeforeImpact(float now)
+    private void RecoverAndRaise(float now)
     {
         // Absolute Zero and Memory's End release a second actor's damage action.
         // Leave variable-size stacks and mechanic execution failures to their own rules.
@@ -16,6 +16,16 @@ internal sealed partial class FruPartyCombat
         {
             40170 => id, 40224 => 40333, 40300 => 40335, _ => 0
         });
+        var forecast = risks.Length != 0;
+        var raiseFirst = !forecast && PartyRecovery.Priority >= 3 &&
+            !world.Party.ActiveMembers().Any(PartyRecovery.Critical);
+        if (raiseFirst) TryRaisePlayer(now);
+        Recover(now, risks);
+        if (!raiseFirst) TryRaisePlayer(now);
+    }
+
+    private void Recover(float now, PartyRecovery.Risk[] risks)
+    {
         var forecast = risks.Length != 0;
         if (!forecast) risks = PartyRecovery.Injuries(world, PartyRecovery.Priority);
         if (risks.Length == 0) return;

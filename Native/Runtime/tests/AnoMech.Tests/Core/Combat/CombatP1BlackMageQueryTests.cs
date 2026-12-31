@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -45,10 +46,10 @@ public sealed partial class CombatJobModelBridgeTests
         var original = CombatBlackMage90Rotation.Select(CombatBlackMage90Rotation.Profile90, model, target, model.NativeMetadata);
         Assert.That(JsonSerializer.Serialize(filtered), Is.EqualTo(JsonSerializer.Serialize(original)), context + "/original decision");
         // The public selected P1 caller must retain the original source-lock preflight.
-        var p1 = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90,
+        var p1 = CombatOffense90.Select(CombatOffense90.Profile90,
             model, target, model.NativeMetadata, _ => true);
         Assert.That(JsonSerializer.Serialize(p1),
-            Is.EqualTo(JsonSerializer.Serialize(CombatDragonsong90ActionPolicy.SourceCanAct(model) ? original : null)), context + "/P1 caller");
+            Is.EqualTo(JsonSerializer.Serialize(model.SourceCanAct ? original : null)), context + "/P1 caller");
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before), context + "/queries cannot change resources, cooldowns, effects or events");
         Assert.That(model.Faulted, Is.False, model.Failure);
     }
@@ -143,7 +144,7 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var model = P1BlackMageQueryModel(out var requests, out _);
         CombatJobModelAction? Select(bool denied, bool admitted, bool metadata)
-            => CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+            => CombatOffense90.Select(CombatOffense90.Profile90, model, target,
                 id => metadata ? model.NativeMetadata(id) : null, _ => admitted, _ => denied);
         var before = model.Snapshot.GetRawText();
         var first = Select(false, true, true);
@@ -161,7 +162,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void P1BlackMageColdQueryDoesNotBuildFullCatalogAndLockedSourceDoesNotQuery()
     {
         var model = P1BlackMageQueryModel(out var requests, out _);
-        var selected = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90,
+        var selected = CombatOffense90.Select(CombatOffense90.Profile90,
             model, target, model.NativeMetadata, _ => true);
         Assert.That(selected?.Key, Is.EqualTo("BLIZZARD_III"));
         Assert.That(requests.All(request => request.TryGetProperty("queryProfile", out _)), Is.True);
@@ -172,11 +173,11 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(keys, Does.Contain("MANAFONT"), "Do not substitute the different generic BLM priority list.");
         AcceptPlayerPolicyAction(model, selected!, 1);
         var count = requests.Count;
-        Assert.That(CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90,
+        Assert.That(CombatOffense90.Select(CombatOffense90.Profile90,
             model, target, model.NativeMetadata, _ => true), Is.Null);
         Assert.That(requests, Has.Count.EqualTo(count));
         model.Advance(4, false);
-        CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target, model.NativeMetadata, _ => true);
+        CombatOffense90.Select(CombatOffense90.Profile90, model, target, model.NativeMetadata, _ => true);
         Assert.That(PriorityQueryKind(requests.Last()), Does.StartWith("batch:"));
         Assert.That(requests.Select(PriorityQueryKind), Does.Not.Contain("full"));
     }
@@ -192,10 +193,10 @@ public sealed partial class CombatJobModelBridgeTests
     public void P1BlackMageQueryRoutingPreservesEveryUnselectedScope(string phase, bool owned, bool numerical, int level, bool batch)
     {
         var model = P1BlackMageQueryModel(out var requests, out _, level);
-        if (CombatDragonsongP1Offense.Selected(phase, owned, numerical, level))
-            CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target, model.NativeMetadata, _ => true);
+        if (DragonsongCombatWindows.UsesOpening(phase, owned, numerical, level))
+            CombatOffense90.Select(CombatOffense90.Profile90, model, target, model.NativeMetadata, _ => true);
         else if (level == 90 && numerical && owned)
-            CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata);
+            CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target, model.NativeMetadata);
         else
             CombatJobActionPolicy.Select("BLM", model, target, model.NativeMetadata);
         Assert.That(requests, Has.Count.EqualTo(1));

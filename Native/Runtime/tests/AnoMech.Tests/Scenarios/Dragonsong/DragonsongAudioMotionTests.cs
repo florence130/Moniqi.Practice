@@ -88,7 +88,8 @@ public class DragonsongAudioMotionTests
                 {
                     var hit = fake.ActionEffects.Single(x => x.Effect.ActionId == id);
                     Assert.That(hit.Source, Is.EqualTo(boss.EntityId));
-                    Assert.That(hit.Effect.Targets.Select(t => t.Id), Is.EqualTo(new[] { boss.GameObjectId }));
+                    Assert.That(hit.Effect.Targets, Is.Not.Null);
+                Assert.That(hit.Effect.Targets.Select(t => t.Id), Is.EqualTo(new[] { boss.GameObjectId }));
                 }
                 var shows = fake.Timeline.Rows.Where(r => r["kind"] == "ac" && r.GetValueOrDefault("p") == "0x11D2");
                 var knights = p.World.Children.OfType<SimEnemy>().Where(e => DragonsongP2UltimateEndState.Knights.Any(k => k.BaseId == e.BNpcBaseId));

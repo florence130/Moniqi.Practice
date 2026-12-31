@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -103,9 +103,9 @@ public sealed class DsrMechanicAi : IScenarioAi
                 {
                     Rules.Vec2 Landing(Rules.PartyMember actor, Rules.Vec2 position)
                     {
-                        if (encounter.ProtectedPractice || actor.KnockbackImmuneUntil > encounter.Time) return position;
+
                         var knockback = hazards.FirstOrDefault(h => !h.Resolved && h.Shape == Rules.Shape.Knockback);
-                        return knockback == null ? position : position + (position - knockback.Origin).Normalized * knockback.KnockbackDistance;
+                        return knockback == null || encounter.BlocksKnockback(actor, knockback) ? position : position + (position - knockback.Origin).Normalized * knockback.KnockbackDistance;
                     }
                     var separation = Rules.Vec2.Distance(Landing(member, point), Landing(encounter.Party[member.Pair], goals[member.Pair]));
                     cost += MathF.Max(0, Rules.BurningChainRules.PracticeBreakDistance - separation) * 150;
@@ -141,8 +141,9 @@ public sealed class DsrMechanicAi : IScenarioAi
                     if (h.Shape == Rules.Shape.Gaze) continue;
                     if (h.Shape == Rules.Shape.Knockback)
                     {
-                        if (!encounter.ProtectedPractice && member.KnockbackImmuneUntil <= encounter.Time &&
-                            !InsideArena(encounter, point + (point - h.Origin).Normalized * h.KnockbackDistance)) cost += 10000;
+                        if (!encounter.BlocksKnockback(member, h) &&
+                            (!routes[slot].Clear(point, point + (point - h.Origin).Normalized * h.KnockbackDistance) ||
+                             (point - h.Origin).Length < .5f)) cost += 30000;
                         continue;
                     }
                     if ((h.Shape is Rules.Shape.Tower or Rules.Shape.Stack) && assignments.TryGetValue(slot, out var assigned) && ReferenceEquals(assigned, h)) continue;
@@ -227,6 +228,9 @@ public sealed class DsrMechanicAi : IScenarioAi
         foreach (var hazard in hazards)
         {
             points.Add(hazard.Origin);
+            if (!hazard.Resolved && hazard.Shape == Rules.Shape.Knockback)
+                for (int i = 0; i < 64; i++)
+                    points.Add(hazard.Origin + Rules.Vec2.Direction(i * MathF.Tau / 64) * 2);
             for (int i = 0; i < 16; i++)
             {
                 var direction = Rules.Vec2.Direction(i * MathF.Tau / 16);

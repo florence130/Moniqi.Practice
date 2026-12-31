@@ -1,8 +1,9 @@
 #nullable enable
 using System;
+using System.Numerics;
 using System.Collections.Generic;
 using System.Linq;
-using System.Numerics;
+using AnoMech.Core;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Combat.Player;
 using AnoMech.Core.Game;
@@ -111,7 +112,7 @@ public sealed partial class ClientCombatRuntime
                 dragonsongPlayerHealth = (proxy, proxy.EntityId, original, actual.Practice.MaxHealth);
             }
         }
-        var selectedDsr90=UsesNumericalDsrSupport90(numeric.Level,actual!=null||directHitsEnabled&&(ConfirmedPracticeProfile is {Level:90}||RoomCombatPeer));
+        var selectedDsr90=UsesSynchronized90(numeric.Level,actual!=null||directHitsEnabled&&(ConfirmedPracticeProfile is {Level:90}||RoomCombatPeer));
         var selectedEncounter = UsesSynchronizedEncounter(numeric.Level, actual != null || directHitsEnabled);
         if (selectedDsr90 && PlayerDragonsong && directHitsEnabled && (RoomCombatPeer || PracticeOverrideActive) &&
             DragonsongPlayerPreset(preset, actual?.ConfiguredPartyJobs, CurrentPartyJobs()) is { } composedPlayer &&
@@ -170,27 +171,9 @@ public sealed partial class ClientCombatRuntime
                 true, channel => CombatStream("player", channel), () => modelEngine.SessionRevision(id),
                 targetProfile, targetProfile == null ? null : game.World.Events.Elapsed);
         }
-        var standalone = actual == null ? null : CombatSyncedJob.Equipped90(actual, preset.Action.Formula, enableMedicine: false);
-        var hitAttributes = standalone?.Attributes ?? (mnk100 == null
-            ? new CombatHitAttributes(preset.CriticalHit, preset.DirectHit, numeric.Determination, preset.SkillSpeed, preset.SpellSpeed)
-            : new(mnk100.Stats.CriticalHit, mnk100.Stats.DirectHit, mnk100.Stats.Determination, mnk100.Stats.SkillSpeed, mnk100.Stats.SpellSpeed));
-        var defense = DefenseProfilesFor(identity.Key, numeric.Level, selectedDsr90);
-        return new(modelEngine.Dispatch, transport!, ModelActionMetadata, Retain, id, identity.Key, token, numeric, preset.Action.Formula,
-            new { skillSpeed = hitAttributes.SkillSpeed, spellSpeed = hitAttributes.SpellSpeed, determination = numeric.Determination,
-                criticalHit = hitAttributes.CriticalHit, directHit = hitAttributes.DirectHit },
-            DsrDragoonNativeDataFor(identity.Key, numeric.Level, selectedDsr90), localPlayer: true,
-            autoAttack: standalone?.Weapon ?? mnk100?.AutoAttack ?? CombatAutoAttackProfiles.Find(identity.JobId), mnk100: mnk100,
-            hitSettlement: standalone?.Settlement(channel => CombatStream("player", channel)) ?? StandaloneHits(numeric, hitAttributes, "player"),
-            autoApplicationProfile: standalone == null ? null : CombatJobModelBridge.AutoApplication90, sourceRevision: () => modelEngine.SessionRevision(id),
-            tankStatusProfile:defense.TankStatus,
-            dsrHealerSupportProfile:defense.HealerSupport,
-            dsrLeyLinesProfile:DsrLeyLinesProfileFor(identity.Key,numeric.Level,selectedDsr90||BossModTrainingRun&&directHitsEnabled),
-            enemyAreaMitigationProfile:defense.EnemyMitigation,
-            roleResistanceProfile:defense.Knockback,
-            dsrPetBarrierProfile:selectedDsr90&&identity.Key=="SCH"?CombatHealerBarrierRules.DsrPetStacking90:null,
-            selectedDsrCaster:selectedDsr90,
-            dsrShakeProfile:selectedDsr90&&identity.Key=="WAR"?CombatShieldDefinitions.DsrShakeProfile:null,
-            encounterPartyDefenseProfile:defense.PartyDefense);
+        var host = new CombatModelHost(modelEngine.Dispatch, transport!, ModelActionMetadata, Retain,
+            () => modelEngine.SessionRevision(id));
+        return CreateStandaloneModel(host, id, token, identity, preset, numeric, "player", localPlayer: true, actual, mnk100);
     }
 
     internal static bool SourceOwnsPlayerAction(CombatJobModelAction action, bool selectedDsr90)
@@ -300,6 +283,16 @@ public sealed partial class ClientCombatRuntime
             playerSourceInputs.Add(action.SourceSequence, new(action.ActionId, action.TargetId, sequence, target,
                 strengthSlot, fight?.PhaseGeneration ?? -1, releaseAction,
                 LocalEncounter90 != null ? game.World.DamageContext : null));
+            if (action.Step == PlayerActionStep.CastStarted && game.CombatSession?.IsCombatRoom == true)
+            {
+                var original = playerModel;
+                original.WatchRoomCast(sequence, action, selected.CastSeconds, () =>
+                {
+                    if (ReferenceEquals(original, playerModel) && OwnsDsrPlayerModel &&
+                        playerSourceInputs.TryGetValue(action.SourceSequence, out var input) && input.Sequence == sequence)
+                        InterruptPlayerModel(action, synchronize);
+                });
+            }
             synchronize();
         }
         catch (InvalidOperationException error) when (admission != null && playerModel.CanDeclineInput(admission))
@@ -378,7 +371,8 @@ public sealed partial class ClientCombatRuntime
     }
     private void SynchronizePlayerModel()
     {
-        if(playerModel==null||playerModelActor?.Proxy is not{} proxy)return;
+        // The room can retire a lost cast while the local object slot is empty.
+        if (playerModel == null || playerModelActor?.Proxy is not { Exists: true } proxy) return;
         if(PracticeJobOverride.Current is{OwnsActualDsr:true,ConfirmedActualDsr:null})
         {playerModelFailure="Actual DSR context changed; input ownership stopped pending restoration.";return;}
         if(playerModel.Snapshot.GetProperty("level").GetInt32()==100&&PracticeJobOverride.Current?.ConfirmedMnk100==null&&!DefaultSelectedTraining100)
@@ -386,7 +380,7 @@ public sealed partial class ClientCombatRuntime
         var mana=checked((uint)playerModel.Resource("MANA"));
         if(proxy.Mana<mana)playerModelActor.RestoreMana(mana-proxy.Mana);else if(proxy.Mana>mana)playerModelActor.TrySpendMana(proxy.Mana-mana);
         if (LocalEncounter90 != null && Natives.UserActions is not Core.UserActions.UserActions) return;
-        var selected90 = UsesNumericalDsrSupport90(playerModel.Snapshot.GetProperty("level").GetInt32(), directHitsEnabled) ||
+        var selected90 = UsesSynchronized90(playerModel.Snapshot.GetProperty("level").GetInt32(), directHitsEnabled) ||
             UsesSynchronizedEncounter(playerModel.Snapshot.GetProperty("level").GetInt32(), directHitsEnabled);
         var selected100 = DefaultSelectedTraining100 && transport?.JobSync == CombatJobSync.Level100Item735V1;
         var profile = selected100 ? playerModel.LocalGaugeProfile : null;
@@ -414,32 +408,45 @@ public sealed partial class ClientCombatRuntime
         if(playerModel.Snapshot.GetProperty("level").GetInt32()==100&&(playerGaugeFailure!=null||playerRecastFailure!=null)&&!DefaultSelectedTraining100)
             playerModelFailure="MNK100 native projection stopped: "+(playerGaugeFailure??playerRecastFailure);
     }
-    private void ClearPlayerModel()
+
+    private void ClearPlayerModel(CleanupSteps cleanup)
     {
         peerStatusReported.Clear();
         manualQueue.Clear();
-        playerEffects?.Dispose();
+        cleanup.Release(playerEffects);
         playerEffects = null;
         if (playerModel != null) encounterFairies.Remove(playerModel);
-        ResetPlayerAiRunState();
-        SourceJobGaugeMirror.RestoreSummonerBuddyPet();
-        playerModel?.Dispose();playerModel=null;playerModelActor=null;playerSourceActions.Clear();playerSourceInputs.Clear();declinedHostileInputs.Clear();playerModelCommitted.Clear();playerModelFailure=null;
-        // The Eden party owns its player until Game.RetireCombat disposes it.
-        if (!Level100RoomPeer || game.PartyCombat == null) Plugin.Multiplayer?.SetPeerLocalCombat(false);
-        if (dragonsongPlayerHealth is { } savedHp)
-        {
-            if (savedHp.Actor.Exists && savedHp.Actor.EntityId == savedHp.Entity && savedHp.Actor.MaxHealth == savedHp.Encounter)
-                savedHp.Actor.TrySetDragonsongPlayerMaxHealth(savedHp.Entity, savedHp.Encounter, savedHp.Original);
-            if (PracticeJobOverride.Current is { } activeOverride && activeOverride.EncounterMaxHealth == savedHp.Encounter &&
-                (!savedHp.Actor.Exists || savedHp.Actor.EntityId != savedHp.Entity || savedHp.Actor.MaxHealth != savedHp.Encounter))
-                activeOverride.EncounterMaxHealth = null;
-            dragonsongPlayerHealth = null;
-        }
+        cleanup.Run(ResetPlayerAiRunState);
+        cleanup.Run(SourceJobGaugeMirror.RestoreSummonerBuddyPet);
+        cleanup.Release(playerModel);
+        playerModel = null;
+        playerModelActor = null;
+        playerSourceActions.Clear();
+        playerSourceInputs.Clear();
+        declinedHostileInputs.Clear();
+        playerModelCommitted.Clear();
+        playerModelFailure = null;
+        // Eden retains the player until the party owner is retired.
+        if (!Level100RoomPeer || game.PartyCombat == null)
+            cleanup.Run(() => Plugin.Multiplayer?.SetPeerLocalCombat(false));
+        cleanup.Run(RestorePlayerHealth);
         playerGaugeFailure = null;
-        playerRecasts.Reset();playerRecastFailure=null;playerRecastStatus=null;
-        playerModelClock=null;
-        playerInputFailureContext=null;
+        cleanup.Run(playerRecasts.Reset);
+        playerRecastFailure = null;
+        playerRecastStatus = null;
+        playerModelClock = null;
+        playerInputFailureContext = null;
         playerSourceConfirmations.Clear();
+    }
+
+    private void RestorePlayerHealth()
+    {
+        if (dragonsongPlayerHealth is not { } saved) return;
+        bool StillOwned() => saved.Actor.Exists && saved.Actor.EntityId == saved.Entity && saved.Actor.MaxHealth == saved.Encounter;
+        if (StillOwned()) saved.Actor.TrySetDragonsongPlayerMaxHealth(saved.Entity, saved.Encounter, saved.Original);
+        if (PracticeJobOverride.Current is { } job && job.EncounterMaxHealth == saved.Encounter && !StillOwned())
+            job.EncounterMaxHealth = null;
+        dragonsongPlayerHealth = null;
     }
 
     private void ObservePlayerNativeConfirmation(CombatJobConfirmedAction action)

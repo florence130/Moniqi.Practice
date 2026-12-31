@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using System.Collections.Generic;
 using System.Linq;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -37,6 +38,13 @@ internal sealed unsafe class Bgm : IBgm
     private ushort requested;
     private string? lastSubmissionError;
     private MusicPlayer? player;
+    private readonly MusicPreparation<TrackOutput> preparation = new();
+    private bool awaitingOutput;
+    private float playOffset;
+    private sealed record TrackOutput(MusicPlayer Player, float Mix) : IDisposable
+    {
+        public void Dispose() => Player.Dispose();
+    }
     private const float PhaseFadeSeconds = 2f;
     private readonly record struct Tail(MusicPlayer Player, float TrackMix, float Duration, float Remaining);
     private readonly List<Tail> tails = [];
@@ -74,11 +82,18 @@ internal sealed unsafe class Bgm : IBgm
         }
         fadeLength = 0f;
         StopPlayer();
-        var started = (secondsIn > 0f || phase) && StartPlayer(bgmId, secondsIn);
-        BGMSystem.SetBGM(started ? SilentBgmId : bgmId, ContentSceneId);
+        if (awaitingOutput) CancelPreparation();
+        if (bgmId != SilentBgmId && (secondsIn > 0f || phase))
+        {
+            Prepare(bgmId, secondsIn, phase);
+            awaitingOutput = true;
+            playOffset = MathF.Max(0f, secondsIn);
+        }
+        else if (bgmId != SilentBgmId) CancelPreparation();
         current = bgmId;
         phaseTrack = phase;
-        lastSubmissionError = null;
+        if (awaitingOutput) TryStartOutput();
+        BGMSystem.SetBGM(player != null || awaitingOutput ? SilentBgmId : bgmId, ContentSceneId);
         LogPosition("play request");
     }
 
@@ -91,7 +106,9 @@ internal sealed unsafe class Bgm : IBgm
     // Only our own output can be moved; the game's keeps playing.
     public void Hold(float seconds)
     {
-        if (player == null || fadeLength > 0f || seconds <= 0f) return;
+        if (fadeLength > 0f || seconds <= 0f) return;
+        if (awaitingOutput) playOffset = MathF.Max(0, playOffset - seconds);
+        if (player == null) return;
         player.Rewind(seconds);
         DiagnosticLog.Info($"[Bgm] Track {current} held back {seconds:F2}s with the fight.");
     }
@@ -106,6 +123,7 @@ internal sealed unsafe class Bgm : IBgm
 
     public void Reset()
     {
+        if (awaitingOutput) CancelPreparation();
         fadeLength = 0f;
         foreach (var tail in tails) tail.Player.Dispose();
         tails.Clear();
@@ -144,6 +162,13 @@ internal sealed unsafe class Bgm : IBgm
 
     public void Tick(float deltaSeconds)
     {
+        if (awaitingOutput)
+        {
+            playOffset += deltaSeconds;
+            TryStartOutput(deltaSeconds);
+            if (!awaitingOutput && player == null && BGMSystem.Instance() != null)
+                BGMSystem.SetBGM(current, ContentSceneId);
+        }
         var volume = player != null || tails.Count > 0 ? MusicVolume() : 0f;
         for (var i = tails.Count - 1; i >= 0; i--)
         {
@@ -171,7 +196,12 @@ internal sealed unsafe class Bgm : IBgm
     }
 
     public void LogPosition(string label)
-        => DiagnosticLog.Info($"[Bgm] {label}: track {current} {(player != null ? $"on our output at {player.PositionSeconds:F2}s, volume {player.Volume:F2}" : $"requested on the game's output, effective music volume {MusicVolume():F2}")}.");
+    {
+        var position = awaitingOutput ? $"waiting for local output at {playOffset:F2}s" :
+            player != null ? $"on our output at {player.PositionSeconds:F2}s, volume {player.Volume:F2}" :
+            $"requested on the game's output, effective music volume {MusicVolume():F2}";
+        DiagnosticLog.Info($"[Bgm] {label}: track {current} {position}.");
+    }
 
     internal object CapturePlaybackState()
     {
@@ -201,7 +231,7 @@ internal sealed unsafe class Bgm : IBgm
             catch (InvalidOperationException e) { sound = ReadSoundPlaybackState(null, null, $"{e.GetType().Name}: {e.Message}"); }
         }
         return new { RequestedBgmId = requested, SubmittedBgmId = current, LastSubmissionError = lastSubmissionError,
-            CustomOutputActive = player != null, Native = native, Sound = sound,
+            CustomOutputActive = player != null, PreparingOutput = awaitingOutput, Native = native, Sound = sound,
             Scope = "Read-only native scene and sound settings; a request or scene ID does not prove audible output." };
     }
 
@@ -226,6 +256,11 @@ internal sealed unsafe class Bgm : IBgm
     internal static SoundPlaybackState ReadSoundPlaybackState(SoundManager* manager, float? effectiveMusic, string? error)
     {
         if (manager == null) return new(false, error ?? "SoundManager unavailable", null, null, null, null, null, null, null, null, []);
+        // Both supported SDKs expose this name. Only one also exposes its replacement.
+        // Keep the 1.0.6 readback contract until native observations establish the flag polarity.
+#pragma warning disable CS0618
+        var playsInBackground = manager->PlaySoundsWhenWindowInactive;
+#pragma warning restore CS0618
         var master = Finite(manager->MasterVolume);
         var active = Finite(manager->ActiveVolume);
         var effective = effectiveMusic is { } value ? Finite(value) : null;
@@ -236,36 +271,66 @@ internal sealed unsafe class Bgm : IBgm
         if (manager->IsSndMaster) reasons.Add("Master muted");
         if (master <= 0) reasons.Add("Master volume is zero");
         if (active <= 0) reasons.Add("Active volume is zero");
-        if (manager->WindowInactive && !manager->PlaySoundsWhenWindowInactive) reasons.Add("Background playback disabled");
+        if (manager->WindowInactive && !playsInBackground) reasons.Add("Background playback disabled");
         if (effective <= 0) reasons.Add("Effective music bus volume is zero");
         float? calculated = manager->Disabled || manager->IsSndMaster ? 0 : effective * master * active;
         return new(true, error, effective, master, active, manager->Disabled, manager->IsSndMaster,
-            manager->WindowInactive, manager->PlaySoundsWhenWindowInactive, calculated, reasons);
+            manager->WindowInactive, playsInBackground, calculated, reasons);
     }
 
     private static float? Finite(float value) => float.IsFinite(value) ? value : null;
 
-    private bool StartPlayer(ushort bgmId, float secondsIn)
+    public void Prepare(ushort bgmId, float secondsIn, bool phase = false)
     {
-        var path = Plugin.DataManager.GetExcelSheet<BGM>()?.GetRowOrDefault(bgmId)?.File.ExtractText();
-        var scd = string.IsNullOrEmpty(path) ? null : Plugin.DataManager.GetFile(path)?.Data;
-        if (scd == null) { DiagnosticLog.Warn($"[Bgm] Track {bgmId} ({path}) has no readable file; playing it from the top instead."); return false; }
-        var ogg = ScdOgg.Extract(scd, out var error);
-        if (ogg == null) { DiagnosticLog.Warn($"[Bgm] Track {bgmId} ({path}): {error}; playing it from the top instead."); return false; }
-        trackVolume = ScdOgg.SoundVolume(scd);
-        var volume = MusicVolume();
+        if (preparation.Matches(bgmId, secondsIn)) return;
+        CancelPreparation();
+        if (bgmId <= SilentBgmId || !(secondsIn > 0f || phase || EncounterTrack(bgmId))) return;
         try
         {
-            player = MusicPlayer.Start(ogg, secondsIn, trackVolume * volume, out error, bgmId switch { 923 => 2.5f, 924 => 1.75f, _ => 1f });
+            // Read the sheet and capture the managed archive on the framework thread. No client
+            // pointer, plugin service, mixer state or native scene crosses into the worker.
+            var path = Plugin.DataManager.GetExcelSheet<BGM>()?.GetRowOrDefault(bgmId)?.File.ExtractText();
+            var archive = Plugin.DataManager.GameData;
+            var offset = MathF.Max(0f, secondsIn);
+            var gain = bgmId switch { 923 => 2.5f, 924 => 1.75f, _ => 1f };
+            preparation.Begin(bgmId, offset, token =>
+            {
+                if (string.IsNullOrEmpty(path) || archive.GetFile(path)?.Data is not { } scd)
+                    throw new FileNotFoundException("No readable track in the local archive");
+                token.ThrowIfCancellationRequested();
+                var ogg = ScdOgg.Extract(scd, out var error) ?? throw new InvalidDataException(error);
+                var mix = ScdOgg.SoundVolume(scd);
+                token.ThrowIfCancellationRequested();
+                return new TrackOutput(MusicPlayer.Prepare(ogg, offset, gain), mix);
+            });
         }
-        catch (Exception e) when (e is FileNotFoundException or FileLoadException or TypeLoadException)
+        catch (Exception error) { preparation.Set(bgmId, secondsIn, Task.FromException<TrackOutput>(error)); }
+    }
+
+    public void CancelPreparation()
+    {
+        awaitingOutput = false;
+        preparation.Discard();
+    }
+
+    private void TryStartOutput(float playbackDelta = 0)
+    {
+        if (!preparation.TryTake(out var output, out var error, playbackDelta)) return;
+        awaitingOutput = false;
+        if (output != null)
         {
-            // The NAudio/NVorbis dlls are missing from the plugin folder or failed to load.
-            error = $"{e.GetType().Name}: {e.Message}";
+            try
+            {
+                trackVolume = output.Mix;
+                output.Player.Start(trackVolume * MusicVolume(), playOffset);
+                player = output.Player;
+                DiagnosticLog.Info($"[Bgm] Track {current} started at {playOffset:F2}s, track mix {trackVolume:F2}.");
+                return;
+            }
+            catch (Exception failure) { output.Dispose(); error = failure.Message; }
         }
-        if (player == null) { DiagnosticLog.Warn($"[Bgm] Track {bgmId} ({path}) failed to start on our output ({error}); playing it from the top instead."); return false; }
-        DiagnosticLog.Info($"[Bgm] Track {bgmId} ({path}) started on our output at {secondsIn:F2}s, track mix {trackVolume:F2}, music volume {volume:F2}; the content scene holds the silent track.");
-        return true;
+        lastSubmissionError = error;
+        DiagnosticLog.Warn($"[Bgm] Track {current} failed to start ({error}). Playing from the top on the game output.");
     }
 
     private void StopPlayer()
@@ -299,5 +364,9 @@ internal sealed unsafe class Bgm : IBgm
         }
     }
 
-    public void Dispose() => Reset();
+    public void Dispose()
+    {
+        CancelPreparation();
+        Reset();
+    }
 }

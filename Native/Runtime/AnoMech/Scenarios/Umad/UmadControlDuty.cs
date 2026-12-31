@@ -35,6 +35,9 @@ internal sealed class UmadControlDuty(Game game) : IControlDuty
         game.EnterPractice(UmadZone.P1, error => completed(new(error == null, error ?? "已进入绝妖星乱舞。")), expectsPlayerJob: true);
     }
 
+    void IControlDuty.Launch(DutyLaunch launch, Action<ControlOutcome> completed) =>
+        Start(launch.Opening, launch.Seed, completed, launch.RerollOnRetry);
+
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed, false);
     public void Jump(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed);
     public void Restart(int seed, Action<ControlOutcome> completed) => Start(last, seed, completed);

@@ -8,7 +8,6 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P5DeathOfTheHeavens;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
-using AnoMech.Scenarios.Dsr;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
@@ -48,20 +47,21 @@ public sealed class DragonsongP5CeaseFireTests
         public void Dispose() => Game.Dispose();
     }
 
-    private sealed class Resolver(SimPartyNpc caster, bool healing = false, bool refuseSupport = false) : IDsrNpcCombatResolver
+    private sealed class Resolver(SimPartyNpc caster, bool healing = false, bool refuseSupport = false) : IPartyCombatResolver
     {
+        public bool OwnsRequiredActions { get; init; }
         internal int Begins, Cancels, Releases;
         internal readonly List<uint> Attempts = [];
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = new(2, 2.5f, 0, 30, 25859); return source == caster; }
-        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
+        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out PartySupportPlan? plan)
         { plan = healing ? new(caster, new(2, 2.5f, 0, 30, 120, SourceOwnedCadence: refuseSupport)) : null; return plan != null; }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         { Attempts.Add(plan.ActionId); Begins++; return !refuseSupport || plan.ActionId != 120; }
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => Cancels++;
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => Cancels++;
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
         { Releases++; target.ApplyDamage(100, 25859, source: source); return true; }
-        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
         { Releases++; return true; }
     }
 
@@ -72,8 +72,8 @@ public sealed class DragonsongP5CeaseFireTests
     {
         using var f = new Fixture();
         f.Fake.BattleCharas.Find(f.Caster.EntityId)!.Health = f.Caster.MaxHealth / 2;
-        var resolver = new Resolver(f.Caster, healing: true, refuseSupport: refuse);
-        var combat = new DragonsongPartyCombat(resolver) { OrdinaryTarget = _ => DragonsongPartyCombat.Target(f.Game.World) };
+        var resolver = new Resolver(f.Caster, healing: true, refuseSupport: refuse) { OwnsRequiredActions = true };
+        var combat = new DragonsongPartyCombat(resolver);
         if (surrendered) f.Yield();
         combat.Update(f.Game.World);
         Assert.That(resolver.Attempts, Is.EqualTo(refuse && !surrendered ? new uint[] { 120, 25859 } : [120u]));
@@ -148,7 +148,7 @@ public sealed class DragonsongP5CeaseFireTests
         var combat = new DragonsongPartyCombat(resolver);
         combat.Update(f.Game.World);
         f.Yield();
-        typeof(ClientCombatRuntime).GetField("dragonsongCombat", Private)!.SetValue(runtime, combat);
+        typeof(ClientCombatRuntime).GetField("partyController", Private)!.SetValue(runtime, combat);
         typeof(ClientCombatRuntime).GetField("previousModelTime", Private)!.SetValue(runtime, (double)f.Game.Events.Elapsed);
         typeof(ClientCombatRuntime).GetMethod("TickModels", Private)!.Invoke(runtime, [(double)f.Game.Events.Elapsed]);
         Assert.That(resolver.Cancels, Is.EqualTo(1));

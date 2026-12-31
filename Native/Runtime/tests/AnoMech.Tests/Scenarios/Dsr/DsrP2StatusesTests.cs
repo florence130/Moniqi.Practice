@@ -114,14 +114,14 @@ public sealed class DsrP2StatusesTests
         Assert.That(DsrPresentation.Plan(encounter, 0).Statuses, Contains.Item((ushort)3130));
     }
 
-    private sealed class Resolver(EnemyActionResponseDisposition response) : IDsrNpcCombatResolver, IDsrEncounterIncomingResolver
+    private sealed class Resolver(EnemyActionResponseDisposition response) : IPartyCombatResolver, IDsrEncounterIncomingResolver
     {
         internal int Preparations, Releases;
         public void ConfigurePartyAtStart(SimWorld world)
         {
             foreach (var npc in world.Party.AllMembers().OfType<SimPartyNpc>()) npc.AiEnabled = false;
         }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = null; return false; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid execution) => false;
         public void PrepareEncounterIncoming(DsrScenario scenario, Cue cue, EnemyActionContext context)

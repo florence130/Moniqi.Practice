@@ -420,8 +420,9 @@ public class UltimateSuppressionScenario : IMultiplayerReplayable
 
         world.Events.Add(37.72f, () =>
         {
-            garuda?.Cast(Actions.Mesohigh, state.MesohighTether!.B);
-            state.MesohighTether.Despawn();
+            if (state.MesohighTether is not { } tether) return;
+            garuda?.Cast(Actions.Mesohigh, tether.B);
+            tether.Despawn();
         });
 
         world.Events.Add(40.88f, () =>

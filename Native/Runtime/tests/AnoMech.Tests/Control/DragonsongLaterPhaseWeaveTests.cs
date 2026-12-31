@@ -33,7 +33,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [Test] public void TwinManaficationPreservesBothMeleeStepsBeforeItsNextWeave()
     {
         StartP1Source("RDM", PartyRole.CasterDps);
-        bridge.BossModWindow = new(Phase: "P6");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P6"));
         owned.TryBind(boss, out var enemy);
         CombatJobModelAction? Manafication() => CombatJobActionPolicy.Select("RDM", bridge, enemy!, bridge.NativeMetadata,
             action => action.Key != "MANAFICATION", shortCircuitAdmission: true, gcdAware: true);
@@ -290,8 +290,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         P6Fight.EnterPhase(phase, [], []);
         if (numerical) typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
         Models().Remove(source); bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         source.SetPosition(boss.Position + new Vector3(0, 0, job == "BRD" ? 10 : 2));
     }
 
@@ -625,7 +625,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         object?[] args = [source, bridge, null];
         Assert.That((bool)method.Invoke(runtime, args)!, Is.EqualTo(threatened));
         if (!threatened) return;
-        var plan = (DsrNpcSupportPlan)args[2]!;
+        var plan = (PartySupportPlan)args[2]!;
         Assert.That(plan.Target, Is.SameAs(tank));
         Assert.That(plan.Cast.ActionId, Is.EqualTo(job == "WHM" ? 140u : 185u));
         Assert.That(BeginP6Support(plan), Is.True);
@@ -652,7 +652,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var method = typeof(ClientCombatRuntime).GetMethod("TryPreparePostPlumeTankRecovery", Private)!;
         object?[] args = [source, bridge, null];
         Assert.That((bool)method.Invoke(runtime, args)!, Is.EqualTo(expected));
-        if (expected) Assert.That(((DsrNpcSupportPlan)args[2]!).Target, Is.SameAs(tank));
+        if (expected) Assert.That(((PartySupportPlan)args[2]!).Target, Is.SameAs(tank));
     }
 
     [Test]
@@ -856,6 +856,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         P6Fight.SetFinalOutputDeadline(220f);
         SetP6Clock(refillAfterLastTower ? 125f : 119f);
         P6Fight.InitializeFinalRaidPlan(game.World, Enumerable.Repeat(bridge, 7));
+        P6Fight.SetFinalImpacts(new DragonsongP7State(game.World.Rng));
         P6Fight.SecondGigaflareAt = 138.8f;
         owned.TryBind(boss, out var enemy);
         void Press(string key, CombatActorToken target, bool healing)
@@ -915,7 +916,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase(19, 20u, 120f, 27f, false)]
     [TestCase(21, 20u, 60f, 87f, false)]
     public void NidhoggPersonalBurstPairsMinuteCooldownsWithChain(int job, uint action, float recast, float clock, bool expected)
-        => Assert.That(DragonsongFight.NidhoggPersonalBurstOpen((byte)job, action, recast, clock), Is.EqualTo(expected));
+        => Assert.That(DragonsongReservation.NidhoggPersonalBurstOpen((byte)job, action, recast, clock), Is.EqualTo(expected));
 
     [TestCase(39.25f, .27f)]
     [TestCase(40.02f, .27f)]
@@ -940,14 +941,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase(15.2f, 80, true, false)]
     [TestCase(25.4f, 80, false, false)]
     public void NidhoggOpeningRecoveryKeepsTheNextHitCovered(float clock, int percent, bool raidwide, bool canWait)
-        => Assert.That(ClientCombatRuntime.NidhoggOpeningRecoveryCanWait(clock, percent / 100m, raidwide), Is.EqualTo(canWait));
+        => Assert.That(NidhoggRecovery.OpeningCanWait(clock, percent / 100m, raidwide), Is.EqualTo(canWait));
 
     [TestCase(false, 90, true, true)]
     [TestCase(true, 90, true, false)]
     [TestCase(false, 79, true, false)]
     [TestCase(false, 90, false, false)]
     public void NidhoggCoveredDiveRequiresALiveHealAndTime(bool imminent, int percent, bool otherCast, bool canWait)
-        => Assert.That(ClientCombatRuntime.NidhoggCoveredDiveHeal(imminent, percent / 100m, otherCast), Is.EqualTo(canWait));
+        => Assert.That(NidhoggRecovery.CoveredDiveHeal(imminent, percent / 100m, otherCast), Is.EqualTo(canWait));
 
     [TestCase(84.5f, 55, false, false, false)]
     [TestCase(89.2f, 46, false, false, true)]
@@ -957,14 +958,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase(102f, 46, false, false, false)]
     public void NidhoggAfterTethersKeepsHealingForTheExposedTankAndEmergencies(float clock, int percent, bool holder,
         bool imminent, bool canWait)
-        => Assert.That(ClientCombatRuntime.NidhoggRecoveryAfterTethersCanWait(clock, percent / 100m, holder, imminent), Is.EqualTo(canWait));
+        => Assert.That(NidhoggRecovery.AfterTethersCanWait(clock, percent / 100m, holder, imminent), Is.EqualTo(canWait));
 
     [TestCase(62f, true, false)]
     [TestCase(68f, true, true)]
     [TestCase(62f, false, true)]
     [TestCase(75f, false, false)]
     public void NidhoggReferenceCoveredRecoveryLeavesTimeForTheNextRealHit(float clock, bool tank, bool canWait)
-        => Assert.That(ClientCombatRuntime.NidhoggRecoveryHasAnotherGcd(clock, tank), Is.EqualTo(canWait));
+        => Assert.That(NidhoggRecovery.HasAnotherGcd(clock, tank), Is.EqualTo(canWait));
 
     [TestCase("WHM", PartyRole.RegenHealer, 16534u, 48.301f)]
     [TestCase("SCH", PartyRole.ShieldHealer, 186u, 53.349f)]
@@ -1079,12 +1080,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PaladinInterveneUsesAnEmptyMeleeWeave(bool moving, float distance, bool expected)
     {
         StartLaterPhaseSource("PLD", "P3", PartyRole.OffTank);
-        bridge.BossModWindow = new(Phase: "P3");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         Assert.That(owned.TryBind(boss, out var target), Is.True);
         P1OriginalInput("FAST_BLADE", "intervene-weave", .8);
         source.SetPosition(boss.Position + new Vector3(0, 0, distance));
         fake.Frame(.05f, game.Tick);
-        var action = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, bridge, target!,
+        var action = CombatOffense90.Select(CombatOffense90.Profile90, bridge, target!,
             id => (CombatJobActionMetadata?)typeof(ClientCombatRuntime).GetMethod("NpcModelActionMetadata", Private)!.Invoke(runtime, [source, id]), candidate => candidate.ActionId == 16461, movementRequired: moving);
         Assert.That(action?.ActionId == 16461, Is.EqualTo(expected));
     }
@@ -1094,7 +1095,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase(360_000u, 13f, false)]
     [TestCase(40_000u, 2.5f, false)]
     public void ThordanCarryChecksTheHealthAndTimeLeft(uint hp, float seconds, bool expected)
-        => Assert.That(DragonsongFight.CanCarrySenToNidhogg(hp, 7_439_000, seconds), Is.EqualTo(expected));
+        => Assert.That(DragonsongReservation.CanCarrySenToNidhogg(hp, 7_439_000, seconds), Is.EqualTo(expected));
 
     [TestCase("WHM", 21110u, 3.9f, true)]
     [TestCase("SCH", 21110u, 3.9f, true)]
@@ -1123,11 +1124,26 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         tank.MaxHealth = 89281;
         tank.Health = hp;
         P6Fight.TrinityTankImpactAt = game.World.Events.Elapsed + remaining;
-        var method = typeof(ClientCombatRuntime).GetMethod("TryPrepareTrinityTankRecovery", Private)!;
-        var arguments = new object?[] { source, bridge, remaining, null };
-        var aimedAtTank = (bool)method.Invoke(runtime, arguments)!;
+        var aimedAtTank = runtime.TryPrepareTrinityTankRecovery(source, bridge, remaining, out var plan);
         Assert.That(aimedAtTank, Is.EqualTo(rescue));
-        if (rescue) Assert.That(((DsrNpcSupportPlan)arguments[3]!).Target, Is.SameAs(recipient));
+        if (rescue) Assert.That(plan!.Target, Is.SameAs(recipient));
+    }
+
+    [Test]
+    public void SplitHealChoosesTheBestReachableCenterAndHonorsThePriorityPatient()
+    {
+        StartP1Source("WHM", PartyRole.RegenHealer);
+        var patients = game.World.Party.ActiveMembers().Where(member => member != source).Take(5).ToArray();
+        var area = new CombatJobActionMetadata(131, 30, 0, CanTargetParty: true, EffectRange: 6);
+        source.SetPosition(Vector3.Zero);
+        float[] positions = [-10, -9, 9, 10, 11];
+        for (var i = 0; i < positions.Length; i++) patients[i].SetPosition(new Vector3(positions[i], 0, 0));
+
+        Assert.That(RecoveryTarget.GroupCenter(source, patients, area, true, true, false), Is.SameAs(patients[2]));
+        Assert.That(RecoveryTarget.GroupCenter(source, patients, area, true, true, true), Is.SameAs(patients[0]));
+        Assert.That(RecoveryTarget.GroupCenter(source, patients, area, true, false, false), Is.SameAs(patients[0]));
+        Assert.That(RecoveryTarget.GroupCenter(source, patients, area, false, true, false), Is.Null);
+        Assert.That(RecoveryTarget.GroupCenter(source, patients, area with { Range = 2 }, true, true, false), Is.Null);
     }
 
     [TestCase(true, 140u)] [TestCase(false, 16531u)]
@@ -1359,7 +1375,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase(73.69f, 55, true, false)]
     [TestCase(80f, 93, true, false)]
     public void NidhoggScholarRecoveryPreservesOpeningTankHitsTowerDamageAndSoulTether(float clock, int hp, bool tank, bool wait)
-        => Assert.That(ClientCombatRuntime.NidhoggScholarRecoveryCanWait(clock, hp / 100m, tank), Is.EqualTo(wait));
+        => Assert.That(NidhoggRecovery.ScholarCanWait(clock, hp / 100m, tank), Is.EqualTo(wait));
 
     [TestCase(84f, 1.3, false)] [TestCase(91f, 1.3, true)] [TestCase(92f, 0, true)]
     [TestCase(92f, .6, false)] [TestCase(98f, 2.4, false)]
@@ -1681,11 +1697,30 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(chosen.ActionId, Is.EqualTo(stacked ? 117u : 110u));
         var before = new[] { boss.Health, second.Health };
         Assert.That(runtime.BuildModelPlan(source, boss, bridge, chosen, false, out var cast), Is.True);
-        var shot = new AnoMech.Scenarios.Dsr.DsrNpcSupportPlan(boss, cast!);
+        var shot = new PartySupportPlan(boss, cast!);
         Assert.That(BeginP6Support(shot) && ReleaseP6Support(shot), Is.True);
         AdvanceP6Pet(2);
         Assert.That(boss.Health, Is.LessThan(before[0]));
         Assert.That(second.Health, stacked ? Is.LessThan(before[1]) : Is.EqualTo(before[1]));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void BlackMageDowntimeQueryDoesNotReplaceTheNextCombatWindow(bool alreadyPlanned)
+    {
+        StartP1Source("BLM", PartyRole.CasterDps);
+        P6Fight.EnterPhase("P2", [], []);
+        P6Fight.SourceOwnsP1Support = true;
+        boss.SetTargetable(false);
+        SetP6Clock(58f);
+        var original = alreadyPlanned ? new CombatBossModWindow(DowntimeIn: 32f, RaidBuffsIn: 8f) : null;
+        bridge.BossModWindow = original;
+        Assert.That(CombatBossModBlm90.Snapshot(bridge), Is.Null);
+
+        DragonsongUtility.Downtime(new(runtime, source, bridge), P6Fight);
+
+        Assert.That(CombatBossModBlm90.Snapshot(bridge), Is.Not.Null, "The rotation must actually see the idle frame.");
+        Assert.That(bridge.BossModWindow, Is.SameAs(original));
     }
 
     [TestCase(58f, false)]
@@ -1768,8 +1803,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         P6Fight.WaitForOpeningCast(game.World, () => pulls++);
         Assert.That(P6Fight.SelectOpeningSpell(game.World, source, bridge), Is.Null);
         var healer = (SimPartyNpc)game.World.Party.Get(PartyRole.ShieldHealer)!;
-        NpcCombatPresets.TryGet(healer.ClassJob, out var preset);
-        var healerModel = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [healer, preset])!;
+        var preset = NpcCombatFixture.Preset(healer.ClassJob);
+        var healerModel = runtime.GetOrCreateNpcModel(healer, preset)!;
         var spell = P6Fight.SelectOpeningSpell(game.World, healer, healerModel);
         Assert.That(spell, Is.Not.Null);
         P6Fight.OpeningCastStarted(game.World, source, 25855, 0);
@@ -1914,7 +1949,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(bridge.Press(gcd.Key, "late-weave-gcd", [target!], false, true), Is.True);
         Assert.That(bridge.CompleteInput("late-weave-gcd"), Is.True);
         AdvanceP6Pet(.7);
-        Assert.That(CombatDragonsongP1Offense.GcdRemaining(bridge), Is.GreaterThan(.75), "fixture: the GCD's own lock has ended");
+        Assert.That(CombatJobActionPolicy.GcdRemaining(bridge), Is.GreaterThan(.75), "fixture: the GCD's own lock has ended");
         // WAR's rotation holds IR/Upheaval until Surging Tempest; BRD weaves its songs and buffs here.
         var weave = PrepareP1OffensivePath();
         if (job == "BRD") Assert.That(weave, Is.Not.Null);
@@ -1924,8 +1959,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             runtime.CancelPrepared(source, weave);
         }
 
-        AdvanceP6Pet(CombatDragonsongP1Offense.GcdRemaining(bridge) - .5);
-        Assert.That(CombatDragonsongP1Offense.GcdRemaining(bridge), Is.LessThan(.75));
+        AdvanceP6Pet(CombatJobActionPolicy.GcdRemaining(bridge) - .5);
+        Assert.That(CombatJobActionPolicy.GcdRemaining(bridge), Is.LessThan(.75));
         var late = PrepareP1OffensivePath();
         if (late != null)
         {

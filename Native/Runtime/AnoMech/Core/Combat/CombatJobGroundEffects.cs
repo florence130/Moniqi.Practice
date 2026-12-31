@@ -5,6 +5,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
+using AnoMech.Core.Native.Interfaces;
 
 namespace AnoMech.Core.Combat;
 
@@ -31,18 +32,64 @@ public sealed partial class CombatJobModelBridge
     // actor for that callback. Neither retired placement authorizes another press.
     private GroundPlacement? lastBell;
     private GroundPlacement? detonatingStar;
+    private GroundPresentation? stellarPlayback;
     private string? detonationOrigin;
     private bool matureOnDetonation;
     private RoomGroundView? pendingStarView;
-    internal bool CanDetonateStar => !disposed && !Faulted && job == "AST" && (selectedJob90 || UsesLevel100JobRules) &&
+    internal bool CanDetonateStar => !disposed && !Faulted && job == "AST" && UsesSelectedJobRules &&
         TryGetGroundCenter(CombatGroundEffectRules.Star.Resource, out _);
     public string? GroundEffectReason { get; private set; }
+
+    // A local follow-up belongs to the confirmed field, never to a client request sequence.
+    private string? localStarCommand;
+    private GroundPlacement? queuedStar;
+    internal string? DetonatePracticeStar(Game.Game game, double? deadline = null)
+    {
+        if (game.Paused || game.CombatSession is not { Ended: false } ||
+            game.Player is not { Dead: false, ActionsLocked: false, ResurrectionActionLocked: false, Proxy: { Exists: true, ClassJob: 33 } } actor ||
+            !CanDetonateStar || !SharedLocalInput || transport is not OwnedWorldCombatTransport owner ||
+            !groundPlacements.TryGetValue(CombatGroundEffectRules.Star.Resource, out var star) || !ReleasedStar(star) ||
+            !owner.TryBind(actor, out var token) || token != source) return "当前没有可引爆的地星。";
+        if (localStarCommand != null || ReferenceEquals(queuedStar, star) || AwaitingInputResponse ||
+            SelectManualAction(8324) is not { ActionId: 8324 } skill ||
+            NativeMetadata(8324) is not { CanTargetSelf: true } row) return "地星引爆尚未就绪。";
+        if (!skill.Ready)
+        {
+            var clock = game.World.Events;
+            if (!Player.ManualActionQueue.TryDelay(skill, out var wait)) return "地星引爆尚未就绪。";
+            deadline ??= clock.CombatElapsed + wait + .15;
+            var offset = MathF.Max(wait, MathF.BitIncrement(clock.Elapsed) - clock.Elapsed);
+            if (clock.CombatElapsed + offset > deadline.Value) return "地星引爆尚未就绪。";
+            var session = game.CombatSession;
+            queuedStar = star;
+            clock.AddUnowned(offset, () =>
+            {
+                if (!ReferenceEquals(queuedStar, star)) return;
+                queuedStar = null;
+                if (!disposed && ReferenceEquals(game.CombatSession, session) &&
+                    ReferenceEquals(groundPlacements.GetValueOrDefault(star.Rule.Resource), star))
+                    DetonatePracticeStar(game, deadline);
+            });
+            return null;
+        }
+        if (!SourceCanAct) return "地星引爆尚未就绪。";
+        var input = Player.ManualCombatInput.Prepare(owner, this, actor, new(actor, false), skill, row, 8324,
+            game.World.Party.AllMembers(), game.World.Children.OfType<SimObjects.SimEnemy>());
+        if (input == null) return "地星引爆目标不可用。";
+        var key = localStarCommand = "practice-star-" + star.Instance;
+        try
+        {
+            if (!input.Press(this, key)) return "地星引爆未被练习模型接受。";
+            return CompleteInput(key) ? null : "地星引爆未能完成。";
+        }
+        finally { localStarCommand = null; }
+    }
     public CombatJobActionMetadata? NativeMetadata(uint actionId) => nativeData?.Action(actionId) ?? metadata(actionId);
 
     private string? PrepareGroundPlacement(CombatJobModelAction skill, string sequence, Vector3? position, CombatActorState caster)
     {
-        if ((job == "AST" && skill.ActionId is 7439 or 8324 || job == "DRK" && skill.ActionId == 3639) &&
-            !selectedJob90 && !UsesLevel100JobRules) return null;
+        if (job == "AST" && skill.ActionId is 7439 or 8324 && !UsesSelectedJobRules ||
+            job == "DRK" && skill.ActionId == 3639 && !selectedJob90 && !UsesLevel100JobRules) return null;
         if (job == "AST" && skill.ActionId == 8324)
         {
             if (!CanDetonateStar || !groundPlacements.TryGetValue("EARTHLY_DOMINANCE", out var star))
@@ -93,8 +140,21 @@ public sealed partial class CombatJobModelBridge
         return true;
     }
 
+    // An applied friendly field belongs to the job and its current life across damage windows.
+    // Pending casts and hostile ground events still belong to the window that admitted them.
+    private bool ActiveFriendlyField(GroundPlacement placement) =>
+        placement.Rule.Kind == "periodic" && transport is OwnedWorldCombatTransport { Ready: true } &&
+        !previousLifeInputs.Contains(placement.Origin) && !cancelledInputs.Contains(placement.Origin) &&
+        ReferenceEquals(groundPlacements.GetValueOrDefault(placement.Rule.Resource), placement) &&
+        FieldState(placement).ValueKind == JsonValueKind.Object;
+
+    private bool ReleasedStar(GroundPlacement placement) => placement.Rule.Kind == "star" &&
+        releasedManualWindows.ContainsKey(placement.Origin) && !previousLifeInputs.Contains(placement.Origin) &&
+        transport is OwnedWorldCombatTransport { Ready: true };
+
     private bool GroundOwnerCurrent(GroundPlacement placement) => !cancelledInputs.Contains(placement.Origin) &&
-        IsInputCurrent(placement.Origin) && transport.TryRead(source, out var owner, out _) && owner is { Alive: true };
+        (IsInputCurrent(placement.Origin) || ActiveFriendlyField(placement) || ReleasedStar(placement)) &&
+        transport.TryRead(source, out var owner, out _) && owner is { Alive: true };
 
     private bool GroundResourceActive(GroundPlacement placement) => placement.Rule.Kind switch
     {
@@ -158,24 +218,31 @@ public sealed partial class CombatJobModelBridge
 
     private void ClearDetonation()
     {
-        if (detonatingStar?.RetiredAt != null) detonatingStar.Presentation?.Dispose();
+        if (detonatingStar is { RetiredAt: not null, Presentation: { } view } star)
+        {
+            // Numerical callbacks lose access on their original deadline.
+            if (!disposed && view.PlayingDetonation && GroundOwnerCurrent(star))
+            {
+                stellarPlayback?.Dispose();
+                stellarPlayback = view;
+            }
+            else view.Dispose();
+        }
         detonatingStar = null;
         detonationOrigin = null;
     }
 
-    private GroundPlacement? PresentDetonation()
+    private void PresentDetonation(GroundPlacement star, ActionEffectTarget[] targets)
     {
-        var star = groundPlacements.GetValueOrDefault(CombatGroundEffectRules.Star.Resource) ?? detonatingStar;
-        if (star == null || star.Explosion.HasValue || transport is not OwnedWorldCombatTransport) return star;
+        if (star.Explosion.HasValue) return;
         // Manual use consumes dominance at press. Automatic expiry is always
         // mature. Neither callback may read the now-empty resource as an early pop.
         var mature = detonationOrigin == null || matureOnDetonation;
-        star.Explosion = star.Presentation?.Detonate(mature) ?? default;
+        star.Explosion = star.Presentation?.Detonate(mature, targets) ?? default;
         // The damage and healing callbacks can retire the field within one owner
         // tick. Publish its existing room identity on the next collection.
         pendingStarView = star.Presentation?.RoomView();
         if (star.Explosion.Value.Sequence == 0) GroundEffectReason = "Stellar visual actor unavailable at detonation.";
-        return star;
     }
 
     private ImmutableArray<CombatActorToken> GroundRecipients(GroundPlacement placement) => friendlyParty.Where(token =>
@@ -206,6 +273,11 @@ public sealed partial class CombatJobModelBridge
             if (p.Rule.Kind == "periodic") RetireGroundField(p);
         }
         if (lastBell != null && !RetainGroundCallback(lastBell, .71)) lastBell = null;
+        if (stellarPlayback is { } tail)
+        {
+            if (tail.PlayingDetonation) tail.CheckModel();
+            else { tail.Dispose(); stellarPlayback = null; }
+        }
         detonatingStar?.Presentation?.CheckModel();
         if (detonatingStar != null && (!RetainGroundCallback(detonatingStar, .53) || detonationOrigin != null &&
             (cancelledInputs.Contains(detonationOrigin) || sequences.TryGetValue(detonationOrigin, out var pop) && !pop.Accepted)))

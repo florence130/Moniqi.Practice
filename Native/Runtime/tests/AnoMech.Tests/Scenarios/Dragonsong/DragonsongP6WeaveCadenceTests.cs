@@ -6,26 +6,25 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
 
 public sealed class DragonsongP6WeaveCadenceTests
 {
-    private sealed class ReleaseResolver : IDsrNpcCombatResolver
+    private sealed class ReleaseResolver : IPartyCombatResolver
     {
         public Action? OnBegin;
         public bool AcceptRelease = true;
         public int Released, Cancelled;
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = null; return false; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
             => throw new InvalidOperationException();
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         { OnBegin?.Invoke(); return true; }
         public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset,
-            Guid executionId, DsrNpcCastPlan plan)
+            Guid executionId, PartyCastPlan plan)
         {
             if (!AcceptRelease) return false;
             var receipt = source.Casting.NativeActionEffect(plan.ActionId, 0, (ushort)plan.ActionId, 0, ActionType.Action, 0,
@@ -34,7 +33,7 @@ public sealed class DragonsongP6WeaveCadenceTests
             Released++;
             return true;
         }
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => Cancelled++;
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => Cancelled++;
     }
 
     private FakeGame fake = null!;
@@ -44,7 +43,7 @@ public sealed class DragonsongP6WeaveCadenceTests
     private ReleaseResolver resolver = null!;
     private DragonsongPartyCombat combat = null!;
     private NpcCombatPreset preset = null!;
-    private DsrNpcCastPlan plan = null!;
+    private PartyCastPlan plan = null!;
 
     [SetUp]
     public void Start()
@@ -79,9 +78,7 @@ public sealed class DragonsongP6WeaveCadenceTests
 
     [TearDown] public void Stop() => game.Dispose();
 
-    private bool Begin()
-        => (bool)typeof(DragonsongPartyCombat).GetMethod("Begin", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(combat, [game.World, source, target, preset, plan, true, null, null, null])!;
+    private bool Begin() => combat.Begin(game.World, source, target, preset, plan, support: true);
 
     [TestCase(false, false)] [TestCase(false, true)]
     [TestCase(true, false)] [TestCase(true, true)]
@@ -114,7 +111,7 @@ public sealed class DragonsongP6WeaveCadenceTests
     {
         game.World.Numbers=DragonsongNumbers.For(phase);
         DragonsongFight.Of(game.World)!.SourceOwnsActions=true;
-        plan=plan with{SourceOwnedDsrTiming90=true};
+        plan=plan with{SourceOwnedPhaseTiming=true};
         Assert.That(Begin(),Is.True);Assert.That(resolver.Released,Is.EqualTo(1));
         fake.Frame(.5f,game.Tick);Assert.That(resolver.Released,Is.EqualTo(1));
         Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Source==source.EntityId&&e.Effect.ActionId==plan.ActionId),Is.EqualTo(1));
@@ -127,7 +124,7 @@ public sealed class DragonsongP6WeaveCadenceTests
         game.World.Numbers=DragonsongNumbers.For(phase);
         DragonsongFight.Of(game.World)!.SourceOwnsActions=true;
         NpcCombatPresets.TryGet(34,out var samurai);preset=samurai!;
-        plan=plan with{ActionId=7487,CastSeconds=1.3f,SourceOwnedAbility=false,SourceOwnedDsrTiming90=true};
+        plan=plan with{ActionId=7487,CastSeconds=1.3f,SourceOwnedAbility=false,SourceOwnedPhaseTiming=true};
         Assert.That(Begin(),Is.True);fake.Frame(1.29f,game.Tick);Assert.That(resolver.Released,Is.Zero);
         fake.Frame(.02f,game.Tick);Assert.That(resolver.Released,Is.EqualTo(1));
         fake.Frame(.5f,game.Tick);Assert.That(resolver.Released,Is.EqualTo(1));

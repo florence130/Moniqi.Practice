@@ -64,7 +64,7 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     public (int Min, int Max) PacketSpawnFrames { get; set; }
     internal int FailNextPacketSpawns { get; set; }
     // A preloaded actor can be drawn on its first frame. Other models stay under test control.
-    internal HashSet<uint> PreloadedActors { get; } = [];
+    internal HashSet<uint> PreloadedActors { get; } = [GroundPresentation.Star.Base];
 
     public FakeCharacter Player { get; } = new(0x10000001u, "Player") { MaxHealth = 100_000, Health = 100_000, HitboxRadius = 0.5f, HasDrawObject = true, IsDrawObjectVisible = true };
 
@@ -87,7 +87,8 @@ internal sealed class FakeBattleCharas : IBattleCharas, ICombatPetRegistry, ICom
     internal (uint Caster, uint ActionId)? TakeEffect(uint sequence)
         => effects.Remove(sequence, out var effect) ? effect : null;
 
-    internal FakeCharacter? ActorAt(int slot) => slot < 0 ? Player : slots[slot];
+    internal bool PlayerUnavailable { get; set; }
+    internal FakeCharacter? ActorAt(int slot) => slot < 0 ? (PlayerUnavailable ? null : Player) : slots[slot];
 
     // Every character in the table but the local player: doppels and NPCs.
     internal int Live => slots.Count(s => s != null);

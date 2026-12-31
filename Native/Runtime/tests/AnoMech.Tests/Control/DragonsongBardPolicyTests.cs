@@ -17,7 +17,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     // Outside P1 the bard weaves GCD-first: a song is chosen in the window after a GCD, not over a ready GCD.
     private CombatJobModelAction? BardWeaveOffense()
     {
-        if (CombatDragonsongP1Offense.GcdRemaining(bridge) == 0)
+        if (CombatJobActionPolicy.GcdRemaining(bridge) == 0)
         {
             owned.TryBind(boss, out var enemy);
             var sequence = Guid.NewGuid().ToString("N");

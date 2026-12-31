@@ -27,7 +27,7 @@ public sealed class DragonsongControlDuty : IControlDuty
     private string lastPhaseId = "";
 
     private static IReadOnlyList<IScenario> Scenarios
-        => [.. ScenarioCatalog.Create().Scenarios.Where(s => s.Phase.Zone == DragonsongZone.Instance), new DragonsongP5Run(), new DragonsongThordanCheckpoint(), new DragonsongRun()];
+        => [.. DragonsongRegistration.Scenarios(), new DragonsongP5Run(), new DragonsongThordanCheckpoint(), new DragonsongRun()];
 
     private static string Id(IScenario scenario) => scenario.GetType().Name;
 
@@ -75,6 +75,11 @@ public sealed class DragonsongControlDuty : IControlDuty
             error => completed(new(error == null, error ?? "Entered Dragonsong")),
             expectsPlayerJob: Plugin.Config?.DragonsongRealDamage == true);
     }
+
+    DutyTargetFamily IControlDuty.TargetFamily => DutyTargetFamily.Dragonsong;
+
+    void IControlDuty.Launch(DutyLaunch launch, Action<ControlOutcome> completed) =>
+        Start(launch.Opening ?? lastPhaseId, launch.Seed, launch.Targets, completed, launch.RerollOnRetry);
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, null, completed);
 

@@ -65,6 +65,28 @@ public sealed class ClientCombatIncomingFeedbackTests
         Assert.That(new CombatResolutionService(new CombatActionCatalog([]), transport).Resolve(request).State, Is.EqualTo("applied"));
     }
 
+    [TestCase(0.0)]
+    [TestCase(0.04)]
+    public void NpcBatchConsumesOnlyTheRemainderAfterASeatHasAlreadyAdvanced(double remainder)
+    {
+        var ledger = Field<Dictionary<CombatJobModelBridge, double>>("incomingModelWorldTimes");
+        var now = (double)game.World.Events.Elapsed + .1;
+        model.Advance(.1 - remainder, false);
+        ledger[model] = now - remainder;
+        var before = engine.SessionRevision("runtime-ground");
+        Set("previousModelTime", now);
+        Call("AdvanceNpcModels", now, .1);
+        var after = engine.SessionRevision("runtime-ground");
+        if (remainder == 0) Assert.That(after, Is.EqualTo(before), "A zero interval must not dispatch a second advance.");
+        else Assert.That(after, Is.GreaterThan(before));
+        Assert.That(model.Snapshot.GetProperty("time").GetDouble(), Is.EqualTo(.1).Within(1e-6));
+        Assert.That(ledger, Is.Empty);
+        Assert.That(caster.Proxy!.Mana, Is.EqualTo((uint)model.Resource("MANA")));
+        Call("AdvanceNpcModels", now + .1, .1);
+        Assert.That(model.Snapshot.GetProperty("time").GetDouble(), Is.EqualTo(.2).Within(1e-6));
+        Assert.That(model.Faulted, Is.False, model.Failure);
+    }
+
     [TestCase(false)] [TestCase(true)]
     public void BenchmarkPlayerIncomingAdvancesAreNotReplayedByLaterBatches(bool repeatedHits)
     {

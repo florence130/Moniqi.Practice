@@ -204,38 +204,35 @@ public sealed class InstanceSession
     // Back to the inn.
     public void Exit()
     {
-        try
-        {
-            if (IsInitialized) world.DespawnParty();
-        }
-        finally
-        {
-            try { Dispose(); }
-            finally
-            {
-                try { Natives.Zone.Revert(); }
-                finally
-                {
-                    world.Map.Unload();
-                    world.ScenarioOrigin = default;
-                }
-            }
-        }
+        var cleanup = new CleanupSteps();
+        if (IsInitialized) cleanup.Run(world.DespawnParty);
+        EndSession(cleanup);
+        cleanup.Run(() => Natives.Zone.Revert());
+        cleanup.Run(world.Map.Unload);
+        world.ScenarioOrigin = default;
+        cleanup.ThrowIfFailed();
     }
 
-    // Plugin unload: the native zone's own dispose stops the game while a stay is up.
+    // Plugin unload has no further frames for the normal zone transition.
     public void Dispose()
     {
-        entranceEnemy?.Despawn();
+        var cleanup = new CleanupSteps();
+        EndSession(cleanup);
+        cleanup.ThrowIfFailed();
+    }
+
+    private void EndSession(CleanupSteps cleanup)
+    {
+        cleanup.Run(() => entranceEnemy?.Despawn());
         entranceEnemy = null;
-        if (IsInitialized) SettleFall();
+        if (IsInitialized) cleanup.Run(SettleFall);
         IsInitialized = false;
         if (actionsStarted)
         {
             actionsStarted = false;
-            Natives.UserActions.OnSessionEnd();
+            cleanup.Run(() => Natives.UserActions.OnSessionEnd());
         }
-        entranceBarrier?.Despawn();
+        cleanup.Run(() => entranceBarrier?.Despawn());
         entranceBarrier = null;
         entranceBarrierOpenIn = -1f;
     }

@@ -333,6 +333,8 @@ public sealed class LanSceneTests
             Until(() => p.EverHeardFromHost, "join");
             guest.Do(() => p.ClaimRole(guest.Seat));
             Until(() => p.MyClaimedRole == guest.Seat, "seat");
+            guest.RequestProtection();
+            Until(() => guest.ProtectionConfirmedBy(host), "guest protection");
             host.Do(() => h.SelectRoomScenario(dutyId));
             Until(() => p.Session.ScenarioIndex == duty.WireId && p.OwnAiConfirmed, "scenario");
             if (!dutyId.StartsWith("fru."))
@@ -565,9 +567,8 @@ public sealed class LanSceneTests
                 var patient = host.Game.World.Party.Get(guest.Seat)!;
                 host.Do(() =>
                 {
-                    host.Game.GodMode = false;
-                    try { Assert.That(host.Game.Kill((ISimPartyMember)patient, "LAN raise during reconnect"), Is.True); }
-                    finally { host.Game.GodMode = true; }
+                    using var exposure = host.ExposeToHit(patient);
+                    Assert.That(host.Game.Kill((ISimPartyMember)patient, "LAN raise during reconnect"), Is.True);
                 });
                 var death = patient.LifeRevision;
                 ResurrectionOfferMessage[] Offers() => guest.StreamTaken.Select(t => t.Message).OfType<ResurrectionOfferMessage>()
@@ -774,7 +775,8 @@ public sealed class LanSceneTests
             var initial = host.Fake.BattleCharas.Player.Health;
             host.Do(() =>
             {
-                host.Fake.BattleCharas.Player.Health -= 1000;
+                // Leave room for a real Physick after the fairy's automatic Embrace.
+                host.Fake.BattleCharas.Player.Health -= level == 90 ? 9000u : 14000u;
                 host.Game.Player!.StatusListChanged();
             });
             // SimPlayer.Proxy resolves against whichever test client is active.
@@ -842,7 +844,10 @@ public sealed class LanSceneTests
             CheckShield(guest, layer);
             Assert.That(Adlo(guest, guest)!.ExpiresAt, Is.LessThan(layer.ExpiresAt - .5),
                 "Deployment cannot restore the time already spent at the entrance.");
+            var clockBeforeRefresh = host.Game.World.Events.CombatElapsed;
             WaitSeconds(10);
+            Assert.That(host.Game.World.Events.CombatElapsed - clockBeforeRefresh, Is.InRange(9.99, 10.06));
+            Assert.That(host.Game.World.Events.Elapsed, Is.Zero);
             var previous = observer.StreamTaken.Select(row => row.Message).OfType<RoomShieldStateMessage>().Last().Revision;
             host.Do(() => typeof(MultiplayerManager).GetMethod("RefreshLanState", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(h, null));
             Until(() => observer.StreamTaken.Any(row => row.Message is RoomShieldStateMessage m && m.Revision > previous),
@@ -958,7 +963,28 @@ public sealed class LanSceneTests
                 player.ClassJob = (byte)(c == guest ? 28 : c == host ? 30 : 19);
                 player.Mana = player.MaxMana = 10000;
                 c.Game.GodMode = true;
-                c.Multiplayer.PrepareCombatJob = (job, ready) => { player.ClassJob = job; ready(null); };
+                c.Multiplayer.PrepareCombatJob = (job, ready) =>
+                {
+                    player.ClassJob = job;
+                    if (job != 0 && level == 90)
+                    {
+                        var slots = new LobbyPartyProvider(c.Multiplayer, c != host).Roster(job);
+                        var jobs = LobbyPartyProvider.Jobs(slots, job);
+                        Assert.That(NpcCombatPresets.TryGet(job, out var preset), Is.True);
+                        var attributes = CombatConfiguredPartyAttributes.ComposeNpc(preset!, jobs);
+                        player.MaxHealth = player.Health = CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset!, attributes);
+                    }
+                    ready(null);
+                };
+                if (c == host && level == 90)
+                {
+                    // This host has a fake job override and no native player model. Supply its
+                    // readiness so the real preparation clock ages the room's shield ledger.
+                    c.Game.PreparingPlayer += _ =>
+                    {
+                        if (c.Game.Opening is { } opening) opening.PlayerModelReady = true;
+                    };
+                }
                 c.Do(() => _ = new ClientCombatRuntime(c.Game));
             }
             CreateLocalRoom(host);
@@ -968,6 +994,8 @@ public sealed class LanSceneTests
             Until(() => clients.Skip(1).All(c => c.Multiplayer.EverHeardFromHost), "join");
             foreach (var c in clients.Skip(1)) c.Do(() => c.Multiplayer.ClaimRole(c.Seat));
             Until(() => clients.All(c => c.Multiplayer.MyClaimedRole == c.Seat), "seats");
+            foreach (var peer in clients.Skip(1)) peer.RequestProtection();
+            Until(() => clients.Skip(1).All(peer => peer.ProtectionConfirmedBy(host)), "guest protection");
             host.Do(() => h.SelectRoomScenario(dutyId));
             Until(() => clients.All(c => c.Multiplayer.Session.ScenarioIndex == duty.WireId &&
                 c.Multiplayer.OwnAiConfirmed), "select");
@@ -982,7 +1010,7 @@ public sealed class LanSceneTests
                     c.Do(() =>
                     {
                         Assert.That(c.Game.World.Party.AllMembers().Select(member => (uint)member.Proxy!.ClassJob), Is.EqualTo(jobs));
-                        foreach (var member in c.Game.World.Party.AllMembers().OfType<SimNpc>())
+                        foreach (var member in c.Game.World.Party.AllMembers())
                         {
                             Assert.That(NpcCombatPresets.TryGet(member.Proxy!.ClassJob, out var preset), Is.True);
                             var expected = CombatConfiguredPartyAttributes.FedPartyMaxHealth(preset!,
@@ -991,6 +1019,10 @@ public sealed class LanSceneTests
                         }
                     });
             }
+            foreach (var owner in clients)
+                foreach (var viewer in clients)
+                    Assert.That(Vitals(viewer, owner), Is.EqualTo(Vitals(owner, owner)),
+                        $"{viewer.Name} and {owner.Name} agree on current and maximum health at entry.");
             var bots = Enum.GetValues<PartyRole>().Except(clients.Select(c => c.Seat)).ToArray();
             Until(() => clients.Skip(1).All(c => bots.All(role => Vector3.Distance(
                 c.Game.World.Party.Get(role)!.Proxy!.Position, host.Game.World.Party.Get(role)!.Proxy!.Position) < .05f)),
@@ -1204,6 +1236,8 @@ public sealed class LanSceneTests
             Assert.That(guests.Select(c => c.Multiplayer.MyPeerId).Distinct().Count(), Is.EqualTo(7));
             foreach (var c in guests) c.Do(() => c.Multiplayer.ClaimRole(c.Seat));
             Until(() => guests.All(c => c.Multiplayer.MyClaimedRole == c.Seat), "roles");
+            foreach (var peer in guests) peer.RequestProtection();
+            Until(() => guests.All(peer => peer.ProtectionConfirmedBy(host)), "guest protection");
             host.Do(() => h.SelectRoomScenario(duty.Id));
             Until(() => guests.All(c => c.Multiplayer.Session.ScenarioIndex == duty.WireId && c.Multiplayer.OwnAiConfirmed), "ready");
             host.Do(() => h.StartScenario(new(h.RoomChoice(duty), 0, 0, 937, null)));

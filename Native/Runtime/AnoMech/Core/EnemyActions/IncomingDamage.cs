@@ -17,6 +17,8 @@ public interface IDutyNumbers
     bool ConfirmsIncomingDamage => false;
     bool OwnsHealingStatusExpiry => false;
     bool TracksLethalDamageForLimitBreak => false;
+    // Additional living ally supplied by this phase. The action still owns its range check.
+    SimCharacter? LimitBreakAlly => null;
     uint? MeleeLimitBreakDamage(SimCharacter user, SimEnemy target, uint actionId) => null;
     // Duty penalties on an admitted job hit, before its effect and HP delta are published.
     uint PartyDamageDivisor(SimCharacter source, SimEnemy target, uint actionId) => 1;
@@ -45,6 +47,8 @@ public interface IDutyNumbers
 
     // The human player's own action, as the scenario gets it (a Provoke moves enmity).
     void OnPlayerAction(PlayerAction action, SimWorld world) { }
+    // A remote member keeps its own identity when a phase observes enmity or protection.
+    void OnMemberAction(SimCharacter caster, PlayerAction action, SimWorld world) { }
 
     // An enemy action starting, `resolvesIn` seconds before it resolves (a duty's party presses its
     // cooldowns on it).
@@ -111,6 +115,7 @@ public static class IncomingDamage
     private static readonly ushort[] Invulnerable = [82, 1836];
     private static readonly ushort[] Undying = [409, 810, 811, 3255];
 
+    internal static bool HasSelfProtection(SimCharacter target) => HasSelfImmunity(target) || HasSelfFloor(target);
     internal static bool HasSelfImmunity(SimCharacter target) => Invulnerable.Any(id => target.FindStatus(id, target.GameObjectId) != null);
     internal static bool HasSelfFloor(SimCharacter target) => Undying.Any(id => target.FindStatus(id, target.GameObjectId) != null);
     internal static bool SelfProtectionLasts(SimCharacter target, float seconds) =>
@@ -126,7 +131,7 @@ public static class IncomingDamage
         if (!hit.PiercesTankProtection && active.Any(id => Invulnerable.Contains(id) || GivesHpFloor(id)) ||
             target.ResurrectionProtection is { IsActive: true } protection && protection.RemainingTime > seconds) return 0;
         var debuffs = caster.ActiveStatusSnapshot.Where(s => s.RemainingTime > seconds).Select(s => s.StatusId);
-        var amount = hit.BeforeMitigation(target, 1, seconds);
+        var amount = GlobalDamageReduction.Adjust(target, hit, hit.BeforeMitigation(target, 1, seconds));
         return MathF.Round(Through(target, active.Concat(debuffs), amount * numbers.HpScale(target) * (1 + Variance), kind, false, numbers));
     }
 
@@ -141,8 +146,8 @@ public static class IncomingDamage
     //   already has the retail party's shields in it; the shields the bots put up are the tanks'
     //   only, so counting them on top is a small overlap on tank hits.
     // Shields counted are spent (Mitigation.SpendShields: a shield is used up by the hit it is
-    // counted against). Invulnerabilities hold whatever the path. `botDriven` is no longer read: a
-    // bot and the player take the same hit.
+    // counted against). Invulnerabilities hold whatever the path. `botDriven` can include a human
+    // on autopilot. All party members share the same practice adjustment.
     public static uint Taken(SimCharacter target, IncomingHit hit, DamageKind kind, Rng rng, bool botDriven, IEnumerable<ushort>? enemyDebuffs = null,
         float scale = 1f, bool includeShields = true, IDutyNumbers? numbers = null, IReadOnlyCollection<ushort>? snapshot = null,
         bool deferHpFloor = false)
@@ -171,6 +176,8 @@ public static class IncomingDamage
         // Use this roll, including shared damage and vulnerability. A legacy loss
         // sample cannot establish a pre-mitigation amount.
         if (hit.CasterAndHealer.HasValue) beforeMitigation = (uint)MathF.Round(MathF.Max(0, baseDamage));
+        // Practice reduction cannot earn limit break gauge for a cooldown that was never used.
+        baseDamage = GlobalDamageReduction.Adjust(target, hit, baseDamage);
         if (numbers?.TracksLethalDamageForLimitBreak == true && !statuses.Any(GivesHpFloor))
         {
             beforePartyDefense = (uint)MathF.Round(MathF.Max(0, Through(target, enemyDebuffs ?? [], baseDamage, kind, false, numbers)));

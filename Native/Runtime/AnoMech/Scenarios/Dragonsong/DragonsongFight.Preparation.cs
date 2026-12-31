@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using AnoMech.Core;
 using AnoMech.Core.Combat;
 using AnoMech.Core.Game.Party;
@@ -25,12 +24,6 @@ public sealed partial class DragonsongFight
         pullAt = null;
     }
 
-    internal static uint OpeningSpell(uint job) => job switch
-    {
-        25 => 152, 27 => 3579, 35 => 25855, 42 => 34650,
-        24 => 25859, 28 => 25865, 33 => 25871, 40 => 24312, _ => 0
-    };
-
     internal void WaitForOpeningCast(SimWorld world, Action pull, float? countdownEnd = null, bool fixedTime = false)
     {
         OpeningPrecast = true;
@@ -46,7 +39,7 @@ public sealed partial class DragonsongFight
             if (!OpeningPrecast || generation != PhaseGeneration || Of(world) != this) return;
             var caster = world.Party.GetByJobSeat(PartyRole.CasterDps);
             var job = caster is SimPartyNpc bot ? bot.ClassJob : caster?.Proxy?.ClassJob ?? 0;
-            if (world.Events.Elapsed >= earliestPull && job != 0 && OpeningSpell(job) == 0) { OpeningPrecast = false; pull(); return; }
+            if (world.Events.Elapsed >= earliestPull && job != 0 && CombatCountdown.Level90(job) == 0) { OpeningPrecast = false; pull(); return; }
             if (pullAt == null && world.Events.Elapsed >= deadline)
             {
                 OpeningPrecast = false;
@@ -67,37 +60,22 @@ public sealed partial class DragonsongFight
         world.Events.Add(.025f, Poll);
     }
 
-    internal CombatJobModelAction? SelectOpeningSpell(SimWorld world, SimCharacter actor, CombatJobModelBridge model)
+    internal CombatJobModelAction? SelectOpeningSpell(SimWorld world, SimCharacter actor, ICombatPrecast source)
     {
-        var id = OpeningSpell(actor.Proxy?.ClassJob ?? 0);
-        if (id == 0) return null;
-        CombatJobModelAction? Hardcast(uint actionId) => model.Actions(actionId).FirstOrDefault(a => a.ActionId == actionId &&
-            a.Ready && a.ComboReady && a.Kind == "spell" && a.CastSeconds > 0 && a.DamagePotency > 0);
-        var spell = Hardcast(id);
-        if (spell == null && Phase == "P2" && id == 152 && actor == world.Party.GetByJobSeat(PartyRole.CasterDps) &&
-            pullAt == null && model.Resource("FIRESTARTER") > 0)
+        var job = actor.Proxy?.ClassJob ?? 0;
+        if (CombatCountdown.Level90(job) == 0) return null;
+        var caster = actor == world.Party.GetByJobSeat(PartyRole.CasterDps);
+        var allowAlternate = Phase == "P2" && caster && !pullAt.HasValue;
+        var choice = source.SelectPrecast(job, allowAlternate);
+        if (allowAlternate)
         {
-            // Firestarter carries across the checkpoint and makes Fire III instant. Open with a real elemental cast.
-            spell = Hardcast(model.Resource("ASTRAL_FIRE") > 0 ? 3577u : 3576u) ?? Hardcast(154);
-            alternateOpeningSpell = spell?.ActionId ?? 0;
+            alternateOpeningSpell = choice.AlternateAction;
+            healerCanLeadPrecast = choice.YieldToHealer;
         }
-        if (spell == null && Phase == "P2" && id == 34650 && actor == world.Party.GetByJobSeat(PartyRole.CasterDps) && pullAt == null)
-        {
-            spell = model.Actions().FirstOrDefault(a => a.ActionId is >= 34651 and <= 34655 && a.Ready &&
-                a.ComboReady && a.Kind == "spell" && a.CastSeconds > 0 && a.DamagePotency > 0);
-            alternateOpeningSpell = spell?.ActionId ?? 0;
-        }
-        if (Phase == "P2" && actor == world.Party.GetByJobSeat(PartyRole.CasterDps) && !pullAt.HasValue)
-        {
-            bool ReadyInstant(uint actionId) => model.Actions(actionId).Any(a => a.ActionId == actionId && a.Ready &&
-                a.ComboReady && a.Kind == "spell" && a.DamagePotency > 0 && a.CastSeconds == 0);
-            // Three Mana Stacks replace Verthunder III. Let a healer lead while the finisher stays earned.
-            healerCanLeadPrecast = spell == null && (ReadyInstant(id) ||
-                id == 25855 && model.Resource("MANA_STACKS") == 3 && (ReadyInstant(7525) || ReadyInstant(7526)));
-        }
+        var spell = choice.Spell;
         if (spell == null || world.Events.Elapsed + spell.CastSeconds < earliestPull) return null;
         if (!pullAt.HasValue && CanLeadPrecast(world, actor)) return spell;
-        if (!fixedOpeningTime && actor == world.Party.GetByJobSeat(PartyRole.CasterDps)) return null;
+        if (!fixedOpeningTime && caster) return null;
         return pullAt.HasValue && world.Events.Elapsed + spell.CastSeconds >= pullAt.Value ? spell : null;
     }
 
@@ -107,7 +85,7 @@ public sealed partial class DragonsongFight
     internal void OpeningCastStarted(SimWorld world, SimCharacter actor, uint action, float seconds)
     {
         if (!OpeningPrecast || pullAt.HasValue || !CanLeadPrecast(world, actor) ||
-            action == 0 || action != OpeningSpell(actor.Proxy?.ClassJob ?? 0) && (actor != world.Party.GetByJobSeat(PartyRole.CasterDps) || action != alternateOpeningSpell) ||
+            action == 0 || action != CombatCountdown.Level90(actor.Proxy?.ClassJob ?? 0) && (actor != world.Party.GetByJobSeat(PartyRole.CasterDps) || action != alternateOpeningSpell) ||
             !float.IsFinite(seconds) || seconds <= 0) return;
         if (world.Events.Elapsed + seconds < earliestPull) return;
         pullAt = world.Events.Elapsed + seconds;

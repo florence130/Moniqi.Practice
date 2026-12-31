@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using AnoMech.Core.Combat;
 
 namespace AnoMech.Control;
@@ -11,6 +10,7 @@ public sealed partial class ClientCombatRuntime
     private OwnedWorldCombatTransport? incomingFeedbackTransport;
     private readonly Queue<(CombatConfirmedIncomingDamage Receipt,bool SelectedPlayerQueued)> incomingFeedbackQueue = [];
     private readonly Queue<CombatConfirmedIncomingDamage> selectedIncomingFeedbackQueue = [];
+    private readonly List<CombatJobModelBridge> feedbackOwners = new(8);
     private string? incomingFeedbackFailure;
     private int incomingFeedbackObserved, incomingFeedbackIgnored;
     private object IncomingFeedbackSnapshot => new { Pending = incomingFeedbackQueue.Count, SelectedPlayerPending = selectedIncomingFeedbackQueue.Count,
@@ -81,12 +81,21 @@ public sealed partial class ClientCombatRuntime
         var count = incomingFeedbackQueue.Count;
         for (var index = 0; index < count; index++)
         {
-            var (receipt,selectedPlayerQueued) = incomingFeedbackQueue.Dequeue();
-            var models=liveJobModels.Values.Where(candidate=>candidate.OwnsIncomingRecipient(receipt.Target)).ToList();
-            if(!selectedPlayerQueued&&playerModel?.OwnsIncomingRecipient(receipt.Target)==true)models.Add(playerModel);
-            if(models.Count==0){if(!selectedPlayerQueued)incomingFeedbackIgnored++;continue;}
-            foreach(var model in models)
-                if(!ProcessIncomingFeedback(model,receipt))return;
+            var (receipt, selectedPlayerQueued) = incomingFeedbackQueue.Dequeue();
+            // Snapshot recipients before a triggered action can change their bindings.
+            // A nested confirmation must not overwrite its caller's remaining owners.
+            var start = feedbackOwners.Count;
+            try
+            {
+                foreach (var candidate in liveJobModels.Values)
+                    if (candidate.OwnsIncomingRecipient(receipt.Target)) feedbackOwners.Add(candidate);
+                if (!selectedPlayerQueued && playerModel?.OwnsIncomingRecipient(receipt.Target) == true)
+                    feedbackOwners.Add(playerModel);
+                if (feedbackOwners.Count == start && !selectedPlayerQueued) incomingFeedbackIgnored++;
+                for (var i = start; i < feedbackOwners.Count; i++)
+                    if (!ProcessIncomingFeedback(feedbackOwners[i], receipt)) return;
+            }
+            finally { feedbackOwners.RemoveRange(start, feedbackOwners.Count - start); }
         }
     }
 }

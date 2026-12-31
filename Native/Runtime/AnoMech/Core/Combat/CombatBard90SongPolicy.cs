@@ -27,10 +27,10 @@ public static class CombatBard90SongPolicy
         if (profile != Profile90) throw new InvalidOperationException("Unknown level 90 BRD song policy.");
         var window = model.BossModWindow;
         return CombatBardSongPolicy.Select(CombatBardSongPolicy.Level90, model, target, metadata, held,
-            useGcdWindows: window?.HasMovementPlan == true || CombatJobModelBridge.SelectedDsrPhase(window?.Phase),
-            spendBeforeDowntime: window is { Phase: "P3" or "P6", DowntimeIn: > .8f and <= 3f } or
+            useGcdWindows: window?.HasMovementPlan == true || window?.Plan.RecastAware == true,
+            spendBeforeDowntime: window is { Plan.StableFinisher: true, DowntimeIn: > .8f and <= 3f } or
                 { HasMovementPlan: true, DowntimeIn: > .8f and <= 3f },
-            refreshMissingDots: window is { Phase: "P3" or "P6", DowntimeIn: > 15f } or
+            refreshMissingDots: window is { Plan.StableFinisher: true, DowntimeIn: > 15f } or
                 { HasMovementPlan: true, DowntimeIn: > 15f });
     }
 }

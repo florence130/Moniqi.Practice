@@ -25,7 +25,7 @@ internal sealed class FruOracleSequence : IWorldEventListener, IDisposable
         CaptureActorState = true, Effects = [FruSharedDamage.Solo], Timing = new() { DamageDelay = .804f }
     };
     private static readonly EnemyAction Memories = new(40335) { Effects = [Damage()], Timing = new() { DamageDelay = .16f } };
-    private static readonly EnemyAction Enrage = new(40336) { Effects = [Damage(Severity.Lethal)] };
+    private static readonly EnemyAction Enrage = new(40336) { PiercesTankProtection = true, Effects = [Damage(Severity.Lethal)] };
     private static readonly Vector3[] OpeningParty = [
         new(.05f, 0, 7.35f), new(.69f, 0, 7.65f), new(.66f, 0, 5.15f), new(.33f, 0, 12.14f),
         new(.21f, 0, 7.74f), new(-.89f, 0, 8.69f), new(-.89f, 0, 7.29f), new(.05f, 0, 6.74f) ];

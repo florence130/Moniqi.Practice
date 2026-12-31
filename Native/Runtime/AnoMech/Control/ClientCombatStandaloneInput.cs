@@ -12,6 +12,17 @@ namespace AnoMech.Control;
 
 public sealed partial class ClientCombatRuntime
 {
+    // Common inputs need just the first matching actor. A party object can also be a
+    // world child, and a special recipient resolver may require a unique match.
+    private IEnumerable<SimCharacter> StandaloneCandidates()
+    {
+        foreach (var member in game.World.Party.AllMembers())
+            yield return member;
+        foreach (var child in game.World.Children)
+            if (child is SimCharacter actor && !game.World.Party.ContainsActor(actor))
+                yield return actor;
+    }
+
     // Only the independent captured-equipment and legacy scenario paths use
     // this resolver. Selected i605/i735 inputs go through ManualActionSeat.
     private PreparedPlayerInput? PrepareStandaloneInput(PlayerAction action, bool selectedP1, int level)
@@ -22,7 +33,6 @@ public sealed partial class ClientCombatRuntime
         var encounterArea = selectedP1 || level == 90 && fight is
             { MeteorStrategy: not null, SourceOwnsActions: true, SourceOwnsP1Support: true };
         var extendedSword = playerModelJob == 35 && action.ActionId is >= 45960 and <= 45962;
-        var candidates = game.World.Party.AllMembers().Concat(game.World.Children.OfType<SimCharacter>()).Distinct().ToArray();
         var groundPosition = action.GroundPosition;
         if (playerModel.ActionByKey(playerSourceActions[action.ActionId]) is not { } selected ||
             !CombatCastMovement.HasRequiredBar(action, selected.CastSeconds)) return null;
@@ -34,8 +44,8 @@ public sealed partial class ClientCombatRuntime
         if (P6AreaShape(metadata) && UsesP6Area(fight, level) || level == 90 && DsrSelfCenteredCircle(fight, metadata))
             encounterArea = true;
         var recipientId = metadata.UsesCasterTarget && playerModelActor != null ? playerModelActor.GameObjectId.Id : action.TargetId;
-        var offensive = selected.DamagePotency > 0 || selected.OverTime.EnumerateArray().Any(e => !e.GetProperty("healing").GetBoolean()) ||
-            metadata.CanTargetHostile && !metadata.CanTargetSelf && !metadata.CanTargetParty && !metadata.CanTargetAlly;
+        var offensive = CombatAttackTarget.IsOffensive(selected, metadata);
+        var candidates = StandaloneCandidates();
         var target = offensive ? candidates.FirstOrDefault(t => t.GameObjectId.Id == recipientId && t is SimEnemy) :
             candidates.FirstOrDefault(t => t.GameObjectId.Id == recipientId && !(t is SimEnemy enemy && enemy.SpawnConfig.IsHostile)) ?? playerModelActor;
         if ((encounterArea || SelectedTrainingRun || DragonsongFight) && offensive && metadata.IsSelfCenteredCircle &&

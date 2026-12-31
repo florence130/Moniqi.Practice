@@ -9,6 +9,85 @@ namespace AnoMech.Tests;
 
 public sealed class TopDeltaTimingTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public void GreenPairsBaitTheirNearestArmsThenHoldLanesThroughMonitors(bool mlm)
+    {
+        const int reported = 1550622285;
+        var layouts = new HashSet<(float Eye, bool Swap, int SafeSide)>();
+        foreach (var seed in Enumerable.Range(0, 48).Prepend(reported))
+        {
+            var run = new TopRun(TopRun.BeetleHealth, checkpoint: TopCheckpoint.P5Delta);
+            run.PrepareP5Strategy(mlm ? TopP5Strategy.Mlm : TopP5Strategy.Standard);
+            int holds = 0;
+            bool baited = false, split = false;
+            var result = ScenarioRun.Execute(typeof(TopRun), 0, seed, new()
+            {
+                CreateScenario = () => run, PlayerRole = PartyRole.MeleeDpsB,
+                StopAt = 48, WriteArtifactsOnFailure = false,
+                Probe = probe =>
+                {
+                    if (run.P5?.Active is not TopP5DeltaScenario { LastState: { } state }) return;
+                    var eye = state.EyeSpawn.Mul;
+                    var swapped = state.FistColors[4] == state.FistColors[6];
+                    var safe = state.SwivelCannonSide.Mul;
+                    void Check(int slot, float x, float z)
+                    {
+                        var member = probe.Member(state.TetherOrder[slot])!;
+                        var actual = new Vector2(member.Position.X * eye, member.Position.Z);
+                        Assert.That(Vector2.Distance(actual, new(x, z)), Is.LessThan(.5f),
+                            $"seed {seed}, slot {slot}, t={run.P5.SegmentElapsed:F2}, actual {actual}");
+                    }
+                    if (probe.Crossed(35.6f))
+                    {
+                        int[] slots = [6, 7, swapped ? 5 : 4, swapped ? 4 : 5, 2, 3];
+                        for (var i = 0; i < slots.Length; ++i)
+                        {
+                            var arm = Geometry.ArmUnitPlacements[i].Position * new Vector3(eye, 1, 1);
+                            Assert.That(probe.World.Party.Find.Closest(arm), Is.SameAs(probe.Member(state.TetherOrder[slots[i]])),
+                                $"seed {seed}, arm {i}");
+                        }
+                        baited = true;
+                    }
+                    if (run.P5.SegmentElapsed is >= 38.55f and <= 41.1f)
+                    {
+                        if (holds++ == 0)
+                        {
+                            layouts.Add((eye, swapped, safe));
+                            if (seed == reported)
+                                Assert.That(state.TetherOrder, Is.EqualTo(new[]
+                                {
+                                    PartyRole.ShieldHealer, PartyRole.PhysRangedDps, PartyRole.MeleeDpsB,
+                                    PartyRole.RegenHealer, PartyRole.CasterDps, PartyRole.MeleeDpsA,
+                                    PartyRole.MainTank, PartyRole.OffTank
+                                }));
+                        }
+                        Check(swapped ? 5 : 4, 0, -12);
+                        Check(swapped ? 4 : 5, 0, 12);
+                        Check(6, -9, -10);
+                        Check(7, -9, 10);
+                    }
+                    if (probe.Crossed(47.85f))
+                    {
+                        var side = safe * eye;
+                        var crosses = (side > 0 ? 4 : 5) ^ (swapped ? 1 : 0);
+                        Check(crosses, mlm ? -10 : -9.5f, (mlm ? 2 : -2.5f) * side);
+                        Check(crosses ^ 1, mlm ? -12.6f : -9.5f, (mlm ? 14.4f : 9.5f) * side);
+                        Check(side > 0 ? 7 : 6, mlm ? 15.4f : 16, (mlm ? 10.4f : 10) * side);
+                        Check(side > 0 ? 6 : 7, mlm ? -18.4f : -19, (mlm ? 2.4f : 1) * side);
+                        split = true;
+                    }
+                }
+            });
+            Assert.That(result.Passed, Is.True, () => $"seed {seed}: {result}");
+            Assert.That(holds, Is.Positive);
+            Assert.That(baited, Is.True);
+            Assert.That(split, Is.True);
+            if (layouts.Count == 8) break;
+        }
+        Assert.That(layouts, Has.Count.EqualTo(8));
+    }
+
     [TestCase(false, 15)]
     [TestCase(false, 60)]
     [TestCase(true, 15)]

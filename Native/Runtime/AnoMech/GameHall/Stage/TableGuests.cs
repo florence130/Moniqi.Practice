@@ -133,7 +133,9 @@ internal sealed class GuestActor
                 actor.SetPosition(new AnoMech.Core.Game.Placement(seat.Position, seat.Yaw));
                 chair = new(Host.ObjectTable, actor.EntityId, false, seat, Bot);
             }
-            if (!chair.Sit()) return false;
+            // A remote player's emote can still be transitioning when their seated
+            // update arrives. Retry the pose next frame without blocking our seat.
+            if (!chair.Sit()) return actor is SimNetworkPuppet;
             chair.LevelChair();
         }
         else if (actor is SimNetworkPuppet puppet)

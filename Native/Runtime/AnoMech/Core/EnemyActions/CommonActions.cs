@@ -5,6 +5,8 @@ namespace AnoMech.Core.EnemyActions;
 // Actions no one fight owns.
 public static class CommonActions
 {
+    internal const ushort ConfusedStatus = 0x503;
+
     // A Confused player's swing at the allies in front of them (SimParty uses it). Retail hits for
     // about twice the target's max HP; the area is the sheet's.
     public static readonly EnemyAction ConfusedAttack = new(50445)

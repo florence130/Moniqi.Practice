@@ -35,23 +35,44 @@ internal sealed class TopControlDuty(Game game, uint? openingHealth = null) : IC
 
     public bool OwnsCurrentSession => game.Zone == TopZone.Instance && game.Mode == SessionMode.Local &&
         (game.ActiveScenario ?? game.Opening?.Parameters.Scenario) is null or TopRun;
-    public string CurrentPhaseId => !OwnsCurrentSession || Selected is not { } run ? "" :
-        run.Phase == TopZone.P6 ? P6 :
-        run.Phase == TopZone.P5 ? run.P5Practice?.Id ?? P5 :
-        run.Phase == TopZone.P4 ? P4 : run.Monitors != null ? Monitors : run.Intermission != null ? Intermission :
-        run.Phase == TopZone.P3 && run.Boss != null ? HelloWorld : run.InTwins ? Twins : OpeningId(run);
 
-    private static string OpeningId(TopRun run) => run.P5Practice is { } practice ? practice.Id :
-        run.Checkpoint == TopCheckpoint.P6 ? P6 :
-        run.Checkpoint == TopCheckpoint.P5 ? P5 :
-        run.Checkpoint == TopCheckpoint.P4 ? P4 :
-        run.Checkpoint == TopCheckpoint.Monitors ? Monitors :
-        run.Checkpoint == TopCheckpoint.HelloWorld ? HelloWorld :
-        run.Checkpoint == TopCheckpoint.Intermission ? Intermission :
-        run.StartsAtTwins ? Twins : run.Route switch
+    public string CurrentPhaseId
     {
-        TopRoute.StackChasesFire => run.StartsAtPantokrator ? PantokratorStack : StackChasesFire,
-        TopRoute.FireChasesStack => run.StartsAtPantokrator ? PantokratorFire : FireChasesStack,
+        get
+        {
+            if (!OwnsCurrentSession || Selected is not { } run) return "";
+            if (run.Phase == TopZone.P6) return P6;
+            if (run.Phase == TopZone.P5) return run.P5Practice?.Id ?? P5;
+            if (run.Phase == TopZone.P4) return P4;
+            if (run.Monitors != null) return Monitors;
+            if (run.Intermission != null) return Intermission;
+            if (run.Phase == TopZone.P3 && run.Boss != null) return HelloWorld;
+            return run.InTwins ? Twins : OpeningId(run);
+        }
+    }
+
+    private static string OpeningId(TopRun run)
+    {
+        if (run.P5Practice is { } practice) return practice.Id;
+        return run.Checkpoint switch
+        {
+            TopCheckpoint.P6 => P6,
+            TopCheckpoint.P5 => P5,
+            TopCheckpoint.P4 => P4,
+            TopCheckpoint.Monitors => Monitors,
+            TopCheckpoint.HelloWorld => HelloWorld,
+            TopCheckpoint.Intermission => Intermission,
+            _ when run.StartsAtTwins => Twins,
+            _ => OpeningRoute(run.Route, run.StartsAtPantokrator)
+        };
+    }
+
+    private static string OpeningRoute(TopRoute? route, bool pantokrator) => (route, pantokrator) switch
+    {
+        (TopRoute.StackChasesFire, true) => PantokratorStack,
+        (TopRoute.FireChasesStack, true) => PantokratorFire,
+        (TopRoute.StackChasesFire, false) => StackChasesFire,
+        (TopRoute.FireChasesStack, false) => FireChasesStack,
         _ => Opening
     };
 
@@ -140,6 +161,9 @@ internal sealed class TopControlDuty(Game game, uint? openingHealth = null) : IC
         game.EnterPractice(run.Phase, error => completed(new(error == null, error ?? "已进入绝欧场地。")),
             expectsPlayerJob: Numerical);
     }
+
+    void IControlDuty.Launch(DutyLaunch launch, Action<ControlOutcome> completed) =>
+        Start(launch.Opening, launch.Seed, completed, launch.RerollOnRetry);
 
     public void Start(string phaseId, int seed, Action<ControlOutcome> completed) => Start(phaseId, seed, completed, seed == 0);
 

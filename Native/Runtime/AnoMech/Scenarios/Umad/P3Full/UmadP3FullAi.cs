@@ -4,6 +4,7 @@ using AnoMech.Core;
 using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
+using AnoMech.Scenarios.Umad.P3BlackHole;
 using AnoMech.Scenarios.Umad.P3LimitCut;
 using static AnoMech.Scenarios.Umad.UmadConstants;
 using static AnoMech.Scenarios.Umad.P3Full.UmadP3FullState;
@@ -14,23 +15,22 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
 {
     public string Name => "CN PF Full P3 (一运+二运黑洞完整)";
 
+    public void Run(UmadP3FullState state, SimWorld world) => new PhaseThreeMovement(state, world).Schedule();
+}
+
+internal sealed class PhaseThreeMovement(UmadP3FullState state, SimWorld world)
+{
     private const float T0 = UmadP3FullScenario.PreTargetableDurationSec;
     private const float LcBase = UmadP3FullScenario.LimitCutBaseSec;
     private const float ThunderClearDistance = 10f;
     private const float ThunderClearanceInterval = 0.4f;
 
-    private readonly UmadP3FullBlackHoleAi blackHoleAi = new();
-    private UmadP3FullState state = null!;
-    private SimWorld world = null!;
     private (Vector2 Center, float Rotation)? implosionChaos;
 
     private float Hold => SpotHeading(state.FireSpot);
 
-    public void Run(UmadP3FullState stateParam, SimWorld worldParam)
+    internal void Schedule()
     {
-        state = stateParam;
-        world = worldParam;
-        implosionChaos = null;
         var ai = new AiManager(world);
 
         ai.Move(0.1f, OpenerPrepSpots, jitter: 0.2f);
@@ -62,7 +62,10 @@ public sealed class UmadP3FullAi : IScenarioAi<UmadP3FullState>
         world.Events.Add(T0 + LcBase + 50.85f, () => TankOntoExdeath(state.Thunder3FirstTank));
         ai.Move(T0 + LcBase + 56.05f, () => SwapPostLcThunderTanks(state.Thunder3FirstTank, state.Thunder3SecondTank), sprint: true);
         SchedulePostLcThunderClearance(T0 + LcBase + 53.8f, T0 + LcBase + 56.05f, T0 + LcBase + 57.70f, T0 + LcBase + 59.00f, state.Thunder3FirstTank, state.Thunder3SecondTank);
-        blackHoleAi.RunAt(state.BlackHole, world, T0 + UmadP3FullScenario.BlackHoleBaseSec, state.BuildBlackHolePrioritySeats(), state.Decisive2ChaosTank, state.Decisive2ExdeathTank, state.BossFollowStopOffset);
+        var roles = new RoleList(world.Party, state.BuildBlackHolePrioritySeats());
+        var tanks = new FullBlackHoleTanks(state, world, roles);
+        new BlackHoleTimeline(state.BlackHole, world, roles, tanks, fullStage: true,
+            offset: T0 + UmadP3FullScenario.BlackHoleBaseSec).Schedule();
     }
 
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);

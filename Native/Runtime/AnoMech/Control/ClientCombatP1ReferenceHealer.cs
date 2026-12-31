@@ -98,7 +98,7 @@ public sealed partial class ClientCombatRuntime
         if (scholar && impact != 60.64f && !thirdHoly && !beforeFlameSpread && !lateHoly) return null;
         var precedingPush = beforeFlameSpread ? DragonsongNumbers.P1Hit(DragonsongConstants.ActionId.FaithUnmoving) : null;
         // Preserve the two planned Raptures when a stationary Medica can still land.
-        foreach (var id in scholar ? ScholarGroupHeals : blaze ? new uint[] { 124, 16534 } : new uint[] { 16534, 124 })
+        foreach (var id in scholar ? DragonsongRecovery.ScholarGroupHeals : blaze ? new uint[] { 124, 16534 } : new uint[] { 16534, 124 })
         {
             if (metadata(id) is not { EffectRange: > 0 } area || game.World.Party.AllMembers().Count(member =>
                 member.IsAlive() && (!blaze || !DamageCheck.IsTank(member)) &&
@@ -114,9 +114,7 @@ public sealed partial class ClientCombatRuntime
         return null;
     }
 
-    private (SimCharacter? Target, float Until) p1PendingTankHeal;
-
-    private bool TryRecoverP1KnightTank(SimPartyNpc source, CombatJobModelBridge model, out Scenarios.Dsr.DsrNpcSupportPlan? support)
+    private bool TryRecoverP1KnightTank(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         var world = game.World;
@@ -171,7 +169,7 @@ public sealed partial class ClientCombatRuntime
             NpcModelActionMetadata(source, 140) is { HasTargetPermissions: true, CanTargetParty: true } bene)
         {
             // Execution can settle just before the slot opens. Never delay an unprotected emergency.
-            if (executionClock < 69.8f && ProtectedByInvulnerability(target, 69.8f - executionClock) &&
+            if (executionClock < 69.8f && DragonsongRecovery.ProtectedByInvulnerability(target, 69.8f - executionClock) &&
                 Vector3.Distance(source.Position, target.Position) <= bene.EffectiveRange + source.HitboxRadius + target.HitboxRadius) return false;
             var entry = executionFight.PlannedP1Support(world, source, out var planTime)
                 .FirstOrDefault(e => e.Step.Key == "p1-ref-benediction" && e.Action == 140);
@@ -181,18 +179,12 @@ public sealed partial class ClientCombatRuntime
         var actions = source.ClassJob == 24 ? new uint[] { 3570,16531,135 } : new uint[] { 189,190 };
         foreach (var id in actions)
         {
-            // A five-second forecast can span two attacks. After the opener only spend
-            // the Scholar's damage GCD on Physick for a critically injured tank.
-            if (id == 190 && knightClock > 31.5f && target.Health > .35m * target.MaxHealth) continue;
+            if (id == 190 && axeHit is { } nextSwing && !DragonsongRecovery.AllowKnightPhysick(knightClock,
+                target.Health, target.MaxHealth, target.ConfirmedShieldHp, nextSwing.For(target) * (1 + IncomingDamage.Variance))) continue;
             // A Physick that lands before a protected axe swing can be lost to the HP floor.
             if (id == 190 && target == axeTank && knightClock is >= 29f and < 38f &&
-                opening?.NextAxeImpactIn(knightClock.Value) is { } impact && ProtectedByInvulnerability(target, impact + .1f)) continue;
-            // The five-second swing forecast can include two autos. Do not duplicate an in-flight
-            // White Mage heal with Physick if the tank can safely take the next swing.
-            if (id == 190 && knightClock is >= 4f and < 18f && target.Health > .35m * target.MaxHealth &&
-                axeHit is { } nextSwing && target.Health + (double)target.ConfirmedShieldHp > nextSwing.For(target) * (1 + IncomingDamage.Variance) &&
-                ReferenceEquals(p1PendingTankHeal.Target, target) && world.Events.Elapsed < p1PendingTankHeal.Until) continue;
-            if (id == 189 && Fight.Of(world) is { } fight && model.Resource("AETHERFLOW") <= fight.P1ReservedAetherflow(world,source,model)) continue;
+                opening?.NextAxeImpactIn(knightClock.Value) is { } impact && DragonsongRecovery.ProtectedByInvulnerability(target, impact + .1f)) continue;
+            if (id == 189 && Fight.Of(world) is { } fight && model.Resource("AETHERFLOW") <= fight.P1ReservedAetherflow(world,source)) continue;
             if (NpcModelActionMetadata(source,id) is not { CanTargetParty: true } meta ||
                 Vector3.Distance(source.Position,target.Position) > meta.EffectiveRange + source.HitboxRadius + target.HitboxRadius ||
                 model.Actions(id).FirstOrDefault(a => a.Ready && (a.CastSeconds == 0 || source.MoveDestination == null) &&

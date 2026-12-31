@@ -160,7 +160,7 @@ public sealed class DragonsongOpeningOwnershipTests
                     Assert.That(fight.P2Preparing, Is.False);
                     Assert.That(fight.OpeningPrecast, Is.True);
                     var caster = game.World.Party.Get(PartyRole.CasterDps)!;
-                    fight.OpeningCastStarted(game.World, caster, DragonsongFight.OpeningSpell(25), 3f);
+                    fight.OpeningCastStarted(game.World, caster, CombatCountdown.Level90(25), 3f);
                     Frames(63);
                     Assert.That(((DragonsongP2StrengthOfTheWardScenario)run.Opening).PulledAt, Is.Not.Null);
                 }

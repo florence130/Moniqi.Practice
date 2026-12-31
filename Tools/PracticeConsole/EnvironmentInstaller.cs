@@ -17,33 +17,6 @@ namespace Moniqi.Desktop
 {
     internal enum PracticeChannel { Blue, Soil }
 
-    internal sealed partial class ReleaseInfo
-    {
-        public string pluginHash { get; set; }
-        public string pluginUrl { get; set; }
-        public string version { get; set; }
-        public string soilRelease { get; set; }
-        public Dictionary<string,string> files { get; set; }
-        internal static ReleaseInfo Read()
-        {
-            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("release.json"))
-            {
-                if (stream == null) throw new InvalidOperationException("请使用附有发布清单的控制台。");
-                using (var text = new StreamReader(stream))
-                {
-                    var release = Parse(text.ReadToEnd());
-                    var contract = CnClientRelease.Current;
-                    if (release.IsLegacy || release.IsSoilPackage || release.soilPlugin == null || !string.Equals(release.keepaliveReferenceHash, contract.KeepaliveReference.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
-                        release.gameVersion != contract.GameVersion || !string.Equals(release.gameHash, contract.ExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
-                        !string.Equals(release.structsDll, contract.FfcsSha256, StringComparison.OrdinalIgnoreCase) || !string.Equals(release.frameworkDll, contract.DalamudSha256, StringComparison.OrdinalIgnoreCase) ||
-                        (release.soilRelease != null && release.soilRelease != contract.Soil?.Release))
-                        throw new InvalidDataException("随包发布清单与游戏适配信息不一致。");
-                    return release;
-                }
-            }
-        }
-    }
-
     internal sealed partial class EnvironmentInstaller
     {
         internal static string DefaultProfile => Path.Combine(ManagedDataPath, "PracticeClient");
@@ -71,7 +44,11 @@ namespace Moniqi.Desktop
         }
         internal static string Hash(string file)
         {
-            using (var f = File.OpenRead(file)) using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(f)).Replace("-", "");
+            using (var stream = File.OpenRead(file)) return StreamDigest(stream);
+        }
+        private static string StreamDigest(Stream stream)
+        {
+            using (var hash = SHA256.Create()) return BitConverter.ToString(hash.ComputeHash(stream)).Replace("-", "");
         }
         static bool Matches(string file, string hash) => File.Exists(file) && string.Equals(Hash(file), hash, StringComparison.OrdinalIgnoreCase);
         internal Task Install(string game, string url, bool looks, IProgress<string> progress) =>
@@ -92,6 +69,10 @@ namespace Moniqi.Desktop
                     (previous.revision == release.revision && !string.Equals(previous.pluginHash,release.pluginHash,StringComparison.OrdinalIgnoreCase))))
                     throw new IOException("已有更新的练习版本，请重新检查更新。");
                 if (IsSoil) ConfigureSoil(profile, game, false);
+                // Validate the candidate before changing the active plugin or approving a new host.
+                preparedPluginArchive = null;
+                if (!Matches(PluginDll(release), release.files["tataruhelper.dll"]))
+                    preparedPluginArchive = await ResolvePluginArchive(pluginDirectory ?? bundle, url, progress).ConfigureAwait(false);
                 try
                 {
                     if (IsSoil) await EnsureSoilComponents(progress, soilTarget, forLogin).ConfigureAwait(false);
@@ -101,9 +82,9 @@ namespace Moniqi.Desktop
                 {
                     if (!TryUseLocalComponents(out soilTarget)) throw;
                     loginNotice = IsSoil
-                        ? "橙月组件下载中断，本机已核验卫月 " + soilTarget.Release + "。实际版本由橙月启动器选择，下次登录会重试更新。"
+                        ? "橙月组件下载中断，本机已核验卫月 " + soilTarget.Release + "。实际版本由橙月启动器选择，可稍后点击「一键检查更新」。"
                         : (ex is FrameworkPendingException ? "新版蓝月尚待兼容性核对，" : "蓝月组件更新中断，") +
-                            "本次沿用本机已核验的卫月 " + (blueTarget?.AssemblyVersion ?? release.frameworkVersion) + "，下次登录会重试更新。";
+                            "本次沿用本机已核验的卫月 " + (blueTarget?.AssemblyVersion ?? release.frameworkVersion) + "，可稍后点击「一键检查更新」。";
                     progress.Report(loginNotice);
                 }
                 // Do not treat a failed plugin download as a publisher outage.
@@ -132,24 +113,14 @@ namespace Moniqi.Desktop
         private bool TryUseLocalComponents(out SoilTarget soilTarget)
         {
             soilTarget = null;
-            if (FindLauncher() == null)
-            {
-                var offered = Launcher;
-                officialLauncher = OfflineLauncher();
-                if (LauncherRelease.Number(Launcher.VersionName) >= LauncherRelease.Number(offered.VersionName)) return false;
-                RejectLauncherRollback();
-                if (FindLauncher() == null) return false;
-            }
+            if (FindLauncher() == null) return false;
             if (IsSoil)
             {
-                if (!SupportsSoil(release) || !SelectedRuntimeReady(release)) return false;
+                if (!SupportsSoilLogin(release) || !SelectedRuntimeReady(release)) return false;
                 soilTarget = CachedSoilTarget();
-                return soilTarget != null;
+                return soilTarget != null && SoilVerifiedForPlugin(soilTarget, release);
             }
-            blueTarget = null;
-            if (BlueReady(release) && SelectedRuntimeReady(release)) return true;
-            blueTarget = CachedBlueTarget(release);
-            return blueTarget != null && BlueReady(release) && SelectedRuntimeReady(release);
+            return SelectLocalBlue(release);
         }
         private async Task EnsureBlueComponents(IProgress<string> progress)
         {
@@ -206,30 +177,26 @@ namespace Moniqi.Desktop
         ProcessStartInfo LoginStartInfo(string profile, ReleaseInfo selected, string gameExecutable = null)
         {
             var launcher = FindLauncher() ?? throw new IOException("蓝月启动器已变化，请重新检查更新。");
-            var framework = BluePracticeFolder(selected);
             if (!string.IsNullOrWhiteSpace(gameExecutable) && File.Exists(gameExecutable))
                 EnsureLauncherConfig(profile, gameExecutable);
             DalamudRepository.Configure(profile, selected, true);
-            var runner=Path.Combine(framework,"Dalamud.Injector.exe");
-            var start=new ProcessStartInfo(launcher) {
-                UseShellExecute=false, WorkingDirectory=Path.GetDirectoryName(launcher),
-                Arguments="--roamingPath \""+Path.GetFullPath(profile)+"\" --dalamud-runner-override \""+runner+"\""
-            };
-            // The player's launcher owns its updates, including older verified builds.
-            start.EnvironmentVariables.Remove("XL_NOAUTOUPDATE");
+            var start = PublisherStartInfo(launcher, profile);
+            // Only a verified folder can override the publisher's runner and its runtime.
+            if (blueFolder != null)
+                start.Arguments += " --dalamud-runner-override \"" + Path.Combine(blueFolder, "Dalamud.Injector.exe") + "\"";
             var runtimeVer = RuntimeFor(selected);
             if (PortableRuntimeReady(profile, runtimeVer))
             {
                 var portableRuntime = Path.GetFullPath(Path.Combine(profile, "runtime"));
-                start.EnvironmentVariables["DOTNET_ROOT"] = portableRuntime;
+                start.EnvironmentVariables["DOTNET_ROOT"] = start.EnvironmentVariables["DOTNET_ROOT_X64"] = portableRuntime;
                 start.EnvironmentVariables["DOTNET_MULTILEVEL_LOOKUP"] = "0";
-                start.EnvironmentVariables["DALAMUD_RUNTIME"] = portableRuntime;
+                if (blueFolder != null) start.EnvironmentVariables["DALAMUD_RUNTIME"] = portableRuntime;
             }
             else
             {
                 var systemRuntime = SystemDesktopRuntime10Root(runtimeVer);
                 if (!string.IsNullOrWhiteSpace(systemRuntime))
-                    start.EnvironmentVariables["DOTNET_ROOT"] = systemRuntime;
+                    start.EnvironmentVariables["DOTNET_ROOT"] = start.EnvironmentVariables["DOTNET_ROOT_X64"] = systemRuntime;
             }
             return start;
         }
@@ -293,10 +260,26 @@ namespace Moniqi.Desktop
         }
         internal Task InstallPlugin(string url, IProgress<string> progress) => InstallPluginFrom(bundle, url, progress);
 
+        private string preparedPluginArchive;
+        private string PluginDll(ReleaseInfo selected) =>
+            Path.Combine(profile, "installedPlugins", "tataruhelper", selected.version, "tataruhelper.dll");
+
+        private async Task<string> ResolvePluginArchive(string directory, string url, IProgress<string> progress)
+        {
+            var zip = Path.Combine(directory, release.ArchiveName);
+            if (Matches(zip, release.pluginHash)) return zip;
+            var customOverride = !string.IsNullOrWhiteSpace(url) && !string.Equals(url.Trim(), release.pluginUrl, StringComparison.OrdinalIgnoreCase);
+            var source = string.IsNullOrWhiteSpace(url) ? release.pluginUrl : url.Trim();
+            var fallback = customOverride ? null : release.FeedPackageUrl;
+            if (string.IsNullOrWhiteSpace(source)) source = fallback;
+            if (string.IsNullOrWhiteSpace(source)) throw new IOException("缺少配套插件。请将 " + release.ArchiveName + " 放回控制台旁，或填写该版本的 HTTPS 下载地址。");
+            return await Fetch("练习插件", source, release.pluginHash, progress, fallback).ConfigureAwait(false);
+        }
+
         private async Task InstallPluginFrom(string directory, string url, IProgress<string> progress)
         {
             if (release.IsLegacy) throw new InvalidDataException("请使用塔塔露帮手 1.0 或更新的插件包。");
-            if (IsSoil != release.IsSoilPackage || (IsSoil && !SupportsSoil(release)))
+            if (IsSoil != release.IsSoilPackage || (IsSoil && !SupportsSoilLogin(release)))
                 throw new InvalidDataException("插件与登录入口不匹配，请重新解压完整的塔塔露帮手安装包。");
             var destination = Path.Combine(profile,"installedPlugins","tataruhelper",release.version);
             if (IsSoil)
@@ -314,16 +297,8 @@ namespace Moniqi.Desktop
                 return;
             }
             progress.Report("正在校验练习插件…");
-            var zip = Path.Combine(directory,release.ArchiveName);
-            if (!Matches(zip, release.pluginHash))
-            {
-                var customOverride = !string.IsNullOrWhiteSpace(url) && !string.Equals(url.Trim(), release.pluginUrl, StringComparison.OrdinalIgnoreCase);
-                var source = string.IsNullOrWhiteSpace(url) ? release.pluginUrl : url.Trim();
-                var fallback = customOverride ? null : release.FeedPackageUrl;
-                if (string.IsNullOrWhiteSpace(source)) source = fallback;
-                if (string.IsNullOrWhiteSpace(source)) throw new IOException("缺少配套插件。请将 " + release.ArchiveName + " 放回控制台旁，或填写该版本的 HTTPS 下载地址。");
-                zip = await Fetch("练习插件", source, release.pluginHash, progress, fallback);
-            }
+            var zip = preparedPluginArchive != null && Matches(preparedPluginArchive, release.pluginHash)
+                ? preparedPluginArchive : await ResolvePluginArchive(directory, url, progress).ConfigureAwait(false);
             Stage(destination, temp => {
                 using (var z = ZipFile.OpenRead(zip))
                 {
@@ -459,7 +434,8 @@ namespace Moniqi.Desktop
             using (var http = PackageHandler == null ? new HttpClient() : new HttpClient(PackageHandler()))
             {
                 http.DefaultRequestHeaders.UserAgent.ParseAdd("Moniqi-PracticeConsole/1.0");
-                await new ComponentDownload(http, progress).Save(component, candidates, cached,
+                var connect = candidates.Count > 1 ? TimeSpan.FromSeconds(5) : (TimeSpan?)null;
+                await new ComponentDownload(http, progress, connect: connect).Save(component, candidates, cached,
                     part => Matches(part, expected), binary: true, canDeferAfterTimeout: canDeferAfterTimeout).ConfigureAwait(false);
             }
             return cached;
@@ -491,7 +467,10 @@ namespace Moniqi.Desktop
             finally { if (File.Exists(partial)) File.Delete(partial); }
         }
 
-        private void Stage(string destination, Action<string> fill, Func<Action> beforePublish = null)
+        private void Stage(string destination, Action<string> fill, Func<Action> beforePublish = null) =>
+            StageAsync(destination, temp => { fill(temp); return Task.CompletedTask; }, beforePublish).GetAwaiter().GetResult();
+
+        private async Task StageAsync(string destination, Func<string, Task> fill, Func<Action> beforePublish = null)
         {
             // Stage outside the loader's plugin/version discovery directories, on the same volume.
             RequireOrdinaryPath(Path.Combine(profile,"moniqi-install"));
@@ -501,7 +480,7 @@ namespace Moniqi.Desktop
             string backup=null;
             try
             {
-                fill(staging);
+                await fill(staging).ConfigureAwait(false);
                 Directory.CreateDirectory(Path.GetDirectoryName(destination));
                 if(Directory.Exists(destination))
                 {

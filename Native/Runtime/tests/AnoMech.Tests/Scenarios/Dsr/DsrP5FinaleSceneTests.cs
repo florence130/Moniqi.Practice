@@ -113,10 +113,10 @@ public sealed class DsrP5FinaleSceneTests
     }
 
     internal sealed record Prepared(Cue Cue,SimCharacter Source,uint[] HitIds){internal int Releases;}
-    private sealed class Resolver:IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver:IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal readonly List<Prepared> Prepared=[];
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,Cue cue,EnemyActionContext context)
         {

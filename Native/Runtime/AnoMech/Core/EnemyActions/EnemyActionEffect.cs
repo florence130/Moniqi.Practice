@@ -172,39 +172,40 @@ internal sealed class DamageEffect(VulnSpec vulns, Severity severity, Distributi
             // With a number, HP decides who lives through an ordinary hit; failing the mechanic still kills.
             var number = hitSeverity.Kind != SeverityKind.Harmless ? rankedHit?.Invoke(i, target) ?? numbers : null;
             var spec = hit?.Vulns ?? vulns;
-            var cause = DamageCheck.LethalCause(target, spec, hitSeverity, kind, ctx.Party, checkMitigation: number == null);
-            if (cause != null && number != null && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null &&
-                hitSeverity.Kind != SeverityKind.Lethal && !number.Value.PiercesTankProtection &&
-                spec.TankInvulnerabilityCoversVulnerability && DamageCheck.IsTank(target) &&
-                spec.Vulnerabilities.Any(v => target.HasStatus(v.StatusId)) &&
-                (IncomingDamage.HasSelfImmunity(target) || IncomingDamage.HasSelfFloor(target)))
+            var piercing = ctx.Action.PiercesTankProtection || number is { PiercesTankProtection: true };
+            var cause = DamageCheck.LethalCause(target, spec, hitSeverity, kind, ctx.Party,
+                checkMitigation: number == null, admitTankProtection: false,
+                piercesShields: ctx.Action.PiercesShields, piercesTankProtection: piercing);
+            if (cause != null && !piercing && IncomingDamage.HasSelfProtection(target))
             {
-                // Protected practice still reports mechanic failures. A tank's own
-                // immunity or HP floor covers this vulnerability in either mode.
-                if (target.PracticeProtected)
-                {
-                    ctx.ShowDamage(target, 0, kind);
-                    continue;
-                }
-                // Preserve the lethal point for Living Dead. The post-shield quote applies the floor.
+                // A lethal mechanic must still cross the job's ordinary HP-floor / Living Dead path.
                 var damage = IncomingDamage.HasSelfImmunity(target) ? 0u : checked(target.Health + target.ConfirmedShieldHp);
-                ctx.TakeConfirmedHealth(ctx.World, target, damage, kind, beforePartyDefense: 0);
+                if (!target.PracticeProtected && ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null)
+                    ctx.TakeConfirmedHealth(ctx.World, target, damage, kind, beforePartyDefense: 0);
+                else
+                {
+                    var applied = damage == 0 || target.Health == 0 ? 0 : target.Health - 1;
+                    ctx.ShowDamage(target, applied, kind);
+                    ctx.TakeHealth(target, applied, kind);
+                }
                 continue;
             }
             if (cause == null && number is { } real)
             {
                 var confirmed = ctx.Numbers?.ConfirmsIncomingDamage == true && ctx.World != null;
+                if (piercing) real = real with { PiercesTankProtection = true };
                 var taken = IncomingDamage.Taken(target, real, kind, ctx.DamageRng, out var beforeDefense, out var beforeMitigation,
                     ownedDebuffs ?? ctx.Numbers?.EnemyDebuffs(ctx.Caster),
-                    (ctx.Numbers?.HpScale(target) ?? 1f) * real.ShareScale(hits.Count), includeShields: !confirmed, numbers: ctx.Numbers, deferHpFloor: ctx.ResolvesProtectionAtImpact);
+                    (ctx.Numbers?.HpScale(target) ?? 1f) * real.ShareScale(hits.Count),
+                    includeShields: !confirmed && !ctx.Action.PiercesShields, numbers: ctx.Numbers, deferHpFloor: ctx.ResolvesProtectionAtImpact);
                 ctx.ShowDamage(target, taken, kind);
                 if (confirmed && !target.PracticeProtected) ctx.TakeConfirmedHealth(ctx.World!, target, taken, kind, beforeDefense,
-                    admitTankProtection: !real.PiercesTankProtection, beforeMitigation: beforeMitigation);
+                    admitTankProtection: !piercing, beforeMitigation: beforeMitigation);
                 else ctx.TakeHealth(target, taken, kind);
                 continue;
             }
             ctx.ShowDamage(target, hitSeverity.FlyTextAmount(kills: cause != null), kind);
-            if (cause != null) ctx.Kill(target, Explain(reason, cause));
+            if (cause != null) ctx.Kill(target, Explain(reason, cause), piercing);
         }
     }
 

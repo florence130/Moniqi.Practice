@@ -7,6 +7,7 @@ using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using AnoMech.Scenarios.Fru;
+using AnoMech.Scenarios.Tea;
 using AnoMech.Scenarios.Fru.Encounter;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using AnoMech.Multiplayer;
@@ -305,9 +306,11 @@ public sealed class PracticeOpeningTests
         Assert.That(game.World.Party.PlayerRole, Is.EqualTo(PartyRole.CasterDps));
     }
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public void LockingAnEditedSeedChangesOnlyTheNextRetryAndSurvivesARefresh(bool eden)
+    [TestCase(nameof(DragonsongRun), 90)]
+    [TestCase(nameof(FruEncounterScenario), 100)]
+    [TestCase(TeaControlDuty.P1, 80)]
+    [TestCase(TeaControlDuty.P3Cn, 80)]
+    public void LockingAnEditedSeedChangesOnlyTheNextRetryAndSurvivesARefresh(string phase, byte level)
     {
         var fake = FakeGame.Install();
         using var game = new Game { ManualPulls = true };
@@ -315,9 +318,13 @@ public sealed class PracticeOpeningTests
         DalamudServices.Install(nameof(Plugin.Config), new Configuration { DragonsongRealDamage = true });
         DalamudServices.Install(nameof(Plugin.Game), game);
         fake.BattleCharas.Player.ClassJob = 25;
-        fake.BattleCharas.Player.Level = eden ? (byte)100 : (byte)90;
-        IControlDuty duty = eden ? new FruControlDuty(game, developmentEntry: true) : new DragonsongControlDuty(game, null);
-        var phase = eden ? nameof(FruEncounterScenario) : nameof(DragonsongRun);
+        fake.BattleCharas.Player.Level = level;
+        IControlDuty duty = phase switch
+        {
+            nameof(FruEncounterScenario) => new FruControlDuty(game, developmentEntry: true),
+            nameof(DragonsongRun) => new DragonsongControlDuty(game, null),
+            _ => new TeaControlDuty(game)
+        };
         void Frames() { for (var i = 0; i < 3; ++i) fake.Frame(.05f, game.Tick); }
         Assert.That(game.SetRetrySeed(300), Is.False);
         duty.Enter(phase, result => Assert.That(result.Succeeded, Is.True, result.Message));

@@ -158,6 +158,20 @@ internal static partial class PracticeActHost
         return reply;
     }
 
+    private static void CaptureWindow(FormActMain main, string name)
+    {
+        // The optional window bitmap helper was added after the 3.5 and 3.6 hosts.
+        var print = typeof(FormActMain).GetMethod("PrintWindow", BindingFlags.Static | BindingFlags.Public,
+            null, new[] { typeof(IntPtr) }, null);
+        if (print == null)
+        {
+            Capture(main, name);
+            return;
+        }
+        using (var bitmap = (Image)print.Invoke(null, new object[] { main.Handle }))
+            bitmap.Save(name + ".png", System.Drawing.Imaging.ImageFormat.Png);
+    }
+
     private static void Capture(Control control, string name)
     {
         using (var bitmap = new Bitmap(control.Width, control.Height))
@@ -311,8 +325,7 @@ internal static partial class PracticeActHost
             Math.Abs(number(scholarRow, "EncHPS") - 6723 / encounter.Duration.TotalSeconds) < .01,
             "rendered ACT main table contains SCH 9000 damage and matching DPS and HPS");
         Capture(main, "act-main");
-        using (var print = FormActMain.PrintWindow(main.Handle))
-            print.Save("act-window.png", System.Drawing.Imaging.ImageFormat.Png);
+        CaptureWindow(main, "act-window");
         Check(main.MainTreeView.Nodes.Cast<TreeNode>().Any(n => n.Text.StartsWith(zone.ZoneName) &&
             n.Nodes.Cast<TreeNode>().Any(t => t.Text.Contains("绝龙诗"))), "ACT main tree contains the named encounter");
         var again = await Send(input);
@@ -347,8 +360,7 @@ internal static partial class PracticeActHost
         Log("updated list: " + table.Items.Count + " selected " + (main.MainTreeView.SelectedNode == null ? "-" : main.MainTreeView.SelectedNode.Text));
         for (var i = 0; i < table.Items.Count; i++)
             Log("updated " + String.Join(" | ", table.Items[i].SubItems.Cast<ListViewItem.ListViewSubItem>().Select(c => c.Text)));
-        using (var print = FormActMain.PrintWindow(main.Handle))
-            print.Save("act-party.png", System.Drawing.Imaging.ImageFormat.Png);
+        CaptureWindow(main, "act-party");
         Check(table.Items.Count == 10 && number(findRow("H2 SCH"), "Damage") == 9100 &&
             number(findRow("LB 极限技"), "Damage") == 100, "ACT refreshed existing main table cells and new rows during the pull");
         second["ended"] = true;

@@ -106,7 +106,7 @@ public sealed partial class CombatJobModelBridgeTests
         {
             model.BossModWindow = new(MaxCastTime: moving ? 0 : 2, HasMovementPlan: true,
                 CastWindowAfterArrival: stop, DowntimeIn: uptime);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 model, target, model.NativeMetadata, a => a.Kind == "ability", movementRequired: moving, moving: moving);
         }
         Assert.That(Pick(0, 8)?.Key, Is.EqualTo("RUIN_II"));
@@ -264,7 +264,7 @@ public sealed partial class CombatJobModelBridgeTests
         CombatJobModelAction? DuringTravel(float stop = 0)
         {
             model.BossModWindow = new(MaxCastTime: 0, HasMovementPlan: true, CastWindowAfterArrival: stop);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 model, target, model.NativeMetadata, a => a.Key != "HAGAKURE", movementRequired: true, moving: true);
         }
         Use(7486, .95);
@@ -296,7 +296,7 @@ public sealed partial class CombatJobModelBridgeTests
         CombatJobModelAction? Pick(float budget)
         {
             model.BossModWindow = new(MaxCastTime: budget, HasMovementPlan: true, DowntimeIn: 80);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 model, target, model.NativeMetadata, a => a.Kind == "ability",
                 movementRequired: budget == 0, moving: budget == 0);
         }
@@ -321,7 +321,7 @@ public sealed partial class CombatJobModelBridgeTests
         {
             model.BossModWindow = new(MaxCastTime: travelling ? 0 : 2, HasMovementPlan: true,
                 CastWindowAfterArrival: afterArrival);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 model, target, model.NativeMetadata, a => a.Kind == "ability",
                 movementRequired: travelling, moving: travelling);
         }
@@ -357,7 +357,7 @@ public sealed partial class CombatJobModelBridgeTests
         string? Select(float remaining, bool changes)
         {
             model.BossModWindow = new(DowntimeIn: remaining, HasMovementPlan: true, TargetWillChange: changes);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 model, target, model.NativeMetadata, a => a.Key != "CHAIN_STRATAGEM")?.Key;
         }
         var before = model.Snapshot.GetRawText();
@@ -376,7 +376,7 @@ public sealed partial class CombatJobModelBridgeTests
         string? Select(float remaining, bool changes)
         {
             model.BossModWindow = new(DowntimeIn: remaining, HasMovementPlan: true, TargetWillChange: changes);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 model, target, model.NativeMetadata, a => a.Key != "ASSIZE")?.Key;
         }
         var before = model.Snapshot.GetRawText();
@@ -397,7 +397,7 @@ public sealed partial class CombatJobModelBridgeTests
         {
             model.BossModWindow = new(DowntimeIn: 20, HasMovementPlan: true, MaxCastTime: available,
                 CastWindowAfterArrival: stop);
-            return CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+            return CombatOffense90.Select(CombatOffense90.Profile90, model, target,
                 model.NativeMetadata, a => a.Key is "GLARE_III" or "DIA" && (!moving || a.CastSeconds == 0),
                 moving: moving, movementRequired: moving, ordinaryEncounter: true)?.Key;
         }

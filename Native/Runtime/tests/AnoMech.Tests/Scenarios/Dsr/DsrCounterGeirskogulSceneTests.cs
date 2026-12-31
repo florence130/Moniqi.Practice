@@ -106,11 +106,11 @@ public sealed class DsrCounterGeirskogulSceneTests
         Assert.That(f.Snapshot.GetProperty("Deliveries").GetArrayLength(),Is.EqualTo(3));f.Advance(95);Assert.That(f.Packets,Is.Empty);
         Assert.That(f.Resolver.Quotes.Count(q=>q.Action==26378),Is.EqualTo(3));
     }
-    private sealed class Resolver:IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver:IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal readonly List<(int Action,float At,uint Source,uint[] Targets)> Quotes=[];
         internal Action<Cue,EnemyActionContext>? OnQuote;internal EnemyActionResponseDisposition Response=EnemyActionResponseDisposition.Fallback;
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,Cue cue,EnemyActionContext context)
         {

@@ -275,11 +275,14 @@ public sealed class CombatJobNativeData
     internal CombatJobNativeData WithPveFollowUps(string job, int level)
     {
         if (level is not (80 or 90 or 100)) throw new ArgumentOutOfRangeException(nameof(level));
-        if (job is not ("PLD" or "WAR" or "DRK" or "GNB" or "DRG" or "NIN" or "DNC" or "SCH")) return this;
+        if (job is not ("PLD" or "WAR" or "DRK" or "GNB" or "DRG" or "NIN" or "DNC" or "SCH" or "AST")) return this;
         var copy = new CombatJobNativeData(this, false, false);
         void Map(string key, ushort status) => copy.statuses[(job, key)] = status;
         switch (job)
         {
+            case "AST":
+                if (level >= 90) Map("MACROCOSMOS", 2718);
+                break;
             case "PLD":
                 Map("IRON_WILL", 79);
                 Map("CIRCLE_OF_SCORN_DOT", 248);
@@ -307,7 +310,7 @@ public sealed class CombatJobNativeData
             case "DRK":
                 Map("GRIT", 743);
                 copy.actions[SaltHelperActionId] = SaltHelper;
-                Map("DELIRIUM", 3836);
+                Map("DELIRIUM", level >= 96 ? (ushort)3836 : (ushort)1972);
                 if (level == 100) Map("SCORN", 3837);
                 break;
             case "GNB":

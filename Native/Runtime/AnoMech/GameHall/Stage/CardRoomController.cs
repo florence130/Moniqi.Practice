@@ -202,81 +202,139 @@ internal sealed partial class CardRoomController(Host plugin) : IDisposable
     }
     private void Advance(float delta)
     {
-        if(Visit is not { } visit) return;
-        if (!ReferenceEquals(rosterView, network?.View) || !rosterInitialized)
+        if (Visit is not { } visit || !AdvanceVisit(visit, delta)) return;
+        if (!PrepareTable(visit, delta) || !AdvanceSeat(visit, delta)) return;
+        if (player == null || seatedFor > .35f) HandleMouse();
+        if (models == null) return;
+        var before = table.Generation;
+        table.Tick(delta);
+        if (before != table.Generation)
         {
-            if (visit.Phase is VisitPhase.Loading or VisitPhase.Present)
-            {
-                visit.SyncGuests(network?.View, ReleaseGuests);
-                rosterView = network?.View;
-                rosterInitialized = true;
-            }
+            hover = -1;
+            ReportAction();
+        }
+        Refresh();
+        models.Tick(delta);
+        audio?.Tick(table);
+        if (scene != null && (player == null || seatedFor > .23f)) labels!.Place(scene, models, camera!.Project);
+        if (frameFor > 2 && (!reported || frameFor > 20)) ReportScene(visit);
+    }
+
+    private bool AdvanceVisit(RoomVisit visit, float delta)
+    {
+        if ((!ReferenceEquals(rosterView, network?.View) || !rosterInitialized) &&
+            visit.Phase is VisitPhase.Loading or VisitPhase.Present)
+        {
+            visit.SyncGuests(network?.View, ReleaseGuests);
+            rosterView = network?.View;
+            rosterInitialized = true;
         }
         visit.Tick(delta);
-        if(lastPhase!=visit.Phase) { lastPhase=visit.Phase; Trace("phase="+lastPhase+" "+visit.Message+" "+NativeStatus()); }
-        if(visit.Phase==VisitPhase.Ended)
+        if (lastPhase != visit.Phase)
         {
-            string reason=visit.Message;
-            Retire();if(reason.Length>0) Problem(reason);else Say("已离开星灯牌室。");return;
+            lastPhase = visit.Phase;
+            Trace($"phase={lastPhase} {visit.Message} {NativeStatus()}");
         }
-        if(visit.Phase!=VisitPhase.Present || !visit.Owns)
+        if (visit.Phase == VisitPhase.Ended)
         {
-            if (visit.Phase != VisitPhase.Spawning || models == null) { StopAudio(); daylight.Dispose(); }
-            return;
+            var reason = visit.Message;
+            Retire();
+            if (reason.Length > 0) Problem(reason);
+            else Say("已离开星灯牌室。");
+            return false;
         }
-        if(Host.ClientState.TerritoryType!=Room.Territory || Host.ObjectTable.LocalPlayer==null) {Leave();return;}
-        if(models==null) CreateRoom(visit);
-        else if(plates==null) BindGuests(visit);
-        daylight.Tick();
-        enteredFor+=delta;frameFor+=delta;
-        if(!initialView && enteredFor>.45f) initialView=camera!.Frame(false);
-        TickGuests(visit);
-        if (!actorsReady && enteredFor > 12) { Say("牌友模型未能加载。"); Leave(); return; }
-        if(player!=null)
+        if (visit.Phase == VisitPhase.Present && visit.Owns) return true;
+        if (visit.Phase != VisitPhase.Spawning || models == null)
         {
-            seatedFor+=delta;
-            if(!placed && seatedFor>.15f && player.Sit())
-            {
-                poseFor+=delta;
-                if(poseFor>=.88f)
-                {
-                    player.LevelChair();
-                    placed=true;camera!.Frame(true);Trace("player seated: "+player.Report());
-                    if(network!=null)ReadySeat();
-                    else if(table.Place==Place.Ready)table.Input(new(Op.Deal));
-                    else table.Reopen();
-                    Refresh();if(network==null)ReportAction();
-                }
-            }
-            if(!placed)
-            {
-                if(seatedFor>5){Say("入座超时，已结束本次牌局。");Leave();}
-                return;
-            }
-            player.LevelChair();camera!.Settle();
-            if(seatedFor>.65f && Vector3.DistanceSquared(visit.LocalPlayerPosition,Room.Player.Position)>.52f*.52f)
-            {
-                player.Dispose();player=null;resuming=true;plates?.SetSeated(false);table.Input(new(Op.Back));table.Input(new(Op.Fold));table.EndDrag();
-                if(network is {View.Game:null})network.Submit(new("away"));
-                hover=-1;Refresh();
-                Say("已暂时离座。点击牌桌继续这局，或 /ddz leave 离开。");
-            }
+            StopAudio();
+            daylight.Dispose();
         }
-        if(player==null || seatedFor>.35f) HandleMouse();
-        if(models==null) return;
-        var before=table.Generation;
-        table.Tick(delta);
-        if(before!=table.Generation) {hover=-1;ReportAction();}
-        Refresh(); models.Tick(delta);
-        audio?.Tick(table);
-        if(scene!=null && (player==null || seatedFor>.23f))labels!.Place(scene,models,camera!.Project);
-        if(frameFor>2 && (!reported || frameFor>20))
-        {
-            reported=true;frameFor=0;
-            var p=visit.LocalPlayerPosition;
-            Trace($"scene {table.Place} models={models.Loaded}/{models.Count} stained={models.Dyed} labels={labels!.Status} local=({p.X:F2},{p.Y:F2},{p.Z:F2}) left={left.Report()} right={right.Report()} player={player?.Report()??"standing"} {camera!.Report()}");
-        }
+        return false;
     }
+
+    private bool PrepareTable(RoomVisit visit, float delta)
+    {
+        if (Host.ClientState.TerritoryType != Room.Territory || Host.ObjectTable.LocalPlayer == null)
+        {
+            Leave();
+            return false;
+        }
+        if (models == null) CreateRoom(visit);
+        else if (plates == null) BindGuests(visit);
+        daylight.Tick();
+        enteredFor += delta;
+        frameFor += delta;
+        if (!initialView && enteredFor > .45f) initialView = camera!.Frame(false);
+        TickGuests(visit);
+        if (actorsReady || enteredFor <= 12) return true;
+        Say("牌友模型未能加载。");
+        Leave();
+        return false;
+    }
+
+    private bool AdvanceSeat(RoomVisit visit, float delta)
+    {
+        if (player == null) return true;
+        seatedFor += delta;
+        if (!placed && seatedFor > .15f && player.Sit())
+        {
+            poseFor += delta;
+            if (poseFor >= .88f) FinishSeating();
+        }
+        if (!placed)
+        {
+            if (seatedFor > 5)
+            {
+                Say("入座超时，已结束本次牌局。");
+                Leave();
+            }
+            return false;
+        }
+        player.LevelChair();
+        camera!.Settle();
+        if (seatedFor > .65f && Vector3.DistanceSquared(visit.LocalPlayerPosition, Room.Player.Position) > .52f * .52f)
+            StepAwayFromTable();
+        return true;
+    }
+
+    private void FinishSeating()
+    {
+        player!.LevelChair();
+        placed = true;
+        camera!.Frame(true);
+        Trace("player seated: " + player.Report());
+        if (network != null) ReadySeat();
+        else if (table.Place == Place.Ready) table.Input(new(Op.Deal));
+        else table.Reopen();
+        Refresh();
+        if (network == null) ReportAction();
+    }
+
+    private void StepAwayFromTable()
+    {
+        player!.Dispose();
+        player = null;
+        resuming = true;
+        plates?.SetSeated(false);
+        table.Input(new(Op.Back));
+        table.Input(new(Op.Fold));
+        table.EndDrag();
+        if (network is { View.Game: null }) network.Submit(new("away"));
+        hover = -1;
+        Refresh();
+        Say("已暂时离座。点击牌桌继续这局，或 /ddz leave 离开。");
+    }
+
+    private void ReportScene(RoomVisit visit)
+    {
+        reported = true;
+        frameFor = 0;
+        var p = visit.LocalPlayerPosition;
+        Trace($"scene {table.Place} models={models!.Loaded}/{models.Count} stained={models.Dyed} labels={labels!.Status} " +
+            $"local=({p.X:F2},{p.Y:F2},{p.Z:F2}) left={left.Report()} right={right.Report()} " +
+            $"player={player?.Report() ?? "standing"} {camera!.Report()}");
+    }
+
     internal void Tick(float frameDelta)
     {
         if(disposed)return;

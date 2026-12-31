@@ -247,6 +247,12 @@ internal static unsafe class JobActions
         new(JobId.BlackMage, BlmPolyglot, 30f, decay: false),     // Polyglot: +1/30s (real gen needs active Enochian; approximated as always-on in-sim)
     ];
 
+    static JobActions()
+    {
+        foreach (var (id, effect) in TankLimitBreak.Actions)
+            Actions.Add(id, [TargetStatus(effect.Status, effect.Duration)]);
+    }
+
     private static readonly Dictionary<uint, IActionEffect[]> Actions = new()
     {
         // GNB
@@ -279,14 +285,6 @@ internal static unsafe class JobActions
         // Tank role
         [7531] = [Status(1191, 20f)],   // Rampart
         [7535] = [EnemyStatus(1193, 15f)],   // Reprisal
-
-        // Tank LB1-3
-        [197]   = [TargetStatus(194, 10f)],   // Shield Wall
-        [198]   = [TargetStatus(195, 15f)],   // Stronghold
-        [199]   = [TargetStatus(196, 8f)],    // Last Bastion
-        [4240]  = [TargetStatus(863, 8f)],    // Land Waker
-        [4241]  = [TargetStatus(864, 8f)],    // Dark Force
-        [17105] = [TargetStatus(1931, 8f)],   // Gunmetal Soul
 
         // WAR
         [37] = [Combo(Gauge(WarBeast, 10))],   // Maim

@@ -67,8 +67,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         source = (SimPartyNpc)game.World.Party.Get(PartyRole.RegenHealer)!;
         source.AiEnabled = true;
         Assert.That(source.ClassJob, Is.EqualTo(24));
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         fake.BattleCharas.ActorAt(other.Proxy!.Slot)!.Health = other.MaxHealth / 2;
         SetP6Clock(69.81f);
         var entry = P6Fight.PlannedP1Support(game.World, source, out var now).Single(e => e.Action == 140);

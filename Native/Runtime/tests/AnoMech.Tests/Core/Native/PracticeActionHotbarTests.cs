@@ -8,6 +8,46 @@ namespace AnoMech.Tests;
 
 public sealed class PracticeActionHotbarTests
 {
+    [Test]
+    public void StellarReplacementIgnoresThePlacementCooldown()
+    {
+        using var state = System.Text.Json.JsonDocument.Parse("""
+            {"cooldowns":[
+                {"key":"cd_EARTHLY_STAR","stacks":0,"nextStack":59,"currentStackCd":60},
+                {"key":"cd_STELLAR_DETONATION","stacks":1,"nextStack":0,"currentStackCd":3}
+            ]}
+            """);
+        var view = new Bar.HotbarUIIntermediate { ActionId = 7439, CooldownSeconds = 59, CooldownMode = 1 };
+        PracticeActionHotbar.PaintStellar(ref view, state.RootElement, 123);
+        Assert.That(view.ActionId, Is.EqualTo(8324));
+        Assert.That(view.ActionAvailable1, Is.True);
+        Assert.That(view.CooldownSeconds, Is.Zero);
+        Assert.That(view.CooldownMode, Is.Zero);
+    }
+
+    [Test]
+    public unsafe void FairyBarPreservesExistingLayoutsAndReleasesOnlyUnchangedOwnedCommands()
+    {
+        var module = (Bar*)NativeMemory.AllocZeroed((nuint)sizeof(Bar));
+        try
+        {
+            Assert.That(PracticeFairyHotbar.Vacant(ref module->PetHotbar), Is.True);
+            Assert.That(PracticeFairyHotbar.Orders.ToArray(), Is.EqualTo(new uint[] { 1, 2, 3, 4, 5, 6 }));
+            ref var cell = ref module->PetHotbar.Slots[2];
+            cell.CommandType = SlotType.PetAction;
+            cell.CommandId = 3;
+            Assert.That(PracticeFairyHotbar.Vacant(ref module->PetHotbar), Is.False);
+            Assert.That(PracticeFairyHotbar.Ours(0, 2, in cell), Is.False);
+            Assert.That(PracticeFairyHotbar.Ours(4, 2, in cell), Is.True);
+            cell.CommandId = 2;
+            Assert.That(PracticeFairyHotbar.Ours(4, 2, in cell), Is.False);
+            cell.CommandId = 3;
+            cell.CommandType = SlotType.Macro;
+            Assert.That(PracticeFairyHotbar.Ours(4, 2, in cell), Is.False);
+        }
+        finally { NativeMemory.Free(module); }
+    }
+
     private sealed class Run : ILocalActionSet
     {
         public bool ProjectHotbar { get; set; } = true;

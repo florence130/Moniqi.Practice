@@ -72,35 +72,33 @@ internal sealed class MultiplayerRun
     public static MultiplayerRun Play(Type scenarioType, int strat, int seed, PlayerSeat host, IReadOnlyList<PlayerSeat> peers,
         ConnectionProfile? hostLink = null, ConnectionProfile? peerLink = null, double timeout = 600, bool immortal = false, int runs = 1,
         Action<TestRelay>? interrupt = null, IEnumerable<(double At, int Client, Action<TestClient> Input)>? inputs = null,
-        Action<TestClient>? configure = null, ProjectRoomDuty? roomDuty = null, Action<TestClient>? inLobby = null, bool publishDuty = false)
+        Action<TestClient>? configure = null, ProjectRoomDuty? roomDuty = null, Action<TestClient>? inLobby = null,
+        bool publishDuty = false, ProjectRoomDuty? lobbyDuty = null)
     {
         using var scope = new TestClient.RoomScope();
         var run = new MultiplayerRun(seed, host, peers, hostLink ?? TestRelay.Perfect, peerLink ?? TestRelay.Perfect);
         interrupt?.Invoke(run.Relay);
-        foreach (var client in run.Peers.Prepend(run.Host)) configure?.Invoke(client);
+        // Constructors installed during setup can subscribe to the active client's static services.
+        // Use the same context switch here as for input and frame callbacks.
+        if (configure != null)
+            foreach (var client in run.Peers.Prepend(run.Host))
+                client.Do(() => configure(client));
         run.inputs.AddRange((inputs ?? []).OrderBy(i => i.At));
         run.Host.Game.GodMode = immortal;
         run.Host.Game.PartyMemberKilled += (role, cause, actionId, statusId) => run.deaths.Add(new Death(role, cause, actionId, statusId, run.Host.Game.World.Events.Elapsed, ""));
         try
         {
             run.Lobby(host, peers);
-            if (publishDuty && roomDuty != null)
-            {
-                var usesCurrentJob = roomDuty.Create() is IRoomCombatScenario { AllowsJobOverride: false };
-                run.Host.Do(() => run.Host.Multiplayer.SelectRoomScenario(roomDuty.Id));
-                run.RunUntil(() => run.Peers.All(peer => !peer.Multiplayer.Session.Started &&
-                    peer.Multiplayer.Session.ScenarioIndex == roomDuty.WireId && peer.Multiplayer.OwnAiConfirmed &&
-                    (!usesCurrentJob ||
-                        peer.Multiplayer.RoomJob == 0 && run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Fake.BattleCharas.Player.ClassJob)),
-                    LobbySeconds, "lobby duty and current jobs before start");
-            }
-            // The selected duty determines which practice jobs the lobby accepts.
+            if (immortal) run.ProtectPeers();
+            // A peer may only select a job after it has received the duty that permits overrides.
+            if (lobbyDuty != null) run.AdvertiseDuty(lobbyDuty);
+            else if (roomDuty != null && (publishDuty || inLobby != null)) run.AdvertiseDuty(roomDuty);
             if (inLobby != null)
             {
                 foreach (var client in run.Peers.Prepend(run.Host)) client.Do(() => inLobby(client));
-                run.RunUntil(() => run.Peers.All(peer => run.Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob &&
-                    peer.Multiplayer.Session.JobOf(peer.PeerId) == peer.Multiplayer.RoomJob), LobbySeconds, "room jobs acknowledged");
+                run.WaitForLobbyChanges();
             }
+            if (roomDuty != null && lobbyDuty != null && roomDuty.Id != lobbyDuty.Id) run.AdvertiseDuty(roomDuty);
             for (var i = 0; i < runs; i++)
             {
                 if (i > 0) run.Reset();
@@ -141,7 +139,41 @@ internal sealed class MultiplayerRun
         RunUntil(() => Peers.All(p => p.Multiplayer.MyClaimedRole == p.Seat), LobbySeconds, "peers claiming their seats");
     }
 
-    // The host's Reset button: every client's run ends, and the stay goes on.
+    internal void ProtectPeers()
+    {
+        foreach (var peer in Peers) peer.RequestProtection();
+        RunUntil(() => Peers.All(peer => peer.ProtectionConfirmedBy(Host)), LobbySeconds, "personal protection acknowledged");
+    }
+
+    internal void WaitForLobbyChanges()
+    {
+        // A job can already match while an alias or a change of control is still in flight.
+        // Both the host and the peer must have the final roster before the start check.
+        bool Confirmed(TestClient peer)
+        {
+            var job = peer.Multiplayer.RoomJob > 0 ? peer.Multiplayer.RoomJob : peer.Fake.BattleCharas.Player.ClassJob;
+            var name = peer.Multiplayer.DisplayName;
+            return peer.Multiplayer.OwnAiConfirmed && Host.Multiplayer.Session.JobOf(peer.PeerId) == job &&
+                peer.Multiplayer.Session.JobOf(peer.PeerId) == job && Host.Multiplayer.Session.NameOf(peer.PeerId) == name &&
+                peer.Multiplayer.OwnRoomName == name &&
+                Host.Multiplayer.Session.DebugBots.Contains(peer.PeerId) == peer.Multiplayer.DebugBotControlled;
+        }
+
+        RunUntil(() => Peers.All(Confirmed), LobbySeconds, "room jobs, aliases and control acknowledged");
+    }
+
+    internal void AdvertiseDuty(ProjectRoomDuty duty)
+    {
+        var usesCurrentJob = duty.Create() is IRoomCombatScenario { AllowsJobOverride: false };
+        Host.Do(() => Host.Multiplayer.SelectRoomScenario(duty.Id));
+        RunUntil(() => Peers.All(peer => !peer.Multiplayer.Session.Started &&
+            peer.Multiplayer.Session.ScenarioIndex == duty.WireId && peer.Multiplayer.OwnAiConfirmed &&
+            (!usesCurrentJob || peer.Multiplayer.RoomJob == 0 &&
+                Host.Multiplayer.Session.JobOf(peer.PeerId) == peer.Fake.BattleCharas.Player.ClassJob)),
+            LobbySeconds, "lobby duty and current jobs before start");
+    }
+
+    // The host's Reset button ends every client's run without leaving the room.
     private void Reset()
     {
         Host.Do(() => Host.Game.Reset());

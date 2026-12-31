@@ -1,0 +1,13 @@
+{
+  "entry": "tataruhelper.dll",
+  "build": [
+    "tataruhelper.deps.json",
+    "AnoMech.Relay.dll",
+    "NAudio.Core.dll",
+    "NAudio.WinMM.dll",
+    "NVorbis.dll"
+  ],
+  "manifest": "tataruhelper.json",
+  "license": "LICENSE.AnoMech.md",
+  "notice": "NOTICE.txt"
+}

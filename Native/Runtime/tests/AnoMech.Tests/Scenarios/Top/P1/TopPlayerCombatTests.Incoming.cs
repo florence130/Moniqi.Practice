@@ -443,9 +443,15 @@ public sealed partial class TopPlayerCombatTests
         var world = session.Game.World;
         var owner = (OwnedWorldCombatTransport)world.PrepareEnemyDamageAbsorption!.Target!;
         var hit = new IncomingHit(90_000, 73_800, 0, 0) { CasterAndHealer = 70_500 };
+        Plugin.Config.AiTankReductionPercent = 0;
         Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit, 2f), Is.True);
         Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit, 31f), Is.False);
         Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit with { Other = 120_000 }, 2f), Is.False);
+        Plugin.Config.AiTankReductionPercent = 10;
+        Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit, 31f), Is.True);
+        Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit with { PiercesTankProtection = true }, 31f), Is.False);
+        Plugin.Config.AiTankReductionPercent = 100;
+        Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit with { Other = 120_000 }, 2f), Is.True);
         Assert.That(PartyRecovery.CoveredWithoutMitigation(world, owner, hit with { ReferenceRecipients = 4 }, 2f), Is.False);
     }
 

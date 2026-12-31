@@ -22,8 +22,8 @@ namespace Moniqi.Desktop
         private string formationKey;
         private ComboBox[] formationJobs;
         private int formationPlayer;
-        private string bonusRuntime;
-        private AiBonusSettings savedBonuses;
+        private readonly AiSettingsEditor aiEditor = new AiSettingsEditor();
+        private bool loadingAiSettings;
 
         private static string RoleIconUri(int seatIndex, int jobId)
         {
@@ -143,15 +143,9 @@ namespace Moniqi.Desktop
 
         private void RenderAiBonuses(ControlClientView view)
         {
-            var saved = current?.aiBonuses;
-            bool room = RoomDisplay.InRoom(current);
-            bool visible = saved?.IsValid() == true;
-            AiBonusCard.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            if (!visible)
-            {
-                savedBonuses = null;
-                return;
-            }
+            var change = aiEditor.Observe(current, view.Can);
+            AiBonusCard.Visibility = aiEditor.Visible ? Visibility.Visible : Visibility.Collapsed;
+            if (!aiEditor.Visible) return;
             var onRoomPage = RoomsPage.Visibility == Visibility.Visible;
             var slot = onRoomPage ? RoomAiBonusSlot : LocalAiBonusSlot;
             if (slot.Child != AiBonusCard)
@@ -159,42 +153,40 @@ namespace Moniqi.Desktop
                 (onRoomPage ? LocalAiBonusSlot : RoomAiBonusSlot).Child = null;
                 slot.Child = AiBonusCard;
             }
-            bool guest = room && !current.room.host;
-            bool advanced = current.capabilities.Contains(ControlContract.AiSettingsFeature);
-            AiAdvanced.Visibility = advanced ? Visibility.Visible : Visibility.Collapsed;
-            var scope = current.runtimeId + (guest ? "/guest" : room ? "/host" : "/local");
-            // Keep an unsaved local outfit or voice choice when the host edits combat settings.
-            bool changedScope = bonusRuntime != scope || savedBonuses == null;
-            bool combatChanged = changedScope || savedBonuses.damagePercent != saved.damagePercent ||
-                savedBonuses.healingPercent != saved.healingPercent || savedBonuses.healingPriority != saved.healingPriority ||
-                savedBonuses.autoStop != saved.autoStop;
-            bool appearanceChanged = changedScope || savedBonuses.muteVoices != saved.muteVoices || savedBonuses.model != saved.model;
-            if (combatChanged || appearanceChanged)
+            AiTankReductionRow.Visibility = aiEditor.HasTankSlider ? Visibility.Visible : Visibility.Collapsed;
+            ReductionLabel.Text = aiEditor.ReductionLabel;
+            AiTankReductionRow.ToolTip = aiEditor.ReductionHint;
+            AiAdvanced.Visibility = aiEditor.Advanced ? Visibility.Visible : Visibility.Collapsed;
+            AiBonusHint.Text = aiEditor.Hint;
+            SaveAiBonusButton.Visibility = ResetAiBonusButton.Visibility = aiEditor.ShowButtons ? Visibility.Visible : Visibility.Collapsed;
+            AiDamageBonus.IsEnabled = AiHealingBonus.IsEnabled = AiHealingPriority.IsEnabled = AiAutoStop.IsEnabled = aiEditor.CanEditCombat;
+            AiTankReduction.IsEnabled = aiEditor.CanEditTank;
+            AiNpcQuery.IsEnabled = AiModel.IsEnabled = AiMuteVoices.IsEnabled = aiEditor.CanEditAppearance;
+            LoadAiSettings(current.aiBonuses, change.Combat, change.Appearance);
+        }
+
+        private void LoadAiSettings(AiBonusSettings settings, bool combat, bool appearance)
+        {
+            loadingAiSettings = true;
+            try
             {
-                bonusRuntime = scope;
-                savedBonuses = saved.Copy();
+                if (combat)
+                {
+                    AiDamageBonus.Value = settings.damagePercent;
+                    AiHealingBonus.Value = settings.healingPercent;
+                    AiTankReduction.Value = settings.tankReductionPercent ?? AiBonusSettings.DefaultTankReduction;
+                    AiHealingPriority.Value = settings.healingPriority;
+                    AiAutoStop.IsChecked = settings.autoStop;
+                }
+                if (appearance)
+                {
+                    AiMuteVoices.IsChecked = settings.muteVoices;
+                    bool npc = AiBonusSettings.IsNpc(settings.model);
+                    AiModel.SelectedIndex = npc ? AiBonusSettings.NpcLookup : settings.model;
+                    AiNpcQuery.Text = npc ? settings.model.ToString() : settings.npc ?? "";
+                }
             }
-            if (combatChanged)
-            {
-                AiDamageBonus.Value = saved.damagePercent;
-                AiHealingBonus.Value = saved.healingPercent;
-                AiHealingPriority.Value = saved.healingPriority;
-                AiAutoStop.IsChecked = saved.autoStop;
-            }
-            if (appearanceChanged)
-            {
-                AiMuteVoices.IsChecked = saved.muteVoices;
-                AiModel.SelectedIndex = AiBonusSettings.IsNpc(saved.model) ? AiBonusSettings.NpcLookup : saved.model;
-                AiNpcQuery.Text = AiBonusSettings.IsNpc(saved.model) ? saved.model.ToString() : "";
-            }
-            AiBonusHint.Text = !advanced ? (guest ? "伤害和治疗提升跟随房主。" : "当前插件支持调整伤害和治疗提升。")
-                : guest ? "战斗设置跟随房主。语音和模型可单独调整，仅对本机生效。"
-                : room ? "战斗设置同步全队。语音和模型仅对本机生效。"
-                : "进本前可保存。0 档沿用原治疗策略，档位越高越早治疗。";
-            SaveAiBonusButton.Visibility = ResetAiBonusButton.Visibility = guest && !advanced ? Visibility.Collapsed : Visibility.Visible;
-            AiDamageBonus.IsEnabled = AiHealingBonus.IsEnabled = AiHealingPriority.IsEnabled = AiAutoStop.IsEnabled =
-                !guest && view.Can("setAiBonuses");
-            AiNpcQuery.IsEnabled = AiModel.IsEnabled = AiMuteVoices.IsEnabled = advanced && (guest ? view.Can("setAiPresentation") : AiDamageBonus.IsEnabled);
+            finally { loadingAiSettings = false; }
             UpdateAiBonusButtons();
         }
 
@@ -203,51 +195,35 @@ namespace Moniqi.Desktop
         private void AiModelChanged(object sender, SelectionChangedEventArgs args) => UpdateAiBonusButtons();
         private void AiNpcChanged(object sender, TextChangedEventArgs args) => UpdateAiBonusButtons();
 
+        private AiBonusSettings ReadAiSettings() => new AiBonusSettings
+        {
+            damagePercent = (int)Math.Round(AiDamageBonus.Value),
+            healingPercent = (int)Math.Round(AiHealingBonus.Value),
+            tankReductionPercent = aiEditor.HasTankSlider ? (int?)Math.Round(AiTankReduction.Value) : null,
+            healingPriority = (int)Math.Round(AiHealingPriority.Value),
+            autoStop = AiAutoStop.IsChecked == true,
+            muteVoices = AiMuteVoices.IsChecked == true,
+            model = AiModel.SelectedIndex,
+            npc = AiModel.SelectedIndex == AiBonusSettings.NpcLookup ? AiNpcQuery.Text.Trim() : null
+        };
+
         private void UpdateAiBonusButtons()
         {
-            if (savedBonuses == null) return;
-            var npc = AiModel.SelectedIndex == AiBonusSettings.NpcLookup;
-            AiNpcFields.Visibility = npc ? Visibility.Visible : Visibility.Collapsed;
-            var modelChanged = npc ? AiNpcQuery.Text.Trim() != savedBonuses.model.ToString() : AiModel.SelectedIndex != savedBonuses.model;
-            SaveAiBonusButton.IsEnabled = AiDamageBonus.IsEnabled && (AiDamageBonus.Value != savedBonuses.damagePercent ||
-                AiHealingBonus.Value != savedBonuses.healingPercent || AiHealingPriority.Value != savedBonuses.healingPriority ||
-                AiAutoStop.IsChecked != savedBonuses.autoStop) || AiModel.IsEnabled &&
-                (modelChanged || AiMuteVoices.IsChecked != savedBonuses.muteVoices);
-            if (npc && string.IsNullOrWhiteSpace(AiNpcQuery.Text)) SaveAiBonusButton.IsEnabled = false;
-            ResetAiBonusButton.IsEnabled = AiDamageBonus.IsEnabled && (AiDamageBonus.Value != AiBonusSettings.DefaultDamage ||
-                AiHealingBonus.Value != AiBonusSettings.DefaultHealing || AiHealingPriority.Value != 0 || AiAutoStop.IsChecked == true) ||
-                AiModel.IsEnabled && (AiModel.SelectedIndex != 0 || AiMuteVoices.IsChecked == true);
+            if (loadingAiSettings || !aiEditor.Visible) return;
+            var draft = ReadAiSettings();
+            AiNpcFields.Visibility = draft.model == AiBonusSettings.NpcLookup ? Visibility.Visible : Visibility.Collapsed;
+            SaveAiBonusButton.IsEnabled = aiEditor.CanSave(draft);
+            ResetAiBonusButton.IsEnabled = aiEditor.CanReset(draft);
         }
 
-        private void ResetAiBonuses(object sender, RoutedEventArgs e)
-        {
-            if (AiDamageBonus.IsEnabled)
-            {
-                AiDamageBonus.Value = AiBonusSettings.DefaultDamage;
-                AiHealingBonus.Value = AiBonusSettings.DefaultHealing;
-                AiHealingPriority.Value = 0;
-                AiAutoStop.IsChecked = false;
-            }
-            AiMuteVoices.IsChecked = false;
-            AiModel.SelectedIndex = 0;
-            UpdateAiBonusButtons();
-        }
+        private void ResetAiBonuses(object sender, RoutedEventArgs e) =>
+            LoadAiSettings(AiSettingsEditor.Defaults, aiEditor.CanEditCombat, aiEditor.CanEditAppearance);
 
         private void SaveAiBonuses(object sender, RoutedEventArgs e)
         {
-            var action = AiDamageBonus.IsEnabled ? "setAiBonuses" : "setAiPresentation";
-            if (savedBonuses == null || !client.View.Can(action) || current.runtimeId != client.View.Snapshot.runtimeId) return;
-            var settings = new AiBonusSettings
-            {
-                damagePercent = (int)Math.Round(AiDamageBonus.Value),
-                healingPercent = (int)Math.Round(AiHealingBonus.Value),
-                healingPriority = (int)Math.Round(AiHealingPriority.Value),
-                autoStop = AiAutoStop.IsChecked == true,
-                muteVoices = AiMuteVoices.IsChecked == true,
-                model = AiModel.SelectedIndex,
-                npc = AiModel.SelectedIndex == AiBonusSettings.NpcLookup ? AiNpcQuery.Text.Trim() : null
-            };
-            if (!settings.IsValid() || client.Submit(new ControlCommand { action = action, dutyId = current.dutyId, aiBonuses = settings }) == null)
+            var view = client.View;
+            var command = aiEditor.Command(ReadAiSettings(), view.Snapshot, view.Can);
+            if (command == null || client.Submit(command) == null)
                 Notice.Text = "小队状态已变化，请重新保存 AI 设置。";
             Refresh();
         }

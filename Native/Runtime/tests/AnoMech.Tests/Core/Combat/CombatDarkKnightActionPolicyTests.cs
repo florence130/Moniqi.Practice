@@ -4,6 +4,18 @@ namespace AnoMech.Tests;
 
 public sealed partial class CombatJobModelBridgeTests
 {
+    [TestCase(80, 1972)]
+    [TestCase(90, 1972)]
+    [TestCase(100, 3836)]
+    public void DeliriumStatusMatchesTheSyncedTraitWithoutChangingOtherModels(int level, int expected)
+    {
+        var data = CombatJobNativeData.LoadEmbedded();
+        var original = data.Status("DRK", "DELIRIUM");
+        var selected = data.WithPveFollowUps("DRK", level);
+        Assert.That(selected.Status("DRK", "DELIRIUM"), Is.EqualTo(expected));
+        Assert.That(data.Status("DRK", "DELIRIUM"), Is.EqualTo(original));
+    }
+
     [Test]
     public void DarkKnightKeepsDeliriumForThreeMeleeGcdsAcrossDowntime()
     {

@@ -11,55 +11,13 @@ using Rules = AnoMech.Scenarios.Dsr.Rules;
 
 namespace AnoMech.Scenarios.Dsr;
 
-// SourceOwnedAbility is opt-in proof of an original instant ability with no primary or secondary GCD cooldown.
-public sealed record DsrNpcCastPlan(float CastSeconds, float RecastSeconds, uint ManaCost, float Range, uint ActionId = 0,
-    NpcOrdinaryPlan? NumericPlan = null, bool SourceOwnedMana = false, bool SourceOwnedCadence = false, bool SourceOwnedAbility = false, bool SourceOwnedP1DragoonPlan = false, bool SourceOwnedDsrTiming90 = false)
-{
-    public SimCharacter? PreparedTarget { get; init; }
-    internal CombatJobSync EncounterSync { get; init; }
-    internal bool SourceOwnedInstantWeaponskill { get; init; }
-}
-public sealed record DsrNpcSupportPlan(SimCharacter Target, DsrNpcCastPlan Cast);
-public enum DsrNpcActionKind { Explicit, UniversalMitigation }
-public sealed record DsrNpcActionIntent(uint ActionId, SimCharacter Target, string Reason, DsrNpcActionKind Kind = DsrNpcActionKind.Explicit);
-
-public interface IDsrNpcCombatResolver
-{
-    bool OwnsRequiredActions => false;
-    void ConfigurePartyAtStart(SimWorld world) { }
-    bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan);
-    bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId);
-    bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
-    { plan = null; return false; }
-    bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcActionIntent intent, out DsrNpcCastPlan? plan)
-    { plan = null; return false; }
-    // Why the last TryPrepareRequiredAction returned false (diagnostics only).
-    string? RequiredRefusal => null;
-    // Seconds until the bot's job model can start its next weaponskill/spell, or null without a live model.
-    // Scheduling only: DragonsongPartyCombat spends its decision budget on the bots nearest their GCD.
-    double? GcdRemaining(SimPartyNpc source) => null;
-    bool CanQueryOrdinaryActions(SimPartyNpc source) => true;
-    bool RequiresMeleeTarget(SimPartyNpc source) => false;
-    // Seconds until the bot's next ability is ready: 0 when one is ready now (declined for its weave fit, a plan hold
-    // or range), else the soonest cooldown, or null when none is cooling down or there is no live model. Scheduling only.
-    double? NextAbilityReady(SimPartyNpc source) => null;
-    // Diagnostic: the source model's state and ready keys, for an idle report (null without a model).
-    string? DescribeModel(SimPartyNpc source) => null;
-    bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
-        => false;
-    bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan) => true;
-    void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) { }
-    bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
-        => Resolve(world, source, target, preset, executionId);
-}
-
-internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCharacter, SimCharacter, uint>? actionSucceeded = null)
+internal sealed class DsrNpcCombat(IPartyCombatResolver resolver, Action<SimCharacter, SimCharacter, uint>? actionSucceeded = null)
 {
     private readonly Dictionary<SimPartyNpc, float> readyAt = new();
     private readonly Dictionary<SimPartyNpc, PendingCast> pending = new();
     private readonly Dictionary<int, Vector3> combatGoals = new();
     internal IReadOnlyDictionary<int, Vector3> CombatGoals => combatGoals;
-    private sealed record PendingCast(Guid Id, SimCharacter Target, Vector3 Origin, DsrNpcCastPlan Plan, DsrNpcActionIntent? Required);
+    private sealed record PendingCast(Guid Id, SimCharacter Target, Vector3 Origin, PartyCastPlan Plan, PartyActionIntent? Required);
 
     internal static string? SelectTarget(Rules.DsrEncounter encounter, int slot)
     {
@@ -84,7 +42,7 @@ internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCha
             encounter.Party[actor.TargetSlot].HeavenlyHeelVulnerable ? key : null;
     }
 
-    private static DsrNpcActionIntent? RequiredAction(Rules.DsrEncounter encounter, SimPartyNpc source, int slot, IReadOnlyDictionary<string, SimEnemy> actors)
+    private static PartyActionIntent? RequiredAction(Rules.DsrEncounter encounter, SimPartyNpc source, int slot, IReadOnlyDictionary<string, SimEnemy> actors)
     {
         if (source.ClassJob is 19 or 21 or 32 or 37 && RequiredProvokeTarget(encounter, slot) is { } key && actors.TryGetValue(key, out var boss))
             return new(7533, boss, "Heavenly Heel requires a tank swap");
@@ -98,7 +56,7 @@ internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCha
             encounter.Party[slot].MitigationUntil < buster.Resolve && !source.ActiveStatuses.Any(status =>
                 Mitigation.ByStatusId.TryGetValue(status.StatusId, out var effect) && effect.Damage > 0 &&
                 (status.RemainingTime == 0 || status.RemainingTime > buster.Resolve - encounter.Time)))
-            return new(0, source, "Mitigate " + buster.Label, DsrNpcActionKind.UniversalMitigation);
+            return new(0, source, "Mitigate " + buster.Label, PartyActionKind.UniversalMitigation);
         return null;
     }
 
@@ -124,7 +82,7 @@ internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCha
             string? targetKey = null;
             var sourceSlot = slot;
             SimCharacter target;
-            DsrNpcCastPlan? plan;
+            PartyCastPlan? plan;
             var required = resolver.OwnsRequiredActions ? RequiredAction(encounter, source, slot, actors) : null;
             var support = false;
             if (required != null)
@@ -132,7 +90,7 @@ internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCha
                 if (pending.Values.Any(cast => cast.Required != null && ReferenceEquals(cast.Target, required.Target) &&
                     (cast.Required.ActionId == required.ActionId || cast.Required.ActionId is 7538 or 7551 && required.ActionId is 7538 or 7551))) continue;
                 target = required.Target;
-                support = required.Kind == DsrNpcActionKind.UniversalMitigation;
+                support = required.Kind == PartyActionKind.UniversalMitigation;
                 targetKey = actors.FirstOrDefault(pair => ReferenceEquals(pair.Value, target)).Key;
                 if (!resolver.TryPrepareRequiredAction(world, source, preset, required, out plan)) continue;
             }
@@ -151,7 +109,7 @@ internal sealed class DsrNpcCombat(IDsrNpcCombatResolver resolver, Action<SimCha
                 }
             }
             if (!target.IsActive || target.Dead || plan == null ||
-                required != null && ((required.Kind == DsrNpcActionKind.UniversalMitigation ? plan.ActionId == 0 : plan.ActionId != required.ActionId) || !plan.SourceOwnedMana) ||
+                required != null && ((required.Kind == PartyActionKind.UniversalMitigation ? plan.ActionId == 0 : plan.ActionId != required.ActionId) || !plan.SourceOwnedMana) ||
                 support && !IsSupportTarget(world, actors, target) ||
                 !float.IsFinite(plan.CastSeconds) || plan.CastSeconds < 0 || !float.IsFinite(plan.RecastSeconds) || plan.RecastSeconds <= 0 ||
                 !float.IsFinite(plan.Range) || plan.Range < 0) continue;

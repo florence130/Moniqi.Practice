@@ -66,7 +66,7 @@ public sealed class FruScholarEmergencyTacticsTests
         Assert.That(model.SeraphismEnabled100, Is.True);
         ushort sequence = 0;
         var peer = Guid.NewGuid();
-        bool Submit(uint action, SimCharacter target, float cast = 0)
+        bool Submit(uint action, SimCharacter target, float cast = 0, bool queued = false)
         {
             ++sequence;
             var step = cast > 0 ? PlayerActionStep.CastStarted : PlayerActionStep.Resolved;
@@ -91,7 +91,10 @@ public sealed class FruScholarEmergencyTacticsTests
             if (action == 37037)
                 Assert.That(driver.ReleasePlayer(resolved with { ActionId = 3586 }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
             var result = driver.ReleasePlayer(resolved);
-            Assert.That(driver.ReleasePlayer(resolved), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+            Assert.That(driver.HasQueuedPlayerInput, Is.EqualTo(queued), $"Queue ownership for {action} at {sequence}");
+            // A queued receipt is owned until unlock. A replay must neither reschedule it nor emit a second effect.
+            var duplicate = queued ? PlayerActionResponseDisposition.Owned : PlayerActionResponseDisposition.Uncertain;
+            Assert.That(driver.ReleasePlayer(resolved), Is.EqualTo(duplicate));
             return result == PlayerActionResponseDisposition.Owned;
         }
         void Tactics(uint action, bool accepted, SimCharacter? target = null)
@@ -140,9 +143,10 @@ public sealed class FruScholarEmergencyTacticsTests
         else
         {
             var before = fake.BattleCharas.ActionEffects.Count;
-            Assert.That(Submit(37037, scholar), Is.True, "An issued input inside the queue must retain its response");
+            Assert.That(Submit(37037, scholar, queued: true), Is.True, "An issued input inside the queue must retain its response");
             Assert.That(fake.BattleCharas.ActionEffects.Skip(before).Any(e => e.Effect.ActionId == 37037), Is.False);
             Advance(9);
+            Assert.That(driver.HasQueuedPlayerInput, Is.False);
             var queued = fake.BattleCharas.ActionEffects.Skip(before).Single(e => e.Source == scholar.EntityId && e.Effect.ActionId == 37037);
             Assert.That(queued.Effect.SourceSequence, Is.EqualTo(sequence));
             Assert.That(model.Resource("EMERGENCY_TACTICS"), Is.EqualTo(1));

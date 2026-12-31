@@ -47,19 +47,28 @@ public sealed class ClientBridgeWindowTests
         Assert.That(Confirm("unknown"), Is.Null);
         var preview = Confirm(controls.EntryPreview("dragonsong"));
         Assert.That(preview?.Label, Is.EqualTo("P6 双龙"));
+        var panel = new ClientBridgeWindow.PracticePanel(game, room, false, false, null);
+        Assert.That(panel.Status(preview), Is.EqualTo("待确认起点"));
+        Assert.That((panel with { Busy = true }).Status(preview), Is.EqualTo("处理中"));
+        Assert.That(panel.Role, Is.EqualTo("单人"));
         Assert.That(game.CanPull, Is.False);
         // The fake inn has no native gear. Exercise seating and the manual pull through the duty.
         duty.Start(preview!.Id, 2026, result => Assert.That(result.Succeeded, Is.True, result.Message));
         Frames(320);
         Assert.That(Confirm(phase), Is.Null);
         Assert.That(game.CanPull, Is.True);
+        Assert.That(panel.Status(null), Is.EqualTo("已就位"));
         Assert.That(game.ActiveScenario, Is.Null);
         Assert.That(game.World.Party.AllMembers().Count(), Is.EqualTo(8));
         Assert.That(game.BeginCountdown(error => Assert.That(error, Is.Null)), Is.True);
+        Assert.That(panel.Status(null), Is.EqualTo("开场倒计时"));
+        Assert.That(panel.Elapsed, Is.Null);
         Frames(298);
         Assert.That(game.ActiveScenario, Is.Null);
         Frames(5);
         Assert.That(game.ActiveScenario?.Phase, Is.SameAs(DragonsongZone.Dragons));
+        Assert.That(panel.Status(null), Is.EqualTo("练习中"));
+        Assert.That(panel.Elapsed, Is.EqualTo(game.Events.Elapsed));
         Assert.That(Confirm(phase), Is.Null);
         game.Leave();
         Frames(2);

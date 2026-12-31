@@ -110,7 +110,7 @@ public sealed partial class CombatJobModelBridge
         var attributes = hitSettlement!.Timeline?.At(inputs[0].SnapshotTime).Attributes;
         // Presets use the same calibrated critical and direct hit values as their weapon swings.
         if (hitSettlement.PresetAutoAttributes is { } equipment)
-            attributes = equipment with { HitAttributes = ExpectedAutoHitAttributes(equipment) };
+            attributes = equipment with { HitAttributes = hitSettlement.ExpectedAutoHitAttributes(equipment) };
         for (var i = 0; i < inputs.Length; i++)
         {
             var original = plan.Targets[i];

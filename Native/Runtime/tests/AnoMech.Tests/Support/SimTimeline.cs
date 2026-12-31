@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using AnoMech.Core.Native.Interfaces;
 
 namespace AnoMech.Tests;
 
@@ -15,6 +16,7 @@ internal sealed class SimTimeline
 
     private readonly List<Dictionary<string, string>> rows = [];
 
+    internal Action<uint, ActorCastData, Dictionary<string, string>>? CastSubmitted { get; set; }
     public Func<float> Clock { get; set; } = () => 0f;
 
     // file:line of the scheduler entry fired last: the one that sent a row, unless the row came from a
@@ -25,7 +27,7 @@ internal sealed class SimTimeline
 
     public void Add(string kind, uint actor = 0, string actorName = "", string id = "", string name = "",
         uint target = 0, string targetName = "", Vector3? position = null, float? rotation = null, string detail = "",
-        string p = "", IReadOnlyDictionary<string, string>? extra = null)
+        string p = "", IReadOnlyDictionary<string, string>? extra = null, ActorCastData? cast = null)
     {
         var row = new Dictionary<string, string>
         {
@@ -52,6 +54,7 @@ internal sealed class SimTimeline
             foreach (var (key, value) in extra)
                 row[key] = value;
         rows.Add(row);
+        if (cast is { } submitted) CastSubmitted?.Invoke(actor, submitted, row);
     }
 
     // Hex, trailing zeros dropped, like the replay's `p`.

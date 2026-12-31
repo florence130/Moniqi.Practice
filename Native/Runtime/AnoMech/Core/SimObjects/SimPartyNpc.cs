@@ -33,13 +33,9 @@ public sealed class SimPartyNpc : SimNpc, ISimPartyMember
     {
         // Disabling an offline rotation does not revoke an explicit action.
         // A player-controlled room seat must wait for its owner's release.
-        if (ActionsLocked || !AiEnabled && Plugin.Multiplayer?.IsPlayerRoomSeat(this) == true) return;
+        // Navigation also waits out a foreign Transcendent without claiming or removing it.
+        if (ActionsLocked || HasStatusFromAnySource(418) || !AiEnabled && Plugin.Multiplayer?.IsPlayerRoomSeat(this) == true) return;
         SprintHandler.Apply(this, duration);
-    }
-
-    public override void Despawn()
-    {
-        base.Despawn();
     }
 
     internal bool EnterCombatOnSpawn { get; set; }

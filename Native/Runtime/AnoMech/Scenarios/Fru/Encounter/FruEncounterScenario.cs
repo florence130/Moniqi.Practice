@@ -16,7 +16,7 @@ using static AnoMech.Scenarios.Fru.FruConstants;
 namespace AnoMech.Scenarios.Fru.Encounter;
 
 // A single local ScenarioSession owns the roster, random streams, world and HP for the pull.
-internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmityControl, IFruCombatTimeline, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
+internal sealed partial class FruEncounterScenario : IScenario, IPartyActionListener, IPartyEnmityControl, IFruCombatTimeline, IFruPandoraWingEnmity, AnoMech.Multiplayer.IRoomCombatScenario
 {
     public byte RequiredLevel => 100;
     public bool AllowsJobOverride => false;
@@ -63,7 +63,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmityCont
         arena.CountdownRemaining is > 0 and var remaining && castSeconds >= remaining &&
         source.IsAlive() && target.IsAlive() && world.Party.AllMembers().Contains(source) &&
         ((source.Proxy?.ClassJob, action) is (24, 25859) or (28, 25865) or (35, 25856) ||
-         action != 0 && source.Proxy is { } proxy && action == CombatJobActionPolicy.CountdownSpell(proxy.ClassJob, proxy.Level));
+         action != 0 && source.Proxy is { } proxy && action == CombatCountdown.Level100(proxy.ClassJob, proxy.Level));
     private readonly HashSet<Guid> acceptedProvokes = [];
     private readonly HashSet<uint> acceptedProvokePackets = [];
     private int? selectedAi;
@@ -108,6 +108,12 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmityCont
     public string Name => StartingPhase == EdenPhase.Fatebreaker ? "Futures Rewritten (Ultimate)" : $"Futures Rewritten ({StartingPhase} practice)";
     public IPhase Phase => FruZone.Opening;
     bool IScenario.IncludesPullCountdown => true;
+    void IScenario.PrepareMusic(IBgm music)
+    {
+        var track = ((IScenario)this).PreparationPhase.Bgm;
+        music.Prepare(track == 0 ? BgmId.Fatebreaker : track,
+            StartingPhase == EdenPhase.Pandora ? FruJointSequence.PandoraBgmOffset : 0f, phase: true);
+    }
     IPhase IScenario.PreparationPhase => StartingPhase switch
     {
         EdenPhase.Usurper or EdenPhase.Ice => FruZone.P2,
@@ -256,7 +262,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmityCont
         return opening || manual >= plannedAt || boss.IsCasting;
     }
 
-    internal void OnMemberAction(SimCharacter caster, PlayerAction action)
+    public void OnMemberAction(SimCharacter caster, PlayerAction action)
     {
         if (action.Step == PlayerActionStep.Resolved && action.ActionId == 7533 &&
             DamageTargets.FirstOrDefault(e => e.GameObjectId.Id == action.TargetId) is { } target &&
@@ -413,7 +419,7 @@ internal sealed partial class FruEncounterScenario : IScenario, IPartyEnmityCont
 
     private static readonly Vector3 FusionDestination = new(0, 0, 14);
 
-    private bool DrivesFusionPlayer(SimCharacter member) => member is SimPlayer { PracticeProtected: false } &&
+    internal bool DrivesFusionPlayer(SimCharacter member) => member is SimPlayer &&
         Plugin.Game is { Mode: SessionMode.Local, PartyCombat: FruPartyCombat { RequestPlayerInput: not null } } game &&
         game.World == world && DebugBotControl.Enabled && world.Party.IsBotDriven(member);
 

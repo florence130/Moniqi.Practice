@@ -17,20 +17,15 @@ public sealed class PeerShieldOwnershipTests
     private static void Impact(TestClient client, SimCharacter target, uint damage, uint through)
     {
         var game = client.Game;
-        var prior = game.GodMode;
-        try
-        {
-            game.GodMode = false;
-            var impact = game.World.PrepareEnemyDamageAbsorption?.Invoke(target, damage);
-            Assert.That(impact, Is.Not.Null, string.Join("\n", client.Log.Warnings.TakeLast(6)));
-            Assert.That(impact!.HealthDamage, Is.EqualTo(through));
-            Assert.That(impact.IsCurrent(), Is.True);
-            var execution = Guid.NewGuid();
-            Assert.That(impact.Commit(execution), Is.True);
-            impact.Confirm(execution);
-            impact.Confirm(execution);
-        }
-        finally { game.GodMode = prior; }
+        using var exposure = client.ExposeToHit(target);
+        var impact = game.World.PrepareEnemyDamageAbsorption?.Invoke(target, damage);
+        Assert.That(impact, Is.Not.Null, string.Join("\n", client.Log.Warnings.TakeLast(6)));
+        Assert.That(impact!.HealthDamage, Is.EqualTo(through));
+        Assert.That(impact.IsCurrent(), Is.True);
+        var execution = Guid.NewGuid();
+        Assert.That(impact.Commit(execution), Is.True);
+        impact.Confirm(execution);
+        impact.Confirm(execution);
     }
 
     [Test]

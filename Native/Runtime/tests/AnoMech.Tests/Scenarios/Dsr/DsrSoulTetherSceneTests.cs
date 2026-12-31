@@ -109,10 +109,10 @@ public sealed class DsrSoulTetherSceneTests
         duty.Jump("P3Nidhogg",19,_=>{});f.Frames(3);Assert.That(((DsrScenario)f.Game.ActiveScenario!).Encounter.SoulProfile,Is.EqualTo(SoulTetherProfile.LegacyPractice));
     }
 
-    private sealed class Resolver:IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver:IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal readonly List<(float At,uint Source,uint[] Targets)> Quotes=[];internal int Releases;
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,Cue cue,EnemyActionContext context)
         {

@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -23,8 +24,8 @@ public sealed partial class CombatJobModelBridgeTests
 
         CombatJobModelAction? Gcd(float seconds, bool holdMidare = false)
         {
-            model.BossModWindow = new(Phase: "P7", MaxCastTime: seconds);
-            return CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target,
+            model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7", MaxCastTime: seconds));
+            return CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target,
                 model.NativeMetadata, a => a.Kind == "ability" || holdMidare && a.Key == "MIDARE_SETSUGEKKA",
                 movementRequired: true, moving: seconds == 0);
         }

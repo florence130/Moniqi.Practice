@@ -52,6 +52,6 @@ public static class CombatEncounterPartyDefense
         if (rule == null || grant.Profile == null || !Supports(grant.Profile, providerJob, grant.SourceLevel) || providerJob != rule.JobId ||
             grant.SourceKey != rule.Resource || grant.ActionId != rule.ActionId || grant.Scope != "party" ||
             grant.Stacks != 1 || !double.IsFinite(grant.Remaining) || grant.Remaining <= 0 || grant.Remaining > rule.Duration)
-            throw new InvalidOperationException("Encounter party defense requires the selected provider¡¯s versioned source grant and its original window.");
+            throw new InvalidOperationException("Encounter party defense requires the selected provider's versioned source grant and its original window.");
     }
 }

@@ -15,7 +15,7 @@ public sealed class CombatSessionRevisionTests
         engine.Dispatch(new { op = "press", id = "b", action = "HEAVY_SWING", sequence = "b1" });
         engine.Dispatch(new { op = "advance", id = "b", seconds = 1 });
         Assert.That(engine.SessionRevision("a"), Is.EqualTo(original));
-        Assert.Throws<InvalidOperationException>(() => engine.Dispatch(new { op = "press", id = "a", action = "GLARE_III", sequence = "invalid" }));
+        Assert.Throws<EmbeddedJobEngine.RequestFailure>(() => engine.Dispatch(new { op = "press", id = "a", action = "GLARE_III", sequence = "invalid" }));
         Assert.That(engine.SessionRevision("a"), Is.GreaterThan(original));
         original = engine.SessionRevision("a");
         engine.Dispatch(new { op = "catalog" });

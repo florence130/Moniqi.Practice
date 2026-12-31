@@ -11,8 +11,8 @@ internal sealed record DragonsongBookmark([property: JsonRequired] string Phase,
 
 internal sealed class DragonsongPracticeSave
 {
-    private static readonly string[] Phases = ScenarioCatalog.Create().Scenarios
-        .Where(s => s.Phase.Zone == DragonsongZone.Instance && s.Phase != DragonsongZone.Knights)
+    private static readonly string[] Phases = DragonsongRegistration.Scenarios()
+        .Where(s => s.Phase != DragonsongZone.Knights)
         .Select(s => s.Phase.Name).Distinct().ToArray();
     private readonly string? path;
     internal DragonsongBookmark? Saved { get; private set; }

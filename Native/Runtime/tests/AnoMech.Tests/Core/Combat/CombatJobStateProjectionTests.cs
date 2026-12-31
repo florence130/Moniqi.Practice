@@ -9,6 +9,41 @@ namespace AnoMech.Tests;
 public sealed partial class CombatJobModelBridgeTests
 {
     [Test, Category("JobStateProjection")]
+    public void ResourceHintsTrackReplacementReorderingAndRemovalAcrossAdvances()
+    {
+        var actor = game.World.Party.AllMembers().OfType<SimPartyNpc>().First(a => a.ClassJob == 21);
+        Assert.That(transport.TryBind(actor, out var source), Is.True);
+        Assert.That(NpcCombatPresets.TryGet(21, out var preset), Is.True);
+        var data = CombatJobNativeData.LoadEmbedded();
+        (string Key, decimal Value)[] rows = [];
+        JsonElement Dispatch(object request)
+        {
+            var state = engine.Dispatch(request);
+            if (!JsonSerializer.SerializeToElement(request).GetProperty("op").ValueEquals("advance")) return state;
+            var copy = JsonNode.Parse(state.GetRawText())!.AsObject();
+            var resources = copy["resources"]!.AsArray();
+            foreach (var (key, value) in rows)
+                resources.Add(JsonSerializer.SerializeToNode(new { key, value, enabled = true, remaining = 0 }));
+            return JsonSerializer.SerializeToElement(copy);
+        }
+        using var model = new CombatJobModelBridge(Dispatch, transport, data.Action, results.Add, "slot-war",
+            "WAR", source!, preset!.Profile, preset.Action.Formula, nativeData: data);
+        void Check(decimal expected, params (string, decimal)[] next)
+        {
+            rows = next;
+            model.Advance(.1, autoEnabled: false);
+            Assert.That(model.Resource("SLOT_TEST"), Is.EqualTo(expected));
+            Assert.That(model.Resource("slot_test"), Is.Zero);
+        }
+        Check(1, ("OTHER", 5), ("SLOT_TEST", 1));
+        Check(2.25m, ("OTHER", 5), ("SLOT_TEST", 2.25m));
+        Check(3, ("SLOT_TEST", 3), ("OTHER", 6));
+        Check(0);
+        Check(0, ("OTHER", 8));
+        Check(9, ("OTHER", 5), ("SLOT_TEST", 9));
+    }
+
+    [Test, Category("JobStateProjection")]
     public void HostAdvanceRechecksVisibilityEvenWhenTheResourceValueDoesNotChange()
     {
         var actor = game.World.Party.AllMembers().OfType<SimPartyNpc>().First(a => a.ClassJob == 21);

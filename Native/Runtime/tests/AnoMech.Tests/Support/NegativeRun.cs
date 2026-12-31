@@ -20,6 +20,16 @@ internal static class NegativeRun
     public static NegativeRun<TScenario> Negative<TScenario>(PartyRole role, int strat = 0) where TScenario : IScenario
         => new(role, strat);
 
+    internal static int DefaultSeed()
+    {
+        var configured = Environment.GetEnvironmentVariable("MONIQI_NEGATIVE_RUN_SEED");
+        if (string.IsNullOrWhiteSpace(configured))
+            return Random.Shared.Next();
+        if (int.TryParse(configured, out var seed))
+            return seed;
+        throw new InvalidOperationException("MONIQI_NEGATIVE_RUN_SEED must be a 32-bit integer.");
+    }
+
     public static PartyRole[] AllBut(params PartyRole[] roles) => PerRole.All.Except(roles).ToArray();
 }
 
@@ -111,7 +121,7 @@ internal sealed class NegativeRun<TScenario>(PartyRole role, int strat) where TS
     private void EnsureRun()
     {
         if (run is not null) return;
-        runSeed = seed ?? Random.Shared.Next();
+        runSeed = seed ?? NegativeRun.DefaultSeed();
         run = ScenarioRun.Execute(typeof(TScenario), strat, runSeed, options);
     }
 

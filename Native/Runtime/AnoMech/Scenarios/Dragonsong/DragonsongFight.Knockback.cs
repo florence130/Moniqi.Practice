@@ -18,7 +18,9 @@ public sealed partial class DragonsongFight
     private readonly HashSet<(SimEnemy Caster, long Revision, SimPartyNpc Bot)> resistanceRequests = [];
 
     // Strategy budgets include native release and the source callback; they are not retail clocks.
-    private const float ResistanceLead = 2f;
+    // A meteor runner can still be finishing a heal when the four-second cast starts.
+    // Queue the real action for the full bar. Its six-second buff covers the hit.
+    private const float MeteorResistanceLead = 4f;
     private static float ResistanceBudget(uint actionId) => actionId == 7548 ? 1.1f : .4f;
 
     internal static void WatchKnockback(SimWorld world, uint caster, uint action, Func<PartyRole, bool>? shouldResist = null)
@@ -51,7 +53,7 @@ public sealed partial class DragonsongFight
             if (caster.PacketSpawnPending || caster.PacketSpawnFailed || proxy is not { Exists: true, IsCasting: true } ||
                 proxy.CastActionId != watch.Action || caster.Casting.ActionId != watch.Action || !(proxy.TotalCastTime > 0)) continue;
             var left = proxy.TotalCastTime - proxy.CurrentCastTime;
-            if (!float.IsFinite(left) || left < budget || left > ResistanceLead) continue;
+            if (!float.IsFinite(left) || left < budget || left > MeteorResistanceLead) continue;
             key = (caster, caster.Casting.Revision);
             return action.ActionId;
         }
@@ -73,7 +75,7 @@ public sealed partial class DragonsongFight
             if (caster.PacketSpawnPending || caster.PacketSpawnFailed || proxy is not { Exists: true, IsCasting: true } ||
                 proxy.EntityId != caster.ExpectedPacketEntityId || proxy.CastActionId != watch.Action || cast.ActionId != watch.Action) continue;
             var remaining = Remaining();
-            if (!float.IsFinite(remaining) || remaining <= 0 || remaining > ResistanceLead) continue;
+            if (!float.IsFinite(remaining) || remaining <= 0 || remaining > MeteorResistanceLead) continue;
             var revision = cast.Revision;
             var life = caster.LifeRevision;
             var entity = caster.EntityId;
@@ -95,7 +97,7 @@ public sealed partial class DragonsongFight
                         caster.IsAlive() && caster.LifeRevision == life && ReferenceEquals(caster.Proxy, proxy) && proxy.Exists &&
                         caster.EntityId == entity && caster.GameObjectId == objectId && cast.Revision == revision &&
                         proxy.IsCasting && proxy.CastActionId == watch.Action && cast.ActionId == watch.Action &&
-                        float.IsFinite(left) && left >= budget && left <= ResistanceLead &&
+                        float.IsFinite(left) && left >= budget && left <= MeteorResistanceLead &&
                         bot.LifeRevision == botLife && bot.IsAlive() && watch.Includes(bot.Role) && world.Party.AllMembers().Contains(bot);
                     if (!valid) resistanceRequests.Remove(key);
                     return valid;

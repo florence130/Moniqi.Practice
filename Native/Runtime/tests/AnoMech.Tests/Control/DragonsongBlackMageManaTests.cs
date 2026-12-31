@@ -1,6 +1,5 @@
 using AnoMech.Control;
 using AnoMech.Core.Combat;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
@@ -33,7 +32,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             return;
         }
         Assert.That(prepared,Is.True);
-        var plan=supportPath?((DsrNpcSupportPlan)args[2]!).Cast:(DsrNpcCastPlan)args[3]!;
+        var plan=supportPath?((PartySupportPlan)args[2]!).Cast:(PartyCastPlan)args[3]!;
         Assert.That(plan.ActionId==7562,Is.EqualTo(!selected));
         runtime.CancelPrepared(source,plan);
         Assert.That(bridge.Actions().Single(a=>a.Key=="LUCID_DREAMING").Ready,Is.True);

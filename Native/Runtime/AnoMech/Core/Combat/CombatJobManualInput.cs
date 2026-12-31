@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using AnoMech.Core.Combat.Player;
 using AnoMech.Core.Game;
+using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 
 namespace AnoMech.Core.Combat;
@@ -24,6 +25,22 @@ public sealed partial class CombatJobModelBridge
     }
     private readonly Dictionary<string, PendingManual> pendingManual = [];
     private readonly Dictionary<string, DamageEventContext> releasedManualWindows = [];
+
+    internal const float RoomCastGraceSeconds = 2f;
+
+    // The native end callback can disappear with the player proxy. Only the
+    // original, still-unreleased press may expire, even if a sequence is reused.
+    internal void WatchRoomCast(string key, PlayerAction action, float castSeconds, Action interrupt)
+    {
+        if (!pendingManual.TryGetValue(key, out var held)) return;
+        var bar = float.IsFinite(action.CastSeconds) ? Math.Max(action.CastSeconds, castSeconds) : castSeconds;
+        held.Origin.World.Events.AddUnowned(bar + RoomCastGraceSeconds, () =>
+        {
+            if (Faulted || !pendingInputs.Contains(key) || pendingManual.GetValueOrDefault(key) != held) return;
+            DiagnosticLog.Warn($"[RoomCombat] cast receipt expired job={job} action={action.ActionId} input={action.SourceSequence}");
+            interrupt();
+        });
+    }
 
     internal void EnterPreparedEncounter(SimWorld world, ManualActionSeat seat)
     {

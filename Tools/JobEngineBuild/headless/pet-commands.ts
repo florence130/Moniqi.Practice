@@ -46,7 +46,10 @@ export function petSnapshot(session:any,game:any,node:any,key:string,snapshot:()
         const effect={node,binding,origin:node.nativeSequence,retired:false,applied:true,applicationTime:g.getDisplayTime()};
         session.petCommandEffects??=new Map();if(session.petCommandEffects.size>=4096)throw Error("Pet effect capacity reached");
         session.petCommandEffects.set(binding.instance,effect);
-        if(r.EffectKind==="channel")session.activePetChannel=effect;
+        if(r.EffectKind==="channel"){
+            if(session.activePetChannel)session.activePetChannel.retired=true;
+            session.activePetChannel=effect;
+        }
         reportApplication({skill:r.InputKey,actionId:r.EffectActionId,originSequence:node.nativeSequence,petCommand:identity(binding),applicationTime:effect.applicationTime,sourceTime:node.info.time??g.getDisplayTime(),base:0,targets:[]});
     };
 }
@@ -55,7 +58,7 @@ export function petBarrierRemaining(game:any,p:any){
 }
 export function petCommandEffectState(session:any){
     return [...(session.petCommandEffects?.values()??[])].map((effect:any)=>({instance:effect.binding.instance,origin:effect.origin,retired:effect.retired,applied:effect.applied,
-        statuses:effect.binding.rule.Statuses.map((s:any)=>{const r=session.game.resources.get(s.Resource);return {resource:s.Resource,statusId:s.StatusId,value:r.availableAmount(),remaining:r.pendingChange?.timeTillEvent??0};})}));
+        statuses:effect.binding.rule.Statuses.map((s:any)=>{const r=session.game.resources.get(s.Resource);return {resource:s.Resource,statusId:s.StatusId,value:effect.retired?0:r.availableAmount(),remaining:effect.retired?0:r.pendingChange?.timeTillEvent??0};})}));
 }
 
 export function tagPetChannelPotency(session:any,p:any){
@@ -64,5 +67,10 @@ export function tagPetChannelPotency(session:any,p:any){
 }
 export function retirePetChannel(session:any,instance:string){
     const effect=session.petCommandEffects?.get(instance);if(!effect||effect.binding.rule.EffectKind!=="channel"||effect.retired)return {retired:false};
-    effect.retired=true;session.game.tryConsumeResource(effect.binding.rule.ChannelResource,true);return {retired:true};
+    effect.retired=true;
+    if(session.activePetChannel===effect){
+        session.activePetChannel=undefined;
+        session.game.tryConsumeResource(effect.binding.rule.ChannelResource,true);
+    }
+    return {retired:true};
 }

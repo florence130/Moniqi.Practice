@@ -16,7 +16,7 @@ public sealed class ConfirmedEnemyDamageTests
     }
 
     [TestCase("complete")] [TestCase("zero-receipt")] [TestCase("new-context")]
-    [TestCase("new-life")] [TestCase("source-died")]
+    [TestCase("new-life")] [TestCase("source-died")] [TestCase("pierces-shields")]
     public void ExactShieldSpendingAndDelayedHpRequireTheOriginalReleasedHit(string operation)
     {
         var fake = FakeGame.Install(); using var game = new Game();
@@ -40,6 +40,7 @@ public sealed class ConfirmedEnemyDamageTests
         ((FakeBattleChara)caster.Proxy!).ActionEffectReceiptOverride = e => e.ActionId == 25368 && operation == "zero-receipt" ? 0u : null;
         caster.Cast(new EnemyAction(25368)
         {
+            PiercesShields = operation == "pierces-shields",
             Area = new() { AdjustTargets = (_, _) => [recipient] },
             Effects = [new Hit(game.World, recipient, 50000)],
             Timing = new() { DamageDelay = .43f },
@@ -47,17 +48,20 @@ public sealed class ConfirmedEnemyDamageTests
         });
         Step(.1f);
         Assert.That(recipient.Health, Is.EqualTo(100000), "HP must wait for the hit's application delay.");
-        Assert.That(recipient.ActiveStatuses.Any(s => s.StatusId == 1457), Is.EqualTo(operation == "zero-receipt"));
+        Assert.That(recipient.ActiveStatuses.Any(s => s.StatusId == 1457), Is.EqualTo(operation is "zero-receipt" or "pierces-shields"));
         if (operation == "new-context") game.World.SetDamageContext("replacement");
         if (operation == "new-life") { recipient.ApplyDamage(recipient.Health, 7); recipient.ClearRunState(); }
         if (operation == "source-died") caster.Defeat();
         Step(.5f);
-        Assert.That(recipient.Health, Is.EqualTo(operation is "complete" or "source-died" ? 70000 : 100000));
-        if (operation == "complete")
+        var pierces = operation == "pierces-shields";
+        Assert.That(recipient.Health, Is.EqualTo(pierces ? 50000 : operation is "complete" or "source-died" ? 70000 : 100000));
+        if (operation == "complete" || pierces)
         {
             Assert.That(confirmations, Has.Count.EqualTo(1));
             Assert.That(confirmations[0].GlobalSequence, Is.GreaterThan(0));
-            Assert.That(confirmations[0].HealthBefore - confirmations[0].HealthAfter, Is.EqualTo(30000));
+            Assert.That(confirmations[0].ShieldAbsorbed, Is.EqualTo(pierces ? 0 : 20000));
+            Assert.That(confirmations[0].HealthBefore - confirmations[0].HealthAfter, Is.EqualTo(pierces ? 50000 : 30000));
+            Assert.That(recipient.ActiveStatuses.Any(s => s.StatusId == 1457), Is.EqualTo(pierces));
         }
         else Assert.That(confirmations, Is.Empty);
     }

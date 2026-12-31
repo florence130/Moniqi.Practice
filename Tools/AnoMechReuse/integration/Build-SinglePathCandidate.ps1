@@ -19,8 +19,8 @@ $targets = Join-Path $integrationRoot 'SinglePath.targets'
 if ($LASTEXITCODE -ne 0) { throw "Single-path build failed: $LASTEXITCODE" }
 $package = Join-Path $candidateRoot 'single-path-candidate'
 New-Item -ItemType Directory -Force $package | Out-Null
-$files = @('tataruhelper.dll', 'tataruhelper.deps.json', 'AnoMech.Relay.dll', 'NAudio.Core.dll', 'NAudio.WinMM.dll', 'NVorbis.dll')
-foreach ($name in $files) { Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package }
+$layout = Get-Content -Raw -Encoding utf8 (Join-Path $workspaceRoot 'Native/Shared/Distribution/PluginPackage.json') | ConvertFrom-Json
+foreach ($name in @($layout.entry) + $layout.build) { Copy-Item -LiteralPath (Join-Path $output $name) -Destination $package }
 $pluginManifest = Get-Content -Raw -Encoding utf8 (Join-Path $integrationRoot 'tataruhelper.json') | ConvertFrom-Json
 $pluginManifest.MinimumDalamudVersion = (Get-Content -Raw -LiteralPath (Join-Path $sourceRoot 'AnoMech/Cn/cn-client-build.json') | ConvertFrom-Json).MinimumDalamudVersion
 $pluginManifest | Add-Member -NotePropertyMembers @{
@@ -33,8 +33,8 @@ $pluginManifest | Add-Member -NotePropertyMembers @{
     LoadPriority = 0
     AcceptsFeedback = $false
 }
-$pluginManifest | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 (Join-Path $package 'tataruhelper.json')
-Copy-Item -LiteralPath (Join-Path $sourceRoot 'LICENSE.md') -Destination (Join-Path $package 'LICENSE.AnoMech.md')
+$pluginManifest | ConvertTo-Json -Depth 10 | Set-Content -Encoding utf8 (Join-Path $package $layout.manifest)
+Copy-Item -LiteralPath (Join-Path $sourceRoot 'LICENSE.md') -Destination (Join-Path $package $layout.license)
 @'
 AnoMech by Anomek; https://github.com/anomek/AnoMech
 Upstream commit: 5d5dce2309efafae0338099e17f0fd5007eddf04
@@ -45,5 +45,5 @@ Dancing Mad (Ultimate) encounter and CN party strategy by 阪鈴 (ulab), adapted
 Source revision a49561a1ff2f227448b627da1c3898cf6038049d, AGPL-3.0-or-later (LICENSE.AnoMech.md).
 Tataru Helper adaptations, 2026-12-26: encounter-only import, shared combat, phase transitions, numeric checks, party AI and room integration.
 Dependencies: NAudio.Core 2.2.1 and NAudio.WinMM 2.2.1 (MIT); NVorbis 0.10.5 (MIT).
-'@ | Set-Content -Encoding utf8 (Join-Path $package 'NOTICE.txt')
+'@ | Set-Content -Encoding utf8 (Join-Path $package $layout.notice)
 Write-Output "Built isolated candidate: $package"

@@ -9,7 +9,7 @@ namespace AnoMech.Control;
 public sealed partial class ClientCombatRuntime
 {
     internal string? DsrLeyLinesProfileFor(string job, int level, bool numerical) =>
-        (UsesNumericalDsrSupport90(level, numerical) ||
+        (UsesSynchronized90(level, numerical) ||
             SelectBossModTraining(game.Zone == Scenarios.Training.TrainingZone.Instance, numerical, job, level)) &&
             CombatDsrLeyLinesRules.Supports(job, level)
             ? CombatDsrLeyLinesRules.Profile90 : null;

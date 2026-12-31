@@ -110,8 +110,10 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     private void EndStatuses(StatusLossReason? reason)
     {
-        foreach (var status in statusList) status.End(reason);
-        statusList.Clear();
+        foreach (var status in statusList)
+            if (reason != StatusLossReason.Died || !status.SurvivesDeath) status.End(reason);
+        if (reason == StatusLossReason.Died) statusList.RemoveAll(status => !status.IsActive);
+        else statusList.Clear();
         if (exactShieldOwner != null)
         {
             exactShieldOwner = null;
@@ -305,13 +307,17 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // Replay: ActorControl 0xF1 on the carried character, p1/p2 the quantized destination (UMAD P1
     // arrows); chained carries ~1s apart, each after the first following 0xE5 WarpEnd.
     // Sim: 0xF1 for player and bot alike; no ActorMove while it plays.
-    public void CarryTo(Vector3 destination, ushort? timeline = null) => Force(new ForcedMove.Carry(destination, timeline));
+    public void CarryTo(Vector3 destination, ushort? timeline = null, bool keepInPractice = false)
+        => Force(new ForcedMove.Carry(destination, timeline) { KeepInPractice = keepInPractice });
 
     internal void RewindTo(Vector3 destination, ushort timeline)
-        => Force(new ForcedMove.Carry(destination, timeline) { KeepInPractice = true });
+        => CarryTo(destination, timeline, keepInPractice: true);
 
     // The local client receives the attract entry on the action; bots also need their simulated trajectory.
     internal void ApplyAttract(Vector3 destination, float speed) => Force(new ForcedMove.Attract(destination, speed));
+
+    internal void ForceMarchTo(Vector3 destination, float durationSeconds)
+        => Force(new ForcedMove.March(destination, durationSeconds) { KeepInPractice = true });
 
     // Replay (FRU P2 Frost Armor): ActorControl 0xDF on every sliding player, p1/p2 the quantized
     // destination and the slide's heading, p4 ActionTimeline icefloor_short.
@@ -336,21 +342,15 @@ public abstract class SimCharacter : ISimObject, IPositioned
     // bot - ActorMoves of the navigator's chase.
     public void ForceFollow(SimCharacter? target, float speed = 6f)
     {
-        if (target is null || (this.IsAlive() && !PracticeProtected))
+        if (target is null || this.IsAlive())
             Motion.Force(new ForcedMove.Follow(target.IsAlive() ? target : null, speed));
     }
 
     private void Force(ForcedMove move)
     {
         if (ResurrectionActionLocked && move is ForcedMove.Knockback or ForcedMove.Push or ForcedMove.PushAway) return;
-        if (this.IsAlive() && (!PracticeProtected || move.KeepInPractice || PlacesIntoMechanic(move))) Motion.Force(move);
+        if (this.IsAlive()) Motion.Force(move);
     }
-
-    // Practice protection (invincibility) still blocks pushes, which can throw a character off the
-    // arena. Pulls and scripted placements move it to where the mechanic needs it (Planar Prison's
-    // attract, a teleport into a formation), so they apply either way (user, 2026-11-13: with
-    // invincibility on, the prison didn't pull anyone in and the wall "killed" the whole party).
-    internal static bool PlacesIntoMechanic(ForcedMove move) => move is ForcedMove.Attract or ForcedMove.Teleport;
 
     internal bool WalksWith(INavigated walker) => ReferenceEquals(Motion, walker);
 
@@ -476,6 +476,10 @@ public abstract class SimCharacter : ISimObject, IPositioned
 
     private SimStatus SpawnStatus(ushort statusId, float duration, ushort param, GameObjectId sourceObject, bool broadcastAddEvent, bool hidden)
     {
+        // Feint has one owner per enemy. Retire the old grant so its model cannot restore it on the next tick.
+        if (statusId == 1195 && this is SimEnemy)
+            foreach (var previous in statusList.Where(s => s.IsActive && s.StatusId == statusId && s.SourceObject != sourceObject).ToArray())
+                previous.Despawn();
         var status = new SimStatus(this, statusId, duration, param, sourceObject, FreeStatusSlot(statusId), hidden);
         statusList.Add(status);
         if (status.Slot < 0 || hidden) return status;
@@ -491,10 +495,12 @@ public abstract class SimCharacter : ISimObject, IPositioned
     private int FreeStatusSlot(ushort statusId)
     {
         if (SimOnlyStatus.Is(statusId) || Natives.Data.Status(statusId) is null) return -1;
-        for (var slot = 0; slot < StatusSlots; slot++)
-            if (!statusList.Any(s => s.IsActive && s.Slot == slot))
-                return slot;
-        return -1;
+        ulong occupied = 0;
+        foreach (var status in statusList)
+            if (status.IsActive && (uint)status.Slot < StatusSlots)
+                occupied |= 1UL << status.Slot;
+        var first = BitOperations.TrailingZeroCount(~occupied);
+        return first < StatusSlots ? first : -1;
     }
 
     private bool statusListChanged;
@@ -541,7 +547,11 @@ public abstract class SimCharacter : ISimObject, IPositioned
         return (slots, shield);
     }
 
-    private object? vitalOwner;private Action? retireVitals;private uint? vitalBaselineMaxHealth;
+    private readonly Dictionary<object, Action> lifeCleanups = [];
+    private object? vitalOwner;
+    private Action? retireVitals;
+    private uint? vitalBaselineMaxHealth;
+
     internal void SetVitalOwner(object owner, Action retire, uint? baseline = null)
     {
         if (vitalOwner != null && !ReferenceEquals(vitalOwner, owner))
@@ -550,11 +560,36 @@ public abstract class SimCharacter : ISimObject, IPositioned
         retireVitals = retire;
         if (baseline.HasValue) vitalBaselineMaxHealth = baseline.Value;
     }
-    internal void ClearVitalOwner(object owner){if(ReferenceEquals(vitalOwner,owner)){vitalOwner=null;retireVitals=null;vitalBaselineMaxHealth=null;}}
-    private readonly Dictionary<object,Action> lifeCleanups=[];
-    internal void RegisterLifeCleanup(object owner,Action cleanup){if(!lifeCleanups.TryAdd(owner,cleanup))throw new InvalidOperationException("Life cleanup owner already registered");}
-    internal void UnregisterLifeCleanup(object owner)=>lifeCleanups.Remove(owner);
-    private void EndVitalOwner(){foreach(var cleanup in lifeCleanups.Values.ToArray())cleanup();retireVitals?.Invoke();vitalBaselineMaxHealth=null;}
+
+    internal void ClearVitalOwner(object owner)
+    {
+        if (!ReferenceEquals(vitalOwner, owner)) return;
+        vitalOwner = null;
+        retireVitals = null;
+        vitalBaselineMaxHealth = null;
+    }
+
+    internal void RegisterLifeCleanup(object owner, Action cleanup)
+    {
+        if (!lifeCleanups.TryAdd(owner, cleanup))
+            throw new InvalidOperationException("Life cleanup owner already registered");
+    }
+
+    internal void UnregisterLifeCleanup(object owner) => lifeCleanups.Remove(owner);
+
+    private void EndVitalOwner()
+    {
+        if (lifeCleanups.Count > 0)
+        {
+            var cleanup = new CleanupSteps();
+            foreach (var release in lifeCleanups.Values.ToArray())
+                cleanup.Run(release, release.Method.Name);
+            cleanup.ThrowIfFailed();
+        }
+        retireVitals?.Invoke();
+        vitalBaselineMaxHealth = null;
+    }
+
     internal void ApplyVitalWrite(CombatVitalWrite write)
     {
         if(Proxy is not{Exists:true} proxy||proxy.EntityId!=write.Identity.EntityId||proxy.GameObjectId.Id!=write.Identity.GameObjectId||proxy.Health!=write.ExpectedHealth||proxy.MaxHealth!=write.ExpectedMaximum)throw new InvalidOperationException("Vital compare-and-swap owner changed.");
@@ -585,6 +620,18 @@ public abstract class SimCharacter : ISimObject, IPositioned
     public uint MaxHealth => Proxy?.MaxHealth ?? 0;
     internal uint BaseMaxHealth => vitalBaselineMaxHealth is > 0 and var baseline ? baseline : MaxHealth;
 
+    // A hostile split transfers current HP to a new actor. It is not a hit, a heal or party threat.
+    internal uint SplitCurrentHealth()
+    {
+        if (this is not SimEnemy { IsActive: true, Targetable: true, SpawnConfig.IsHostile: true, HealthFloor: 1 } ||
+            Dead || Proxy is not { Exists: true, Health: >= 4 } actor) return 0;
+        var entity = actor.EntityId;
+        var amount = actor.Health / 2;
+        var retained = actor.Health - amount;
+        SendStatusList(retained, actor.Mana);
+        return ReferenceEquals(Proxy, actor) && actor.Exists && actor.EntityId == entity && actor.Health == retained ? amount : 0;
+    }
+
     // Publish the HP cost with the new status. This is neither damage nor healing and consumes no shields.
     internal void ApplySuperbolideCost()
     {
@@ -609,11 +656,14 @@ public abstract class SimCharacter : ISimObject, IPositioned
     }
 
     public uint ApplyDamage(uint amount, uint actionId, string? explanation = null, SimCharacter? source = null, Guid? executionId = null)
+        => ApplyDamageCore(amount, actionId, explanation, source, executionId, false);
+
+    internal uint ApplyDamageCore(uint amount, uint actionId, string? explanation, SimCharacter? source, Guid? executionId, bool bypassResurrection)
     {
         var world = Plugin.Game?.World;
         bool Owned(SimCharacter actor) => world != null && (world.Party.AllMembers().Any(a => ReferenceEquals(a, actor)) || world.Children.Any(a => ReferenceEquals(a, actor)));
         if (world?.Map.IsInInstance != true || !Owned(this) || Dead || Proxy is not { Exists: true } chara ||
-            PracticeProtected || ResurrectionActionLocked) return 0;
+            PracticeProtected || ResurrectionActionLocked && !bypassResurrection) return 0;
         if (source != null && (!Owned(source) || source.Proxy is not { Exists: true })) return 0;
         var before = chara.Health;
         var floor = this is SimEnemy { HealthFloor: var held } ? Math.Min(before, held) : 0u;
@@ -646,6 +696,8 @@ public abstract class SimCharacter : ISimObject, IPositioned
         if (remaining == 0 && taken > 0)
         {
             if (this is SimEnemy enemy) enemy.OnHealthDepleted();
+            else if (bypassResurrection && this is ISimPartyMember member && Plugin.Game is { } game)
+                game.KillFromResurrectionBypass(member, actionId);
             else this.Die(actionId, explanation);
         }
         return taken;
@@ -735,10 +787,15 @@ public abstract class SimCharacter : ISimObject, IPositioned
     internal long? SpellResurrectionLife { get; private set; }
     internal SimStatus? ResurrectionProtection { get; set; }
     internal double RemoteResurrectionProtectionUntil { get; set; }
+    // Only a confirmed local or replayed raise owns the action lock and damage immunity.
     internal bool ResurrectionActionLocked => !Dead && (ResurrectionProtection is { IsActive: true } ||
-        statusList.Exists(static s => s.IsActive && s.StatusId == 418) ||
         RemoteResurrectionProtectionUntil > 0 && Plugin.Game?.World.Events.CombatElapsed < RemoteResurrectionProtectionUntil);
     public bool ActionsLocked => ResurrectionActionLocked || !PracticeProtected && AnyActiveStatusRow(row => row.LockActions || row.LockControl);
+
+    // ActorControl drives the swing. Confused itself locks voluntary control, but
+    // a second control lock or any action lock still prevents the forced attack.
+    internal bool CanSwingWhileConfused => ActorControl.Confused && !PracticeProtected && !ResurrectionActionLocked &&
+        !AnyActiveStatusRow(row => row.LockActions || row.LockControl && row.Id != CommonActions.ConfusedStatus);
 
     private static bool IsControlStatus(ushort id)
         => Natives.Data.Status(id) is { } row && (row.LockMovement || row.LockActions || row.LockControl);

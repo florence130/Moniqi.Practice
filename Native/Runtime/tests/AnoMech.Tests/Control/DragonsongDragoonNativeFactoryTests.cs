@@ -11,17 +11,17 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start("DRG");
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, selected);
         Models().Remove(source); bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.DsrDragoonNativeStatusProfile, Is.EqualTo(selected ? CombatDsrDragoonNativeRules.Profile90 : null));
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
-        Assert.That(runtime.DsrDragoonNativeStatusProfileFor("DRG", 90, selected), Is.EqualTo(bridge.DsrDragoonNativeStatusProfile));
+        Assert.That(Level90JobSupport.Select("DRG", 90, runtime.UsesSynchronized90(90, selected)).Dragoon, Is.EqualTo(bridge.DsrDragoonNativeStatusProfile));
     }
 
     [TestCase("DRG", 70)] [TestCase("DRG", 80)] [TestCase("DRG", 100)] [TestCase("WHM", 90)]
     public void DragoonNativeFactoryPreservesOtherJobsAndLevels(string job, int level)
     {
         Start("DRG");
-        Assert.That(runtime.DsrDragoonNativeStatusProfileFor(job, level, true), Is.Null);
+        Assert.That(Level90JobSupport.Select(job, level, runtime.UsesSynchronized90(level, true)).Dragoon, Is.Null);
     }
 }

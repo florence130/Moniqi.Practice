@@ -452,27 +452,29 @@ internal partial class CombatParty100 : IDisposable
     public void Dispose()
     {
         if (disposed) return;
-        if (Plugin.Multiplayer?.IsHost == true) transport.RetireRoomVitals();
-        CancelNpcCasts();
-        CancelPlayerCast();
-        CancelPeerCasts(false);
-        effects.Dispose();
-        Natives.UserActions.RestoreSummonerBuddy();
+        var cleanup = new CleanupSteps();
+        if (Plugin.Multiplayer?.IsHost == true) cleanup.Run(transport.RetireRoomVitals);
+        cleanup.Run(CancelNpcCasts);
+        cleanup.Run(CancelPlayerCast);
+        cleanup.Run(() => CancelPeerCasts(false));
+        cleanup.Release(effects);
+        cleanup.Run(() => Natives.UserActions.RestoreSummonerBuddy());
         if (steeredPlayer != null) steeredPlayer.PlanSteeredArrival = false;
         transport.ShieldBroken -= ReceiveShieldBreak;
         transport.ResurrectionConfirmed -= ReceiveResurrection;
-        transport.ClearPreparedNpcs();
+        cleanup.Run(transport.ClearPreparedNpcs);
         foreach (var model in models.Values)
         {
             model.ActionConfirmed -= EnqueuePartyAction;
-            model.Dispose();
+            cleanup.Release(model);
         }
         if (world.PrepareEnemyDamageAbsorption == transport.PrepareEncounterShieldAbsorption)
             world.PrepareEnemyDamageAbsorption = previousAbsorption;
-        transport.ClearExactShields();
-        RestoreEncounterHealth();
+        cleanup.Run(transport.ClearExactShields);
+        cleanup.Run(RestoreEncounterHealth);
         world.EnemyDamageConfirmed -= ReceiveEnemyDamage;
-        engine.Dispose();
+        cleanup.Release(engine);
         disposed = true;
+        cleanup.ThrowIfFailed();
     }
 }

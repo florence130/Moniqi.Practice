@@ -125,11 +125,12 @@ internal sealed class TopP6Ai : IScenarioAi<TopP6>
 
     internal static void Unlimited(AiManager ai, int first, int turn, bool second)
     {
+        const float start = -1.5f;
         void Step(float at, float offset, float radius) =>
             ai.Move(at, () => AiMove.All(Point(first + turn * offset, radius)), jitter: 0, precise: true);
-        Step(10.05f, -1, 7);
+        Step(10.05f, start, 7);
         for (var i = 0; i < 5; ++i)
-            Step(12 + 2 * i + (i % 2 == 0 ? .46f : .05f), -1 + .64f * i, 14);
+            Step(12 + 2 * i + (i % 2 == 0 ? .46f : .05f), start + .64f * i, 14);
         if (second)
             ai.Move(UnlimitedExit, () => Dive(first + 2 * turn), jitter: 0, precise: true);
     }

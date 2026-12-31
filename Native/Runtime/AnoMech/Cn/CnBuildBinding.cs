@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -74,8 +75,20 @@ internal static class CnBuildBinding
         return executableHash;
     }
 
-    private static string PluginChannel => typeof(CnBuildBinding).Assembly.GetReferencedAssemblies()
-        .Single(a => a.Name == "FFXIVClientStructs").Version?.ToString() == CnClientRelease.Current.Soil?.FfcsVersion ? "soil" : "blue";
+    // Both loaders may ship the same Dalamud or native revision. Their managed
+    // Lumina contracts differ, and the reference belongs to the plugin itself.
+    internal static string PluginChannel
+    {
+        get
+        {
+            var major = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Lumina").Version?.Major;
+            var build = CnClientRelease.Current;
+            var blue = major == Version.Parse(build.LuminaVersion).Major;
+            var soil = Version.TryParse(build.Soil?.LuminaVersion, out var orange) && major == orange.Major;
+            if (blue == soil) throw Rejected(Mismatch.Plugin, "无法识别插件的卫月渠道，请检查帮手安装包。");
+            return soil ? "soil" : "blue";
+        }
+    }
 
     internal static string ValidateLoaded(string executable, string gameHash, string structsHash, string hostHash,
         Assembly framework, Assembly structs)
@@ -89,21 +102,37 @@ internal static class CnBuildBinding
         {
             channel = Validate(executable, gameHash, structsHash, hostHash, version, structs.GetName().Version);
         }
+        // An updater can replace the host after the desktop has handed off login.
         catch (InvalidOperationException ex) when (FailureOf(ex) is Mismatch.Framework or Mismatch.Structs)
         {
-            channel = PluginChannel;
+            var repository = framework.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(a => a.Key == "RepositoryUrl")?.Value;
+            channel = RepositoryChannel(repository) ?? PluginChannel;
             ValidatePluginTarget(channel, version);
-            ValidatePatch(channel, gameHash, structsHash, hostHash, framework, structs);
+            var patch = CnFrameworkPatch.Read(root, channel);
+            if (patch != null) ValidateReceipt(patch, gameHash, structsHash, hostHash, framework, structs);
+            else ValidateLocalHost(root, channel, framework, structs, hostHash, structsHash);
             return channel;
         }
         ValidatePluginTarget(channel, version);
         var build = CnClientRelease.Current;
-        var soil = build.SoilBuilds.FirstOrDefault(b => b.DalamudSha256 == hostHash);
+        var soil = build.SoilBuilds.FirstOrDefault(b => b.DalamudSha256 == hostHash && b.FfcsSha256 == structsHash);
         var list = soil?.HashListSha256 ?? (hostHash == build.DalamudSha256 ? build.HashListSha256 :
             build.PreviousBlue?.FirstOrDefault(b => b.DalamudSha256 == hostHash)?.HashListSha256);
         if (!ReviewedDependencies(root, list, soil?.LuminaSha256))
             CheckReferences(typeof(CnBuildBinding).Assembly);
         return channel;
+    }
+
+    // Both channels can ship identical version numbers. A known publisher identifies
+    // the loaded fork, but never substitutes for the file or compatibility checks.
+    internal static string? RepositoryChannel(string? repository)
+    {
+        var url = repository?.TrimEnd('/');
+        if (url?.EndsWith(".git", StringComparison.OrdinalIgnoreCase) == true) url = url[..^4];
+        if (string.Equals(url, "https://github.com/ottercorp/Dalamud", StringComparison.OrdinalIgnoreCase)) return "blue";
+        if (string.Equals(url, "https://github.com/Dalamud-DailyRoutines/Dalamud", StringComparison.OrdinalIgnoreCase)) return "soil";
+        return null;
     }
 
     // These exact sets are exercised with the publisher's loader before inclusion.
@@ -112,9 +141,6 @@ internal static class CnBuildBinding
     {
         try
         {
-            if (lumina != null && CnFrameworkPatch.Digest(Path.Combine(root, "Lumina.dll")) != lumina)
-                throw Rejected(Mismatch.Dependency, "橙月数据组件与已核对的发行包不一致，请从橙月登录入口修复。");
-            if (list == null) return false;
             byte[] bytes;
             try
             {
@@ -128,22 +154,75 @@ internal static class CnBuildBinding
                 // Only the shortcut is unavailable. Resolve the actual host interfaces instead.
                 return false;
             }
-            if (Convert.ToHexString(SHA256.HashData(bytes)) != list) return false;
-            // Blue ships UTF-16 with a BOM, Soil ships UTF-8. Parse the bytes we hashed.
-            using var reader = new StreamReader(new MemoryStream(bytes));
-            using var manifest = JsonDocument.Parse(reader.ReadToEnd());
-            foreach (var name in new[] { "Lumina.dll", "Lumina.Excel.dll", "Dalamud.Bindings.ImGui.dll", "InteropGenerator.Runtime.dll" })
-            {
-                if (!manifest.RootElement.TryGetProperty(name, out var digest)) return false;
-                using var input = File.OpenRead(Path.Combine(root, name));
-                if (!string.Equals(Convert.ToHexString(MD5.HashData(input)), digest.GetString(), StringComparison.OrdinalIgnoreCase))
-                    throw Rejected(Mismatch.Dependency, $"卫月组件 {name} 与官方清单不符。请从对应登录入口修复。");
-            }
-            return true;
+            // A new list still has to describe the files on disk. Only the exact
+            // reviewed set may skip resolving the actual plugin references.
+            if (!MatchesManifest(root, bytes, includeHost: true))
+                throw Rejected(Mismatch.Dependency, "卫月依赖清单不完整，请从对应登录入口修复。");
+            return Convert.ToHexString(SHA256.HashData(bytes)) == list &&
+                (lumina == null || CnFrameworkPatch.Digest(Path.Combine(root, "Lumina.dll")) == lumina);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             throw Rejected(Mismatch.Dependency, "卫月依赖文件缺失或无法读取。请从对应登录入口修复。", ex);
+        }
+    }
+
+    private static readonly string[] Dependencies =
+        ["Lumina.dll", "Lumina.Excel.dll", "Dalamud.Bindings.ImGui.dll", "InteropGenerator.Runtime.dll"];
+
+    // A local list detects mixed updates. It never authorizes an executable or a download.
+    internal static bool MatchesManifest(string root, byte[] bytes, bool includeHost)
+    {
+        using var reader = new StreamReader(new MemoryStream(bytes));
+        using var manifest = JsonDocument.Parse(reader.ReadToEnd());
+        var names = includeHost ? Dependencies.Concat(["Dalamud.dll", "FFXIVClientStructs.dll"]) : Dependencies;
+        if (manifest.RootElement.ValueKind != JsonValueKind.Object) return false;
+        foreach (var name in names)
+        {
+            if (!manifest.RootElement.TryGetProperty(name, out var digest) || digest.ValueKind != JsonValueKind.String)
+                return false;
+            using var input = File.OpenRead(Path.Combine(root, name));
+            if (!string.Equals(Convert.ToHexString(MD5.HashData(input)), digest.GetString(), StringComparison.OrdinalIgnoreCase))
+                throw Rejected(Mismatch.Dependency, $"卫月组件 {name} 与文件清单不符。请从对应登录入口修复。");
+        }
+        return true;
+    }
+
+    private static bool SameModule(Assembly loaded, string file, string hash)
+    {
+        using var input = File.OpenRead(file);
+        if (Convert.ToHexString(SHA256.HashData(input)) != hash) return false;
+        input.Position = 0;
+        using var image = new PEReader(input);
+        var metadata = image.GetMetadataReader();
+        return loaded.ManifestModule.ModuleVersionId == metadata.GetGuid(metadata.GetModuleDefinition().Mvid);
+    }
+
+    private static void ValidateLocalHost(string root, string channel, Assembly framework, Assembly structs,
+        string hostHash, string structsHash)
+    {
+        try
+        {
+            var library = Path.Combine(root, "FFXIVClientStructs.dll");
+            if (!SameModule(framework, Path.Combine(root, "Dalamud.dll"), hostHash) ||
+                !SameModule(structs, library, structsHash))
+                throw Rejected(Mismatch.Framework, "卫月组件在加载后发生变化，请重启游戏。");
+            if (!CnFrameworkPatch.CompatibleComponents(root, channel))
+                throw Rejected(Mismatch.Dependency, "卫月渠道或依赖文件不匹配，请检查登录入口和卫月组件。");
+            using var list = File.OpenRead(Path.Combine(root, "hashes.json"));
+            if (list.Length is <= 0 or > 1048576) throw new InvalidDataException();
+            var bytes = new byte[list.Length];
+            list.ReadExactly(bytes);
+            if (!MatchesManifest(root, bytes, includeHost: true)) throw new InvalidDataException();
+            var build = CnClientRelease.Current;
+            if (!LoadedNativeLayout.Matches(library, structsHash, channel == "soil" ? build.SoilNativeLayout : build.BlueNativeLayout))
+                throw Rejected(Mismatch.Structs, "卫月更新改变了练习所需的游戏结构，请检查帮手更新。");
+            CheckReferences(typeof(CnBuildBinding).Assembly);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException
+            or BadImageFormatException or TypeLoadException or ArgumentException or NotSupportedException)
+        {
+            throw Rejected(Mismatch.Dependency, "无法核对本机卫月组件或文件清单，请从对应登录入口修复。", ex);
         }
     }
 
@@ -151,11 +230,20 @@ internal static class CnBuildBinding
         Assembly framework, Assembly structs)
     {
         var root = Path.GetDirectoryName(framework.Location)!;
-        var patch = CnFrameworkPatch.Read(root, channel, advertised: framework.GetName().Version);
+        var patch = CnFrameworkPatch.Read(root, channel);
+        ValidateReceipt(patch, gameHash, structsHash, hostHash, framework, structs);
+    }
+
+    private static void ValidateReceipt(CnFrameworkPatch? patch, string gameHash, string structsHash, string hostHash,
+        Assembly framework, Assembly structs)
+    {
+        var root = Path.GetDirectoryName(framework.Location)!;
         if (patch == null || patch.Game != gameHash || patch.Dalamud != hostHash)
             throw Rejected(Mismatch.Framework, "尚未核对本次卫月更新。请在帮手中选择对应登录入口，完成官方组件校验后重启游戏。");
         if (patch.Structs != structsHash || !string.Equals(root, Path.GetDirectoryName(structs.Location), StringComparison.OrdinalIgnoreCase))
             throw Rejected(Mismatch.Structs, "已加载的游戏结构库与核对过的卫月组件不一致，请从对应登录入口修复。");
+        if (!ReviewedDependencies(root, patch.List, patch.Lumina))
+            throw Rejected(Mismatch.Dependency, "卫月依赖清单有变化，请从对应登录入口修复。");
         CheckReferences(typeof(CnBuildBinding).Assembly);
     }
 
@@ -193,11 +281,10 @@ internal static class CnBuildBinding
 
     internal static void ValidatePluginTarget(string channel, Version? host)
     {
-        var reference = typeof(CnBuildBinding).Assembly.GetReferencedAssemblies().Single(a => a.Name == "Dalamud");
-        if (channel == PluginChannel && reference.Version?.Major == host?.Major && CnFrameworkPatch.AcceptsDalamud(host)) return;
+        if (channel == PluginChannel && host != null) return;
         var name = channel == "soil" ? "橙月" : "蓝月";
         if (channel == PluginChannel)
-            throw Rejected(Mismatch.Version, $"{name}卫月 {host} 超出支持范围。当前插件支持 API {reference.Version?.Major}，最低版本 {CnClientRelease.Current.MinimumDalamudVersion}。请检查卫月或帮手更新。");
+            throw Rejected(Mismatch.Version, $"无法读取{name}卫月的程序集信息，请检查卫月组件。");
         throw Rejected(Mismatch.Plugin, $"当前插件与{name}卫月不配套。请从帮手选择「{name}登录」重新安装对应插件。");
     }
 }

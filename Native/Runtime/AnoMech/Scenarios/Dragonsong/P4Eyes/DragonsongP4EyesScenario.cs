@@ -80,6 +80,7 @@ public sealed class DragonsongP4EyesScenario : IScenario
     private bool colorsUp;
     private bool yellowReady;
     private bool blueReady;
+    private readonly HashSet<SimEnemy> rageReleased = [];
 
     public void Run(SimWorld worldParam, int? selectedAi)
     {
@@ -92,6 +93,7 @@ public sealed class DragonsongP4EyesScenario : IScenario
         resources = new(world, () => leftEye, () => rightEye);
         state = new DragonsongP4EyesState(world.Rng, settingsWindow.Overrides, DragonsongTargets.For(world));
         orbs.Clear(); red.Clear(); drakes.Clear(); eyeTethers.Clear();
+        rageReleased.Clear();
         estinien = null;
         colorsUp = yellowReady = blueReady = false;
         if (selectedAi is { } idx && idx < AiStrats.Count)
@@ -275,6 +277,13 @@ public sealed class DragonsongP4EyesScenario : IScenario
 
     public void Tick(float delta, float elapsed)
     {
+        if (rageReleased.Count != 0 && souls != null &&
+            DragonsongFight.Of(world) is { SourceOwnsActions: true, Progression: { IsCurrent: true, Failed: false, Defeated: false } progress } &&
+            rageReleased.Any(souls.PartySoulExhausted))
+        {
+            rageReleased.Clear();
+            progress.Fail("P4 仍有龙眼存活，队伍已失去对应的思念状态，无法继续造成伤害。");
+        }
         if (!colorsUp) return;
         var alive = Alive().ToList();
         for (var i = 0; i < alive.Count; i++)
@@ -358,7 +367,14 @@ public sealed class DragonsongP4EyesScenario : IScenario
     }
 
     public void OnDamageApplied(DamageApplied damage) => DragonsongFight.Of(world)?.RetirePendingHit(damage);
-    public void OnActionReleased(ActionReleased released) => resources?.Release(released);
+    public void OnActionReleased(ActionReleased released)
+    {
+        resources?.Release(released);
+        if (released.Action.ActionId == ActionId.SteepInRage && released.Sequence != 0 &&
+            released.Caster is SimEnemy eye && (eye == leftEye || eye == rightEye) &&
+            eye.Casting.ActionExecutionId == released.ExecutionId)
+            rageReleased.Add(eye);
+    }
 
     private static EnemyAction WithResourceSnapshot(EnemyAction action) => action with { CaptureActorState = true };
 

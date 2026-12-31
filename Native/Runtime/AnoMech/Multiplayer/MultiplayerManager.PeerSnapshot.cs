@@ -59,6 +59,29 @@ public sealed partial class MultiplayerManager
         return id;
     }
 
+    // CatchFall recenters the client before the next pose. Report that event reliably, never infer it from a pose.
+    private long sentPlatformFalls;
+    private readonly Dictionary<PartyRole, (Guid Pull, Guid Peer, Guid Seat, long Fall)> receivedPlatformFalls = new();
+
+    internal void ReportPlatformFall(SimPlayer player)
+    {
+        if (IsHost || !PeerInRun || !peerRunStarted || Session.PullId == Guid.Empty || !player.IsAlive() ||
+            !ReferenceEquals(Plugin.Game.Player, player) || Session.RoleOf(MyPeerId) != player.Role) return;
+        _ = Send(new PeerPlatformFallMessage(MyPeerId, Session.PullId, ownSeatRevision, player.LifeRevision, ++sentPlatformFalls));
+    }
+
+    private void ReceivePlatformFall(PeerPlatformFallMessage msg)
+    {
+        if (!IsHost || !running || !hostScenarioStarted || msg.Pull == Guid.Empty || msg.Pull != Session.PullId ||
+            msg.Fall <= 0 || msg.SeatRevision != seatRevisions.GetValueOrDefault(msg.PeerId) ||
+            Session.RoleOf(msg.PeerId) is not { } role || Plugin.Game.World.Party.Get(role) is not { } actor ||
+            actor is not ISimPartyMember member || !actor.IsAlive() || msg.Life != actor.LifeRevision) return;
+        var prior = receivedPlatformFalls.GetValueOrDefault(role);
+        if (prior.Pull == msg.Pull && prior.Peer == msg.PeerId && prior.Seat == msg.SeatRevision && prior.Fall >= msg.Fall) return;
+        receivedPlatformFalls[role] = (msg.Pull, msg.PeerId, msg.SeatRevision, msg.Fall);
+        Plugin.Game.ResolvePlatformFall(member);
+    }
+
     private void SendSelfPose()
     {
         var preparing = !peerRunStarted && Plugin.Game.Opening is { } opening && ReferenceEquals(opening.Parameters, peerRunParams);
@@ -743,7 +766,7 @@ public sealed partial class MultiplayerManager
     }
 
     private bool AcceptPracticeMove(Guid pull) => PeerInRun &&
-        (pull == Guid.Empty || (peerRunStarted && pull == Session.PullId));
+        peerRunStarted && pull != Guid.Empty && pull == Session.PullId;
 
     private void OnPushReceived(PushMessage msg)
     {
@@ -751,6 +774,13 @@ public sealed partial class MultiplayerManager
         if (OwnMember(msg.Role, "Push") is not { } member) return;
         var heading = NetGuard.Rotation(msg.Heading);
         var distance = NetGuard.Clamp(msg.Distance, 0f, 200f);
+        if (msg.March)
+        {
+            if (msg.DurationSeconds > 0f)
+                member.ForceMarchTo(member.Position + new Vector3(MathF.Sin(heading), 0, MathF.Cos(heading)) * distance,
+                    NetGuard.Clamp(msg.DurationSeconds, .01f, 60f));
+            return;
+        }
         if (msg.DurationSeconds > 0f)
             member.Push(heading, distance, NetGuard.Clamp(msg.DurationSeconds, 0.01f, 60f), msg.PracticePull != Guid.Empty);
         else if (msg.Speed > 0f)

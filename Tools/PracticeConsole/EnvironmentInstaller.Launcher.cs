@@ -46,18 +46,17 @@ namespace Moniqi.Desktop
                 VersionName = version;
                 Digest = digest?.ToUpperInvariant();
                 Payload = payload;
-                Pinned = version == baseline;
-                if (payload != null && (!portable || soil || !Regex.IsMatch(payload, @"\A[0-9A-F]{64}\z")) ||
-                    !Regex.IsMatch(Digest ?? "", @"\A[0-9A-F]{64}\z") ||
-                    !soil && version == BlueInPlaceVersion && Digest != BlueInPlaceHash ||
-                    (Pinned ? Digest != (soil ? SoilFullHash : LauncherFullHash) :
-                        (portable ? PortableNumber(version) : Number(version)) <= Number(baseline)))
+                _ = portable ? PortableNumber(version) : Number(version);
+                Pinned = version == baseline && Digest == (soil ? SoilFullHash : LauncherFullHash);
+                if (payload != null && !Regex.IsMatch(payload, @"\A[0-9A-F]{64}\z") ||
+                    !Regex.IsMatch(Digest ?? "", @"\A[0-9A-F]{64}\z"))
                     throw new InvalidDataException("官方启动器版本或校验值异常，已保留本机文件。");
             }
         }
 
         private LauncherRelease officialLauncher;
         private LauncherRelease blueUpdate, verifiedBlueUpdate, blueDownload;
+        private LauncherRelease[] publishedLaunchers = Array.Empty<LauncherRelease>();
         private LauncherRelease verifiedLocalLauncher;
         internal string PreviousLauncher { get; set; }
         internal string PreferredLauncher { get; set; }
@@ -112,7 +111,7 @@ namespace Moniqi.Desktop
                 var data = ProtectedData.Unprotect(File.ReadAllBytes(file), LauncherPurpose(portable), DataProtectionScope.CurrentUser);
                 var fields = Encoding.UTF8.GetString(data).Split('\n');
                 if (fields.Length == 2) return new LauncherRelease(IsSoil, fields[0], fields[1], portable);
-                return portable && fields.Length == 3 ? new LauncherRelease(false, fields[0], fields[1], true, fields[2]) : null;
+                return fields.Length == 3 ? new LauncherRelease(IsSoil, fields[0], fields[1], portable, fields[2]) : null;
             }
             catch (Exception ex) when (StorageError(ex) || ex is CryptographicException) { return null; }
         }
@@ -150,14 +149,14 @@ namespace Moniqi.Desktop
 
         private void RememberLauncherReceipt(LauncherRelease verified, bool portable)
         {
-            if (verified.Pinned || portable && verified.VersionName == BlueInPlaceVersion) return;
+            if (verified.Pinned || portable && verified.VersionName == BlueInPlaceVersion && verified.Digest == BlueInPlaceHash) return;
             try
             {
                 var old = ReadPublisherReceipt(portable);
                 if (old != null && (LauncherRelease.PortableNumber(old.VersionName) > LauncherRelease.PortableNumber(verified.VersionName) ||
                     old.VersionName == verified.VersionName && old.Digest == verified.Digest && old.Payload == verified.Payload)) return;
                 var record = verified.VersionName + "\n" + verified.Digest;
-                if (portable && verified.Payload != null) record += "\n" + verified.Payload;
+                if (verified.Payload != null) record += "\n" + verified.Payload;
                 var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(record),
                     LauncherPurpose(portable), DataProtectionScope.CurrentUser);
                 RequireOrdinaryPath(Path.GetDirectoryName(LauncherRoot));
@@ -245,9 +244,8 @@ namespace Moniqi.Desktop
             yield return ManagedLauncher;
             if (!Launcher.Pinned)
                 yield return Path.Combine(LauncherRoot, BaselineLauncher.VersionName, "current", "XIVLauncherCN.exe");
-            if (IsSoil)
-                foreach (var folder in ManagedLauncherDirectories())
-                    yield return Path.Combine(folder, "current", "XIVLauncherCN.exe");
+            foreach (var folder in ManagedLauncherDirectories())
+                yield return Path.Combine(folder, "current", "XIVLauncherCN.exe");
         }
 
         private string LocalLauncherPackage(string executable, LauncherRelease target = null)
@@ -261,7 +259,7 @@ namespace Moniqi.Desktop
 
         // sq.version is a lookup hint only. The portable updater keeps the original
         // directory name across multiple updates and may leave old packages behind.
-        private static string BluePortableVersion(string root)
+        private static string LauncherManifestVersion(string root)
         {
             var current = Path.Combine(root, "current");
             var manifest = Path.Combine(current, "sq.version");
@@ -303,8 +301,6 @@ namespace Moniqi.Desktop
                 if (ResolvePreferredFile(PreferredLauncher) is string preferred) yield return preferred;
                 yield break;
             }
-            foreach (var root in ManagedLauncherDirectories())
-                yield return Path.Combine(root, "current", "XIVLauncherCN.exe");
             yield return Path.Combine(BlueRecoveryRoot, "current", "XIVLauncherCN.exe");
             foreach (var path in LauncherCandidates()) yield return path;
             yield return Path.Combine(profile, "moniqi-launcher", BlueLauncherVersion, "current", "XIVLauncherCN.exe");
@@ -313,39 +309,40 @@ namespace Moniqi.Desktop
         private IEnumerable<(string exe, string version, string archive)> BluePortableUpdates()
         {
             if (IsSoil) yield break;
-            var baseline = LauncherRelease.Number(BlueLauncherVersion);
             foreach (var exe in BluePortableExecutables().Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 if (!File.Exists(exe)) continue;
                 var root = Path.GetDirectoryName(Path.GetDirectoryName(exe));
-                var version = BluePortableVersion(root);
-                if (version == null || version == BlueLauncherVersion) continue;
-                var number = LauncherRelease.PortableNumber(version);
-                if (number <= baseline) continue;
-                var label = Path.GetFileName(root);
-                if (SamePath(Path.GetDirectoryName(root), LauncherRoot) && Regex.IsMatch(label, @"\A" + LauncherNumber + @"\z") &&
-                    number < LauncherRelease.Number(label)) continue;
+                var version = LauncherManifestVersion(root);
+                if (version == null) continue;
                 var archive = Path.Combine(root, "packages", "XIVLauncherCN-" + version + "-full.nupkg");
                 yield return (exe, version, archive);
             }
         }
 
-        private LauncherRelease KnownBlueUpdate(string version)
+        // A release label can be reused. Keep each independently authenticated
+        // digest eligible, and prefer the matching offline payload receipt.
+        private IEnumerable<LauncherRelease> KnownLaunchers(bool portable)
         {
-            var published = version == Launcher.VersionName ? Launcher : blueUpdate?.VersionName == version ? blueUpdate : null;
-            if (version == BlueInPlaceVersion && (published == null || published.Digest == BlueInPlaceHash))
-                return new LauncherRelease(false, version, BlueInPlaceHash, true, BlueInPlacePayload);
-            var receipt = ReadPublisherReceipt(true);
-            return receipt?.VersionName == version && (published == null || receipt.Digest == published.Digest) ? receipt : published;
+            var releases = new[] { Launcher, blueDownload, OfflineLauncher(), BaselineLauncher }.Concat(publishedLaunchers);
+            if (portable)
+                releases = new[] { blueUpdate, ReadPublisherReceipt(true),
+                    new LauncherRelease(false, BlueInPlaceVersion, BlueInPlaceHash, true, BlueInPlacePayload) }.Concat(releases);
+            return releases.Where(x => x != null).GroupBy(x => new { x.VersionName, x.Digest })
+                .Select(g => g.OrderByDescending(x => x.Payload != null).First());
         }
+
+        private LauncherRelease KnownBlueUpdate(string version) =>
+            KnownLaunchers(true).FirstOrDefault(x => x.VersionName == version);
 
         private string FindBlueSelfUpdate()
         {
             verifiedBlueUpdate = null;
+            if (IsSoil) return null;
+            var known = KnownLaunchers(true).ToLookup(x => x.VersionName);
             foreach (var item in BluePortableUpdates().OrderByDescending(x => LauncherRelease.PortableNumber(x.version)))
+            foreach (var release in known[item.version])
             {
-                var release = KnownBlueUpdate(item.version);
-                if (release == null) continue;
                 try
                 {
                     RequireOrdinaryPath(Path.GetDirectoryName(item.archive));
@@ -382,8 +379,7 @@ namespace Moniqi.Desktop
             if (candidates.Length == 0) return null;
             // A publisher offer only determines a missing installation. It never
             // invalidates an intact earlier build or authorizes a receipt for it.
-            var releases = new[] { Launcher, OfflineLauncher(), BaselineLauncher }
-                .Where(x => x != null).GroupBy(x => x.VersionName).Select(g => g.First())
+            var releases = KnownLaunchers(false)
                 .OrderByDescending(x => LauncherRelease.Number(x.VersionName));
             foreach (var target in releases)
             foreach (var path in candidates)
@@ -392,15 +388,29 @@ namespace Moniqi.Desktop
                 {
                     // Do not let a cached package override a failed verification
                     // of the updater's package in the selected directory.
-                    if (!IsSoil && !target.Pinned)
+                    var root = Path.GetDirectoryName(Path.GetDirectoryName(path));
+                    var adjacent = Path.Combine(root, "packages", target.FileName);
+                    if (File.Exists(adjacent) && !Matches(adjacent, target.Digest)) continue;
+                    if (target.Pinned)
                     {
-                        var root = Path.GetDirectoryName(Path.GetDirectoryName(path));
-                        var adjacent = Path.Combine(root, "packages", target.FileName);
-                        if (File.Exists(adjacent) && !Matches(adjacent, target.Digest)) continue;
+                        if (!(IsSoil ? SoilLauncherReady(path) : LauncherReady(path))) continue;
+                        verifiedLocalLauncher = target;
                     }
-                    if (!(target.Pinned ? (IsSoil ? SoilLauncherReady(path) : LauncherReady(path))
-                        : MatchesFullPackage(path, LocalLauncherPackage(path, target)))) continue;
-                    verifiedLocalLauncher = target;
+                    else
+                    {
+                        var archive = LocalLauncherPackage(path, target);
+                        if (archive == null)
+                        {
+                            if (target.Payload == null || !MatchesPortablePayload(path, target.Payload)) continue;
+                            verifiedLocalLauncher = target;
+                        }
+                        else
+                        {
+                            var files = new List<string>();
+                            if (!MatchesFullPackage(path, archive, files)) continue;
+                            verifiedLocalLauncher = new LauncherRelease(IsSoil, target.VersionName, target.Digest, payload: PayloadDigest(files));
+                        }
+                    }
                     return ResolvedLauncher = path;
                 }
                 catch (Exception ex) when (StorageError(ex)) { /* The next candidate still needs its own validation. */ }
@@ -498,33 +508,42 @@ namespace Moniqi.Desktop
         // A directory name alone never authorizes execution.
         private void RejectLauncherRollback()
         {
-            if (ManualLauncher) return;
+            var label = NewerManagedLauncher();
+            if (label != null)
+                throw new IOException("本机已有更高版本的启动器 " + label + "，请待官方更新源同步后重试。已保留本机版本。");
+        }
+
+        private string NewerManagedLauncher()
+        {
+            if (ManualLauncher) return null;
             var selected = LauncherRelease.Number(Launcher.VersionName);
             foreach (var folder in ManagedLauncherDirectories())
             {
                 var label = Path.GetFileName(folder);
                 if (LauncherRelease.Number(label) <= selected ||
                     !File.Exists(Path.Combine(folder, "current", "XIVLauncherCN.exe"))) continue;
-                if (!IsSoil && FindBlueSelfUpdate() != null)
-                {
-                    selected = LauncherRelease.PortableNumber(verifiedBlueUpdate.VersionName);
-                    if (LauncherRelease.Number(label) <= selected) continue;
-                }
-                throw new IOException("本机已有更高版本的启动器 " + label + "，请待官方更新源同步后重试。已保留本机版本。");
+                return label;
             }
+            return null;
         }
 
         private void CheckLauncherReplacement()
         {
+            var target = Path.GetDirectoryName(Path.GetDirectoryName(ManagedLauncher));
+            var adjacent = Path.Combine(target, "packages", Launcher.FileName);
+            if (File.Exists(adjacent) && !Matches(adjacent, Launcher.Digest))
+                throw new IOException((IsSoil ? "橙月" : "蓝月") + "启动器的本机更新包与官方清单不符，已保留原目录。请先让启动器完成更新或修复。");
             if (!IsSoil)
             {
-                var target = Path.GetDirectoryName(Path.GetDirectoryName(ManagedLauncher));
                 foreach (var root in ManagedLauncherDirectories())
                 {
                     // The current stable target may have changed since this tree
                     // self-updated. Do not reinstall an older build alongside it.
-                    var actual = BluePortableVersion(root);
+                    var actual = LauncherManifestVersion(root);
                     var packages = Path.Combine(root, "packages");
+                    if (!SamePath(root, target) && actual == Launcher.VersionName && File.Exists(Path.Combine(packages, Launcher.FileName)) &&
+                        !Matches(Path.Combine(packages, Launcher.FileName), Launcher.Digest))
+                        throw new IOException("蓝月启动器的本机更新包与官方清单不符，已保留原目录。请先让蓝月完成更新或修复。");
                     if (actual != null && LauncherRelease.PortableNumber(actual) > LauncherRelease.Number(Launcher.VersionName))
                     {
                         var version = "蓝月启动器 " + actual;
@@ -532,11 +551,13 @@ namespace Moniqi.Desktop
                             throw new IOException(version + " 的本机文件或更新包不完整，已保留原目录。请先让蓝月完成更新或修复，再检查更新。");
                         throw new IOException("暂时无法核对" + version + " 的官方发布记录，已保留原目录。请联网后重试。");
                     }
-                    if (actual != null || !SamePath(root, target)) continue;
+                    if (actual != null) continue;
                     RequireOrdinaryPath(root);
                     RequireOrdinaryPath(packages);
-                    if (File.Exists(ManagedLauncher) && File.Exists(Path.Combine(root, ".portable")) ||
-                        Directory.Exists(packages) && Directory.EnumerateFiles(packages, "XIVLauncherCN-*-full.nupkg").Any())
+                    if (File.Exists(Path.Combine(root, "current", "XIVLauncherCN.exe")) &&
+                            (File.Exists(Path.Combine(root, "current", "sq.version")) || File.Exists(Path.Combine(root, ".portable"))) ||
+                        SamePath(root, target) && Directory.Exists(packages) &&
+                            Directory.EnumerateFiles(packages, "XIVLauncherCN-*-full.nupkg").Any())
                         throw new IOException("无法读取蓝月启动器的版本信息，已保留原目录。请等蓝月更新完成后重试。");
                 }
             }
@@ -544,17 +565,53 @@ namespace Moniqi.Desktop
                 throw new IOException((IsSoil ? "橙月" : "蓝月") + "启动器正在运行，暂时无法替换。请从系统托盘完全退出该启动器，再点击「一键检查更新」。已保留原目录。");
         }
 
+        private Task<string> FetchLauncherPackage(LauncherRelease target, IProgress<string> progress)
+        {
+            var url = (IsSoil ? SoilLauncherDistribution : BlueDistribution) + target.FileName;
+            var fallback = IsSoil ? null :
+                "https://github.com/" + BluePublisher + "/releases/download/" + target.VersionName + "/" + target.FileName;
+            return Fetch((IsSoil ? "橙月" : "蓝月") + "启动器 " + target.VersionName, url, target.Digest, progress, fallback);
+        }
+
+        // Some publisher updates immediately remove their .nupkg. A local manifest
+        // can select a publisher record to compare, never an executable to trust.
+        private LauncherRelease LauncherToVerify()
+        {
+            var offers = publishedLaunchers.Concat(new[] { blueUpdate, distributionOffline ? null : officialLauncher })
+                .Where(x => x != null && !x.Pinned).ToLookup(x => x.VersionName);
+            foreach (var exe in LauncherCandidates().Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists))
+            {
+                var root = Path.GetDirectoryName(Path.GetDirectoryName(exe));
+                var version = LauncherManifestVersion(root);
+                if (version == null) continue;
+                var target = offers[version].FirstOrDefault();
+                if (target == null || File.Exists(Path.Combine(root, "packages", target.FileName)) ||
+                    LocalLauncherPackage(exe, target) != null) continue;
+                return target;
+            }
+            return null;
+        }
+
+        private async Task<bool> VerifyExistingLauncher(IProgress<string> progress)
+        {
+            var target = LauncherToVerify();
+            if (target == null) return false;
+            await FetchLauncherPackage(target, progress).ConfigureAwait(false);
+            return FindLauncher() != null;
+        }
+
         private async Task EnsureLauncher(IProgress<string> progress)
         {
-            RejectLauncherRollback();
             if (FindLauncher() != null)
             {
                 TryRecoverBlueLauncher(progress, installationLocked: true);
                 return;
             }
+            if (await VerifyExistingLauncher(progress).ConfigureAwait(false)) return;
             if (ManualLauncher) throw new IOException(LauncherProblem);
-            CheckLauncherReplacement();
             if (!IsSoil && blueDownload != null) officialLauncher = blueDownload;
+            RejectLauncherRollback();
+            CheckLauncherReplacement();
             var target = Launcher;
             var full = true;
             var archive = LocalLauncherPackage(ManagedLauncher);
@@ -563,26 +620,26 @@ namespace Moniqi.Desktop
                     : await ResolveLauncherArchive(progress).ConfigureAwait(false);
             else if (archive == null)
             {
-                var url = (IsSoil ? SoilLauncherDistribution : BlueDistribution) + target.FileName;
-                var fallback = IsSoil ? null :
-                    "https://github.com/" + BluePublisher + "/releases/download/" + target.VersionName + "/" + target.FileName;
-                archive = await Fetch((IsSoil ? "橙月" : "蓝月") + "启动器 " + target.VersionName, url, target.Digest, progress, fallback).ConfigureAwait(false);
+                archive = await FetchLauncherPackage(target, progress).ConfigureAwait(false);
                 if (FindLauncher() != null) return;
             }
             var owner = RuntimeProfile == profile ? this : new EnvironmentInstaller(RuntimeProfile, cache, bundle, release, channel);
+            var verifiedFiles = new List<string>();
             progress.Report("正在校验并安装启动器 " + target.VersionName + "…");
             owner.Stage(Path.GetDirectoryName(Path.GetDirectoryName(ManagedLauncher)), temp => {
                 if (full) ExtractLauncherFullPackage(archive, temp);
                 else if (IsSoil) ExtractZipSafely(archive, temp, overwrite: false);
                 else ExtractVerifiedArchive(archive, temp);
                 var exe = Path.Combine(temp, "current", "XIVLauncherCN.exe");
-                if (!(target.Pinned ? (IsSoil ? SoilLauncherReady(exe) : LauncherReady(exe)) : MatchesFullPackage(exe, archive)))
+                if (!(target.Pinned ? (IsSoil ? SoilLauncherReady(exe) : LauncherReady(exe)) : MatchesFullPackage(exe, archive, verifiedFiles)))
                     throw new IOException("启动器校验失败。");
                 // The publisher may have updated the tree during download or extraction.
+                RejectLauncherRollback();
                 CheckLauncherReplacement();
             });
             ResolvedLauncher = ManagedLauncher;
-            verifiedLocalLauncher = target;
+            verifiedLocalLauncher = target.Pinned ? target :
+                new LauncherRelease(IsSoil, target.VersionName, target.Digest, payload: PayloadDigest(verifiedFiles));
         }
 
         private async Task<(string archive, bool isFullPackage)> ResolveLauncherArchive(IProgress<string> progress)

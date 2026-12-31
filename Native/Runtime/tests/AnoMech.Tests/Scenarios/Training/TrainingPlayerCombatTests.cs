@@ -928,7 +928,7 @@ public sealed class TrainingPlayerCombatTests
         Assert.That(transport, Is.Not.Null);
         Assert.That(transport.TryBind(player, out var token), Is.True);
         Assert.That(NpcCombatPresets.TryGet((uint)job, out var preset), Is.True);
-        Assert.That(runtime.UsesNumericalDsrSupport90(90, true), Is.True);
+        Assert.That(runtime.UsesSynchronized90(90, true), Is.True);
         Assert.That(PracticeJobProfile.TryGet((uint)job, 90, out var practice), Is.True);
         var actual = equipped ? CombatActualDsrProfile.Create(CombatAttributeProfile.Compose(
             Core.Combat.CombatAttributeProfileTests.Request((uint)job))) : null;

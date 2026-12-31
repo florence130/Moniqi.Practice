@@ -79,6 +79,43 @@ public class DragonsongP2SanctityMeteorsScenarioTests
         Assert.That(run.Passed && checkedLineup, Is.True, run.ToString);
     }
 
+    [TestCase(PartyRole.ShieldHealer, 90, 2026)]
+    [TestCase(PartyRole.MainTank, 0, 37)]
+    [TestCase(PartyRole.OffTank, 180, 907)]
+    public void MarkedRegenHealerStaysInsideThroughFaithAndSoaksOppositeTower(PartyRole second, int bearing, int seed)
+    {
+        var duty = new DragonsongRun([new DragonsongP2SanctityMeteorsScenario()]);
+        duty.ConfigureTargets([
+            new() { mechanic = "p2.meteor", seat = (int)PartyRole.RegenHealer, choice = "yes" },
+            new() { mechanic = "p2.meteor", seat = (int)second, choice = "yes" }
+        ]);
+        var checks = 0;
+        var run = ScenarioRun.Execute(typeof(DragonsongRun), 0, seed, new()
+        {
+            CreateScenario = () => duty, PlayerRole = PartyRole.MeleeDpsA, StopAt = 26.85f,
+            BeforeScenario = _ => Plugin.Game.GodMode = true,
+            Configure = config => config.DragonsongRealDamage = false,
+            Probe = p =>
+            {
+                var healer = p.Member(PartyRole.RegenHealer)!;
+                if (p.Time is >= 13.35f and <= 26.69f)
+                    Assert.That(p.World.IsOutsideArena(healer.Position), Is.False, $"H1 at {p.Time}s: {healer.Position}");
+                if (p.Crossed(23f))
+                {
+                    Assert.That(healer.HasConfirmedKnockbackImmunity, Is.True);
+                    checks++;
+                }
+                if (!p.Crossed(26.63f)) return;
+                Assert.That(Vector3.Distance(healer.Position, Bearing(bearing, 18)), Is.LessThan(3));
+                foreach (var tower in DragonsongP2SanctityMeteorsScenario.LastTowerSpots())
+                    Assert.That(p.World.Party.ActiveMembers().Count(m => Vector3.Distance(m.Position, tower) <= 3), Is.EqualTo(1));
+                checks++;
+            }
+        });
+        Assert.That(run.Passed, Is.True, run.ToString);
+        Assert.That(checks, Is.EqualTo(2));
+    }
+
     [TestCase(false, PartyRole.MeleeDpsA)]
     [TestCase(true, PartyRole.MeleeDpsA)]
     [TestCase(true, PartyRole.MeleeDpsB)]

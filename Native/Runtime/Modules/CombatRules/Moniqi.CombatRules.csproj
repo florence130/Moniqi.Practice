@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Simulation/Moniqi.Simulation.csproj" />
+    <Compile Include="$(RuntimeSource)/Core/Combat/Rules/**/*.cs" />
+    <Compile Include="$(RuntimeSource)/Core/Combat/Planning/CombatCooldowns.cs" />
+  </ItemGroup>
+</Project>

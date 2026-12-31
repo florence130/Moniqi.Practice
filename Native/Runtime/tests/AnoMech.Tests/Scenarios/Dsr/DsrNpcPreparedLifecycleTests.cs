@@ -10,19 +10,19 @@ namespace AnoMech.Tests;
 
 public sealed class DsrNpcPreparedLifecycleTests
 {
-    private sealed class LifecycleResolver : IDsrNpcCombatResolver
+    private sealed class LifecycleResolver : IPartyCombatResolver
     {
         public readonly NpcOrdinaryState State = new();
-        public readonly List<(DsrNpcCastPlan Plan, float At)> Started = new();
-        public readonly List<DsrNpcCastPlan> Released = new();
-        public readonly List<DsrNpcCastPlan> Canceled = new();
+        public readonly List<(PartyCastPlan Plan, float At)> Started = new();
+        public readonly List<PartyCastPlan> Released = new();
+        public readonly List<PartyCastPlan> Canceled = new();
         public int PrepareCalls;
         public int LegacyResolveCalls;
         public int FailuresRemaining;
         public bool ThrowOnFailure;
         public float? CastOverride;
 
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         {
             PrepareCalls++;
             var numeric = State.Prepare(preset, 10000, world.Events.Elapsed);
@@ -31,14 +31,14 @@ public sealed class DsrNpcPreparedLifecycleTests
             return plan != null;
         }
 
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         {
             if (plan.NumericPlan == null || !State.MarkStarted(plan.NumericPlan)) return false;
             Started.Add((plan, world.Events.Elapsed));
             return true;
         }
 
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan)
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan)
         {
             Canceled.Add(plan);
             if (plan.NumericPlan != null) State.CancelStarted(plan.NumericPlan);
@@ -50,7 +50,7 @@ public sealed class DsrNpcPreparedLifecycleTests
             throw new InvalidOperationException("A frozen action must not be reselected at release.");
         }
 
-        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
         {
             Released.Add(plan);
             if (FailuresRemaining-- > 0)

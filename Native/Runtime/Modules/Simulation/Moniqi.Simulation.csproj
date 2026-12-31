@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="$(RuntimeSource)/Core/CleanupSteps.cs" />
+    <Compile Include="$(RuntimeSource)/Core/Simulation/**/*.cs" />
+    <Compile Include="$(RuntimeSource)/Core/Native/Interfaces/Contracts/**/*.cs" />
+    <InternalsVisibleTo Include="Moniqi.CombatRules" />
+    <InternalsVisibleTo Include="Moniqi.Tables" />
+  </ItemGroup>
+</Project>

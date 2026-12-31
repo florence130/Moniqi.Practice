@@ -28,7 +28,7 @@ internal sealed record PracticeEquipmentAlternative(uint Entity, uint Job, strin
 public sealed unsafe class CombatAttributeReader
 {
     internal PracticeEquipmentAlternative? Alternative { get; private set; }
-    internal const string StatusPolicy = "cn-2026.10.06-attribute-status-v3";
+    internal const string StatusPolicy = "cn-2026.10.06-attribute-status-v4";
     // 4209 (慢跑, Jog; parameter 20) is the client's walk/jog movement-speed status: it appeared on the real player after
     // a protected run was left (game run 2026-11-14 22:51, duration 0, never removed) and every scenario start was then
     // refused as "Unresolved active status context", with no way for the control CLI to clear it.
@@ -38,7 +38,7 @@ public sealed unsafe class CombatAttributeReader
         45 or 46 => parameter is 0 or 50 or 100 or 150,
         // CN CompanyAction: Brave New World ends at level 49. The other actions
         // affect gathering, crafting or the duration of Sprint in cities only.
-        353 => parameter is 0 or 5 or 10,
+        353 => parameter is 0 or 5 or 10 or 49,
         354 or 355 or 356 or 357 => parameter is 0 or 5 or 10 or 15,
         2932 => parameter is 0 or 25 or 50,
         // Free Company Actions (I / II / III / IV): food duration, spiritbond, gear wear,
@@ -55,7 +55,7 @@ public sealed unsafe class CombatAttributeReader
         1061 => parameter is 40 or 50,
         1078 or 1079 or 1080 or 1081 or 1082 or 1084 => parameter is 15 or 20,
         1083 => parameter is 3 or 4 or 15 or 20,
-        1085 => parameter is 30 or 40,
+        1085 => parameter is 0 or 30 or 40,
         1086 => parameter == 0,
         // Client walk/jog out-of-combat movement speed
         4209 => parameter == 20,
@@ -65,7 +65,10 @@ public sealed unsafe class CombatAttributeReader
     internal static string? StatusContextRejection(IReadOnlyList<(ushort Id,ushort Param)> statuses,
         Func<ushort,string> name)
     {
-        bool Unresolved((ushort Id,ushort Param) s)=>s.Id is not (48 or 49)&&!NonCombatStatus(s.Id,s.Param);
+        // Collective Unconscious mitigation, regen and channel leave panel attributes
+        // unchanged. They remain combat statuses for activation and native slot ownership.
+        bool Unresolved((ushort Id,ushort Param) s)=>s.Id is not (48 or 49)&&
+            s is not (849 or 956 or 2283, 0)&&!NonCombatStatus(s.Id,s.Param);
         var unresolved=statuses.Where(Unresolved).ToArray();
         var duplicates=statuses.GroupBy(s=>s.Id).Where(g=>g.Count()>1).Select(g=>g.Key).ToHashSet();
         if(unresolved.Length==0&&duplicates.Count==0)return null;

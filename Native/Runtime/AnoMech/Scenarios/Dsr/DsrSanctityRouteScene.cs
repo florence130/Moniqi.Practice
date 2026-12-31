@@ -6,6 +6,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr.Rules;
+using static AnoMech.Scenarios.Dsr.DsrArena;
 
 namespace AnoMech.Scenarios.Dsr;
 
@@ -99,6 +100,5 @@ internal sealed class DsrSanctityRouteScene
             landings[actor]=new(h,destination);
     }
 
-    private static Vector3 Position(Vec2 point)=>new(point.X,0,point.Y);
     internal void Clear(){originals.Clear();returned.Clear();faded.Clear();sources.Clear();landings.Clear();firstHit=null;profile=default;}
 }

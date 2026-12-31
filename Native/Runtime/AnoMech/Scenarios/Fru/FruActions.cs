@@ -376,7 +376,8 @@ public static class FruActions
     public static readonly EnemyAction SomberDanceNear = new(ActionId.SomberDanceNear)
     {
         Cast = new() { AnimationLock = 2.8f },
-        Effects = [Damage(VulnerableTo(StatusId.PhysicalVulnerabilityUp, requiredMitigation: 1f), TankBuster)],
+        Effects = [Damage(VulnerableTo(StatusId.PhysicalVulnerabilityUp, requiredMitigation: 1f)
+            with { TankInvulnerabilityCoversVulnerability = true }, TankBuster)],
         Timing = new() { DamageDelay = 1.3f },
     };
 

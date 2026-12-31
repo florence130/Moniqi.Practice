@@ -53,13 +53,19 @@ public sealed class TeaP3AlexanderPrimeState
     // The run's own dice, for the choices made mid-run: who a chakram aims at, who Incinerating Heat marks.
     public T PickRandom<T>(IReadOnlyList<T> values) => values[rng.Next(values.Count)];
 
-    public TeaP3AlexanderPrimeState(Rng rng, SimParty party, TeaP3AlexanderPrimeStateOverrides overrides)
+    public TeaP3AlexanderPrimeState(Rng rng, SimParty party, TeaP3AlexanderPrimeStateOverrides overrides, bool caviar = false)
     {
         this.rng = rng;
         var local = party.PlayerRole;
         Practice = overrides.Practice;
         OrbHolders = PickOrbHolders(overrides.Orb.Resolve(local));
-        RestrainingOrderTank = overrides.RestrainingOrderTank is { } tank && tank.IsTank() ? tank : rng.NextTankRole();
+        if (overrides.RestrainingOrderTank is { } tank && tank.IsTank()) RestrainingOrderTank = tank;
+        else
+        {
+            // Keep later rolls identical across strategies for a shared practice seed.
+            var rolledTank = rng.NextTankRole();
+            RestrainingOrderTank = caviar ? OffTank : rolledTank;
+        }
         (RestrainingOrderDps, SharedSentence) = PickDpsDebuffs(overrides.Debuff.Resolve(local));
         SacramentSpot = overrides.SacramentSpot is >= 0 and < SacramentSpots ? overrides.SacramentSpot.Value : rng.NextInt(SacramentSpots);
         BruteJusticeNorthWest = overrides.BruteJusticeNorthWest ?? rng.NextBool();

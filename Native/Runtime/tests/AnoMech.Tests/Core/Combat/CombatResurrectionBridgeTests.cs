@@ -14,6 +14,23 @@ public sealed class CombatResurrectionBridgeTests
  private void Step(double time){for(var t=0d;t<time-1e-6;t+=.1){var dt=Math.Min(.1,time-t);fake.Frame((float)dt,d=>{game.Events.Advance(d);game.World.Tick(d);});foreach(var m in models)m.Advance(dt,false);}}
  private static string Key(uint job)=>job==24?"RAISE":job==28||job==27?"RESURRECTION":job==33?"ASCEND":job==40?"EGEIRO":"VERRAISE";
  private CombatJobModelBridge Raise(uint job=24,string sequence="raise"){var m=Model(job,caster);Assert.That(m.Press(Key(job),sequence,[target],true,true,[target]),Is.True);Assert.That(m.CompleteInput(sequence),Is.True);Step(job==35 ? 14 : 12);Assert.That(m.Faulted,Is.False,m.Failure);return m;}
+ [TestCase(false)]
+ [TestCase(true)]
+ public void RaiseSkipsDistantFirstDeathAndRestoresPriorityWhenInRange(bool delegated)
+ {
+  var healer=(SimPartyNpc)game.World.Party.Get(PartyRole.RegenHealer)!;
+  var proxy=fake.BattleCharas.Find(healer.EntityId)!;
+  proxy.ClassJob=24;
+  proxy.MaxMana=proxy.Mana=10000;
+  var player=game.Player!;
+  player.SetPosition(new Vector3(60,0,0));
+  player.OnKilled(false);
+  SimCharacter? Pick()=>AnoMech.Scenarios.PartyHealerRaise.FirstReachable(game.World,healer,delegated ? Metadata(125)! : null);
+  Assert.That(AnoMech.Scenarios.PartyHealerRaise.Candidates(game.World).First(),Is.SameAs(player));
+  Assert.That(Pick(),Is.SameAs(corpse));
+  player.SetPosition(Vector3.Zero);
+  Assert.That(Pick(),Is.SameAs(player));
+ }
  [TestCase(24u,125u)][TestCase(28u,173u)][TestCase(27u,173u)][TestCase(33u,3603u)][TestCase(40u,24287u)][TestCase(35u,7523u)]
  public void SixOriginalSpellPathsRestoreExactNpcAndSynchronizeConfirmedManaOnce(uint job,uint action)
  {var m=Raise(job);Assert.That(corpse.Dead,Is.False);Assert.That(raises,Has.Count.EqualTo(1));var r=raises.Single();Assert.That(r.Target,Is.EqualTo(target));Assert.That(r.Source,Is.EqualTo(source));Assert.That(r.Health,Is.EqualTo(20000));Assert.That(r.Mana,Is.EqualTo(2000));Assert.That(r.Profile,Is.EqualTo(CombatResurrectionRules.Profile));Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Effect.ActionId==action),Is.EqualTo(1));Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==43&&k.Source==source.EntityId),Is.True);Assert.That(targetModel.Snapshot.GetProperty("resources").EnumerateArray().Single(x=>x.GetProperty("key").GetString()=="MANA").GetProperty("value").GetDecimal(),Is.LessThan(3000));m.CompleteInput("raise");if(observeExisting)targetModel.ObserveResurrection(r);Step(.2);Assert.That(raises,Has.Count.EqualTo(1));Assert.That(fake.BattleCharas.ActionEffects.Count(e=>e.Effect.ActionId==action),Is.EqualTo(1));Assert.That(fake.Timeline.Rows.Any(row=>row["kind"]=="ac"&&row["actor"]==target.EntityId.ToString("X8")&&row["id"]=="0x3C"),Is.False,"Spell resurrection cannot replay wipe reset");}
@@ -319,7 +336,39 @@ public sealed class CombatResurrectionBridgeTests
  private CombatResolutionRequest Hit(CombatLethalProtectionApplicability policy,uint shield=0)=>new(Guid.NewGuid(),enemy,target,100,null,new Dictionary<uint,int>(),CombatResolutionFormula.IncomingDamage,null,new(100,0,0,0,1,"Explicit synthetic ordinary applicability, no retail encounter claim"),new(false,100,"Synthetic fixed geometry"),ExclusiveResponseOwnership:true,IncomingDamage:IncomingDamageCalculatorTests.Fixture(target.EntityId,target.GameObjectId) with{ShieldAmount=shield,ShieldSource="Explicit synthetic exact shield fixture"},LethalProtection:policy);
  [Test]public void ConfirmedTranscendentPrecedesShieldsAndReactionFeedbackButNeverAuthorizesUnknownAttacks()
  {Raise();Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==418),Is.True);Assert.That(owned.RegisterExactShield(target,target,1457,2000,30,"Explicit synthetic shield fixture",out var reason),Is.True,reason);var incoming=new List<CombatConfirmedIncomingDamage>();var breaks=0;owned.IncomingDamageConfirmed+=incoming.Add;owned.ShieldBroken+=_=>breaks++;var service=new CombatResolutionService(new CombatActionCatalog([]),owned);var before=Native.Health;var unknown=service.Resolve(Hit(CombatLethalProtectionApplicability.Unknown,2000));Assert.That(unknown.State,Is.EqualTo("unsupported"),unknown.Reason);var request=Hit(CombatLethalProtectionApplicability.Eligible,2000);var result=service.Resolve(request);Assert.That(result.State,Is.EqualTo("applied"),result.Reason);Assert.That(result.AppliedDelta,Is.Zero);Assert.That(result.ShieldAbsorbed,Is.Zero);Assert.That(result.ShieldRemaining,Is.EqualTo(2000));Assert.That(Native.Health,Is.EqualTo(before));Assert.That(incoming,Is.Empty);Assert.That(breaks,Is.Zero);Assert.That(service.Resolve(request),Is.EqualTo(result));var bypass=service.Resolve(Hit(CombatLethalProtectionApplicability.Bypass,2000));Assert.That(bypass.ShieldAbsorbed,Is.EqualTo(1377));Assert.That(incoming,Has.Count.EqualTo(1));Assert.That(breaks,Is.Zero);}
- [Test]public void ResurrectionCrossesPartyCombatBindingsAndBlocksOrdinaryEnemyHitsOnly()
+ [Test]public void ExplicitResurrectionBypassDamagesWithoutEndingTheActionLock()
+ {
+  Raise();
+  var before=Native.Health;
+  var service=new CombatResolutionService(new CombatActionCatalog([]),owned);
+  var result=service.Resolve(Hit(CombatLethalProtectionApplicability.Bypass));
+  Assert.That(result.State,Is.EqualTo("applied"),result.Reason);
+  Assert.That(result.AppliedDelta,Is.EqualTo(1377));
+  Assert.That(Native.Health,Is.EqualTo(before-1377u));
+  Assert.That(corpse.ResurrectionActionLocked,Is.True);
+  Assert.That(corpse.ApplyDamage(123,100),Is.Zero);
+ }
+ [Test]public void PracticeProtectionSurvivesBypassAndExpiryInvalidatesPreparedHit()
+ {
+  Raise();
+  var before=Native.Health;
+  var service=new CombatResolutionService(new CombatActionCatalog([]),owned);
+  game.GodMode=true;
+  Assert.That(service.Resolve(Hit(CombatLethalProtectionApplicability.Unknown)).State,Is.EqualTo("unsupported"));
+  var protectedHit=service.Resolve(Hit(CombatLethalProtectionApplicability.Bypass));
+  Assert.That(protectedHit.State,Is.EqualTo("applied"),protectedHit.Reason);
+  Assert.That(protectedHit.AppliedDelta,Is.Zero);
+  Assert.That(Native.Health,Is.EqualTo(before));
+  game.GodMode=false;
+  var pending=service.Prepare(Hit(CombatLethalProtectionApplicability.Bypass),out var preview);
+  Assert.That(pending,Is.Not.Null,preview.Reason);
+  Step(5.1);
+  Assert.That(service.Apply(pending!).State,Is.EqualTo("stale"));
+  var ordinary=service.Resolve(Hit(CombatLethalProtectionApplicability.Eligible));
+  Assert.That(ordinary.State,Is.EqualTo("applied"),ordinary.Reason);
+  Assert.That(ordinary.AppliedDelta,Is.EqualTo(1377));
+ }
+ [Test]public void ResurrectionAcrossBindingsIsIndependentOfTankProtection()
  {
   var other=new OwnedWorldCombatTransport(game.World,Guid.NewGuid(),()=>1,()=>true,()=>game.LastRun is{Ended:false});
   Assert.That(other.TryBind(corpse,out var member),Is.True);
@@ -339,8 +388,13 @@ public sealed class CombatResurrectionBridgeTests
   hit.ApplyHealth(before,100,Guid.NewGuid(),boss,out var effective);
   Assert.That(effective,Is.Zero);
   Assert.That(Native.Health,Is.EqualTo(before));
-  Assert.That(new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic,admitTankProtection:false).Immune,Is.False);
+  Assert.That(other.TryRead(member!,out var active,out var reason),Is.True,reason);
+  Assert.That(active!.ResurrectionLocked,Is.True);
+  Assert.That(new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic,admitTankProtection:false).Immune,Is.True);
   Step(5.1);
+  Assert.That(other.TryRead(member!,out var expired,out reason),Is.True,reason);
+  Assert.That(expired!.ResurrectionLocked,Is.False);
+  Assert.That(new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic,admitTankProtection:false).Immune,Is.False);
   Assert.That(new ConfirmedEnemyDamage(game.World,boss,corpse,3500,DamageKind.Magic).Immune,Is.False);
  }
  [Test]public void MovementAndReceivedHealingPreserveProtectionUntilOrdinaryActionsResume()
@@ -404,14 +458,28 @@ public sealed class CombatResurrectionBridgeTests
   var request=CombatAttributeProfileTests.Request(19);
   var attributes=CombatAttributeProfile.Compose(level==90?request:request with{Profile=CombatAttributeProfile.Unsynced100});
   var stats=attributes.HitAttributes;
-  targetModel=new CombatJobModelBridge(engine.Dispatch,owned,Metadata,results.Add,"managed-raise","PLD",target,
+  var operations = new List<string>();
+  JsonElement ObserveRequest(object request)
+  {
+   operations.Add(JsonSerializer.SerializeToElement(request).GetProperty("op").GetString()!);
+   return engine.Dispatch(request);
+  }
+  targetModel=new CombatJobModelBridge(ObserveRequest,owned,Metadata,results.Add,"managed-raise","PLD",target,
    attributes.Numeric,DirectFormula.PhysicalDamage,new{criticalHit=stats.CriticalHit,directHit=stats.DirectHit,
     determination=stats.Determination,skillSpeed=stats.SkillSpeed,spellSpeed=stats.SpellSpeed},nativeData:data,
    hitSettlement:new(level==90?CombatHitSettlement.Level90:CombatHitSettlement.Level100,stats,()=>new(.999m,.999m,1)),
    sourceRevision:()=>engine.SessionRevision("managed-raise"));
   targetModel.SetFriendlyParty([target]);models.Add(targetModel);
   Assert.That(targetModel.SourceDeathStateReason,Is.Not.Null);
+  operations.Clear();
   corpse.ReviveFromLimitBreak();
+  // The first button lookup must see the restored life and MP without a separate status read.
+  if (level == 90)
+   targetModel.ActionsForPriority(CombatJobModelBridge.PriorityQuery90, ["FIGHT_OR_FLIGHT"]);
+  else
+   targetModel.ActionByKey("FIGHT_OR_FLIGHT");
+  Assert.That(operations.Where(op => op is "sourceRevived" or "actions"),
+   Is.EqualTo(new[] { "sourceRevived", "actions" }));
   Assert.That(targetModel.SourceDeathStateReason,Is.Null);
   Assert.That(targetModel.Press("FIGHT_OR_FLIGHT","buff",[target],true,true,[target]),Is.True);
   targetModel.CompleteInput("buff");Step(1);
@@ -523,8 +591,21 @@ public sealed class CombatResurrectionBridgeTests
  {Raise();var count=fake.BattleCharas.ActionEffects.Count;Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==418),Is.True);corpse.UseSprint(10);corpse.FlushPendingStatuses();Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==50),Is.False);Assert.That(Native.Statuses.ContainsKey((418,source.EntityId)),Is.True);Step(6);Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==50),Is.False);corpse.UseSprint(10);corpse.FlushPendingStatuses();Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==418),Is.False);Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==43),Is.True);Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==50),Is.True);Assert.That(fake.BattleCharas.ActionEffects.Count,Is.EqualTo(count));NpcCombatPresets.TryGet(21,out var p);owned.ProjectResurrectionAttributes(target,p!.Profile,out var penalty);Assert.That(penalty,Is.EqualTo(75));}
  [Test]public void ActionLockedNpcSprintCannotEndItsConfirmedTranscendent()
  {Raise();corpse.AddStatus(2,3);Assert.That(corpse.ActionsLocked,Is.True);corpse.UseSprint(10);corpse.FlushPendingStatuses();Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==418),Is.True);Assert.That(Native.Statuses.Keys.Any(k=>k.StatusId==50),Is.False);}
- [Test]public void SprintPreservesTranscendentWithNoConfirmedResurrectionOwner()
- {caster.AddStatus(418,5,1,sourceObject:caster.GameObjectId);caster.UseSprint(10);caster.FlushPendingStatuses();var n=fake.BattleCharas.Find(caster.EntityId)!;Assert.That(n.Statuses.Keys.Any(k=>k.StatusId==418),Is.True);Assert.That(n.Statuses.Keys.Any(k=>k.StatusId==50),Is.True);}
+ [Test]public void SprintWaitsForUnownedTranscendentToExpireWithoutRemovingIt()
+ {
+  caster.AddStatus(418,5,1,sourceObject:caster.GameObjectId);
+  caster.UseSprint(10);
+  caster.FlushPendingStatuses();
+  var n=fake.BattleCharas.Find(caster.EntityId)!;
+  Assert.That(n.Statuses.Keys.Any(k=>k.StatusId==418),Is.True);
+  Assert.That(n.Statuses.Keys.Any(k=>k.StatusId==50),Is.False);
+  Step(5.1);
+  caster.FlushPendingStatuses();
+  Assert.That(n.Statuses.Keys.Any(k=>k.StatusId==418||k.StatusId==50),Is.False);
+  caster.UseSprint(10);
+  caster.FlushPendingStatuses();
+  Assert.That(n.Statuses.Keys.Any(k=>k.StatusId==50),Is.True);
+ }
  [Test]public void SprintOnDeadNpcHasNoStatusOrResurrectionMutation()
  {Assert.That(corpse.Dead,Is.True);corpse.UseSprint(10);corpse.FlushPendingStatuses();Assert.That(Native.Statuses,Is.Empty);Assert.That(corpse.Dead,Is.True);Assert.That(Native.Health,Is.Zero);Assert.That(raises,Is.Empty);}
  [Test]public void ProtectedSprintDoesNotTouchForeignImmunityAndOwnershipValidationRetainsUncertainty()

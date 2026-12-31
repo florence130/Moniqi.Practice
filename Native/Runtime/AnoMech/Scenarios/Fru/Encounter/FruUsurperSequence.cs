@@ -29,7 +29,7 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
     private static readonly EnemyAction Ray = new(40211) { Effects = [FruSharedDamage.Eight] };
     private static readonly EnemyAction Auto = new(40176) { Effects = [Damage()], Timing = new() { DamageDelay = .8f } };
     private static readonly EnemyAction Zero = new(40333) { Effects = [Damage()], Timing = new() { DamageDelay = .17f } };
-    private static readonly EnemyAction Enrage = new(40334) { Effects = [Damage(Severity.Lethal)] };
+    private static readonly EnemyAction Enrage = new(40334) { PiercesTankProtection = true, Effects = [Damage(Severity.Lethal)] };
     private readonly FruPositioning? movement;
     private readonly SimWorld world;
     private readonly SimEnemy boss;
@@ -42,16 +42,18 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
     private FruMirrorMirror? mirrors;
     private SimEnemy? zeroCaster;
     private const float DustAt = 19.77f, LightAt = 120.52f;
+    internal const float DustHide = DustAt + FruP2DiamondDustScenario.HideOriginalAt;
+    internal const float DustReturn = DustAt + FruP2DiamondDustScenario.ShowOriginalAt;
+    internal const float LightHide = LightAt + FruP2LightRampantScenario.HideOriginalAt;
+    internal const float LightReturn = LightAt + FruP2LightRampantScenario.ShowOriginalAt;
     private readonly float started;
     private float blockStart;
     internal (double TargetableFor, double HiddenFor)? NextIntermission(SimEnemy target)
     {
         if (!ReferenceEquals(target, boss) || !boss.Targetable) return null;
         float elapsed = world.Events.Elapsed - started;
-        float dustHide = DustAt + FruP2DiamondDustScenario.HideOriginalAt;
-        float lightHide = LightAt + FruP2LightRampantScenario.HideOriginalAt;
-        if (elapsed < dustHide) return (dustHide - elapsed, FruP2DiamondDustScenario.ShowOriginalAt - FruP2DiamondDustScenario.HideOriginalAt);
-        return elapsed < lightHide ? (lightHide - elapsed, FruP2LightRampantScenario.ShowOriginalAt - FruP2LightRampantScenario.HideOriginalAt) : null;
+        if (elapsed < DustHide) return (DustHide - elapsed, FruP2DiamondDustScenario.ShowOriginalAt - FruP2DiamondDustScenario.HideOriginalAt);
+        return elapsed < LightHide ? (LightHide - elapsed, FruP2LightRampantScenario.ShowOriginalAt - FruP2LightRampantScenario.HideOriginalAt) : null;
     }
     internal double? TimeUntilReturn
     {
@@ -59,10 +61,8 @@ internal sealed class FruUsurperSequence : IWorldEventListener, IDisposable
         {
             if (disposed || boss.Targetable) return null;
             float elapsed = world.Events.Elapsed - started;
-            if (elapsed >= DustAt + FruP2DiamondDustScenario.HideOriginalAt && elapsed < DustAt + FruP2DiamondDustScenario.ShowOriginalAt)
-                return DustAt + FruP2DiamondDustScenario.ShowOriginalAt - elapsed;
-            if (elapsed >= LightAt + FruP2LightRampantScenario.HideOriginalAt && elapsed < LightAt + FruP2LightRampantScenario.ShowOriginalAt)
-                return LightAt + FruP2LightRampantScenario.ShowOriginalAt - elapsed;
+            if (elapsed >= DustHide && elapsed < DustReturn) return DustReturn - elapsed;
+            if (elapsed >= LightHide && elapsed < LightReturn) return LightReturn - elapsed;
             return null;
         }
     }

@@ -4,33 +4,32 @@ using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Tests;
 
 public sealed partial class DragonsongSourcePlannedActionsTests
 {
-    private sealed class NinjaRotationResolver(DragonsongSourcePlannedActionsTests fixture) : IDsrNpcCombatResolver
+    private sealed class NinjaRotationResolver(DragonsongSourcePlannedActionsTests fixture) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         public readonly List<(float Time, string Key, uint Id, decimal Mudra, decimal Ninki, decimal Kaze, bool Moving, double ModelTime)> Began = [];
         public int Completed;
 
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         {
             object?[] args = [source, target, preset, null];
             var result = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModel", Private)!.Invoke(fixture.runtime, args)!;
-            plan = (DsrNpcCastPlan?)args[3];
+            plan = (PartyCastPlan?)args[3];
             return result;
         }
-        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
+        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out PartySupportPlan? plan)
         {
             object?[] args = [source, preset, null];
             var result = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(fixture.runtime, args)!;
-            plan = (DsrNpcSupportPlan?)args[2];
+            plan = (PartySupportPlan?)args[2];
             return result;
         }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         {
             var plans = (IDictionary)typeof(ClientCombatRuntime).GetField("modelPlans", Private)!.GetValue(fixture.runtime)!;
             var prepared = plans[plan]!;
@@ -43,14 +42,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
                 fixture.bridge.Snapshot.GetProperty("time").GetDouble()));
             return accepted;
         }
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => fixture.runtime.CancelPrepared(source, plan);
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => fixture.runtime.CancelPrepared(source, plan);
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
             => throw new InvalidOperationException();
-        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => Release(source, target, plan);
-        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => Release(source, target, plan);
-        private bool Release(SimPartyNpc source, SimCharacter target, DsrNpcCastPlan plan)
+        private bool Release(SimPartyNpc source, SimCharacter target, PartyCastPlan plan)
         {
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel", Private)!.Invoke(fixture.runtime, [source, target, plan])!;
             if (accepted) Completed++;
@@ -73,7 +72,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     {
         Start("NIN");
         Assert.That(owned.TryBind(boss, out var enemy), Is.True);
-        bridge.BossModWindow = new(Phase: "P3");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         Assert.That(bridge.Press("TEN", "first-sign", [actor], true, true), Is.True);
         Assert.That(bridge.CompleteInput("first-sign"), Is.True);
         CombatJobModelAction? Choose(bool blockChi) => CombatNinja90Rotation.Select(CombatNinja90Rotation.Profile90,
@@ -84,7 +83,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         bridge.Advance(1.6);
         Assert.That(Choose(false)?.Key, Is.EqualTo("CHI"));
         Assert.That(Choose(true)?.Key, Is.EqualTo("FUMA_SHURIKEN"));
-        bridge.BossModWindow = new(Phase: "P7");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         Assert.That(Choose(true), Is.Null);
     }
 
@@ -95,8 +94,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start(job); owned.TryBind(boss, out var enemy);
         Assert.That(bridge.Press(job == "SCH" ? "BIOLYSIS" : "DIA", "dot", [enemy!]), Is.True);
         bridge.Advance(3);
-        bridge.BossModWindow = new(Phase: "P7", MaxCastTime: shortWindow ? .2f : 5f);
-        var choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7", MaxCastTime: shortWindow ? .2f : 5f));
+        var choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata, a => a.Kind == "ability" || a.Key == "AFFLATUS_MISERY");
         Assert.That(choice?.Key, Is.EqualTo(shortWindow ? job == "SCH" ? "RUIN_II" : null : job == "SCH" ? "BROIL_IV" : "GLARE_III"));
     }
@@ -125,8 +124,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         source.SetPosition(System.Numerics.Vector3.Zero);
         boss.SetPosition(new System.Numerics.Vector3(distance, 0, 0));
         owned.TryBind(boss, out var enemy);
-        bridge.BossModWindow = new(Phase: phase);
-        var choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
+        var choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata, a => a.Kind == "ability");
         Assert.That(choice?.Key, Is.EqualTo(expected));
         Assert.That(bridge.Press(choice!.Key, "range-filler", [enemy!]), Is.True);
@@ -138,13 +137,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void SelectedSamuraiCastForecastHonorsItsOriginalSlideWindow(float stationary, bool fits)
     {
         Start("SAM"); owned.TryBind(boss, out var enemy);
-        bridge.BossModWindow = new(Phase: "P7");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         Assert.That(bridge.Press("MEIKYO_SHISUI", "prepare", [actor], healing: true), Is.True);
         bridge.Advance(.8);
         Assert.That(bridge.Press("GEKKO", "getsuforDot", [enemy!]), Is.True);
         bridge.Advance(3);
-        bridge.BossModWindow = new(Phase: "P7", MaxCastTime: stationary);
-        var choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7", MaxCastTime: stationary));
+        var choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata);
         Assert.That(choice?.Key == "HIGANBANA", Is.EqualTo(fits));
     }
@@ -153,17 +152,17 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void SelectedSamuraiKeepsOneSenForItsDotWhileMovementPreventsTheCast()
     {
         Start("SAM"); owned.TryBind(boss, out var enemy);
-        bridge.BossModWindow = new(Phase: "P7");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         Assert.That(bridge.Press("MEIKYO_SHISUI", "prepare", [actor], healing: true), Is.True);
         bridge.Advance(.8);
         Assert.That(bridge.Press("GEKKO", "getsuforDot", [enemy!]), Is.True);
         bridge.Advance(3);
-        bridge.BossModWindow = new(Phase: "P7", MaxCastTime: 0);
-        var choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7", MaxCastTime: 0));
+        var choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata);
         Assert.That(choice?.Key, Is.Not.AnyOf("GEKKO", "KASHA", "YUKIKAZE", "HIGANBANA", "HAKAZE", "JINPU", "SHIFU"));
-        bridge.BossModWindow = new(Phase: "P7");
-        choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
+        choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata);
         Assert.That(choice?.Key, Is.EqualTo("HIGANBANA"));
     }
@@ -172,13 +171,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void SelectedSamuraiPreparesMeikyoBeforeItsUnbuffedOpeningCombo(string phase)
     {
         Start("SAM"); owned.TryBind(boss, out var enemy);
-        bridge.BossModWindow = new(Phase: phase);
-        var choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
+        var choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata);
         Assert.That(choice?.Key, Is.EqualTo("MEIKYO_SHISUI"));
         Assert.That(bridge.Press(choice!.Key, "opening", [actor], healing: true), Is.True);
         bridge.Advance(.8);
-        choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+        choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
             bridge, enemy!, bridge.NativeMetadata);
         Assert.That(choice?.Key, Is.EqualTo("GEKKO"));
     }
@@ -188,12 +187,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void SelectedSamuraiMeikyoBuildsDistinctSenInsteadOfOverwritingOne(string phase)
     {
         Start("SAM"); owned.TryBind(boss, out var enemy);
-        bridge.BossModWindow = new(Phase: phase);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
         Assert.That(bridge.Press("MEIKYO_SHISUI", "prepare", [actor], healing: true), Is.True);
         bridge.Advance(.8);
         foreach (var key in new[] { "GEKKO", "KASHA", "YUKIKAZE", "MIDARE_SETSUGEKKA" })
         {
-            var choice = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90,
+            var choice = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90,
                 bridge, enemy!, bridge.NativeMetadata, a => a.Key is "HIGANBANA" or "OGI_NAMIKIRI");
             Assert.That(choice?.Key, Is.EqualTo(key));
             Assert.That(bridge.Press(key, key, [enemy!]), Is.True);
@@ -214,7 +213,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
             Assert.That(bridge.Press("SPINNING_EDGE", "prepare" + i, [enemy!]), Is.True);
             bridge.Advance(3);
         }
-        bridge.BossModWindow = new(Phase: "P7");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         if (afterGcd > 0)
         {
             Assert.That(bridge.Press("SPINNING_EDGE", "budget", [enemy!]), Is.True);

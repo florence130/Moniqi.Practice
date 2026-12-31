@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Core.Game;
 using AnoMech.Core.SimObjects;
 
@@ -35,23 +36,23 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(landing.Z,Is.EqualTo(start-15).Within(.001));
     }
 
-    private static CombatDragonsong90DragoonPlan P1FixedObservedPlan(CombatJobModelBridge model, Func<bool>? current = null)
+    private static DragoonWeavePlan90 P1FixedObservedPlan(CombatJobModelBridge model, Func<bool>? current = null)
     {
-        var plan = new CombatDragonsong90DragoonPlan(model, current ?? (() => true));
+        var plan = new DragoonWeavePlan90(model, current ?? (() => true), DragonsongDragoonOpening.Steps);
         model.ActionConfirmed += receipt => plan.ObserveMeleeReceipt(receipt, model.Snapshot.GetProperty("time").GetDouble());
         return plan;
     }
 
-    private CombatJobModelAction? P1FixedDragoonChoice(CombatJobModelBridge model, CombatDragonsong90DragoonPlan plan,
-        double pullTime, out CombatDragonsong90DragoonPlan.Entry? entry, bool future = true, bool raidBuff = true,
+    private CombatJobModelAction? P1FixedDragoonChoice(CombatJobModelBridge model, DragoonWeavePlan90 plan,
+        double pullTime, out DragoonWeavePlan90.Entry? entry, bool future = true, bool raidBuff = true,
         bool movementRequired = false)
     {
-        CombatDragonsong90DragoonPlan.Entry? selected = null;
-        var action = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        DragoonWeavePlan90.Entry? selected = null;
+        var action = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => P1Metadata(model, id), a => a.Kind == "ability" || a.Ready && P1LifeFutureGeometry(model, a, target),
             moving: false, movementRequired: movementRequired,
             futureGcdAdmission: future ? a => P1LifeFutureGeometry(model, a, target) : null,
-            fixedDragoonPlan: plan, pullTime: pullTime, openingRaidBuffReady: raidBuff, plannedChoice: e => selected = e);
+            opening: new(plan, pullTime, raidBuff, e => selected = e));
         entry = selected;
         return action;
     }
@@ -120,7 +121,7 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(plan.Eligible(first, 17.3, target, id => P1Metadata(model, id), a => true,
             null, a => false, false, true), Is.Null, "Never spend a charge without a reachable combo.");
         plan.Refresh(152);
-        Assert.That(first.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.Missed));
+        Assert.That(first.State, Is.EqualTo(DragoonWeavePlan90.State.Missed));
     }
 
     [Test]
@@ -149,7 +150,7 @@ public sealed partial class CombatJobModelBridgeTests
         plan.Submitted(entry, sequence, accepted, () => model.HasConfirmedPlannedInput(sequence), () => model.Faulted);
         plan.Refresh(9.1);
         Assert.That(accepted, Is.False);
-        Assert.That(entry.State, Is.Not.EqualTo(CombatDragonsong90DragoonPlan.State.CommandConfirmed));
+        Assert.That(entry.State, Is.Not.EqualTo(DragoonWeavePlan90.State.CommandConfirmed));
         Assert.That(plan.Reserve(entry, 9.2), Is.False);
         Assert.That(model.HasConfirmedPlannedInput(sequence), Is.False);
         Assert.That(P1LifeCooldown(model).GetProperty("stacks").GetInt32(), Is.EqualTo(1));
@@ -170,10 +171,10 @@ public sealed partial class CombatJobModelBridgeTests
         if (reason == "run") currentRun = false;
         if (reason == "source-life") game.Player!.Die(0, "Fixed plan lifecycle fixture");
         plan.Refresh(reason == "clock-rewind" ? 8 : 9.1);
-        Assert.That(entry.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.Invalidated));
+        Assert.That(entry.State, Is.EqualTo(DragoonWeavePlan90.State.Invalidated));
         foreach (var slot in plan.Entries)
-            Assert.That(slot.State, Is.EqualTo(priorStates[slot.Step.Id] is CombatDragonsong90DragoonPlan.State.Planned or CombatDragonsong90DragoonPlan.State.Pending
-                ? CombatDragonsong90DragoonPlan.State.Invalidated : priorStates[slot.Step.Id]), slot.Step.Id);
+            Assert.That(slot.State, Is.EqualTo(priorStates[slot.Step.Id] is DragoonWeavePlan90.State.Planned or DragoonWeavePlan90.State.Pending
+                ? DragoonWeavePlan90.State.Invalidated : priorStates[slot.Step.Id]), slot.Step.Id);
         Assert.That(model.Resource("LIFE_SURGE"), Is.Zero);
         Assert.That(P1LifeCooldown(model).GetProperty("stacks").GetInt32(), Is.EqualTo(2));
     }
@@ -189,14 +190,14 @@ public sealed partial class CombatJobModelBridgeTests
         var sequence = P1LifeInput(model, "LIFE_SURGE", 920);
         plan.Submitted(entry, sequence, true, () => model.HasConfirmedPlannedInput(sequence), () => model.Faulted);
         plan.Refresh(9.1);
-        Assert.That(entry.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.CommandConfirmed));
+        Assert.That(entry.State, Is.EqualTo(DragoonWeavePlan90.State.CommandConfirmed));
         var state = model.Snapshot.GetRawText();
         Assert.That(ClientCombatRuntime.FixedDragoonScope("P1.5", true, true, true, 90, 22, 100), Is.True);
         plan.Refresh(124);
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(state), "Changing phase/plan clock cannot change original cooldowns or resources.");
         Assert.That(entry.SourceSequence, Is.EqualTo(sequence));
-        Assert.That(plan.Entries.Single(e => e.Step.Id == "life_surge-2").State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.Planned));
-        Assert.That(plan.Entries.Single(e => e.Step.Id == "life_surge-4").State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.Planned));
+        Assert.That(plan.Entries.Single(e => e.Step.Id == "life_surge-2").State, Is.EqualTo(DragoonWeavePlan90.State.Planned));
+        Assert.That(plan.Entries.Single(e => e.Step.Id == "life_surge-4").State, Is.EqualTo(DragoonWeavePlan90.State.Planned));
     }
 
     [TestCase("STARDIVER", 52.4, true)] [TestCase("DRAGONFIRE_DIVE", 69.9, true)]
@@ -251,10 +252,10 @@ public sealed partial class CombatJobModelBridgeTests
         var origin = P1LifeInput(model, "LANCE_CHARGE", 991, complete: false);
         plan.Submitted(entry, origin, true, () => model.HasConfirmedPlannedInput(origin), () => model.Faulted);
         plan.Refresh(20.1);
-        Assert.That(entry.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.Pending));
+        Assert.That(entry.State, Is.EqualTo(DragoonWeavePlan90.State.Pending));
         Assert.That(model.CompleteInput(origin), Is.True);
         plan.Refresh(20.2);
-        Assert.That(entry.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.CommandConfirmed));
+        Assert.That(entry.State, Is.EqualTo(DragoonWeavePlan90.State.CommandConfirmed));
         Assert.That(plan.Reserve(entry, 20.3), Is.False);
     }
 
@@ -269,23 +270,22 @@ public sealed partial class CombatJobModelBridgeTests
         {
             var now = model.Snapshot.GetProperty("time").GetDouble();
             var remaining = P1OriginalGcdRemaining(model);
-            var action = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90,
+            var action = CombatOffense90.Select(CombatOffense90.Profile90,
                 model, target, id => P1Metadata(model, id),
                 a => a.Kind == "ability" ? now >= 20 && (now < 64 || now >= 76) : a.Ready && P1LifeFutureGeometry(model, a, target),
                 movementRequired: now < 20 || now >= 64 && now < 76,
                 futureGcdAdmission: a => P1LifeFutureGeometry(model, a, target),
-                fixedDragoonPlan: plan, pullTime: now, openingRaidBuffReady: false,
-                plannedChoice: entry =>
+                opening: new(plan, now, false, entry =>
                 {
                     Assert.That(plan.Reserve(entry, now), Is.True);
                     var origin = P1LifeInput(model, entry.Step.Key, sequence++);
                     plan.Submitted(entry, origin, true, () => model.HasConfirmedPlannedInput(origin), () => model.Faulted);
-                });
+                }));
             if (action != null)
             {
                 inputs.Add(new(now, action.Key, action.ActionId, action.Kind, remaining, sequence));
                 if (action.Kind != "ability") P1LifeInput(model, action.Key, sequence++);
-                else Assert.That(CombatDragonsong90DragoonPlan.FitsPlannedWeave(action.Key, remaining), Is.True);
+                else Assert.That(DragoonWeavePlan90.FitsPlannedWeave(action.Key, remaining), Is.True);
             }
             model.Advance(.125, false);
         }
@@ -300,7 +300,7 @@ public sealed partial class CombatJobModelBridgeTests
         }
         Assert.That(inputs.Count(i => i.Key == "DRAGONFIRE_DIVE"), Is.EqualTo(1));
         Assert.That(inputs.Count(i => i.Kind != "ability"), Is.GreaterThanOrEqualTo(48));
-        Assert.That(plan.Entries.Where(e => e.State == CombatDragonsong90DragoonPlan.State.CommandConfirmed)
+        Assert.That(plan.Entries.Where(e => e.State == DragoonWeavePlan90.State.CommandConfirmed)
             .All(e => e.SourceSequence != null && model.HasConfirmedPlannedInput(e.SourceSequence)), Is.True);
     }
 
@@ -357,11 +357,11 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(inputs.Count(i => i.Kind != "ability"), Is.GreaterThanOrEqualTo(60));
         Assert.That(consumers.Count, Is.EqualTo(5));
         Assert.That(consumers.Any(c => c.At > 120), Is.True, "Original charges and valid consumers continue into the two-minute intent group.");
-        Assert.That(plan.Entries.Where(e => e.State == CombatDragonsong90DragoonPlan.State.CommandConfirmed)
+        Assert.That(plan.Entries.Where(e => e.State == DragoonWeavePlan90.State.CommandConfirmed)
             .All(e => e.SourceSequence != null && model.HasConfirmedPlannedInput(e.SourceSequence)), Is.True);
         foreach (var id in new[] { "lance_charge-1", "lance_charge-2", "lance_charge-3", "geirskogul-1", "geirskogul-2", "geirskogul-3",
             "life_surge-1", "life_surge-2", "life_surge-3", "life_surge-4", "life_surge-5" })
-            Assert.That(plan.Entries.Single(e => e.Step.Id == id).State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.CommandConfirmed), id);
+            Assert.That(plan.Entries.Single(e => e.Step.Id == id).State, Is.EqualTo(DragoonWeavePlan90.State.CommandConfirmed), id);
     }
 
     [TestCase(false)][TestCase(true)]
@@ -386,7 +386,7 @@ public sealed partial class CombatJobModelBridgeTests
         {
             plan.Refresh(7);
             Assert.That(plan.FirstMeleeInputAt, Is.Null);
-            Assert.That(entry.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.Planned));
+            Assert.That(entry.State, Is.EqualTo(DragoonWeavePlan90.State.Planned));
             Assert.That(entry.Reason, Does.Contain("Awaiting first original melee"));
         }
         else
@@ -415,11 +415,11 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(plan.ReferenceEnded(152), Is.True);
         Assert.That(chosen?.Key, Is.EqualTo("LANCE_CHARGE"));
         Assert.That(entry, Is.Null);
-        Assert.That(plan.Entries.All(e => e.State == CombatDragonsong90DragoonPlan.State.Missed), Is.True);
+        Assert.That(plan.Entries.All(e => e.State == DragoonWeavePlan90.State.Missed), Is.True);
         var origin = P1LifeInput(model, chosen!.Key, 942);
         Assert.That(model.HasConfirmedPlannedInput(origin), Is.True);
         plan.Refresh(152.1);
-        Assert.That(plan.Entries.All(e => e.State == CombatDragonsong90DragoonPlan.State.Missed && e.SourceSequence == null), Is.True,
+        Assert.That(plan.Entries.All(e => e.State == DragoonWeavePlan90.State.Missed && e.SourceSequence == null), Is.True,
             "An ordinary later native command cannot be relabeled as a successful earlier planned slot.");
         Assert.That(P1OriginalInputLock(model), Is.EqualTo(.7).Within(.00001));
     }
@@ -460,7 +460,7 @@ public sealed partial class CombatJobModelBridgeTests
         var sequence = P1LifeInput(model, chosen!.Key, 953);
         plan.Submitted(lance, sequence, true, () => model.HasConfirmedPlannedInput(sequence), () => model.Faulted);
         plan.Refresh(now);
-        Assert.That(lance.State, Is.EqualTo(CombatDragonsong90DragoonPlan.State.CommandConfirmed));
+        Assert.That(lance.State, Is.EqualTo(DragoonWeavePlan90.State.CommandConfirmed));
         Assert.That(lance.SubmittedAt, Is.EqualTo(now), "Telemetry keeps actual pull time rather than relabeling it as the reference clock.");
         model.Advance(P1OriginalGcdRemaining(model) + .001, false);
         Assert.That(P1FixedDragoonChoice(model, plan, model.Snapshot.GetProperty("time").GetDouble(), out _)?.Key,
@@ -516,8 +516,8 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(P1OriginalGcdRemaining(model), Is.LessThan(1.55));
         Assert.That(plan.Eligible(entry, 10.3, target, id => P1Metadata(model, id), a => true, null,
             a => P1LifeFutureGeometry(model, a, target), false, true)?.Key, Is.EqualTo("STARDIVER"));
-        Assert.That(CombatDragonsong90DragoonPlan.FitsPlannedWeave("STARDIVER", 1.19), Is.False);
-        Assert.That(CombatDragonsong90DragoonPlan.FitsPlannedWeave("STARDIVER", 0), Is.False);
+        Assert.That(DragoonWeavePlan90.FitsPlannedWeave("STARDIVER", 1.19), Is.False);
+        Assert.That(DragoonWeavePlan90.FitsPlannedWeave("STARDIVER", 0), Is.False);
         P1LifeInput(model, "STARDIVER", 977);
         model.Advance(1.0, false);
         Assert.That(model.Actions(75).Single(a => a.Key == "TRUE_THRUST").Ready, Is.False);
@@ -533,9 +533,9 @@ public sealed partial class CombatJobModelBridgeTests
         var plan = P1FixedObservedPlan(model);
         P1LifeInput(model, "TRUE_THRUST", 980); model.Advance(.8, false);
         var before = model.Snapshot.GetRawText();
-        var selected = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        var selected = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => P1Metadata(model, id), a => true, held: a => a.Kind == "ability" && a.Key != "BATTLE_LITANY",
-            futureGcdAdmission: a => P1LifeFutureGeometry(model, a, target), fixedDragoonPlan: plan, pullTime: 152);
+            futureGcdAdmission: a => P1LifeFutureGeometry(model, a, target), opening: new(plan, 152));
         Assert.That(model.Actions(3557).Single(a => a.Key == "BATTLE_LITANY").Ready, Is.True);
         Assert.That(selected, Is.Null);
         Assert.That(model.Snapshot.GetRawText(), Is.EqualTo(before));

@@ -35,7 +35,7 @@ internal sealed class FruFatebreakerSequence : IWorldEventListener, IDisposable
         Effects = [Damage(VulnerableTo(StatusId.MagicVulnerabilityUp)), ApplyStatus(StatusId.MagicVulnerabilityUp, .96f)],
         Timing = new() { DamageDelay = .67f }
     };
-    private static readonly EnemyAction Enrage = new(40128) { Effects = [Damage(Severity.Lethal)] };
+    private static readonly EnemyAction Enrage = new(40128) { PiercesTankProtection = true, Effects = [Damage(Severity.Lethal)] };
     private readonly SimWorld world;
     private readonly SimEnemy boss;
     private readonly FruEncounterRules rules;

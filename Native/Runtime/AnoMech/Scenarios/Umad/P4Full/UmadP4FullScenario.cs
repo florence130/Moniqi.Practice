@@ -200,21 +200,14 @@ internal sealed class UmadP4FullScenario : IUmadStage
 
     private void ScheduleKefkaLightning()
     {
-        Placement[] placements =
-        [
-            new(new(24.75f, 0f, -3.54f), -MathF.PI / 4),
-            new(new(17.68f, 0f, -10.61f), -MathF.PI / 4),
-            new(new(10.61f, 0f, -17.68f), -MathF.PI / 4),
-            new(new(3.54f, 0f, -24.75f), -MathF.PI / 4),
-        ];
         float[] lightTiming = [11.02f, 25.94f, 41.08f, 74.45f, 110.63f];
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < ThrummingThunder.Count; i++)
         {
             for (var k = 0; k < 5; k++)
             {
                 var mystery = ks.Mystery[k];
-                var real = (i + mystery.LightningOffset) % 2 == 0;
-                var location = placements[i].MulX(mystery.LightningOrientation).MulRot(mystery.LightningOrientation);
+                var real = ThrummingThunder.IsReal(i, mystery.LightningOffset);
+                var location = ThrummingThunder.PlacementAt(i, mystery.LightningOrientation);
                 if (real)
                     AtKs(lightTiming[k], () => helpers.Cast(kefka, UmadActions.WithDamageDown(mystery.Lightning.Damage), at: location));
                 else if (mystery.Lightning.OmenAction != 0)

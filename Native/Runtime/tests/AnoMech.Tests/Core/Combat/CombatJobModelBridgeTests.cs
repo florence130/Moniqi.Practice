@@ -6,6 +6,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -14,6 +15,7 @@ public sealed partial class CombatJobModelBridgeTests
     private sealed class ObserveTransport(OwnedWorldCombatTransport owned) : ICombatResolutionTransport,ICombatHealerBarrierTransport,ICombatDamageAdmissionTransport
     {
         public bool FailConfirm;
+        public byte? FailAtIndex;
         public Action? AfterEmit;
         public readonly List<ActionEffectData> Emitted = [];
         public readonly List<byte> Indices = [];
@@ -28,7 +30,11 @@ public sealed partial class CombatJobModelBridgeTests
         public uint ApplyDamage(CombatActorToken source, CombatActorToken target, uint amount, uint action, Guid id) => owned.ApplyDamage(source, target, amount, action, id);
         public uint ApplyHealing(CombatActorToken target, uint amount) => owned.ApplyHealing(target, amount);
         public void Confirm(CombatActorToken target, uint sequence, byte index, uint health)
-        { if (FailConfirm) throw new InvalidOperationException("Injected post-emission confirmation failure."); Indices.Add(index); owned.Confirm(target, sequence, index, health); }
+        {
+            if (FailConfirm || FailAtIndex == index) throw new InvalidOperationException("Injected post-emission confirmation failure.");
+            Indices.Add(index);
+            owned.Confirm(target, sequence, index, health);
+        }
         public CombatNativeHealerBarrierPlan? PrepareHealerBarrier(CombatActorToken source,CombatActorToken target,uint job,uint action,int level,uint nominalHealing,bool critical,bool emergencyTactics,out string reason,Guid? executionId=null)
             =>owned.PrepareHealerBarrier(source,target,job,action,level,nominalHealing,critical,emergencyTactics,out reason,executionId);
         public CombatHealerBarrierCommit CommitHealerBarrier(CombatNativeHealerBarrierPlan plan,CombatResolutionResult healing)=>owned.CommitHealerBarrier(plan,healing);
@@ -534,7 +540,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void SelectedP7ConfirmedDirectHitRetainsTargetAfterRangeOrTargetabilityChanges(bool selected, bool untargetable)
     {
         var model = Bridge(21);
-        if (selected) model.BossModWindow = new(Phase: "P7");
+        if (selected) model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         var hp = enemy.Health;
         Assert.That(model.Press("HEAVY_SWING", "snapshot-movement", [target]), Is.True);
         enemy.SetPosition(new System.Numerics.Vector3(300, 0, 300));
@@ -548,7 +554,7 @@ public sealed partial class CombatJobModelBridgeTests
     [Test]
     public void SelectedP7SnapshotDoesNotReviveDespawnedOrCancelledTargets()
     {
-        var model = Bridge(21); model.BossModWindow = new(Phase: "P7");
+        var model = Bridge(21); model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         Assert.That(model.Press("HEAVY_SWING", "snapshot-retired", [target], deferNative:true), Is.True);
         Assert.That(model.CancelInput("snapshot-retired"), Is.True);
         enemy.Despawn(); model.Advance(3, false);
@@ -559,7 +565,7 @@ public sealed partial class CombatJobModelBridgeTests
     [Test]
     public void SelectedP7ConfirmedTargetStillRejectsActualDespawn()
     {
-        var model = Bridge(21); model.BossModWindow = new(Phase:"P7");
+        var model = Bridge(21); model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase:"P7"));
         Assert.That(model.Press("HEAVY_SWING", "retired-confirmed", [target]), Is.True);
         enemy.Despawn(); model.Advance(3, false);
         Assert.That(model.Faulted, Is.False, model.Failure);
@@ -569,7 +575,7 @@ public sealed partial class CombatJobModelBridgeTests
     [Test]
     public void SelectedP7CastCannotAcquireSnapshotAfterTargetLeavesBeforeConfirmation()
     {
-        var model = Bridge(24); model.BossModWindow = new(Phase:"P7");
+        var model = Bridge(24); model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase:"P7"));
         var hp = enemy.Health;
         Assert.That(model.Press("GLARE_III", "unconfirmed-cast", [target], deferNative:true), Is.True);
         enemy.SetPosition(new System.Numerics.Vector3(300, 0, 300));
@@ -581,7 +587,7 @@ public sealed partial class CombatJobModelBridgeTests
     [Test]
     public void SelectedP7CastSnapshotsAtConfirmationRatherThanCastStart()
     {
-        var model = Bridge(24); model.BossModWindow = new(Phase: "P7");
+        var model = Bridge(24); model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         var hp = enemy.Health;
         Assert.That(model.Press("GLARE_III", "snapshot-cast", [target], deferNative:true), Is.True);
         model.Advance(1.6, false);
@@ -622,6 +628,33 @@ public sealed partial class CombatJobModelBridgeTests
         Assert.That(observed.Indices, Is.EqualTo(new byte[] { 0, 1 }));
         Assert.That(results.Count, Is.EqualTo(2)); Assert.That(results.All(r => r.AppliedDelta > 0), Is.True);
         Assert.That(results.Select(r => r.GlobalSequence).Distinct().Count(), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void LaterConfirmationFailureKeepsTheEarlierReceiptAndNeverReplaysTheGroup()
+    {
+        var observed = new ObserveTransport(transport) { FailAtIndex = 1 };
+        var bridge = Bridge(24, observed);
+        var members = game.World.Party.AllMembers().OfType<SimPartyNpc>().Take(2).ToArray();
+        var recipients = members.Select(member =>
+        {
+            member.ApplyDamage(10000, 1);
+            Assert.That(transport.TryBind(member, out var recipient), Is.True);
+            return recipient!;
+        }).ToArray();
+        Assert.That(bridge.Press("MEDICA", "late-failure", recipients, healing: true), Is.True);
+        bridge.Advance(5);
+
+        Assert.That(bridge.Faulted, Is.True);
+        Assert.That(observed.Indices, Is.EqualTo(new byte[] { 0 }));
+        Assert.That(results.Select(r => r.State), Is.EqualTo(new[] { "applied", "partial" }));
+        Assert.That(results.Select(r => r.TargetEntityId), Is.EqualTo(recipients.Select(t => t.EntityId)));
+        Assert.That(results.Select(r => r.ExecutionId).Distinct().Count(), Is.EqualTo(2));
+        Assert.That(results[1].GlobalSequence, Is.EqualTo(results[0].GlobalSequence).And.Not.Zero);
+        var health = members.Select(m => m.Health).ToArray();
+        Assert.Throws<InvalidOperationException>(() => bridge.Advance(1));
+        Assert.That(members.Select(m => m.Health), Is.EqualTo(health));
+        Assert.That(observed.Emitted, Has.Count.EqualTo(1));
     }
 
     [Test] public void PostEmissionFailureCannotReplayOrFallBackToAnotherExecutor()

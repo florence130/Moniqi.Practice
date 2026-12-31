@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <PropertyGroup>
+    <UseClientSheets>true</UseClientSheets>
+  </PropertyGroup>
+  <Import Project="../Build/ClientSdk.props" />
   <ItemGroup>
     <Compile Include="../../Native/Runtime/AnoMech/Core/Native/Implementations/NpcSpawnAppearance.cs" Link="NpcSpawnAppearance.cs" />
-    <Compile Include="../../Native/Runtime/AnoMech/Core/Game/ScdOgg.cs" Link="ScdOgg.cs" />
-    <Reference Include="Lumina"><HintPath>../NativeHostCN/Dalamud/Lumina.dll</HintPath></Reference>
-    <Reference Include="Lumina.Excel"><HintPath>../NativeHostCN/Dalamud/Lumina.Excel.dll</HintPath></Reference>
-    <Reference Include="Microsoft.Extensions.ObjectPool"><HintPath>../NativeHostCN/Dalamud/Microsoft.Extensions.ObjectPool.dll</HintPath></Reference>
-    <Reference Include="NVorbis"><HintPath>../../Builds/NativePractice/NVorbis.dll</HintPath></Reference>
+    <Compile Include="../../Native/Runtime/AnoMech/Core/Simulation/Game/ScdOgg.cs" Link="ScdOgg.cs" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
     <Reference Include="System.Reflection.MetadataLoadContext"><HintPath>$(MSBuildSDKsPath)/../System.Reflection.MetadataLoadContext.dll</HintPath></Reference>
   </ItemGroup>
 </Project>

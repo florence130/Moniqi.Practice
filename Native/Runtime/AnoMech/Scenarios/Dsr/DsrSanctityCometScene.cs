@@ -8,6 +8,7 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr.Rules;
+using static AnoMech.Scenarios.Dsr.DsrArena;
 
 namespace AnoMech.Scenarios.Dsr;
 
@@ -80,9 +81,14 @@ internal sealed class DsrSanctityCometScene
         var drop=new Drop(hazard,actor,world.DamageContext);drops.Add(hazard,drop);return drop;
     }
 
+    internal static bool Applies(Cue cue, DsrEncounter encounter) =>
+        encounter.Phase == Rules.Phase.P2Thordan && cue.Kind == "Resolve" && cue.ActionId == 25577 &&
+        cue.AssociatedHazard is { ActionId: 25577 };
+
     internal bool TryPrepare(Cue cue,DsrEncounter encounter,SimWorld world,EnemyAction action,SimCharacter[] hits)
     {
-        if(encounter.Phase!=Rules.Phase.P2Thordan||cue.Kind!="Resolve"||cue.ActionId!=25577||cue.AssociatedHazard is not{ActionId:25577} hazard)return false;
+        if (!Applies(cue, encounter)) return false;
+        var hazard = cue.AssociatedHazard!;
         if(cleanupAt==null||encounter.Time>=cleanupAt||EnsureDrop(hazard,world)is not{} d)return true;
         if(d.PreparedAt!=null||d.State!="awaiting-original-resolve")return true;
         d.PreparedAt=encounter.Time;
@@ -109,7 +115,6 @@ internal sealed class DsrSanctityCometScene
         return true;
     }
 
-    private static Vector3 Position(Vec2 p)=>new(p.X,0,p.Y);
     private static void Discard(Drop d,string reason)
     {
         if(d.Prepared!=null||d.State=="awaiting-original-resolve")d.State=reason;

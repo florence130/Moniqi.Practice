@@ -162,10 +162,10 @@ public sealed class DsrHolyBladedanceTests
     private static void Advance(DsrEncounter e,float time){while(e.Time<time&&!e.Paused)e.Advance(.025f);}
     private static string Id(uint id)=>id.ToString("X8");
 
-    private sealed class Incoming(bool own):IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Incoming(bool own):IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal readonly List<(uint Source,int Sequence)> Preparations=new();internal int Releases;
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,Cue cue,EnemyActionContext context)
         {
@@ -188,7 +188,7 @@ public sealed class DsrHolyBladedanceTests
     {
         internal readonly FakeGame Fake=FakeGame.Install();internal readonly Game Game=new(){GodMode=true};
         internal readonly DsrScenario Scenario;private readonly float step;
-        internal Fixture(int seed=19,float step=.05f,IDsrNpcCombatResolver? resolver=null)
+        internal Fixture(int seed=19,float step=.05f,IPartyCombatResolver? resolver=null)
         {
             this.step=step;Scenario=new(DsrStart.P2Thordan,()=>Game.GodMode,resolver);Fake.Timeline.Clock=()=>Game.Events.Elapsed;
             DalamudServices.Install(nameof(Plugin.Log),TraceLog.Create(()=>Game.Events.Elapsed));DalamudServices.Install(nameof(Plugin.Config),new Configuration());DalamudServices.Install(nameof(Plugin.Game),Game);

@@ -269,6 +269,11 @@ public sealed class ControlRuntime : IDisposable
                     snapshot.limitBreak.canAdjust = null;
                 }
                 if (!connection.CasterMobileCast) snapshot.casterMobileCast = null;
+                if (!connection.PartyAssists)
+                {
+                    snapshot.automaticMarks = null;
+                    if (snapshot.aiBonuses != null) snapshot.aiBonuses.tankReductionPercent = null;
+                }
                 if (!connection.Formation) { snapshot.partySetup = null; snapshot.dancePartnerSeat = null; }
                 if (!connection.AiBonuses) snapshot.aiBonuses = null;
                 if (!connection.DesktopRooms) snapshot.room = null;
@@ -311,6 +316,7 @@ public sealed class ControlRuntime : IDisposable
                 if (tokens.Contains(ControlContract.AiBonusesFeature, StringComparer.Ordinal)) connection.AiBonuses = true;
                 if (tokens.Contains(ControlContract.AiSettingsFeature, StringComparer.Ordinal))
                     connection.AiSettings = connection.AiBonuses = true;
+                if (tokens.Contains(ControlContract.PartyAssistsFeature, StringComparer.Ordinal)) connection.PartyAssists = true;
                 if (tokens.Contains(ControlContract.CasterMobileCastFeature, StringComparer.Ordinal)) connection.CasterMobileCast = true;
                 if (tokens.Contains(ControlContract.BriefingFeature, StringComparer.Ordinal)) connection.Briefing = true;
                 if (tokens.Contains(ControlContract.LastRunFeature, StringComparer.Ordinal)) connection.LastRun = true;
@@ -382,7 +388,7 @@ public sealed class ControlConnection
 {
     private readonly ControlRuntime runtime;
     internal readonly string Session = Guid.NewGuid().ToString("D");
-    internal bool Handshaken, Briefing, LastRun, Formation, AiBonuses, AiSettings, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss, Diagnostics;
+    internal bool Handshaken, Briefing, LastRun, Formation, AiBonuses, AiSettings, PartyAssists, CasterMobileCast, PracticeOptions, LimitBreakControl, DesktopRooms, Teaching, Cues, Raidboss, Diagnostics;
     internal ControlConnection(ControlRuntime runtime) => this.runtime = runtime;
     public ControlResponse Process(ControlRequest request) => runtime.Process(this, request);
 }

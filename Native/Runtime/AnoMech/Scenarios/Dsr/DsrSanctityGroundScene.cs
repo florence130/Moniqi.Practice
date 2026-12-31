@@ -8,6 +8,7 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr.Rules;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using static AnoMech.Scenarios.Dsr.DsrArena;
 
 namespace AnoMech.Scenarios.Dsr;
 
@@ -115,7 +116,6 @@ internal sealed class DsrSanctityGroundScene
         return true;
     }
 
-    private static Vector3 Position(Vec2 p)=>new(p.X,0,p.Y);
     private static void CancelNative(SimEnemy? actor,int action,CastCancelReason reason)
     {
         if(actor?.Proxy is{Exists:true,IsCasting:true} native&&native.CastActionId==action)actor.Casting.Cancel(reason);

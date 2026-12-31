@@ -8,7 +8,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
+using AnoMech.Scenarios.Dragonsong.P2SanctityMeteors;
 using Dalamud.Game;
 using Dalamud.Plugin.Services;
 using Lumina;
@@ -36,47 +36,47 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         public bool FileExists(string path) => throw new NotSupportedException();
     }
 
-    private sealed class RuntimeResolver(ClientCombatRuntime runtime) : IDsrNpcCombatResolver
+    private sealed class RuntimeResolver(ClientCombatRuntime runtime) : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         public int Released;
         public bool SupportEnabled;
         public bool OffenseEnabled;
-        public Action<DsrNpcCastPlan>? OnRelease;
-        public readonly List<DsrNpcSupportPlan> SupportPlans = [];
-        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out DsrNpcSupportPlan? plan)
+        public Action<PartyCastPlan>? OnRelease;
+        public readonly List<PartySupportPlan> SupportPlans = [];
+        public bool TryPrepareSupport(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, out PartySupportPlan? plan)
         {
             plan = null;
             if (!SupportEnabled) return false;
             object?[] args = [source, preset, null];
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!;
-            plan = (DsrNpcSupportPlan?)args[2];
+            plan = (PartySupportPlan?)args[2];
             if (accepted) SupportPlans.Add(plan!);
             return accepted;
         }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         {
             plan = null;
             return OffenseEnabled && runtime.TryPrepareModel(source, target, preset, out plan);
         }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
             => throw new InvalidOperationException();
-        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcActionIntent intent,
-            out DsrNpcCastPlan? plan)
+        public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyActionIntent intent,
+            out PartyCastPlan? plan)
         {
             object?[] args = [source, preset, intent, null];
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareRequiredModel", Private)!.Invoke(runtime, args)!;
-            plan = (DsrNpcCastPlan?)args[3];
+            plan = (PartyCastPlan?)args[3];
             return accepted;
         }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
             => (bool)typeof(ClientCombatRuntime).GetMethod("BeginModel", Private)!.Invoke(runtime, [source, plan])!;
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => runtime.CancelPrepared(source, plan);
-        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => runtime.CancelPrepared(source, plan);
+        public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => Release(source, target, plan);
-        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, DsrNpcCastPlan plan)
+        public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset, Guid executionId, PartyCastPlan plan)
             => Release(source, target, plan);
-        private bool Release(SimPartyNpc source, SimCharacter target, DsrNpcCastPlan plan)
+        private bool Release(SimPartyNpc source, SimCharacter target, PartyCastPlan plan)
         {
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("ResolveModel", Private)!.Invoke(runtime, [source, target, plan])!;
             if (accepted) { Released++; OnRelease?.Invoke(plan); }
@@ -308,17 +308,41 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         }
     }
 
-    [Test]
-    public void SourceOwnedSanctityCannotGrantAnonymousImmunityWhenTheBotCannotAct()
+    private void ObserveSanctityTowers(bool assign)
     {
-        Start("WAR", resistance: true);
-        source.AiEnabled = false;
-        var state = new AnoMech.Scenarios.Dragonsong.P2SanctityMeteors.DragonsongP2SanctityMeteorsState(new Rng(7));
-        new AnoMech.Scenarios.Dragonsong.P2SanctityMeteors.DragonsongP2SanctityMeteorsMoguAi().Run(state, game.World);
+        var state = new DragonsongP2SanctityMeteorsState(new Rng(7));
+        var strategy = new DragonsongP2SanctityMeteorsMoguAi();
+        strategy.Run(state, game.World);
         ResistanceStep(19.75);
+        if (!assign) return;
+        foreach (var role in new[] { PartyRole.MeleeDpsA, PartyRole.MeleeDpsB })
+            game.World.Party.Get(role)!.AddStatus(DragonsongConstants.StatusId.Prey, 100);
+        var towers = new[] { 0, 90, 180, 240, 270 }.Select(angle => DragonsongConstants.Bearing(angle, 18))
+            .Concat(new[] { 45, 135, 315 }.Select(angle => DragonsongConstants.Bearing(angle, 6)))
+            .Select(position => game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.Helper,
+                Level: 90, Placement: new Placement(position, 0)))!).ToArray();
+        fake.Frame(0, game.World.Tick);
+        foreach (var tower in towers)
+            tower.Cast(new EnemyAction(DragonsongConstants.ActionId.ConvictionMeteorAoe) { Cast = new() { CastSecondsOverride = 12 } });
+        fake.Frame(.01f, game.World.Tick);
+        strategy.Tick(state, game.World, .01f);
+        var plan = DragonsongFight.Of(game.World)!.RoomPlan(game.World);
+        Assert.That(plan.ShouldResist(PartyRole.MeleeDpsB), Is.True);
+        Assert.That(plan.ShouldResist(PartyRole.MainTank), Is.False);
+    }
+
+    [TestCase(false, true, PartyRole.MeleeDpsB)]
+    [TestCase(true, false, PartyRole.MeleeDpsB)]
+    [TestCase(true, true, PartyRole.MainTank)]
+    public void SourceOwnedSanctityCannotGrantAnonymousImmunityWithoutAnActiveOuterSeat(bool enabled, bool assigned, PartyRole seat)
+    {
+        Start("WAR", resistance: true, sourceRole: seat);
+        source.AiEnabled = enabled;
+        ObserveSanctityTowers(assigned);
         BeginObservedFaith(3.7f);
         ResistanceStep(4.5);
         Assert.That(DragonsongFight.Of(game.World)!.SourceOwnsActions, Is.True);
+        Assert.That(resolver.Released, Is.Zero);
         Assert.That(source.HasConfirmedKnockbackImmunity, Is.False);
         Assert.That(source.FindStatus(1209), Is.Null);
         Assert.That(fake.BattleCharas.ActionEffects.Any(e => e.Effect.ActionId == 7548), Is.False);
@@ -327,10 +351,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [TestCase("WAR")][TestCase("WHM")]
     public void SourceOwnedSanctityPressesTheActualRoleActionForItsKnockback(string job)
     {
-        Start(job, resistance: true);
-        var state = new AnoMech.Scenarios.Dragonsong.P2SanctityMeteors.DragonsongP2SanctityMeteorsState(new Rng(7));
-        new AnoMech.Scenarios.Dragonsong.P2SanctityMeteors.DragonsongP2SanctityMeteorsMoguAi().Run(state, game.World);
-        ResistanceStep(19.75);
+        Start(job, resistance: true, sourceRole: PartyRole.MeleeDpsB);
+        ObserveSanctityTowers(true);
         BeginObservedFaith(3.7f);
         ResistanceStep(4.1);
         var rule = CombatRoleResistance.For(job, 90)!;
@@ -824,7 +846,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         object?[] args = [source, preset!, null];
         Assert.That((bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!, Is.True);
-        var prepared = (DsrNpcSupportPlan)args[2]!;
+        var prepared = (PartySupportPlan)args[2]!;
         Assert.That(prepared.Cast.ActionId, Is.EqualTo(expected));
         Assert.That(bridge.Resource("AETHERFLOW"), Is.EqualTo(1));
         runtime.CancelPrepared(source, prepared.Cast);
@@ -849,11 +871,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Step(1);
         fake.BattleCharas.Find(recipient.EntityId)!.Health = recipient.MaxHealth * 9 / 10;
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bool Prepare(out DsrNpcSupportPlan? plan)
+        bool Prepare(out PartySupportPlan? plan)
         {
             object?[] args = [source, preset!, null];
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport", Private)!.Invoke(runtime, args)!;
-            plan = (DsrNpcSupportPlan?)args[2];
+            plan = (PartySupportPlan?)args[2];
             return accepted;
         }
         Assert.That(Prepare(out var early), Is.False, () => $"Unexpected action {early?.Cast.ActionId} on {early?.Target.EntityId}");
@@ -916,6 +938,31 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         resolver.CancelPrepared(source, cast!);
         Assert.That(resolver.ResolveSupportPrepared(game.World, source, intent.Target, preset!, Guid.NewGuid(), cast!), Is.False);
         Step(1.5);
+    }
+
+    [TestCase("wrong-owner")]
+    [TestCase("stale-cancel")]
+    [TestCase("stale-release")]
+    public void OnlyTheStartedInputCanRetireACast(string attempt)
+    {
+        Start("WAR");
+        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
+        var intent = DragonsongFight.Intent(source, DragonsongFight.Move.Rampart, boss, null)!;
+        var world = game.World;
+        Assert.That(resolver.TryPrepareRequiredAction(world, source, preset!, intent, out var stale), Is.True);
+        Assert.That(resolver.TryPrepareRequiredAction(world, source, preset!, intent, out var started), Is.True);
+        Assert.That(resolver.BeginPrepared(world, source, preset!, started!), Is.True);
+        if (attempt == "wrong-owner")
+            resolver.CancelPrepared(world.Party.AllMembers().OfType<SimPartyNpc>().First(bot => bot != source), started!);
+        else if (attempt == "stale-cancel")
+            resolver.CancelPrepared(source, stale!);
+        else
+            Assert.That(resolver.ResolveSupportPrepared(world, source, intent.Target, preset!, Guid.NewGuid(), stale!), Is.False);
+
+        Assert.That(resolver.ResolveSupportPrepared(world, source, intent.Target, preset!, Guid.NewGuid(), started!), Is.True);
+        Assert.That(resolver.ResolveSupportPrepared(world, source, intent.Target, preset!, Guid.NewGuid(), started!), Is.False);
+        Assert.That(resolver.Released, Is.EqualTo(1));
+        Assert.That(fake.BattleCharas.ActionEffects.Count(effect => effect.Effect.ActionId == 7531), Is.EqualTo(1));
     }
 
     [Test]
@@ -1111,8 +1158,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start("WAR");
         Models().Remove(source);
         bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         var expected = CombatConfiguredPartyAttributes.ComposeNpc(preset!, game.World.Party.AllMembers().Select(member => (uint)member.Proxy!.ClassJob).ToArray());
         var actual = (CombatNumericProfile)typeof(CombatJobModelBridge).GetField("originalProfile", Private)!.GetValue(bridge)!;
         Assert.That(actual, Is.EqualTo(expected.Profile));
@@ -1125,12 +1172,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start("WAR");
         Models().Remove(source);
         bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        var factory = typeof(ClientCombatRuntime).GetMethod("Model", Private)!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+
         fake.BattleCharas.Player.ClassJob = 0;
-        Assert.That(factory.Invoke(runtime, [source, preset]), Is.Null);
+        Assert.That(runtime.GetOrCreateNpcModel(source, preset), Is.Null);
         fake.BattleCharas.Player.ClassJob = 22;
-        bridge = (CombatJobModelBridge)factory.Invoke(runtime, [source, preset])!;
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge, Is.Not.Null);
     }
 
@@ -1140,8 +1187,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start("SCH");
         Models().Remove(source);
         bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.EncounterPartyDefenseProfile, Is.EqualTo(CombatEncounterPartyDefense.Profile90));
         Queue(DragonsongFight.Move.HealerBig);
         Step(1);
@@ -1157,9 +1204,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start("WAR");
         Models().Remove(source);
         bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!
-            .Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.EnemyAreaMitigationEnabled, Is.True);
         Assert.That(bridge.RoleResistanceEnabled, Is.True);
         Queue(DragonsongFight.Move.Reprisal);

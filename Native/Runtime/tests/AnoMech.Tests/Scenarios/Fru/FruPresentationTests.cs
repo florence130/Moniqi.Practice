@@ -117,13 +117,33 @@ public sealed class FruPresentationTests
         Assert.That(pull.Scenario.TimeUntilTowerBlastburn, Is.Null);
     }
 
-    [TestCase(true, 0f, 0f)]
-    [TestCase(true, 6f, -16f)]
-    [TestCase(false, 0f, 0f)]
-    public void FusionPlayerArrivesBeforeCorrectionOnlyWithAutomaticInput(bool automatic, float x, float z)
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ProtectedFusionPlayerUsesTheSameInputSelection(bool automatic)
     {
         using var pull = new Pull();
-        pull.Game.GodMode = false;
+        var previous = DebugBotControl.Enabled;
+        try
+        {
+            pull.StartAfterCountdown(EdenPhase.Both);
+            DebugBotControl.Enabled = automatic;
+            var party = FruPartyCombat.Of(pull.Game)!;
+            party.RequestPlayerInput = (_, _, _, _) => false;
+            var player = pull.Game.World.Party.Player!;
+            Assert.That(player.PracticeProtected, Is.True);
+            Assert.That(pull.Scenario.DrivesFusionPlayer(player), Is.EqualTo(automatic));
+        }
+        finally { DebugBotControl.Enabled = previous; }
+    }
+
+    [TestCase(true, 0f, 0f)]
+    [TestCase(true, 6f, -16f, true)]
+    [TestCase(true, 6f, -16f)]
+    [TestCase(false, 0f, 0f)]
+    public void FusionPlayerArrivesBeforeCorrectionOnlyWithAutomaticInput(bool automatic, float x, float z, bool godMode = false)
+    {
+        using var pull = new Pull();
+        pull.Game.GodMode = godMode;
         pull.Game.PrepareRun(FruEncounterScenario.FromStage(EdenPhase.Both).CreateRun(1079));
         pull.Frame();
         var player = pull.Game.World.Party.Player!;

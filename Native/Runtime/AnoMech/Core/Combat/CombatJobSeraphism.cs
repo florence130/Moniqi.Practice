@@ -8,13 +8,6 @@ using AnoMech.Core.Game;
 
 namespace AnoMech.Core.Combat;
 
-public sealed partial class OwnedWorldCombatTransport
-{
-    internal ActionActorSnapshot? CaptureSeraphismLife(CombatActorToken token) =>
-        TryRead(token, out var actor, out _) && actor is { Alive: true, PartyMember: true, Hostile: false }
-            ? ActionActorSnapshot.Capture(Get(token).Actor) : null;
-}
-
 public sealed partial class CombatJobModelBridge
 {
     internal const string SeraphismProfile100 = "fru-100-sch-seraphism-v1";
@@ -66,7 +59,7 @@ public sealed partial class CombatJobModelBridge
         var native = (OwnedWorldCombatTransport)transport;
         var now = snapshot.GetProperty("time").GetDouble();
         var remaining = SeraphismRemaining(Seraphism.ChannelResource, sequence);
-        if (remaining <= 0 || native.CaptureSeraphismLife(source) is not { } owner ||
+        if (remaining <= 0 || native.CapturePartyLife(source) is not { } owner ||
             !native.AddGroundFieldStatus(source, source, Seraphism.ChannelStatusId, (float)remaining))
             throw new InvalidOperationException("Seraphism release lost its original channel grant or owned status receipt.");
         seraphismCast = new(sequence, owner, now + remaining - 20, now + remaining) { ChannelAttached = true };
@@ -108,7 +101,7 @@ public sealed partial class CombatJobModelBridge
         if (pulse < cast.Start + 3 - .001 || pulse > cast.ChannelEnd) return;
         foreach (var target in friendlySequences[cast.Sequence])
         {
-            if (!friendlyParty.Contains(target) || native.CaptureSeraphismLife(target) is not { } life ||
+            if (!friendlyParty.Contains(target) || native.CapturePartyLife(target) is not { } life ||
                 Vector3.DistanceSquared(cast.Owner.Actor.Position, life.Actor.Position) > Seraphism.Radius * Seraphism.Radius ||
                 !native.CanAttachGroundFieldStatus(source, target, Seraphism.RecipientStatusId, out _)) continue;
             var first = cast.Members.TryGetValue(target, out var prior) && prior.Life.IsCurrent &&

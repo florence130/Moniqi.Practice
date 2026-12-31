@@ -387,6 +387,7 @@ public sealed partial class MultiplayerManager : IDisposable
         {
             HostId = MyPeerId, ScenarioIndex = IsLan || Embedded.IsRunning || projectRoom ? ProjectRoomDuty.All[0].WireId : -1,
             AiBonuses = Plugin.Config.ReadAiBonuses(),
+            AutomaticMarks = Plugin.Config.AutomaticMarks,
             Invincible = Plugin.Game.GodMode, MobileCast = Plugin.Config.CasterAiMobileCast,
         };
         OpenStream(host: true);
@@ -1347,9 +1348,18 @@ public sealed partial class MultiplayerManager : IDisposable
         var scenarioIndex = WireIndex(selectedScenario);
         if (scenarioIndex < 0) return;
         Session.ScenarioIndex = scenarioIndex;
-        Session.SelectedAi = selectedScenario is Scenarios.Tea.P3AlexanderPrime.TeaP3AlexanderPrimeScenario tea
-            ? tea.OpeningId == Scenarios.Tea.TeaControlDuty.P3Cn ? 1 : 0 : strat;
-        Session.SelectedWaymark = selectedScenario is Scenarios.Umad.UmadRun ? Scenarios.Umad.UmadControlDuty.Waymark : selection.Waymark;
+        Session.SelectedAi = selectedScenario switch
+        {
+            Scenarios.Tea.TeaRun => 0,
+            Scenarios.Tea.P3AlexanderPrime.TeaP3AlexanderPrimeScenario tea => tea.OpeningId == Scenarios.Tea.TeaControlDuty.P3Cn ? 1 : 0,
+            _ => strat
+        };
+        Session.SelectedWaymark = selectedScenario switch
+        {
+            Scenarios.Umad.UmadRun => Scenarios.Umad.UmadControlDuty.Waymark,
+            Scenarios.Tea.TeaRun => Scenarios.Tea.TeaZone.CnWaymark,
+            _ => selection.Waymark
+        };
         hostSeed = selection.Seed;
         hostTargets = selectedScenario is RoomDragonsongRun or Scenarios.Fru.Encounter.FruEncounterScenario
             ? dragonsongTargets?.Select(t => t.Copy()).ToArray() : null;
@@ -1692,7 +1702,7 @@ public sealed partial class MultiplayerManager : IDisposable
     // The host's run time as this frame's stamp sees it, plus our lead (see SyncClockToHost).
     private (float Target, float OneWay, float PoseLead) HostClockTarget(RunClockState clock, long receivedAt)
     {
-        var hostClock = NetGuard.Clamp(clock.EventClock, 0f, 3600f);
+        var hostClock = NetGuard.Clamp(clock.EventClock, 0f, NetGuard.MaxRoomClockSeconds);
         var combat = Plugin.Game.ActiveScenario is IRoomCombatScenario;
         var oneWay = ClockOneWay(combat);
         if (combat && clockRoundTrips.Count > 0)

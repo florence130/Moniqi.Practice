@@ -7,7 +7,6 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P45Rescue;
-using AnoMech.Scenarios.Dsr;
 
 namespace AnoMech.Control;
 
@@ -21,7 +20,7 @@ public sealed partial class ClientCombatRuntime
         var now = game.World.Events.Elapsed;
         var deadline = rescue.PureIn;
         var early = job == 24 && rescue.Exposed && deadline <= 16 &&
-            Scenarios.Dragonsong.DragonsongFight.SecondsToSourceCooldown(model, "cd_BENEDICTION") is > 0 and var cd &&
+            model.SecondsToNextCharge("cd_BENEDICTION") is > 0 and var cd &&
             cd + .62 >= deadline && !game.World.Party.ActiveMembers().Any(m => m.Health <= .3m * m.MaxHealth);
         if (!rescue.Emergency && !early) yield break;
         if (job == 24 && rescue.Emergency && metadata(140) is { } bene && PartyRecovery.Reaches(healer, rescue.Ally, bene) &&
@@ -98,7 +97,8 @@ public sealed partial class ClientCombatRuntime
     }
 
     private bool TryPreparePartyRecovery(SimPartyNpc source, CombatJobModelBridge model,
-        DragonsongFight? fight, out DsrNpcSupportPlan? support)
+        DragonsongFight? fight, out PartySupportPlan? support,
+        RoutineRecoveryTiming timing = RoutineRecoveryTiming.BeforePlan)
     {
         support = null;
         var world = game.World;
@@ -134,18 +134,29 @@ public sealed partial class ClientCombatRuntime
             }
             else if (fight?.SourceOwnsActions == true || LocalEncounter90 != null)
             {
-                // These plans already apply the injury threshold after checking upcoming hits,
-                // invulnerability and reserved Aetherflow. Keep lethal forecasts above them.
-                if (source.ClassJob is 24 or 28 &&
-                    fight is { HasFinalRaidPlan90: true } or { Phase: "P6", SourceOwnsP6Healing: true }) return false;
-                reason = RecoveryReason.Injury;
-                patients = PartyRecovery.Injuries(world, PartyRecovery.Priority, patient =>
-                    LocalEncounter90?.RecoveryCanWait(patient) == true || HasReleasedHeal(patient, 140) ||
-                    !PartyRecovery.Critical(patient) && HasPendingHeal(source, patient));
+                if (timing != RoutineRecoveryTiming.BeforePlan) return false;
+                return TryPrepareInjuryRecovery(source, model, rescue?.ReserveBenediction == true, out support);
             }
             else return false;
         }
-        foreach (var (action, target) in RecoveryActions(source, model, patients, reason, rescue?.ReserveBenediction == true, Metadata))
+        return TryPrepareRecovery(source, model, patients, reason, rescue?.ReserveBenediction == true, out support);
+    }
+
+    private bool TryPrepareInjuryRecovery(SimPartyNpc source, CombatJobModelBridge model, bool reserveBenediction,
+        out PartySupportPlan? support)
+    {
+        var patients = PartyRecovery.Injuries(game.World, PartyRecovery.Priority, patient =>
+            LocalEncounter90?.RecoveryCanWait(patient) == true || HasReleasedHeal(patient, 140) ||
+            !PartyRecovery.Critical(patient) && HasPendingHeal(source, patient));
+        return TryPrepareRecovery(source, model, patients, RecoveryReason.Injury, reserveBenediction, out support);
+    }
+
+    private bool TryPrepareRecovery(SimPartyNpc source, CombatJobModelBridge model, PartyRecovery.Risk[] patients,
+        RecoveryReason reason, bool reserveBenediction, out PartySupportPlan? support)
+    {
+        support = null;
+        CombatJobActionMetadata? Metadata(uint id) => NpcModelActionMetadata(source, id);
+        foreach (var (action, target) in RecoveryActions(source, model, patients, reason, reserveBenediction, Metadata))
             if (BuildModelPlan(source, target, model, action, true, out var plan, observedGroupRecovery: true, rescueDeficit: true))
             {
                 support = ModelSupport(plan!);

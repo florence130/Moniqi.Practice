@@ -23,8 +23,8 @@ $list = $installer.GetMethod('ArchiveListDigest',$flags).Invoke($null,@([string]
 if (!$installer.GetMethod('OfficialFilesReady',$flags).Invoke($null,@([string]$folder,[string]$list))) {
     throw 'The extracted framework differs from the official file list.'
 }
-$candidate = $patch.GetMethod('Inspect',$flags).Invoke($null,@([string]$folder,$Channel,[string]$digest,[string]$list,$null))
-if (!$candidate) { throw 'The framework falls outside the supported API or native version family.' }
+$candidate = $patch.GetMethod('Inspect',$flags).Invoke($null,@([string]$folder,$Channel,[string]$digest,[string]$list))
+if (!$candidate) { throw 'The framework component identities or distribution digests are invalid.' }
 $directory = Join-Path $OutputRoot "compatibility/$($contract.GameVersion)/$Channel"
 $path = Join-Path $directory ($digest.ToLowerInvariant() + '.json')
 if (Test-Path -LiteralPath $path) { throw 'A review already exists at the output path.' }

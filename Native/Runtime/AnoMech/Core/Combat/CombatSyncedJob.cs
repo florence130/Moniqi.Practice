@@ -177,34 +177,54 @@ internal sealed class CombatSyncedJob
         CombatActorToken source, CombatJobNativeData data, bool localPlayer, Func<string, Rng> stream,
         Func<long> revision, string? targetProfile = null, double? targetOrigin = null, bool prepareNpc = false)
     {
-        var job = Job.Key;
-        var sync = Synced90 || Synced80;
-        if (transport is OwnedWorldCombatTransport { JobSync: not CombatJobSync.Standalone } owned &&
-            owned.JobSync != Contract)
+        if (transport is OwnedWorldCombatTransport { JobSync: not CombatJobSync.Standalone } world &&
+            world.JobSync != Contract)
             throw new InvalidOperationException("Combatant and world use different level sync rules.");
+
+        // Level 80 remote seats retain the automatic input rules of the 1.0.6 host.
+        var remote = player && !localPlayer && !Synced80;
+        var binding = CombatModelSource.ResolveBinding(localPlayer, remote, prepareNpc);
+        var support = Level90JobSupport.Select(Job.Key, Numeric.Level, Synced90);
         data = Contract.Rules(data);
+        if (support.Dragoon is { } dragoon)
+            data = data.WithDsrDragoonStatus90(Job.Key, Numeric.Level, dragoon);
         var settlement = Settlement(stream, managed: true);
-        var a = Attributes;
-        object stats = piety is { } value
-            ? new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit, piety = value }
-            : new { skillSpeed = a.SkillSpeed, spellSpeed = a.SpellSpeed, determination = a.Determination, criticalHit = a.CriticalHit, directHit = a.DirectHit };
-        if (Synced90 && CombatDsrDragoonNativeRules.Supports(job, 90))
-            data = data.WithDsrDragoonStatus90(job, 90, CombatDsrDragoonNativeRules.Profile90);
-        return new(dispatch, transport, metadata, completed, id, job, source, Numeric, formula, stats, data,
-            localPlayer: localPlayer, autoAttack: Weapon, hitSettlement: settlement,
-            autoApplicationProfile: settlement.AutoProfileId == null ? null : Synced80 ? CombatJobModelBridge.AutoApplication80 : sync ? CombatJobModelBridge.AutoApplication90 : CombatJobModelBridge.AutoApplication100,
-            encounterTargetProfile: targetProfile, encounterWorldOrigin: targetOrigin, sourceRevision: revision,
-            enemyAreaMitigationProfile: CombatEnemyAreaMitigation.ProfileFor(job, Numeric.Level),
-            roleResistanceProfile: CombatRoleResistance.For(job, Numeric.Level) == null ? null : CombatRoleResistance.ProfileFor(Numeric.Level),
-            encounterPartyDefenseProfile: CombatEncounterPartyDefense.ProfileFor(Job.JobId, Numeric.Level),
-            tankStatusProfile: Synced90 && CombatDsrTankStatusRules.Supports(job, 90) ? CombatDsrTankStatusRules.Profile90 : null,
-            dsrHealerSupportProfile: Synced90 && CombatDsrHealerSupportRules.Supports(job, 90) ? CombatDsrHealerSupportRules.Profile90 : null,
-            dsrLeyLinesProfile: job != "BLM" ? null : Synced80 ? null : sync ? CombatDsrLeyLinesRules.Profile90 : CombatDsrLeyLinesRules.Profile100,
-            dsrPetBarrierProfile: Synced90 && job == "SCH" ? CombatHealerBarrierRules.DsrPetStacking90 : null,
-            dsrShakeProfile: Synced90 && job == "WAR" ? CombatShieldDefinitions.DsrShakeProfile : null,
-            selectedDsrCaster: Synced90, remotePlayer90: Synced90 && player && !localPlayer,
-            remotePlayer100: !sync && player && !localPlayer, edenSheltronProfile: !sync && job == "PLD" ? CombatJobModelBridge.HolySheltron100 : null,
-            bardProfile: !sync && job == "BRD" ? CombatBardSongPolicy.Level100 : null,
-            jobRotationProfile: sync ? null : CombatJobActionPolicy.Level100Rotation(job), prepareNpc: prepareNpc);
+        var actor = new CombatModelSource(id, Job.Key, source, Numeric, formula)
+        {
+            Binding = binding,
+            Stats = CombatModelSource.Attributes(Attributes, piety),
+            Native = data,
+            Weapon = Weapon,
+            Settlement = settlement
+        };
+        var profiles = SynchronizedProfiles(support, settlement) with
+        {
+            TargetEffects = targetProfile,
+            WorldOrigin = targetOrigin
+        };
+        return new(new CombatModelHost(dispatch, transport, metadata, completed, revision), actor, profiles);
+    }
+
+    private CombatModelProfiles SynchronizedProfiles(Level90JobSupport support, CombatHitSettlementContext settlement)
+    {
+        var job = Job.Key;
+        var level = Numeric.Level;
+        var level100 = Contract.IsLevel100();
+        return new CombatModelProfiles
+        {
+            AutoApplication = settlement.AutoProfileId == null ? null : CombatModelProfiles.AutoFor(level),
+            EnemyMitigation = CombatEnemyAreaMitigation.ProfileFor(job, level),
+            Resistance = CombatRoleResistance.For(job, level) == null ? null : CombatRoleResistance.ProfileFor(level),
+            PartyDefense = CombatEncounterPartyDefense.ProfileFor(Job.JobId, level),
+            TankStatus = support.Tank,
+            HealerSupport = support.Healer,
+            LeyLines = job == "BLM" && level100 ? CombatDsrLeyLinesRules.Profile100 : support.LeyLines,
+            PetBarrier = support.PetBarrier,
+            Shake = support.Shake,
+            SelectedJob90 = Synced90,
+            Sheltron = level100 && job == "PLD" ? CombatJobModelBridge.HolySheltron100 : null,
+            Bard = level100 && job == "BRD" ? CombatBardSongPolicy.Level100 : null,
+            Rotation = level100 ? CombatJobActionPolicy.Level100Rotation(job) : null
+        };
     }
 }

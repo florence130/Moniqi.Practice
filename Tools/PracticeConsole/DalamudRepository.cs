@@ -22,7 +22,18 @@ namespace Moniqi.Desktop
             var sourceReady = Edit(manifest, write, root => {
                 if ((string)root.Element("InternalName") != "tataruhelper" || (string)root.Element("AssemblyVersion") != version)
                     throw new InvalidDataException("练习插件清单与安装版本不匹配。");
-                if ((string)root.Element("InstalledFromUrl") == repository) return false;
+                // Adopting a verified, unpacked manifest changes its file hash. Give it
+                // the same stable installation identity as a normal install so the
+                // next offline login still recognizes the local plugin.
+                var identity = root.Element("WorkingPluginId");
+                var needsIdentity = !Guid.TryParse((string)identity, out var id) || id == Guid.Empty;
+                if (write && needsIdentity)
+                {
+                    var next = new XElement("WorkingPluginId", Guid.NewGuid().ToString("D"));
+                    if (identity == null) root.Add(next);
+                    else identity.ReplaceWith(next);
+                }
+                if ((string)root.Element("InstalledFromUrl") == repository) return needsIdentity;
                 var source = new XElement("InstalledFromUrl", repository);
                 if (root.Element("InstalledFromUrl") is XElement previous) previous.ReplaceWith(source);
                 else root.Add(source);

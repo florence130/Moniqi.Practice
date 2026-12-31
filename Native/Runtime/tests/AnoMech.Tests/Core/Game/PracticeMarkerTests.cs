@@ -88,8 +88,9 @@ public sealed class PracticeMarkerTests
             : new[] { WaymarkSlot.A, WaymarkSlot.One, WaymarkSlot.B, WaymarkSlot.Two,
                 WaymarkSlot.C, WaymarkSlot.Three, WaymarkSlot.D, WaymarkSlot.Four };
         float[] bearings = knights ? [20, 70, 110, 160, 200, 250, 290, 340] : [0, 45, 90, 135, 180, 225, 270, 315];
+        var radius = knights ? 8f : entry == nameof(DragonsongThordanCheckpoint) ? 13.2f : 12f;
         for (var i = 0; i < order.Length; ++i)
-            Assert.That(Vector3.Distance(visible[order[i]], origin + DragonsongConstants.Bearing(bearings[i], knights ? 8 : 12)),
+            Assert.That(Vector3.Distance(visible[order[i]], origin + DragonsongConstants.Bearing(bearings[i], radius)),
                 Is.LessThan(.001f), order[i].ToString());
         Assert.That(field.Placements, Is.EqualTo(1));
         duty.Start(entry, 912, r => Assert.That(r.Succeeded, Is.True, r.Message));
@@ -198,7 +199,12 @@ public sealed class PracticeMarkerTests
         Assert.That(native.Visible, Is.EquivalentTo(later));
         var placements = native.Placements;
         Assert.That(run.FollowPhase("P3", p.Game.World), Is.True);
-        Assert.That(native.Placements, Is.EqualTo(placements));
+        var origin = p.Game.World.ScenarioOrigin;
+        Assert.That(Vector3.Distance(later[WaymarkSlot.A], origin), Is.EqualTo(13.2f).Within(.001f));
+        Assert.That(Vector3.Distance(native.Visible[WaymarkSlot.A], origin), Is.EqualTo(12f).Within(.001f));
+        Assert.That(native.Placements, Is.EqualTo(placements + 1));
+        Assert.That(run.FollowPhase("P3", p.Game.World), Is.False);
+        Assert.That(native.Placements, Is.EqualTo(placements + 1));
         Assert.That(p.Game.TryEditWaymarks(null, []), Is.True);
         Assert.That(new DragonsongRun().FollowPhase("P2", p.Game.World), Is.True);
         Assert.That(native.Visible, Is.Empty);
@@ -514,6 +520,53 @@ public sealed class PracticeMarkerTests
         game.Leave();
         p.Frames(2);
         Assert.That(game.TryToggleSign(Sign.Ignore2, actor), Is.False);
+    }
+
+    [Test]
+    public void DisablingAutomaticMarksClearsOnlyOwnedSignsAndKeepsAssignmentAndWaymarks()
+    {
+        using var p = new Practice();
+        p.Prepare();
+        var game = p.Game;
+        var party = game.World.Party;
+        var bots = party.AllMembers().OfType<SimPartyNpc>().Take(2).ToArray();
+        var player = game.Player!;
+        var field = p.Client.Waymarks.Visible.ToDictionary();
+        var adapter = new GameRuntimeControlAdapter(game, new DutyRegistry());
+        void Set(bool enabled)
+        {
+            ControlOutcome? result = null;
+            adapter.Begin(new() { action = "setAutomaticMarks", enabled = enabled }, value => result = value);
+            Assert.That(result?.Succeeded, Is.True, result?.Message);
+            Assert.That(Plugin.Config.AutomaticMarks, Is.EqualTo(enabled));
+        }
+
+        Assert.That(Plugin.Config.AutomaticMarks, Is.True);
+        Assert.That(game.TryToggleSign(Sign.Square, player.GameObjectId.Id), Is.True);
+        party.Mark(Sign.Attack1, bots[0]);
+        Assert.That(party.TryMarkUnassigned(Sign.Attack2, bots[1], new object()), Is.True);
+        Assert.That(party.HasMark(Sign.Attack1, bots[0]), Is.True);
+        int assignments = 0;
+        new AiManager(game.World).Automarker(.1f, () =>
+        {
+            ++assignments;
+            return new() { [player.Role] = Sign.Attack7 };
+        });
+        Set(false);
+        Assert.That(party.HasMark(Sign.Attack1, bots[0]), Is.False);
+        Assert.That(party.HasMark(Sign.Attack2, bots[1]), Is.False);
+        var count = p.Client.Timeline.Rows.Count;
+        game.Events.Tick(.2f);
+        party.Mark(Sign.Circle, player);
+        Assert.That(party.TryMarkUnassigned(Sign.Attack2, bots[1], new object()), Is.False);
+        Assert.That(assignments, Is.EqualTo(1));
+        Assert.That(p.Client.Timeline.Rows.Skip(count).Any(r => r["id"] == "0x1F6"), Is.False);
+        Assert.That(party.HasMark(Sign.Square, player), Is.True);
+        Assert.That(game.TryToggleSign(Sign.Triangle, bots[0].GameObjectId.Id), Is.True);
+        Set(true);
+        Assert.That(party.TryMarkUnassigned(Sign.Attack2, bots[1], new object()), Is.True);
+        Assert.That(party.HasMark(Sign.Triangle, bots[0]), Is.True);
+        Assert.That(p.Client.Waymarks.Visible, Is.EquivalentTo(field));
     }
 
     [Test]

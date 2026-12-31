@@ -22,6 +22,10 @@ internal sealed class FakeLocalPlayerInput : ILocalPlayerInput, IPlayerGroundAct
     public bool MovementInputActive { get; set; }
     public bool IsJumping => false;
     public ulong AutoAttackTargetId { get; set; }
+    public void StopAutoAttack(ulong expectedTarget)
+    {
+        if (AutoAttackTargetId == expectedTarget) AutoAttackTargetId = 0;
+    }
     public bool IsAutoAttacking => AutoAttackTargetId != 0;
     public bool PollActionUsed() => false;
     public bool PollCancelCast() => false;
@@ -45,5 +49,6 @@ internal sealed class FakeLocalPlayerInput : ILocalPlayerInput, IPlayerGroundAct
         SteerSpeed = speed;
         SteerTolerance = tolerance;
     }
-    public void Dispose() { }
+    internal Action? Disposing { get; set; }
+    public void Dispose() => Disposing?.Invoke();
 }

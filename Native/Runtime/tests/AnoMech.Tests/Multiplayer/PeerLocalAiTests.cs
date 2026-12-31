@@ -10,6 +10,7 @@ using AnoMech.Core.UserActions;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios.Dragonsong;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Tests;
 
@@ -472,7 +473,8 @@ public sealed class PeerLocalAiTests
         {
             peerAi = runtime!.PlayerAiEnabled;
             Assert.That(Current(), Is.SameAs(model));
-            Assert.That(model!.BonusForInput(null), Is.EqualTo(new CombatAiBonus(2, 15)));
+            Assert.That(model!.BonusForInput(null), Is.EqualTo(
+                new CombatAiBonus(AiBonusSettings.DefaultDamage, AiBonusSettings.DefaultHealing)));
             Assert.That(c.Multiplayer.SetDebugBotControlled(false), Is.True);
         }));
         inputs.Add((27.9, 1, c =>

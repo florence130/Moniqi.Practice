@@ -93,47 +93,6 @@ internal sealed unsafe partial class PracticeJobOverride(Func<bool> readyContain
         public nint ClassRow;
     }
 
-    internal static bool Supported(uint jobId, int level) => CombatJobCatalog.Find(jobId) != null && level is 80 or 90;
-
-    public bool CanApply(uint jobId, int level, out string reason)
-    {
-        if((actualMnk100!=null||actualDsr!=null)&&changed){reason="Restore the current-equipment profile before selecting a practice benchmark.";return false;}
-        reason = "Only the 21 standard level-80/i475 or level-90 local practice profiles are supported.";
-        if (!Supported(jobId, level) || !PracticeJobProfile.TryGet(jobId, level, out _)) return false;
-        reason = "A contained Framework-thread Ready state with no prior restoration failure is required.";
-        if (!Plugin.Framework.IsInFrameworkUpdateThread || !readyContained() || ZoneControl.Current?.IsContained != true || failure != null) return false;
-        if(ValidateActiveWeaponContext() is{} weaponFailure){reason=weaponFailure;return false;}
-        if (Current != null && !ReferenceEquals(Current, this) && Current.RestorationBlockedReason() != null) return false;
-        var player = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
-        var ui = UIState.Instance();
-        var gauge = JobGaugeManager.Instance();
-        var am = ActionManager.Instance();
-        reason = "Player, player-state and gauge identity must agree, with no cast or queued action.";
-        if (player == null || ui == null || gauge == null || gauge->CurrentGauge == null || am == null ||
-            player->EntityId is 0 or 0xE0000000 || player->EntityId != ui->PlayerState.EntityId ||
-            player->ClassJob != ui->PlayerState.CurrentClassJobId || player->ClassJob != gauge->ClassJobId ||
-            player->CastInfo.IsCasting || am->ActionQueued || CombatJobCatalog.Find(player->ClassJob) == null || player->Level == 0 ||
-            (changed && saved != null && (saved.Player != (nint)player || saved.Entity != player->EntityId))) return false;
-        if (PendingInputRejection(player->CastInfo.IsCasting, am->ActionQueued, am->AnimationLock,
-            am->CastActionId != 0 && am->CastTimeTotal > am->CastTimeElapsed,
-            am->AreaTargetingActionId != 0, am->LastUsedActionSequence, am->LastHandledActionSequence) is { } pending)
-        {
-            reason = $"{pending} Cast {am->CastActionId} ({am->CastTimeElapsed:F3}/{am->CastTimeTotal:F3}s), " +
-                $"animation lock {am->AnimationLock:F3}s, ground targeting {am->AreaTargetingActionId}, " +
-                $"last submitted {am->LastUsedActionSequence}, last handled {am->LastHandledActionSequence}.";
-            return false;
-        }
-        reason = "Original class or target experience-array index is unsupported.";
-        if (!TryIndex(player->ClassJob, ui->PlayerState.ClassJobLevels.Length, out _) ||
-            !TryIndex(jobId, ui->PlayerState.ClassJobLevels.Length, out _)) return false;
-        reason = "A required previously bound native delivery entry is unavailable.";
-        if (PacketDispatcherPointers.HandleUpdateClassInfoPacket == null || PacketDispatcherPointers.HandleActorGaugePacket == null ||
-            PacketDispatcherPointers.HandleStatusEffectListDoublePacket == null || PacketDispatcherPointers.HandlePlayerStatsPacket == null ||
-            PacketDispatcherPointers.HandleUpdateRecastTimesPacket == null) return false;
-        reason = "Local identity, level, gauge and complete native weapon data cache; real inventory, appearance, hotbar and account unlocks are not changed.";
-        return true;
-    }
-
     private static double PreparationClock=>Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
     public void BeginWeaponPreparation(uint jobId,int level=90)
     {

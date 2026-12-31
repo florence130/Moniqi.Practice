@@ -152,6 +152,68 @@ public sealed class AiCastMovementTests
     }
 
     [Test]
+    public void ForecastUsesTheCurrentEncounterAndDropsItsCasterPolicyOnExit()
+    {
+        var ai = new AiManager(game.World);
+        game.World.Numbers = null;
+        ai.Move(1f, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)), jitter: 0, casterArrivalTime: 4f);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(1f).Within(.001f));
+        game.World.Numbers = new DragonsongFight("P5", [], []) { SourceOwnsActions = true, SourceOwnsP1Support = true };
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(float.MaxValue));
+        Assert.That(ai.NextScheduledMoveIn(caster), Is.EqualTo(1f).Within(.001f));
+        game.World.Numbers = null;
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(1f).Within(.001f));
+        Step(1.1f, .02f);
+        Assert.That(caster.CastMoveDeadline, Is.Null);
+        Assert.That(caster.Position.X, Is.Positive);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public void ClearingOrCancellingAStageReleasesBothPendingCuesAndDelayedWalks(bool clear)
+    {
+        var ai = new AiManager(game.World);
+        using var scope = game.Events.CreateScope();
+        scope.Run(() =>
+        {
+            ai.Move(.1f, () => AiMove.Single(caster.Role, new Vector2(6.5f, 0)), jitter: 0, arrivalTime: 4f);
+            ai.Move(5f, () => AiMove.Single(caster.Role, new Vector2(10f, 0)), jitter: 0);
+        });
+        Step(.2f, .02f);
+        Assert.That(caster.PlannedDepartureAt, Is.Not.Null);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(4.8f).Within(.01f));
+        if (clear) game.Events.Clear();
+        else scope.CancelPending();
+        Assert.That(caster.PlannedDepartureAt, Is.Null);
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(float.MaxValue));
+        Assert.That(ai.NextScheduledMoveIn(caster), Is.EqualTo(float.MaxValue));
+        Assert.That(caster.CastFitsBeforeDeparture(game.Events.Elapsed, 10f), Is.True);
+    }
+
+    [Test]
+    public void AReplacedCasterNeitherForecastsNorExecutesItsFormerSeatsDelayedWalk()
+    {
+        var ai = new AiManager(game.World);
+        var role = caster.Role;
+        ai.Move(.1f, () => AiMove.Single(role, new Vector2(6.5f, 0)), jitter: 0, arrivalTime: 4f);
+        ai.Move(5f, () => AiMove.Single(role, new Vector2(10f, 0)), jitter: 0);
+        Step(.2f, .02f);
+        Assert.That(caster.PlannedDepartureAt, Is.Not.Null);
+        var roster = new LocalPartyProvider { RoleOverride = PartyRole.MeleeDpsA }.Roster(22).ToArray();
+        roster[(int)role] = new BotSlot(AllJobPartyPresets.All.First(p => p.Member.ClassJob == 35).Member);
+        game.World.SeatParty(roster);
+        var replacement = game.World.Party.Get(role)!;
+        Assert.That(replacement, Is.Not.SameAs(caster));
+        replacement.SetPosition(Vector3.Zero);
+        Assert.That(ai.NextScheduledMoveIn(caster), Is.EqualTo(float.MaxValue));
+        Assert.That(ai.NextImmediateMoveIn(caster), Is.EqualTo(float.MaxValue));
+        Assert.That(ai.NextScheduledMoveIn(replacement), Is.EqualTo(4.8f).Within(.01f));
+        Step(3f, .02f);
+        Assert.That(caster.MoveDestination, Is.Null);
+        Assert.That(replacement.Position, Is.EqualTo(Vector3.Zero));
+    }
+
+    [Test]
     public void ImmediateForecastDoesNotMistakeAnArrivalReservationForDeparture()
     {
         var immediate = false;

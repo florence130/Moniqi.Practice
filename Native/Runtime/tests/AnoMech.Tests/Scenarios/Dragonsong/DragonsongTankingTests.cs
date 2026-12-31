@@ -13,7 +13,6 @@ using AnoMech.Scenarios.Dragonsong.P2StrengthOfTheWard;
 using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
 using AnoMech.Scenarios.Dragonsong.P7DragonKing;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
@@ -24,9 +23,9 @@ namespace AnoMech.Tests;
 // party's attacks use a stand-in for Codex's runtime that never acts, so only the plan presses.
 public class DragonsongTankingTests
 {
-    internal sealed class IdleResolver : IDsrNpcCombatResolver
+    internal sealed class IdleResolver : IPartyCombatResolver
     {
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         {
             plan = null;
             return false;
@@ -329,7 +328,13 @@ public class DragonsongTankingTests
         Assert.That(numbers.HpScale(player), Is.EqualTo(numbers.HpScale(npc)));
         var leap = DragonsongNumbers.Unmitigated("P2", ActionId.SkywardLeap)!.Value;
         uint Take(SimCharacter actor) => IncomingDamage.Taken(actor, leap, DamageKind.Magic, new Rng(2026), false, scale: numbers.HpScale(actor));
-        Assert.That(Take(player), Is.EqualTo(Take(npc)));
+        var manual = Take(player);
+        var assisted = Take(npc);
+        Assert.That(assisted, Is.EqualTo(manual));
+        Plugin.Config.AiTankReductionPercent = 0;
+        var unassisted = Take(player);
+        Assert.That(Take(npc), Is.EqualTo(unassisted));
+        Assert.That(manual, Is.EqualTo(unassisted * .9).Within(1));
         fight.BenchmarkPlayer = null;
         Assert.That(numbers.HpScale(player), Is.EqualTo(1f));
     }
@@ -357,17 +362,20 @@ public class DragonsongTankingTests
 
     // Heavenly Heel on a tank: its 173,760 unmitigated, through Rampart and a 30% (and nothing for an
     // invulnerability); the others' numbers do not apply.
-    [Test]
-    public void ATankDirectHitGoesThroughTheTanksOwnCooldowns()
+    [TestCase(0)]
+    [TestCase(10)]
+    public void ATankDirectHitGoesThroughTheTanksOwnCooldowns(int reduction)
     {
         var (fake, game, combat) = Start(new DragonsongP2StrengthOfTheWardScenario());
         using var _ = game;
         RunTo(fake, game, combat, 0.3f);
         var tank = game.World.Party.Get(PartyRole.MainTank)!;
         var heel = DragonsongNumbers.Unmitigated("P2", 25543)!.Value;
+        Plugin.Config.AiTankReductionPercent = reduction;
         Assert.That(heel.TankDirect, Is.True);
         var bare = IncomingDamage.Taken(tank, heel, DamageKind.Physical, new Rng(1), botDriven: true);
-        Assert.That(bare, Is.InRange(173_760 * 0.95, 173_760 * 1.05));
+        var expected = 173_760 * (1 - reduction / 100d);
+        Assert.That(bare, Is.InRange(expected * 0.95, expected * 1.05));
         tank.AddStatus(1191, 20f);
         tank.AddStatus(89, 15f);
         var mitigated = IncomingDamage.Taken(tank, heel, DamageKind.Physical, new Rng(1), botDriven: true);

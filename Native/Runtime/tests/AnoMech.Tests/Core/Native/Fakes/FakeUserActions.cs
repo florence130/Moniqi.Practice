@@ -26,8 +26,14 @@ internal sealed class FakeUserActions : IUserActions
         if (preservePreparationState) PreservedScenarioStarts++;
         ScenarioStarts++;
     }
-    public void OnSessionEnd() => SessionEnds++;
+    internal Action? Ending { get; set; }
+    public void OnSessionEnd()
+    {
+        SessionEnds++;
+        Ending?.Invoke();
+    }
     public void Tick(float deltaSeconds) { }
 
-    public void Dispose() { }
+    internal Action? Disposing { get; set; }
+    public void Dispose() => Disposing?.Invoke();
 }

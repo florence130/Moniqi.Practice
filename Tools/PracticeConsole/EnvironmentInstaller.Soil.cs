@@ -39,21 +39,47 @@ namespace Moniqi.Desktop
                 if (!File.Exists(config))
                     return !File.Exists(Path.Combine(local, "launcherConfigV3.json")) &&
                         File.Exists(Path.Combine(local, "dalamudConfig.json")) &&
-                        CnClientRelease.Current.SoilDistributions.Any(build =>
-                            Matches(Path.Combine(local, "addon", "Hooks", build.Release, "Dalamud.dll"), build.DalamudSha256))
+                        FrameworkDirectories(Path.Combine(local, "addon", "Hooks")).Any(IsSoilDistribution)
                         ? local : fallback;
                 bool soil = false;
                 DalamudRepository.Edit(config, false, root => {
-                    soil = (string)root.Element("SchemaVersion") == "4" &&
-                        (string)root.Element("SchemaVersion")?.Attribute("type") == "number" &&
-                        (string)root.Element("Game")?.Attribute("type") == "object" &&
-                        (string)root.Element("Dalamud")?.Attribute("type") == "object";
+                    soil = CompatibleSoilConfig(root);
                     return false;
                 });
                 return soil ? local : fallback;
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
                 ex is System.Xml.XmlException || ex is InvalidDataException) { return fallback; }
+        }
+
+        private static bool IsSoilDistribution(string folder)
+        {
+            var host = Hash(Path.Combine(folder, "Dalamud.dll"));
+            if (CnClientRelease.Current.SoilDistributions.Any(build => build.DalamudSha256 == host)) return true;
+            var manifest = Path.Combine(folder, "hashes.json");
+            if (!File.Exists(manifest) || new FileInfo(manifest).Length > 1048576) return false;
+            var list = Hash(manifest);
+            return (PublishedSoilArchives.ContainsKey(list) || CnFrameworkPatch.ReadDistribution(folder, "soil")?.List == list) &&
+                OfficialFilesReady(folder, list);
+        }
+
+        // Only inspect fields the helper reads or edits. Preserve the publisher's
+        // schema number and every unrelated field across additive config updates.
+        private static bool CompatibleSoilConfig(XElement root)
+        {
+            bool Field(XElement parent, string name, string type, bool optional = false)
+            {
+                var fields = parent.Elements(name).Take(2).ToArray();
+                if (fields.Length == 0) return optional;
+                var kind = (string)fields[0].Attribute("type") ?? "string";
+                return fields.Length == 1 && (kind == type || optional && kind == "null");
+            }
+            if (!Field(root, "SchemaVersion", "number") ||
+                !int.TryParse((string)root.Element("SchemaVersion"), out var revision) || revision < 1 ||
+                !Field(root, "Game", "object") || !Field(root, "Dalamud", "object")) return false;
+            return new[] { "GamePath", "WeGamePath", "PatchPath" }.All(name =>
+                Field(root.Element("Game"), name, "string", optional: true)) &&
+                Field(root.Element("Dalamud"), "Enabled", "boolean", optional: true);
         }
 
         // Keep helper downloads and the portable runtime out of the user's normal launcher.
@@ -76,7 +102,8 @@ namespace Moniqi.Desktop
             internal SoilTarget(string release, CnClientRelease.SoilBuild build, string list, LauncherRelease launcher)
             {
                 Release = release;
-                Build = build;
+                // Earlier distribution records identify archives for inspection only.
+                Build = build != null && CnClientRelease.Current.SoilBuilds.Contains(build) ? build : null;
                 Launcher = launcher;
                 ListDigest = list;
                 ArchiveDigest = build?.ArchiveSha256;
@@ -84,8 +111,15 @@ namespace Moniqi.Desktop
             internal string DirectoryFor(string root) => Path.Combine(root, "addon", "Hooks", Release);
             internal bool Ready(string root) => Build == null ? OfficialFilesReady(root, ListDigest) :
                 FrameworkFilesReady(root, ListDigest, Build.DalamudSha256, Build.FfcsSha256);
-            internal bool VerifiedForPractice(string root) => Compatible || (Build == null && ArchiveDigest != null &&
-                CnFrameworkPatch.Read(root, "soil", ArchiveDigest)?.List == ListDigest);
+            internal CnFrameworkPatch Distribution(string root) => Build == null && ArchiveDigest != null
+                ? CnFrameworkPatch.ReadDistribution(root, "soil", ArchiveDigest) : null;
+        }
+
+        private bool SoilVerifiedForPlugin(SoilTarget target, ReleaseInfo selected)
+        {
+            if (target.Compatible) return true;
+            var patch = target.Distribution(target.DirectoryFor(profile));
+            return patch?.List == target.ListDigest && VerifiedForPlugin(patch, selected);
         }
 
         // Never infer that an older plugin also supports a newer host.
@@ -93,26 +127,33 @@ namespace Moniqi.Desktop
             selected.soilRelease == Soil.Release &&
             string.Equals(selected.gameHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase);
 
+        private bool SupportsSoilLogin(ReleaseInfo selected) => SupportsSoil(selected) ||
+            selected != null && !selected.IsLegacy && selected.IsSoilPackage &&
+            string.Equals(selected.gameHash, CnClientRelease.Current.ExecutableSha256, StringComparison.OrdinalIgnoreCase) &&
+            ChecksLoadedHost(selected);
+
         private SoilTarget CachedSoilTarget()
         {
             var hooks = Path.Combine(profile, "addon", "Hooks");
-            if (Directory.Exists(hooks))
-                foreach (var dir in Directory.EnumerateDirectories(hooks).OrderByDescending(d => d, StringComparer.Ordinal))
+            foreach (var dir in FrameworkDirectories(hooks).OrderByDescending(d => d, StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(dir);
+                var manifest = Path.Combine(dir, "hashes.json");
+                if (!File.Exists(manifest) || new FileInfo(manifest).Length > 1048576) continue;
+                var list = Hash(manifest);
+                var known = CnClientRelease.Current.SoilBuilds.FirstOrDefault(build =>
+                    string.Equals(list, build.HashListSha256, StringComparison.OrdinalIgnoreCase));
+                if (known != null)
                 {
-                    var name = Path.GetFileName(dir);
-                    if (!Regex.IsMatch(name, @"\A[0-9]{2}(-[0-9]{2}){3}\z")) continue;
-                    var known = CnClientRelease.Current.SoilBuilds.FirstOrDefault(build =>
-                        Matches(Path.Combine(dir, "hashes.json"), build.HashListSha256));
-                    if (known != null)
-                    {
-                        var target = new SoilTarget(name, known, known.HashListSha256, Launcher);
-                        if (target.Ready(dir)) return target;
-                        continue;
-                    }
-                    var patch = CnFrameworkPatch.Read(dir, "soil");
-                    if (patch != null && OfficialFilesReady(dir, patch.List))
-                        return new SoilTarget(name, null, patch.List, Launcher) { ArchiveDigest = patch.Archive };
+                    var target = new SoilTarget(name, known, known.HashListSha256, Launcher);
+                    if (target.Ready(dir)) return target;
+                    continue;
                 }
+                if (!PublishedSoilArchives.TryGetValue(list, out var archive))
+                    archive = CnFrameworkPatch.ReadDistribution(dir, "soil")?.Archive;
+                if (archive != null && OfficialFilesReady(dir, list))
+                    return new SoilTarget(name, null, list, Launcher) { ArchiveDigest = archive };
+            }
             return null;
         }
 
@@ -163,29 +204,37 @@ namespace Moniqi.Desktop
         private async Task EnsureSoilComponents(IProgress<string> progress, SoilTarget target, bool forLogin)
         {
             target = target ?? await ResolveSoilDistribution(progress).ConfigureAwait(false);
+            if (!SupportsSoilLogin(release))
+                throw new FrameworkPendingException("橙月", target.Release);
             officialLauncher = target.Launcher;
             await EnsureLauncher(progress).ConfigureAwait(false);
             progress.Report("正在检查橙月卫月 " + target.Release + "…");
             var framework = target.DirectoryFor(profile);
             if (!target.Ready(framework))
             {
+                // A cached folder is only a local identity, never a publisher URL.
+                if (distributionOffline) throw new IOException("本机橙月卫月文件已变化，请联网后重新核对。");
                 var build = target.Build;
                 // The launcher is ready. Avoid waiting for every mirror to time out on
                 // login when we already have a complete local host and its runtime.
-                var local = new Lazy<bool>(() => SupportsSoil(release) && SelectedRuntimeReady(release) && CachedSoilTarget() != null);
+                var local = new Lazy<bool>(() => SelectedRuntimeReady(release) && CachedSoilTarget() != null);
                 var archive = await Fetch("橙月卫月 " + target.Release, SoilDistribution + target.Release + "/latest.7z", target.ArchiveDigest, progress,
                     "https://github.com/Dalamud-DailyRoutines/Dalamud/releases/download/" + (build?.Release ?? target.Release) + "/latest.7z",
                     build?.ArchiveAssetId > 0 ? "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/assets/" + build.ArchiveAssetId : null,
                     canDeferAfterTimeout: () => forLogin && local.Value).ConfigureAwait(false);
                 progress.Report("正在解压并校验橙月卫月 " + target.Release + "…");
-                Stage(framework, temp => {
+                await StageAsync(framework, async temp => {
                     ExtractVerifiedArchive(archive, temp);
-                    if (!target.Ready(temp)) throw new IOException("橙月卫月组件校验失败。");
-                });
+                    if (target.Compatible)
+                    {
+                        if (!target.Ready(temp)) throw new IOException("橙月卫月组件校验失败。");
+                        return;
+                    }
+                    var patch = await InspectPatch(temp, target.ArchiveDigest, target.ListDigest, target.Release).ConfigureAwait(false);
+                    patch.Save(framework);
+                }).ConfigureAwait(false);
             }
-            if (!SupportsSoil(release) || target.Build != null && !target.Compatible)
-                throw new FrameworkPendingException("橙月", target.Release);
-            if (!target.VerifiedForPractice(framework))
+            else if (!SoilVerifiedForPlugin(target, release))
                 await VerifyPatch(framework, target.ArchiveDigest, target.ListDigest, target.Release).ConfigureAwait(false);
             var support = RuntimeProfile == profile ? this : new EnvironmentInstaller(RuntimeProfile, cache, bundle, release, channel);
             await support.EnsureDotNetRuntime(progress, requirePortable: false).ConfigureAwait(false);
@@ -201,19 +250,25 @@ namespace Moniqi.Desktop
 
         // The launcher updates itself before login and can lose --roamingPath on restart.
         // Check it separately from the versioned framework files.
-        private static SoilTarget ValidateSoilDistribution(string releaseText, byte[] fileList, string launcherFeed)
+        private static LauncherRelease[] SoilLauncherReleases(string launcherFeed)
+        {
+            var feed = new JavaScriptSerializer { MaxJsonLength = 1048576 }.Deserialize<LauncherFeed>(launcherFeed);
+            var full = feed?.Assets?.Where(x => x?.Type == "Full").ToArray() ?? Array.Empty<LauncherAsset>();
+            var newest = full.OrderByDescending(x => LauncherRelease.Number(x.Version)).FirstOrDefault();
+            var releases = PublisherReleases(full, true).OrderByDescending(x => LauncherRelease.Number(x.VersionName)).ToArray();
+            if (newest == null || releases.FirstOrDefault()?.VersionName != newest.Version)
+                throw new InvalidDataException("橙月启动器官方清单无效。");
+            return releases;
+        }
+
+        private static SoilTarget ValidateSoilDistribution(string releaseText, byte[] fileList, string launcherFeed) =>
+            SoilDistributionTarget(releaseText, fileList, SoilLauncherReleases(launcherFeed)[0]);
+
+        private static SoilTarget SoilDistributionTarget(string releaseText, byte[] fileList, LauncherRelease newest)
         {
             var name = SoilReleaseName(releaseText);
-            var feed = new JavaScriptSerializer { MaxJsonLength = 1048576 }.Deserialize<LauncherFeed>(launcherFeed);
-            var full = feed?.Assets?.Where(x => x?.Type == "Full").ToList();
-            var newest = full?.OrderByDescending(x => LauncherRelease.Number(x.Version)).FirstOrDefault();
-            if (newest == null || full.Count(x => x.Version == newest.Version) != 1 ||
-                newest.PackageId != null && newest.PackageId != "XIVLauncherCN" ||
-                newest.FileName != null && newest.FileName != "XIVLauncherCN-" + newest.Version + "-full.nupkg")
-                throw new InvalidDataException("橙月启动器官方清单无效。");
-            var launcher = LauncherRelease.Number(newest.Version) < LauncherRelease.Number(SoilLauncherVersion)
-                ? new LauncherRelease(true, SoilLauncherVersion, SoilFullHash)
-                : new LauncherRelease(true, newest.Version, newest.SHA256);
+            var launcher = LauncherRelease.Number(newest.VersionName) < LauncherRelease.Number(SoilLauncherVersion)
+                ? new LauncherRelease(true, SoilLauncherVersion, SoilFullHash) : newest;
             string digest;
             using (var hash = SHA256.Create())
                 digest = BitConverter.ToString(hash.ComputeHash(fileList)).Replace("-", "");
@@ -266,20 +321,18 @@ namespace Moniqi.Desktop
                     var launcherFeed = http.GetStringAsync(SoilLauncherDistribution + "releases.win.json");
                     await Task.WhenAll(fileList, launcherFeed).ConfigureAwait(false);
                     cancellation.ThrowIfCancellationRequested();
-                    var target = ValidateSoilDistribution(name, await fileList, await launcherFeed);
-                    if (target.Build == null)
+                    publishedLaunchers = SoilLauncherReleases(await launcherFeed);
+                    var target = SoilDistributionTarget(name, await fileList, publishedLaunchers[0]);
+                    officialLauncher = target.Launcher;
+                    if (target.ArchiveDigest == null)
                     {
-                        var cached = CnFrameworkPatch.Read(target.DirectoryFor(profile), "soil");
+                        var cached = CnFrameworkPatch.ReadDistribution(target.DirectoryFor(profile), "soil");
                         if (cached?.List == target.ListDigest)
                         {
                             target.ArchiveDigest = cached.Archive;
                             return target;
                         }
-                        var published = ParsePublication(await http.GetStringAsync(
-                            "https://api.github.com/repos/Dalamud-DailyRoutines/Dalamud/releases/tags/" + name).ConfigureAwait(false));
-                        if (published.tag_name != name || published.Digest("hashes.json") != target.ListDigest)
-                            throw new InvalidDataException("橙月官方发行包与文件清单不一致。");
-                        target.ArchiveDigest = published.Digest("latest.7z");
+                        target.ArchiveDigest = await SoilArchiveDigest(http, name, target.ListDigest, cancellation).ConfigureAwait(false);
                     }
                     return target;
                 }
@@ -337,10 +390,9 @@ namespace Moniqi.Desktop
                     else old.ReplaceWith(item);
                     changed = true;
                 }
-                if (existing && ((string)document.Element("SchemaVersion") != "4" ||
-                    (string)document.Element("SchemaVersion")?.Attribute("type") != "number"))
-                    throw new InvalidDataException("橙月启动器配置版本不匹配，已保留原文件。请更新塔塔露帮手。");
-                Set(document, "SchemaVersion", "number", "4");
+                if (existing && !CompatibleSoilConfig(document))
+                    throw new InvalidDataException("无法识别橙月启动器的游戏或卫月设置，已保留原配置。请检查 launcherConfig.json。");
+                if (!existing) Set(document, "SchemaVersion", "number", "4");
                 var gameSettings = Section("Game");
                 Set(gameSettings, pathKey, "string", gameRoot);
                 if (NeedsManagedPatchPath(root, (string)gameSettings.Element("PatchPath"), "PracticeClient-Soil"))
@@ -352,16 +404,11 @@ namespace Moniqi.Desktop
 
         private ProcessStartInfo SoilStartInfo(string root, ReleaseInfo selected, string game)
         {
-            if (!SupportsSoil(selected)) throw new InvalidDataException("此练习包尚未适配橙月。");
+            if (!SupportsSoilLogin(selected)) throw new InvalidDataException("此练习包尚未适配橙月。");
             var launcher = FindLauncher() ?? throw new IOException("橙月启动器已变化，请重新检查更新。");
             EnsureSoilConfig(root, game);
             DalamudRepository.Configure(root, selected, true);
-            var start = new ProcessStartInfo(launcher) {
-                UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcher),
-                Arguments = "--roamingPath \"" + Path.GetFullPath(root) + "\""
-            };
-            start.EnvironmentVariables.Remove("XL_NOAUTOUPDATE");
-            start.EnvironmentVariables.Remove("DALAMUD_RUNTIME");
+            var start = PublisherStartInfo(launcher, root);
             var version = RequiredRuntimeVersion(selected);
             var support = SoilSupportRoot(root);
             var runtime = PortableRuntimeReady(support, version) ? Path.GetFullPath(Path.Combine(support, "runtime")) : SystemDesktopRuntime10Root(version);

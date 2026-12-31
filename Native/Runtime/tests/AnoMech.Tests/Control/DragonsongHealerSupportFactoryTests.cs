@@ -16,11 +16,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Start("WHM", scenarioOverride: encounter == "continuous" ? new DragonsongRun([block]) : block);
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
         Models().Remove(source); bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.DsrHealerSupportProfile, Is.EqualTo(CombatDsrHealerSupportRules.Profile90));
         Assert.That(bridge.Faulted, Is.False, bridge.Failure);
-        Assert.That(runtime.DsrHealerSupportProfileFor("WHM", 90, true), Is.EqualTo(bridge.DsrHealerSupportProfile));
+        Assert.That(Level90JobSupport.Select("WHM", 90, runtime.UsesSynchronized90(90, true)).Healer, Is.EqualTo(bridge.DsrHealerSupportProfile));
     }
 
     [Test]
@@ -28,24 +28,24 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     {
         Start("WHM");
         Models().Remove(source); bridge.Dispose();
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
         Assert.That(bridge.DsrHealerSupportProfile, Is.Null);
-        Assert.That(runtime.DsrHealerSupportProfileFor("WHM", 90, false), Is.Null);
+        Assert.That(Level90JobSupport.Select("WHM", 90, runtime.UsesSynchronized90(90, false)).Healer, Is.Null);
     }
 
     [TestCase(70)] [TestCase(80)] [TestCase(100)]
     public void PlayerSupportFactoryCannotBorrowLevelNinetyContracts(int level)
     {
         Start("WHM");
-        Assert.That(runtime.UsesNumericalDsrSupport90(level, true), Is.False);
-        Assert.That(runtime.DsrHealerSupportProfileFor("WHM", level, true), Is.Null);
+        Assert.That(runtime.UsesSynchronized90(level, true), Is.False);
+        Assert.That(Level90JobSupport.Select("WHM", level, runtime.UsesSynchronized90(level, true)).Healer, Is.Null);
     }
 
     [TestCase("SCH")] [TestCase("AST")] [TestCase("SGE")]
     public void HealerSupportFactoryDoesNotApplyWhiteMageRulesToAnotherJob(string job)
     {
         Start(job);
-        Assert.That(runtime.DsrHealerSupportProfileFor(job, 90, true), Is.Null);
+        Assert.That(Level90JobSupport.Select(job, 90, runtime.UsesSynchronized90(90, true)).Healer, Is.Null);
     }
 }

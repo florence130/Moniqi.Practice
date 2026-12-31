@@ -67,9 +67,9 @@ public sealed class DsrNativeInteractionTests
         Assert.That(scenario.Encounter.FindActor("BossP2").TargetSlot, Is.EqualTo(mode == "success" ? 1 : 0));
     }
 
-    private sealed class ProvokeResolver(bool succeeds) : IDsrNpcCombatResolver
+    private sealed class ProvokeResolver(bool succeeds) : IPartyCombatResolver
     {
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = new(0, 2.5f, 0, 100, 7533); return true; }
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId) => succeeds;
     }

@@ -1,4 +1,7 @@
+using System.Reflection;
+using System.Runtime.Loader;
 using AnoMech.Control;
+using AnoMech.Core.Combat;
 
 namespace AnoMech.Tests;
 
@@ -39,6 +42,24 @@ public sealed class AllJobEngineBoundaryTests
     }
 
     [Test]
+    public void EmbeddedRulesPrepareOnceWithoutAWorldOrAnInterpreter()
+    {
+        var task = CombatRulePreparation.Start();
+        Assert.That(CombatRulePreparation.Start(), Is.SameAs(task));
+        Assert.That(task.GetAwaiter().GetResult(), Is.Null);
+        Assert.That(CombatRulePreparation.Start(), Is.SameAs(task));
+    }
+
+    [Test]
+    public void OpeningCodePreparationIsSharedAndNeedsNoPracticeSession()
+    {
+        var task = OpeningCodePreparation.Start();
+        Assert.That(OpeningCodePreparation.Start(), Is.SameAs(task));
+        Assert.That(task.GetAwaiter().GetResult(), Is.Null);
+        Assert.That(OpeningCodePreparation.Start(), Is.SameAs(task));
+    }
+
+    [Test]
     public void PreparedInterpreterStartsFreshAndOnlyDispatchesOnClaimingThread()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -63,6 +84,42 @@ public sealed class AllJobEngineBoundaryTests
         retry.Dispatch(new { op = "create", id = "mt", job = "WAR", level = 90 });
         Assert.That(retry.Dispatch(new { op = "snapshot", id = "mt" }).GetProperty("time").GetDouble(), Is.Zero);
         Assert.That(engine.Dispatch(new { op = "snapshot", id = "mt" }).GetProperty("time").GetDouble(), Is.EqualTo(3));
+    }
+
+    [Test]
+    public void RetrySharesPreparedCodeUntilTheLastOwnerLeavesButNeverSharesCombatState()
+    {
+        static AssemblyLoadContext ContextOf(EmbeddedJobEngine owner) => (AssemblyLoadContext)
+            typeof(EmbeddedJobEngine).GetField("context", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!;
+
+        using var preparation = new EmbeddedJobEngine.Preparation();
+        preparation.Start().GetAwaiter().GetResult();
+        using var first = preparation.Take();
+        var context = ContextOf(first);
+        Assert.That(context.IsCollectible, Is.True);
+        var unloaded = 0;
+        context.Unloading += _ => Interlocked.Increment(ref unloaded);
+        first.Dispatch(new { op = "create", id = "seat", job = "WAR", level = 90 });
+        first.Dispatch(new { op = "advance", id = "seat", seconds = 3 });
+        using var retry = preparation.Take();
+        Assert.That(ContextOf(retry), Is.SameAs(context));
+        retry.Dispatch(new { op = "create", id = "seat", job = "SCH", level = 80 });
+        first.Dispose();
+        // An exit can race preparation of the next unused engine. The current
+        // model must still be usable while its run is restoring the player.
+        preparation.DiscardPending();
+        preparation.DiscardPending();
+        Assert.That(unloaded, Is.Zero);
+        var fresh = retry.Dispatch(new { op = "snapshot", id = "seat" });
+        Assert.That(fresh.GetProperty("time").GetDouble(), Is.Zero);
+        Assert.That(fresh.GetProperty("job").GetString(), Is.EqualTo("SCH"));
+        retry.Dispose();
+        retry.Dispose();
+        Assert.That(SpinWait.SpinUntil(() => Volatile.Read(ref unloaded) == 1, TimeSpan.FromSeconds(15)), Is.True);
+        preparation.Start().GetAwaiter().GetResult();
+        using var nextStay = preparation.Take();
+        Assert.That(ContextOf(nextStay), Is.Not.SameAs(context));
+        Assert.That(nextStay.DispatchRevision, Is.Zero);
     }
 
     [Test]

@@ -19,8 +19,15 @@ public sealed partial class CombatJobModelBridge
     private readonly Dictionary<string,(CombatActorToken Target,ushort[] Statuses)> conditionalCompanions=[];
     private bool applyingConditionalHealing;
     public string? ConditionalHealingReason{get;private set;}
-    public bool OwnsIncomingRecipient(CombatActorToken target) => source == target || HasConditionalRecipient(target);
-    internal bool HasConditionalRecipient(CombatActorToken target) => conditionalBindings.Values.Any(b => b.Target == target && !retiredConditionalBindings.Contains(b.Instance));
+    public bool OwnsIncomingRecipient(CombatActorToken target) => source == target || HasConditionalRecipient(target) ||
+        cosmos?.Damage.ContainsKey(target) == true;
+
+    internal bool HasConditionalRecipient(CombatActorToken target)
+    {
+        foreach (var binding in conditionalBindings.Values)
+            if (binding.Target == target && !retiredConditionalBindings.Contains(binding.Instance)) return true;
+        return false;
+    }
     internal bool AwaitingExcogitation(CombatActorToken target) => conditionalInputs.Any(input =>
         input.Value.Rule.ActionId == 7434 && input.Value.Target == target && !pendingInputs.Contains(input.Key));
 

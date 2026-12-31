@@ -33,7 +33,7 @@ public sealed class DsrEncounterIncomingHookTests
         Assert.That(resolver.Hits,Has.Length.EqualTo(8));
     }
 
-    private sealed class Resolver(bool own):IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver(bool own):IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal int Preparations,Releases,StartupBots;internal uint Source;internal uint[] Hits=[];
         public void ConfigurePartyAtStart(SimWorld world)
@@ -41,7 +41,7 @@ public sealed class DsrEncounterIncomingHookTests
             var bots=world.Party.AllMembers().OfType<SimPartyNpc>().ToArray();StartupBots=bots.Length;
             foreach(var bot in bots)bot.AiEnabled=false;
         }
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,AnoMech.Scenarios.Dsr.Rules.Cue cue,EnemyActionContext context)
         {

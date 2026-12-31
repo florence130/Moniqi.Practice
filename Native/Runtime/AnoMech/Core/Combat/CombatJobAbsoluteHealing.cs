@@ -13,6 +13,15 @@ namespace AnoMech.Core.Combat;
 public sealed partial class CombatJobModelBridge
 {
     private readonly Dictionary<string,(CombatAbsoluteHealingRule Rule,CombatActorToken Target)> absoluteInputs=[];
+    private string[]? absoluteHealingKeys;
+    internal IReadOnlyList<CombatJobModelAction> AbsoluteHealingActions()
+    {
+        absoluteHealingKeys ??= CombatAbsoluteHealingRules.Embedded.Rules
+            .Where(rule => rule.Job == job && profile.Level >= rule.MinimumLevel)
+            .Select(rule => rule.ActionKey).ToArray();
+        return SupportActions(absoluteHealingKeys);
+    }
+
     private bool AbsoluteRecipientAllowed(CombatJobActionMetadata action,CombatActorState caster,CombatActorToken token)
     {
         if(!transport.TryRead(token,out var target,out _)||target is not{Alive:true,Targetable:true,MaxHealth:>0}||
@@ -21,6 +30,7 @@ public sealed partial class CombatJobModelBridge
     }
     private void ValidateAbsoluteTargets()
     {
+        if (absoluteInputs.Count == 0) return;
         foreach(var input in absoluteInputs.ToArray())
         {
             if(transport.TryRead(source,out var actor,out _)&&actor is{Alive:true}&&

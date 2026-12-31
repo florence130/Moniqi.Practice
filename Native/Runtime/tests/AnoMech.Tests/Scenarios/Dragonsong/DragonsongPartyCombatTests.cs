@@ -8,7 +8,6 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P3DiveFromGrace;
-using AnoMech.Scenarios.Dsr;
 using static AnoMech.Scenarios.Dragonsong.DragonsongConstants;
 
 namespace AnoMech.Tests;
@@ -19,7 +18,7 @@ public class DragonsongPartyCombatTests
 {
     private const uint Hit = 10_000;
 
-    private sealed class FixedResolver : IDsrNpcCombatResolver
+    private sealed class FixedResolver : IPartyCombatResolver
     {
         public int Resolved;
         public int Prepared;
@@ -34,7 +33,7 @@ public class DragonsongPartyCombatTests
         public Func<SimPartyNpc, double?>? Gcd;
         public double? GcdRemaining(SimPartyNpc source) => Gcd?.Invoke(source);
         public readonly List<(SimPartyNpc Source, float Time)> Began = [];
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         {
             Prepared++;
             PreparedSources.Add(source);
@@ -43,7 +42,7 @@ public class DragonsongPartyCombatTests
             return true;
         }
 
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         {
             Began.Add((source, world.Events.Elapsed));
             return true;

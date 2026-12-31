@@ -17,20 +17,6 @@ public sealed partial class CombatJobModelBridge
     private readonly HashSet<(CombatActorToken Target, int Number)> recycledAutoSlots = [];
     private int autoRetiredThrough;
 
-    private CombatAttributeSnapshot AutoAttributesAt(double snapshotTime)
-        => hitSettlement?.Timeline?.At(snapshotTime).Attributes ?? hitSettlement?.PresetAutoAttributes
-            ?? throw new InvalidOperationException("Missing original attributes for the weapon swing.");
-
-    private CombatHitAttributes ExpectedAutoHitAttributes(CombatAttributeSnapshot equipment)
-    {
-        if (hitSettlement?.PresetAutoAttributes == null) return equipment.HitAttributes;
-        if (!NpcCombatPresets.TryGet(equipment.JobId, out var preset) || preset == null)
-            throw new InvalidOperationException("Unknown benchmark weapon owner.");
-        // The preset has independently calibrated crit/DH. Keep the exported equipment
-        // intact and use precisely the same hit stats as this actor's ordinary attacks.
-        return equipment.HitAttributes with { CriticalHit = preset.CriticalHit, DirectHit = preset.DirectHit };
-    }
-
     private CombatHitResult SettleAutoDamage(CombatNumericProfile numeric, CombatHitInput input, int primaryPercent)
     {
         if (hitSettlement?.Weapon100 is { } observed)
@@ -39,7 +25,7 @@ public sealed partial class CombatJobModelBridge
             return CombatAutoSettlement.Damage100(numeric, owner.JobId, observed, input,
                 hitSettlement.AutoRoll!(), MedicineAt(input), primaryPercent);
         }
-        var equipment = AutoAttributesAt(input.SnapshotTime);
+        var equipment = hitSettlement.AutoAttributesAt(input.SnapshotTime);
         var hitStats = AutoApplicationProfile is AutoApplication80 or AutoApplication90 && hitSettlement!.Timeline != null
             ? equipment.HitAttributes : hitSettlement!.Attributes;
         return CombatAutoSettlement.Damage(AutoProfileId!, numeric, equipment, hitStats, input,

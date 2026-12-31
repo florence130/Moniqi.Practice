@@ -23,8 +23,8 @@ internal static class ActionTargets
                 return action.CanTargetSelf ? [ctx.Caster] : [];
             case CastType.Circle:
                 var targets = members.Where(m => InRange(ctx.Caster, m, action.EffectRange)).ToList();
-                if (action.ActionCategory == 9 && Scenarios.Dragonsong.DragonsongFight.Of(game.World)?.RescueRecipient is { IsCurrent: true, Actor: { IsActive: true } ally } &&
-                    ally.IsAlive() && !targets.Contains(ally) && InRange(ctx.Caster, ally, action.EffectRange))
+                if (action.ActionCategory == 9 && game.World.Numbers?.LimitBreakAlly is { } ally &&
+                    !targets.Contains(ally) && InRange(ctx.Caster, ally, action.EffectRange))
                     targets.Add(ally);
                 return targets;
             default:

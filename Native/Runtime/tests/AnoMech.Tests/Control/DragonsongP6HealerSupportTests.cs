@@ -8,7 +8,6 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Scenarios.Dragonsong.P6Dragons;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
@@ -136,7 +135,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         object?[] args = [source, dragon, preset, null];
         Assert.That(typeof(ClientCombatRuntime).GetMethod("TryPrepareModel", Private)!.Invoke(runtime, args), Is.EqualTo(true));
-        Assert.That(((DsrNpcCastPlan)args[3]!).ActionId, Is.AnyOf(16540u, 25865u, 25866u));
+        Assert.That(((PartyCastPlan)args[3]!).ActionId, Is.AnyOf(16540u, 25865u, 25866u));
     }
 
     [TestCase(26554u, true)]
@@ -475,7 +474,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var before = new[] { first.Health, second.Health, boss.Health };
         var skill = bridge.Actions(action).Single(a => a.ActionId == action);
         Assert.That(runtime.BuildModelPlan(source, first, bridge, skill, false, out var cast), Is.True);
-        var support = new DsrNpcSupportPlan(first, cast!);
+        var support = new PartySupportPlan(first, cast!);
         Assert.That(BeginP6Support(support), Is.True);
         if (skill.CastSeconds > 0) AdvanceP6Pet(skill.CastSeconds);
         Assert.That(ReleaseP6Support(support), Is.True);
@@ -527,7 +526,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         dragon.Casting.NativeCast(27974, ActionType.Action, 0, remaining ?? 75.81f - P6Fight.LogTime(game.World)!.Value, false);
         dragon.Casting.BeginActionExecution(Guid.NewGuid());
     }
-    private DsrNpcSupportPlan? PrepareP6Support()
+    private PartySupportPlan? PrepareP6Support()
     {
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         resolver.SupportEnabled = true;
@@ -535,12 +534,12 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         resolver.SupportEnabled = false;
         return prepared ? support : null;
     }
-    private bool BeginP6Support(DsrNpcSupportPlan support)
+    private bool BeginP6Support(PartySupportPlan support)
     {
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         return resolver.BeginPrepared(game.World, source, preset!, support.Cast);
     }
-    private bool ReleaseP6Support(DsrNpcSupportPlan support)
+    private bool ReleaseP6Support(PartySupportPlan support)
     {
         NpcCombatPresets.TryGet(source.ClassJob, out var preset);
         return resolver.ResolveSupportPrepared(game.World, source, support.Target, preset!, Guid.NewGuid(), support.Cast);

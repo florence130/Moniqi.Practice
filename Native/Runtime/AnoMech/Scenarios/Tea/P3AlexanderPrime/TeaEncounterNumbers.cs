@@ -15,11 +15,11 @@ internal sealed class TeaEncounterNumbers(SimWorld world, TeaP3AlexanderPrimeSce
     // Post-squish community measurements for Prime and each P2 robot. P3's
     // return fractions are provisional until checked against a synchronized log.
     internal const uint PrimeHp = 3_180_181;
-    private const uint RobotHp = 2_168_926;
+    internal const uint RobotHp = 2_168_926;
     internal const uint ChaserHp = (RobotHp * 15 + 50) / 100;
     internal const uint JusticeHp = (RobotHp * 10 + 50) / 100;
     public bool ConfirmsIncomingDamage => ReferenceEquals(world.Numbers, this) &&
-        ReferenceEquals(world.SimEvents.Listener, run) && world.PrepareEnemyDamageAbsorption != null;
+        ReferenceEquals(world.SimEvents.Listener, run.ParentRun ?? run) && world.PrepareEnemyDamageAbsorption != null;
     public bool OwnsHealingStatusExpiry => ConfirmsIncomingDamage;
     public uint? MaxHealth(uint baseId) => baseId switch
     {
@@ -44,7 +44,9 @@ internal sealed class TeaEncounterNumbers(SimWorld world, TeaP3AlexanderPrimeSce
         return own.Concat(owner.ActiveStatusSnapshot.Select(s => s.StatusId).Where(IncomingDamage.IsOutgoingDebuff)).Distinct();
     }
 
-    public float? PartyDamageReduction(ushort status) => status switch
+    public float? PartyDamageReduction(ushort status) => Reduction(status);
+
+    internal static float? Reduction(ushort status) => status switch
     {
         1826 or 1934 or 1951 => CombatPartyMitigationRules.Embedded.ByStatus(status)!.ReductionAt(80) / 100f,
         1179 => CombatMnkEarthRules.Rule.ReductionPercent / 100f,

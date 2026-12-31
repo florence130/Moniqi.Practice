@@ -4,6 +4,9 @@ namespace AnoMech.Tests;
 
 internal sealed class FakeBgm(SimTimeline timeline) : IBgm
 {
+    internal (ushort Id, float Offset, bool Phase)? Prepared { get; private set; }
+    public void Prepare(ushort bgmId, float secondsIn, bool phase = false) => Prepared = (bgmId, secondsIn, phase);
+    public void CancelPreparation() => Prepared = null;
     public void Play(ushort bgmId, float secondsIn = 0f)
         => timeline.Add("bgm", id: bgmId.ToString(), name: "BGM", detail: $"seconds_in={SimTimeline.F(secondsIn)}");
     public void Sync(float secondsIn) { }

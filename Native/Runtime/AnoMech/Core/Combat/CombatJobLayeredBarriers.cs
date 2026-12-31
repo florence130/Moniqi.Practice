@@ -44,6 +44,7 @@ public sealed partial class CombatJobModelBridge
     }
     private void ValidateLayeredTargets()
     {
+        if (layeredInputTargets.Count == 0 && layeredBindings.Count == 0) return;
         if(transport is not ICombatLayeredBarrierTransport native)return;
         var alive=transport.TryRead(source,out var owner,out _)&&owner is{Alive:true};
         foreach(var (origin,targets) in layeredInputTargets)

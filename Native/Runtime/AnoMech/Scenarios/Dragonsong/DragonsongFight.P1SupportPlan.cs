@@ -386,13 +386,13 @@ public sealed partial class DragonsongFight
         return Vector3.Distance(from.Position,global)<=rule.PlacementRange;
     }
     internal enum P1SupportReadiness { Ready, Waiting, Skip }
-    internal P1SupportReadiness EvaluateP1Support(SimWorld world,SimCharacter source,CombatJobModelBridge model,P1SupportEntry entry,float now,out string reason)
+    internal P1SupportReadiness EvaluateP1Support(SimWorld world,SimCharacter source,ICombatPlanningSource model,P1SupportEntry entry,float now,out string reason)
     {
         reason="Original action/target/weave checks still required";
         if(!P1Eligible(world,entry.Owner))return P1SupportReadiness.Waiting;
         if(entry.Step.Axis!=P1AxisKind.Support)return EvaluateP1Axis(world,source,model,entry,now,out reason);
         if(entry.Step.ReferenceGcd>=0&&!IsNextP1ReferenceGcd(entry,now))return P1SupportReadiness.Waiting;
-        if (entry.Step.Key == "p1-post-holy-sheltron" && model.Resource("OATH_GAUGE") < 100 &&
+        if (entry.Step.Key == "p1-post-holy-sheltron" && model.Readiness.Oath < 100 &&
             p1SupportEntries.Any(other => other.Step.Key == "p1-heavensflame-intervention" &&
                 ReferenceEquals(other.Owner?.Actor, source) && other.State == P1SupportState.Planned))
         {
@@ -400,30 +400,27 @@ public sealed partial class DragonsongFight
             return now >= entry.Step.Until - .1f ? P1SupportReadiness.Skip : P1SupportReadiness.Waiting;
         }
         if (IsHolyTwoRescue(entry) && (HolyTwoRescueTarget(world, source, 30) == null ||
-            entry.Action == 189 && model.Resource("AETHERFLOW") <= P1ReservedAetherflow(world, source, model)))
+            entry.Action == 189 && model.Readiness.Aetherflow <= P1ReservedAetherflow(world, source)))
         {
             reason = "No critically injured in-range recipient or Aetherflow reserved for the scheduled party ability";
             return now >= entry.Step.Until - .1f ? P1SupportReadiness.Skip : P1SupportReadiness.Waiting;
         }
-        if(entry.Step.PreparationGcd)
+        var readiness = model.Readiness;
+        if (entry.Step.PreparationGcd)
         {
-            var pet=model.PersistentSummonRules.SingleOrDefault(r=>r.JobId==P1Job(source)&&r.InputActionId==entry.Action);
-            if(pet==null)return P1SupportReadiness.Waiting;
-            if(model.Summons.Any(p=>p.State=="ready"))return P1SupportReadiness.Skip;
-            if(model.Summons.Count>0||model.Resource(pet.Resource)>0||pet.SuppressedResources.Concat(pet.InputBlockedResources).Any(k=>model.Resource(k)>0)||
-                model.Resource("IN_COMBAT")>0&&world.Children.OfType<SimEnemy>().Any(e=>e.IsAlive()&&e.Targetable&&e.SpawnConfig.IsHostile))return P1SupportReadiness.Waiting;
+            var pet = PreparationState(world, readiness, P1Job(source), entry.Action);
+            if (pet == PetPreparation.AlreadyReady) return P1SupportReadiness.Skip;
+            if (pet != PetPreparation.Ready) return P1SupportReadiness.Waiting;
         }
-        if((entry.Action is 16543 or 16545)&&!model.Summons.Any(p=>p.PetRow==6&&p.State=="ready")||
-            entry.Action is 16537 or 16538&&!model.Summons.Any(p=>p.PetRow is 6 or 15&&p.State=="ready")||
-            entry.Action==16546&&!model.Summons.Any(p=>p.PetRow==15&&p.State=="ready"))return P1SupportReadiness.Waiting;
-        if(entry.Step.Flow>0&&model.Resource("AETHERFLOW")<entry.Step.Flow&&!(entry.Action==3583&&model.Resource("RECITATION")>0))return P1SupportReadiness.Waiting;
+        if (!readiness.HasRequiredPet(entry.Action) || !readiness.CanSpendFlow(entry.Action, entry.Step.Flow))
+            return P1SupportReadiness.Waiting;
         if(entry.Step.Recovery)
         {
             var targets=entry.Step.RecipientRole is{} role?new[]{world.Party.Get(role)}:world.Party.AllMembers().Cast<SimCharacter?>().ToArray();
             if(!targets.Any(a=>a is {Dead:false,MaxHealth:>0}&&a.Health/(decimal)a.MaxHealth<.9m))
             {reason="No injured actual recipient";return now>=entry.Step.Until-.1f?P1SupportReadiness.Skip:P1SupportReadiness.Waiting;}
         }
-        if (entry.Action is 24298 or 24299 && model.Resource("ADDERSGALL") <= 1)
+        if (entry.Action is 24298 or 24299 && model.Readiness.Addersgall <= 1)
         {
             reason = "Wait for Addersgall to recharge without consuming the last stack";
             return P1SupportReadiness.Waiting;
@@ -467,7 +464,7 @@ public sealed partial class DragonsongFight
         };
     }
 
-    internal P1SageReserve P1SageReservations(SimWorld world, SimCharacter source, CombatJobModelBridge model)
+    internal P1SageReserve P1SageReservations(SimWorld world, SimCharacter source, ICombatPlanningSource model)
     {
         if (P1Job(source) != 40 || !P1PlanClock(world, out var now) || !P1Eligible(world, ActionActorSnapshot.Capture(source)))
             return default;
@@ -495,10 +492,10 @@ public sealed partial class DragonsongFight
                 reserve = Math.Max(reserve, 1 + spends - ticks);
             }
         }
-        return new(model.Resource("ADDERSGALL") <= reserve, ixochole, physis, holos);
+        return new(model.Readiness.Addersgall <= reserve, ixochole, physis, holos);
     }
 
-    internal int P1ReservedAetherflow(SimWorld world,SimCharacter source,CombatJobModelBridge? model=null)
+    internal int P1ReservedAetherflow(SimWorld world,SimCharacter source)
     {
         if(!P1PlanClock(world,out var now)||P1Job(source)!=28)return 0;
         if(now<10.6f)return 0;
@@ -508,7 +505,9 @@ public sealed partial class DragonsongFight
         var reserve=p1SupportEntries.Count(e=>keys.Contains(e.Step.Key)&&ReferenceEquals(e.Owner?.Actor,source)&&
             e.State is P1SupportState.Planned or P1SupportState.Pending);
         return Math.Min(3,reserve+(refill?1:0));
-    }    internal float? P1NextSupportHit(SimWorld world)=>P1PlanClock(world,out var now)?P1SupportSnapshots.Where(t=>t>=now).Select(t=>(float?)(t-now)).FirstOrDefault():null;
+    }
+
+    internal float? P1NextSupportHit(SimWorld world)=>P1PlanClock(world,out var now)?P1SupportSnapshots.Where(t=>t>=now).Select(t=>(float?)(t-now)).FirstOrDefault():null;
     private void RetireP1SupportPlan()
     {
         p1SupportRevision++;

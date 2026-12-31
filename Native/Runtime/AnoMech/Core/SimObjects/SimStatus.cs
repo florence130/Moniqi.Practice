@@ -16,6 +16,7 @@ public sealed class SimStatus : ISimObject
     // Who the client is told applied it; unlike SourceObject, not part of the status's identity.
     internal GameObjectId? ShownSource { get; set; }
     public bool IsActive { get; private set; }
+    internal bool SurvivesDeath { get; set; }
     internal event Action<SimStatus>? Ended;
     public StatusLossReason? LastLossReason { get; private set; }
     public ushort Stacks { get; private set; }

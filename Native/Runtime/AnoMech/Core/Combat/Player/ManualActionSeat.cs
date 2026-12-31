@@ -88,7 +88,16 @@ internal sealed class ManualActionSeat
             {
                 var input = ManualCombatInput.Prepare(transport, model, actor, target, skill, row, action.ActionId,
                     world.Party.AllMembers(), enemies(skill), precast != null, retry);
-                if (input != null) return input;
+                if (input != null)
+                {
+                    if (retry is { } queued)
+                    {
+                        var waited = world.Events.CombatElapsed - queued.QueuedAt;
+                        DiagnosticLog.Debug($"[PracticeQueue] sequence={action.SourceSequence} button={action.ActionId} action={skill.ActionId} step={action.Step} " +
+                            $"readyMs={waited * 1000:F0} expectedMs={queued.InitialDelay * 1000:F0} overrunMs={(waited - queued.InitialDelay) * 1000:F0}");
+                    }
+                    return input;
+                }
                 failure = "no eligible effect recipients";
             }
             else if (!queue.Hold(world, action, actor, target.Actor, skill, retry, resume))

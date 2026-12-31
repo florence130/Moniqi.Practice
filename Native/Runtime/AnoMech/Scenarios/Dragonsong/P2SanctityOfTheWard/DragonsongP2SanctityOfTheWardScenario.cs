@@ -39,7 +39,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
     private SimEnemy? thordan, zephirin;
     private readonly List<SimEnemy> others = [];
     private const float SummonRadius = 9f;
-    private const float ThordanRimRadius = 25f;
+
     private const float ThordanAtRimAt = 11.4f;
     private const float KnightsGoneAfter = 3f;
     // Block clock (P2 log - 93.42).
@@ -93,7 +93,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         // All three kills cast the Gaze from the rim (25y), so he comes back there to cast it.
         world.Events.Add(ThordanAtRimAt, () =>
         {
-            var rim = Bearing(state.EyeBearing, ThordanRimRadius);
+            var rim = Bearing(state.ThordanBearing, ThordanRimRadius);
             thordan?.SetPosition(new Placement(rim, MathF.Atan2(-rim.X, -rim.Z)));
             stage.Reveal(thordan);
         });
@@ -189,7 +189,7 @@ public sealed class DragonsongP2SanctityOfTheWardScenario : IScenario
         if (DragonsongFight.Of(world) is { Phase: "P2", SourceOwnsActions: true, SourceOwnsP1Support: true })
             strategy?.FaceAwayFromGazes(world, refreshManaged: true);
         helpers.At(Bearing(state.EyeBearing, 40f))?.Cast(Actions.DragonsGazeAoe);
-        helpers.At(Vector3.Zero)?.Cast(Actions.DragonsGlory);
+        helpers.At(Bearing(state.ThordanBearing, ThordanRimRadius))?.Cast(Actions.DragonsGlory);
     }
 
     private void Sever(int hit)

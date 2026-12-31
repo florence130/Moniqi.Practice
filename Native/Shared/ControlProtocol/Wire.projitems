@@ -1,0 +1,8 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)ControlContract.cs" Link="ControlProtocol/ControlContract.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PracticeAct.cs" Link="ControlProtocol/PracticeAct.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LengthPrefixedFrame.cs" Link="ControlProtocol/LengthPrefixedFrame.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ControlFraming.cs" Link="ControlProtocol/ControlFraming.cs" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Game;
@@ -10,8 +11,6 @@ using static AnoMech.Scenarios.Tea.TeaConstants;
 
 namespace AnoMech.Scenarios.Tea.P3AlexanderPrime;
 
-// 鱼子酱, 时停 / 一运 (BV1hT411R7RF) and 二运云玩家改 (BV1PU4y1C7rp).
-// World north is -Z. The Wormhole video looks south, with Justice on the odd side.
 public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeState>
 {
     public string Name => "CN 鱼子酱";
@@ -25,27 +24,35 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
     private PartyRole Number(int number) => state.Numbers[number - 1];
     private static Vector2 Flat(Vector3 pos) => new(pos.X, pos.Z);
     private Vector2 Inception(float x, float north) => new(x, state.AlexanderPrimeNorth ? -north : north);
-    private static readonly PartyRole[] CrystalPriority = [MainTank, OffTank, RegenHealer, ShieldHealer, MeleeDpsA, MeleeDpsB, PhysRangedDps, CasterDps];
+    private readonly Dictionary<PartyRole, int> crystalPlaces = [];
+    private PartyRole JumpBait => state.RestrainingOrderTank;
 
     public void Run(TeaP3AlexanderPrimeState stateParam, SimWorld worldParam)
     {
         state = stateParam;
         world = worldParam;
         origin = world.Events.Elapsed;
-        // The opening overlaps the end of Temporal Stasis. Walking while frozen drops the order.
         At(origin == 0 ? .3f : 1.1f, () => FormUp(MainTank));
         Provoke(21.1f, OffTank);
         At(22.6f, () => FormUp(OffTank));
         At(32f, GroupAtCenter);
         At(36.8f, PlaceInception);
-        At(44.3f, SplitCrossedLines);
+        At(43f, () => SplitCrossedLines(1));
+        At(44.3f, () => SplitCrossedLines(-1));
+        At(47.95f, () =>
+        {
+            for (var index = 0; index < state.OrbHolders.Count; index++) WaitForContact(index);
+        });
         At(49.18f, EscapeCrystals);
-        At(50.6f, WaitForContact);
-        At(56.9f, BaitFlames);
         At(65.25f, () => MoveAll(r => Inception(((int)r % 4 - 1.5f) * 1.3f, r.IsTank() ? -7f : -3f)));
         At(72.4f, () => launch = state.Objects.TrueHeart is { } heart ? Flat(heart.Position) : Vector2.Zero);
         At(72.95f, FollowHeart);
         At(80.4f, BaitSwords);
+        At(88.48f, () =>
+        {
+            foreach (var role in PerRole.All.Where(r => r != JumpBait)) Center(role);
+        });
+        At(89.56f, () => Center(JumpBait));
         At(91.6f, () => FormUp(OffTank));
         Provoke(93.4f, OffTank);
         Provoke(112.1f, MainTank);
@@ -64,53 +71,111 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
 
     private void PlaceInception()
     {
-        var free = CrystalPriority.Where(r => !state.OrbHolders.Contains(r)).ToArray();
-        for (var k = 0; k < free.Length; ++k)
-            Move(free[k], Inception(k % 2 == 0 ? -5.35f : 5.35f, k < 2 ? -17.6f : -7f));
-        // Take both tethers across to the Prime-side diagonal. The nearer orb crosses to
-        // the cardinal once the outgoing pair has cleared the same edge of the arena.
+        crystalPlaces.Clear();
+        var available = state.CrystalHolders.ToList();
+        for (var index = 0; available.Count > 0; index++)
+        {
+            var place = CrystalPoint(index);
+            var nearest = available.MinBy(role => world.Party.Get(role) is { } member
+                ? Vector2.DistanceSquared(Flat(member.Position), place) : float.MaxValue);
+            crystalPlaces[nearest] = index;
+            available.Remove(nearest);
+        }
+        foreach (var (role, index) in crystalPlaces) Move(role, CrystalPoint(index));
+        YieldOccupiedCrystals();
         for (var k = 0; k < state.OrbHolders.Count; ++k)
             if (state.Objects.Plasmaspheres[k] is { } orb)
                 Move(state.OrbHolders[k], Inception(-MathF.Sign(orb.Position.X) * 13.1f, 13.1f));
     }
 
-    private void SplitCrossedLines()
+    private Vector2 CrystalPoint(int index) => Inception(index % 2 == 0 ? -5.35f : 5.35f, index < 2 ? -17.6f : -7f);
+
+    private void YieldOccupiedCrystals()
+    {
+        if (Elapsed >= 48.95f) return;
+        foreach (var human in state.CrystalHolders)
+        {
+            if (world.Party.Get(human) is not { } member || !member.IsAlive() || world.Party.IsBotDriven(member)) continue;
+            var position = Flat(member.Position);
+            var occupied = crystalPlaces.MinBy(pair => Vector2.DistanceSquared(position, CrystalPoint(pair.Value)));
+            if (occupied.Key == human || Vector2.Distance(position, CrystalPoint(occupied.Value)) > 4.5f ||
+                world.Party.Get(occupied.Key) is not { } other || !world.Party.IsBotDriven(other)) continue;
+            var vacated = crystalPlaces[human];
+            crystalPlaces[human] = occupied.Value;
+            crystalPlaces[occupied.Key] = vacated;
+            Move(occupied.Key, CrystalPoint(vacated), sprint: true);
+            Move(human, CrystalPoint(occupied.Value));
+        }
+        world.Events.Add(.16f, YieldOccupiedCrystals);
+    }
+
+    private void SplitCrossedLines(int destinationSide)
     {
         var prime = Inception(0, 21.5f);
-        foreach (var pair in state.Objects.Plasmaspheres.Select((orb, k) => (orb, k)).Where(p => p.orb != null)
-                     .GroupBy(p => MathF.Sign(p.orb!.Position.X)))
-        {
-            var inner = pair.MinBy(p => Vector2.DistanceSquared(Flat(p.orb!.Position), prime));
-            Move(state.OrbHolders[inner.k], new(-pair.Key * 18.45f, 0));
-        }
+        var candidates = state.Objects.Plasmaspheres.Select((orb, k) => (orb, k))
+            .Where(p => p.orb != null && MathF.Sign(p.orb.SpawnConfig.Placement.Position.X) == -destinationSide)
+            .ToArray();
+        if (candidates.Length != 2) return;
+        var near = candidates.MinBy(p => Vector2.DistanceSquared(Flat(p.orb!.SpawnConfig.Placement.Position), prime));
+        Move(state.OrbHolders[near.k], new(destinationSide * 18.45f, 0));
     }
 
     private void EscapeCrystals()
     {
         foreach (var role in state.CrystalHolders)
-            Move(role, Inception(((int)role % 4 - 1.5f) * 1.2f, 15.2f), sprint: true);
+            ApproachFlames(role, Inception((crystalPlaces[role] % 2 == 0 ? -1 : 1) * .85f, 16.8f));
     }
 
-    private void WaitForContact()
+    private void WaitForContact(int index)
     {
-        if (Elapsed < 54.65f && state.Objects.Plasmaspheres.Any(orb => orb is { IsActive: true, Dead: false, IsCasting: false } &&
-            !world.Party.ActiveMembers().Any(m => Vector3.Distance(m.Position, orb.Position) < 1.1f)))
+        var role = state.OrbHolders[index];
+        if (world.Party.Get(role) is not { } member || !member.IsAlive()) return;
+        var orb = state.Objects.Plasmaspheres[index];
+        var popped = state.Commands?.OrbPopped(index) ?? (orb is { Dead: true } ||
+            orb is { IsActive: true } && Vector3.Distance(member.Position, orb.Position) <= 1);
+        if (!popped)
         {
-            world.Events.Add(.1f, WaitForContact);
+            if (Elapsed < 55.2f) world.Events.Add(.08f, () => WaitForContact(index));
             return;
         }
-        foreach (var role in state.OrbHolders)
-            Move(role, Inception(((int)role % 4 - 1.5f) * 1.8f, 14.6f), sprint: true);
+        var point = Flat(member.Position);
+        if (point.X < 0) ApproachFlames(role, Inception(-13, 13));
+        else if (role.IsTank()) ApproachFlames(role, Inception(0, 11.5f), Inception(-12.2f, 8.8f));
+        else if (point.X > 16) ApproachFlames(role, Inception(13.1f, 13.1f), Inception(0, 18));
+        else ApproachFlames(role, Inception(0, 18));
     }
 
-    private void BaitFlames()
+    private void ApproachFlames(PartyRole role, params Vector2[] path)
     {
-        // Three separated lines. Justice selects the nearest unused player each time.
-        // Keep the six non-tanks together on the red dot between Justice and Prime.
-        Move(MainTank, Inception(-18.15f, 0), sprint: true);
-        Move(OffTank, Inception(-17.35f, -7.7f), sprint: true);
-        foreach (var role in PerRole.All.Where(r => !r.IsTank()))
-            Move(role, Inception(-13f + ((int)role % 3 - 1) * .5f, 13f + ((int)role / 3 - 1) * .5f), sprint: true);
+        var next = 0;
+        void Advance()
+        {
+            if (Elapsed > 60.2f || world.Party.Get(role) is not { } member || !member.IsAlive()) return;
+            if (next > 0 && Vector2.Distance(Flat(member.Position), path[next - 1]) > .65f && Elapsed < 57.2f)
+            {
+                world.Events.Add(.1f, Advance);
+                return;
+            }
+            if (next < path.Length && Elapsed < 57.2f)
+            {
+                Move(role, path[next++], sprint: true);
+                world.Events.Add(.1f, Advance);
+                return;
+            }
+            if (role.IsTank() && Elapsed < 56.1f)
+            {
+                world.Events.Add(56.1f - Elapsed, Advance);
+                return;
+            }
+            var destination = role switch
+            {
+                MainTank => Inception(-18.15f, 0),
+                OffTank => Inception(-17.35f, -7.7f),
+                _ => Inception(-13f + ((int)role % 3 - 1) * .5f, 13f + ((int)role / 3 - 1) * .5f)
+            };
+            Move(role, destination, sprint: true);
+        }
+        Advance();
     }
 
     private void FollowHeart()
@@ -121,7 +186,6 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
             if (Elapsed < 75.9f) world.Events.Add(.1f, FollowHeart);
             return;
         }
-        // Infer new north from the visible flight, even when the heart left from off-centre.
         var direction = Vector2.Normalize(Flat(heart.Position) - launch);
         var projection = Vector2.Dot(launch, direction);
         var north = Vector2.Normalize(launch + direction * (MathF.Sqrt(projection * projection + 21.5f * 21.5f - launch.LengthSquared()) - projection));
@@ -140,8 +204,8 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
         Move(RegenHealer, new(0, -1.2f), sprint: true);
         Move(ShieldHealer, new(0, 2.15f), sprint: true);
         Move(state.RestrainingOrderDps, new(-3.1f, 0), sprint: true);
-        Move(OffTank, new(18.8f, 0), sprint: true);
-        foreach (var role in state.AggravatedAssault.Append(MainTank).Append(state.SharedSentence))
+        Move(JumpBait, new(18.8f, 0), sprint: true);
+        foreach (var role in state.AggravatedAssault.Append(JumpBait == OffTank ? MainTank : OffTank).Append(state.SharedSentence))
             Move(role, new(7.6f + .22f * ((int)role % 3), .3f * ((int)role % 4 - 1.5f)), sprint: true);
     }
 
@@ -150,7 +214,6 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
         At(125.85f, () => Stack(new(12.9f * OddSide, -12.9f)));
         At(132.85f, () =>
         {
-            // Both chakrams have snapshotted the group. Step inwards for 1, outwards for 3.
             MoveNumber(1, 9.35f, -9.35f, outward: true);
             MoveNumber(2, 13.2f, -13.2f);
             MoveNumber(3, 13.65f, 13.25f, outward: true);
@@ -163,16 +226,13 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
         Resist(138.45f, 1, 2);
         At(140.8f, () =>
         {
+            MoveNumber(1, 13.3f, -13.3f, outward: true);
             Soak(5, 1);
             Soak(6, 1);
             WaitAtWall(7);
             WaitAtWall(8);
         });
-        At(142.08f, () =>
-        {
-            MoveNumber(1, 13.3f, -13.3f);
-            MoveNumber(4, 13.65f, 13.25f);
-        });
+        At(142.08f, () => MoveNumber(4, 13.65f, 13.25f));
         Resist(142.65f, 3, 4);
         At(146.36f, () => WaitAtWall(3));
         At(146.73f, () =>
@@ -215,7 +275,6 @@ public sealed class TeaP3AlexanderPrimeCnAi : IScenarioAi<TeaP3AlexanderPrimeSta
     {
         var side = number % 2 == 1 ? OddSide : -OddSide;
         var z = side * (state.PuddlesMirrored ? -1 : 1);
-        // Stay on the outer rim for waves 1/2, away from the ray and both charge lanes.
         switch (wave)
         {
             case 1: MoveNumber(number, 17.4f, z < 0 ? -4.8f : 1.1f); break;

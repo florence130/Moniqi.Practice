@@ -58,7 +58,7 @@ internal sealed class DragonsongEyeSouls
     private bool Owned(ActionActorSnapshot actor) => actor.IsCurrent
         && (world.Party.AllMembers().Contains(actor.Actor) || world.Children.Contains(actor.Actor));
     private bool Ready(ActionActorSnapshot actor) => Owned(actor) && actor.Proxy.Health > 0
-        && actor.Proxy.IsModelReady && Natives.BattleCharas.IsInCharacterManager(actor.Proxy.GameObjectId.ObjectId);
+        && actor.Proxy.IsModelReady && Natives.BattleCharas.IsInCharacterManager(actor.EntityId);
 
     internal void Start(DragonsongChoreography.Stage stage)
     {
@@ -86,11 +86,11 @@ internal sealed class DragonsongEyeSouls
     private void Mark()
     {
         if (!Current || marked) return;
-        if (markedPlayer == null)
+        if (markedPlayer == null || !Owned(markedPlayer) || markedPlayer.Proxy.Health == 0)
         {
             var candidates = world.Party.ActiveMembers().Where(m => m.IsAlive())
                 .Select(ActionActorSnapshot.Capture).OfType<ActionActorSnapshot>().Where(Ready).ToArray();
-            if (candidates.Length > 0) markedPlayer = candidates[world.Stream("p4-soul-mark").Next(candidates.Length)];
+            markedPlayer = candidates.Length > 0 ? candidates[world.Stream("p4-soul-mark").Next(candidates.Length)] : null;
         }
         if (Alphinaud is not { } alphi || Ysayle is not { } ysayle || Haurchefant is not { } haur
             || markedPlayer is not { } player)
@@ -165,7 +165,7 @@ internal sealed class DragonsongEyeSouls
                 receiver.Actor.FlushPendingStatuses();
                 receiver.Proxy.ReceiveEffectResult(sequence, (byte)index, receiver.Proxy.Health);
                 var confirmed = grant is { IsActive: true, Slot: >= 0 }
-                    && NativeConfirmed(receiver, grant, caster.EntityId);
+                    && NativeConfirmed(receiver, grant, caster.Proxy.GameObjectId.ObjectId);
                 if (confirmed) permits.Add(new(receiver, grant!, grant!.Revision));
                 else { grant?.Despawn(); receiver.Actor.FlushPendingStatuses(); }
                 receipts.Add(new(id, ctx.Action.ActionId, caster.EntityId, receiver.EntityId, status,
@@ -180,11 +180,30 @@ internal sealed class DragonsongEyeSouls
             && statuses.Any(s => s.StatusId == status.StatusId && s.Param == status.Stacks
                 && s.SourceEntityId == source && s.RemainingTime > 0 && s.RemainingTime <= 90.1f);
 
+    private static ushort RequiredSoul(SimEnemy eye) => eye.BNpcBaseId == BNpcBaseId.LeftEye ? (ushort)2749 : (ushort)2748;
+
+    internal bool PartySoulExhausted(SimEnemy eye)
+    {
+        if (!Current || !DragonsongPhaseActors.Owns(world, eye) || !eye.IsAlive()) return false;
+        var required = RequiredSoul(eye);
+        if (!releases.Contains(required == 2749 ? 26822u : 26821u)) return false;
+        var confirmed = false;
+        foreach (var permit in permits)
+        {
+            if (permit.Status.StatusId != required || permit.Recipient.Actor is not ISimPartyMember) continue;
+            // An unavailable native readback is never proof that the party lost its grant.
+            if (permit.Status.IsActive || permit.Status.Revision != permit.Revision + 1 ||
+                permit.Status.LastLossReason is not (StatusLossReason.Expired or StatusLossReason.Died)) return false;
+            confirmed = true;
+        }
+        return confirmed && !world.Party.AllMembers().Any(m => m.HasStatus(required));
+    }
+
     internal CombatDamageAdmissionDecision Quote(SimCharacter source, SimEnemy eye, CombatDamageCategory category)
     {
         var policy = $"DSR.P4.Soul:{context.RunEpoch:N}:{context.Generation}:{eye.EntityId}";
         if (!Current) return new(CombatDamageAdmissionState.Unresolved, "The original eye soul scene has retired.", policy);
-        var required = eye.BNpcBaseId == BNpcBaseId.LeftEye ? (ushort)2749 : (ushort)2748;
+        var required = RequiredSoul(eye);
         var permit = permits.FirstOrDefault(p => ReferenceEquals(p.Recipient.Actor, source) && p.Status.StatusId == required
             && Owned(p.Recipient) && p.Status.IsActive && p.Status.Revision == p.Revision
             && p.Status.Stacks > 0 && p.Status.RemainingTime > 0

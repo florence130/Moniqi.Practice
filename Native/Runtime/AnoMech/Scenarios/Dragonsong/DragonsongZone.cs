@@ -71,6 +71,9 @@ public sealed class DragonsongZone : IZone
     private static Phase Environment(string name, byte? weather, ushort bgm, uint? layoutArg1, uint? layoutArg2, uint? map)
         => new(Instance, name, weather, bgm, world =>
         {
+            // Use the authored round floor for P2. Exact client contact at its rim is unverified.
+            if (name == "P2") world.EnforceArenaBoundary(RoundRadius, "越出场地边界");
+            else world.ClearArenaBoundary();
             // The room replays mechanics on the host. Local numeric combat requires a confirmed solo profile.
             world.Numbers = (world.SimEvents.Listener is Multiplayer.RoomDragonsongCombatRun || world.SimEvents.Listener is not Multiplayer.RoomDragonsongRun && Plugin.Config.DragonsongRealDamage) ? DragonsongNumbers.For(name, DragonsongFight.Of(world)) : null;
         })
@@ -85,6 +88,13 @@ public sealed class DragonsongZone : IZone
     // P2 and P5 are fought on a round arena.
     public const float RoundRadius = 21f;
 
+    internal static void ShowNidhoggFloor(SimWorld world)
+    {
+        world.ClearArenaBoundary();
+        world.Map.DirectorUpdate(LayoutUpdate, 0, P2UltimateEnd.DragonsongP2UltimateEndState.P3Layout);
+        world.Map.SetPhaseWeather(PhaseEnvironment.NidhoggWeather, false);
+    }
+
     public string Name => "Dragonsong's Reprise";
     public uint TerritoryId => 968;
     public Vector3 Origin => new(100, 0, 100);
@@ -98,12 +108,15 @@ public sealed class DragonsongZone : IZone
         new(WaymarkSlot.Four, SlashPosition(false, 2)), new(WaymarkSlot.D, SlashPosition(false, 3))
     ])];
 
-    // Mogu P2 01m52s and P3 03m07s show the same clockwise ring. Its radius is approximate.
+    private static readonly IReadOnlyList<WaymarkLayout> ThordanWaymarks =
+        [new("国服 · 莫古力", Core.Game.WaymarkPresets.Ring(13.2f))];
+
+    // Keep the existing ring for later phases.
     private static readonly IReadOnlyList<WaymarkLayout> LaterWaymarks =
         [new("国服 · 莫古力", Core.Game.WaymarkPresets.Ring(12f))];
 
     public IReadOnlyList<WaymarkLayout> WaymarkPresetsFor(IPhase phase)
-        => phase == Knights || phase == PureOfHeart ? WaymarkPresets : LaterWaymarks;
+        => phase == Knights || phase == PureOfHeart ? WaymarkPresets : phase == Thordan ? ThordanWaymarks : LaterWaymarks;
 
     // The entrance barrier the existing DSR checked against the client's PlanMap (ARENA-SOURCE-AUDIT.md).
     public DutyInitData DutyInitData { get; } = new(new EntranceBarrier(2007457, 8870882, 8870880, new(100, 2.384186E-07f, 118), 0), [4, 4, 4, 4, 4, 4, 4, 4, 4], [], []);

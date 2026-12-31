@@ -4,7 +4,6 @@ using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
 using AnoMech.Core.SimObjects;
-using AnoMech.Scenarios.Dsr;
 using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
@@ -29,7 +28,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var fight = P6Fight;
         var pulled = 0;
         var caster = game.World.Party.Get(AnoMech.Core.Game.Party.PartyRole.CasterDps)!;
-        var opening = AnoMech.Scenarios.Dragonsong.DragonsongFight.OpeningSpell(caster.Proxy!.ClassJob);
+        var opening = CombatCountdown.Level90(caster.Proxy!.ClassJob);
         Assert.That(opening, Is.Positive);
         fight.WaitForOpeningCast(game.World, () => pulled++);
         fight.OpeningCastStarted(game.World, source, 25865, 1.4f);
@@ -45,14 +44,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(fight.OpeningPrecast, Is.False);
     }
 
-    private DsrNpcSupportPlan? OriginalP1Preparation()
+    private PartySupportPlan? OriginalP1Preparation()
     {
         object?[] args = [source, bridge, null];
         var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareP1Preparation", Private)!.Invoke(runtime, args)!;
-        return accepted ? (DsrNpcSupportPlan)args[2]! : null;
+        return accepted ? (PartySupportPlan)args[2]! : null;
     }
 
-    private void ReleaseOriginalP1Preparation(DsrNpcSupportPlan plan)
+    private void ReleaseOriginalP1Preparation(PartySupportPlan plan)
     {
         Assert.That(BeginP6Support(plan), Is.True);
         AdvanceP6Pet(plan.Cast.CastSeconds + .01);
@@ -92,11 +91,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     {
         StartOriginalP1Preparation();
         P6Fight.P1Preparing = false;
-        DsrNpcSupportPlan? Next(float left)
+        PartySupportPlan? Next(float left)
         {
             object?[] args = [source, bridge, left, null];
             var accepted = (bool)typeof(ClientCombatRuntime).GetMethod("TryPrepareCriticalDeployment", Private)!.Invoke(runtime, args)!;
-            return accepted ? (DsrNpcSupportPlan)args[3]! : null;
+            return accepted ? (PartySupportPlan)args[3]! : null;
         }
         Assert.That(Next(3.8f), Is.Null);
         var recitation = Next(6.8f);

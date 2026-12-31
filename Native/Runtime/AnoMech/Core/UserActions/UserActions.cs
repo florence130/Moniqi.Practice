@@ -109,16 +109,6 @@ public sealed unsafe class UserActions : IUserActions
         return model?.LightspeedCastMilliseconds(player, action, native) ?? native;
     }
 
-    internal bool HasActiveEarthlyStar()
-    {
-        if (!Enabled || !SimActive || Plugin.Game.Paused || Plugin.Game.CombatSession is not { Ended: false } ||
-            Plugin.Game.Player is not { Dead: false, Proxy: { Exists: true, ClassJob: 33 } } player ||
-            Plugin.ObjectTable.LocalPlayer?.EntityId != player.EntityId) return false;
-        var runtime = Plugin.Game.Mode == Game.SessionMode.Peer
-            ? Plugin.Multiplayer?.PeerCombatRuntime : DirectResponseResolver as Control.ClientCombatRuntime;
-        return (Plugin.Game.PartyCombat?.ExistingPlayerModel(player) ?? runtime?.RoomPlayerModel)?.CanDetonateStar == true;
-    }
-
     private byte DesiredPersonalHaste(uint owner)
     {
         if (Plugin.Game.CombatSession is not { Ended: false } || !ModelOwnsJob ||
@@ -345,11 +335,18 @@ public sealed unsafe class UserActions : IUserActions
     // Called by Game when the player leaves the sim zone.
     public void OnSessionEnd()
     {
-        RestoreFuka();
-        SourceJobGaugeMirror.RestoreSummonerBuddyPet();
-        localRecasts.Reset();
+        var cleanup = new CleanupSteps();
+        cleanup.Run(RestoreFuka);
+        cleanup.Run(SourceJobGaugeMirror.RestoreSummonerBuddyPet);
+        cleanup.Run(localRecasts.Reset);
         recastIssue = null;
-        CancelPendingForPracticeJob();
+        cleanup.Run(CancelPendingForPracticeJob);
+        cleanup.Run(RestoreEntryGauge);
+        cleanup.ThrowIfFailed();
+    }
+
+    private void RestoreEntryGauge()
+    {
         var practice = PracticeJobOverride.Current;
         var handledGauge = practice?.Active == true;
         practice?.Restore(gaugeSnapshot);
@@ -425,7 +422,9 @@ public sealed unsafe class UserActions : IUserActions
         {
             try
             {
-                if (game.PullOnAttack(targetId)) actionId = adjusted;
+                if (game.Mode == Game.SessionMode.Peer)
+                    Plugin.Multiplayer?.ReportOpeningAttack(adjusted, targetId, seq);
+                else if (game.PullOnAttack(targetId)) actionId = adjusted;
             }
             catch (Exception error) { DiagnosticLog.Warn($"[UserActions] Attack pull failed: {error.Message}"); }
         }
@@ -475,9 +474,10 @@ public sealed unsafe class UserActions : IUserActions
     {
         if (!pendingResolve) return;
         var bc = (BattleChara*)(Plugin.ObjectTable.LocalPlayer?.Address ?? 0);
-        if (bc == null) { castMovement.End(); pendingResolve = false; pendingGroundPosition = null; return; }
+        if (bc == null && Plugin.Game?.CombatSession?.IsCombatRoom != true)
+        { castMovement.End(); pendingResolve = false; pendingGroundPosition = null; return; }
 
-        var locked = ResurrectionInputLocked;
+        var locked = bc == null || ResurrectionInputLocked;
         if (!locked && !newCast && bc->CastInfo.IsCasting && bc->CastInfo.ActionId == pendingNativeCast)
         {
             if (bc->CastInfo.CurrentCastTime > pendingMax) pendingMax = bc->CastInfo.CurrentCastTime;

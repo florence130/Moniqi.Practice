@@ -10,8 +10,8 @@ using System.Text;
 
 namespace AnoMech.Cn;
 
-// Desktop and plugin share the same patch boundary. The desktop authenticates the
-// distribution first. The game thread only reads a local, per-user verification receipt.
+// The desktop authenticates distributions. Loaded hosts can also prove their
+// compatibility in memory without creating an installation receipt.
 [DataContract]
 internal sealed class CnFrameworkPatch
 {
@@ -24,30 +24,13 @@ internal sealed class CnFrameworkPatch
     [DataMember] public string Structs { get; private set; } = "";
     [DataMember] public string Lumina { get; private set; } = "";
 
+    [DataMember(EmitDefaultValue = false)] public string? NativeLayout { get; private set; }
+    [DataMember(EmitDefaultValue = false)] private string[]? VerifiedLayouts { get; set; }
+    internal string ExpectedLayout => Channel == "soil" ? CnClientRelease.Current.SoilNativeLayout : CnClientRelease.Current.BlueNativeLayout;
     internal bool NeedsReview => Structs != BaselineStructs &&
         !(Channel == "soil" && CnClientRelease.Current.SoilBuilds.Any(b => b.FfcsSha256 == Structs)) &&
         !(Channel == "blue" && CnClientRelease.Current.PreviousBlue?.Any(b => b.FfcsSha256 == Structs) == true);
     private static readonly byte[] Purpose = Encoding.UTF8.GetBytes("Moniqi.CnFrameworkPatch.v1");
-
-    internal static bool AcceptsDalamud(Version? current)
-    {
-        var minimum = Version.Parse(CnClientRelease.Current.MinimumDalamudVersion);
-        return current != null && current.Major == minimum.Major && current >= minimum;
-    }
-
-    internal static bool SameNativeFamily(Version baseline, Version? current) =>
-        current != null && current.Revision >= 0 && current.Major == baseline.Major &&
-        current.Minor == baseline.Minor && current.Build == baseline.Build;
-
-    internal static bool AcceptsVersions(string channel, Version? host, Version? structs, Version? lumina)
-    {
-        var build = CnClientRelease.Current;
-        if (channel != "blue" && channel != "soil" || channel == "soil" && build.Soil == null) return false;
-        var soil = channel == "soil" ? build.Soil : null;
-        var native = Version.Parse(soil?.FfcsVersion ?? build.FfcsVersion);
-        return AcceptsDalamud(host) && SameNativeFamily(native, structs) &&
-            lumina?.Major == Version.Parse(soil?.LuminaVersion ?? build.LuminaVersion).Major;
-    }
 
     internal static string Digest(string file)
     {
@@ -56,36 +39,25 @@ internal sealed class CnFrameworkPatch
         return BitConverter.ToString(hash.ComputeHash(input)).Replace("-", "");
     }
 
-    internal static CnFrameworkPatch? Inspect(string root, string channel, string archive, string list,
-        Version? advertised = null)
+    // Package labels and assembly versions can advance independently. The desktop
+    // verifies publisher files and layout, the loaded plugin resolves its members.
+    private static readonly string[] Components = { "Dalamud", "FFXIVClientStructs", "Lumina",
+        "Lumina.Excel", "InteropGenerator.Runtime", "Dalamud.Bindings.ImGui" };
+    internal static bool CompatibleComponents(string root, string channel) =>
+        (channel == "blue" || channel == "soil" && CnClientRelease.Current.Soil != null) &&
+        Components.All(name => AssemblyName.GetAssemblyName(Path.Combine(root, name + ".dll")).Name == name);
+
+    internal static CnFrameworkPatch? Inspect(string root, string channel, string archive, string list)
     {
-        if (archive?.Length != 64 || list?.Length != 64) return null;
-        Version? Identity(string name)
-        {
-            var identity = AssemblyName.GetAssemblyName(Path.Combine(root, name + ".dll"));
-            return identity.Name == name ? identity.Version : null;
-        }
-        var host = Identity("Dalamud");
-        var structs = Identity("FFXIVClientStructs");
-        var lumina = Identity("Lumina");
-        if ((advertised != null && host != advertised) || !AcceptsDalamud(host) ||
-            Identity("Lumina.Excel")?.Major != 7 || Identity("InteropGenerator.Runtime")?.Major != 1 ||
-            Identity("Dalamud.Bindings.ImGui")?.Major != 1) return null;
+        if (archive?.Length != 64 || list?.Length != 64 || !CompatibleComponents(root, channel)) return null;
         var build = CnClientRelease.Current;
-        if (channel != "blue" && channel != "soil" || channel == "soil" && build.Soil == null) return null;
-        var patch = new CnFrameworkPatch {
+        return new CnFrameworkPatch {
             Channel = channel, Game = build.ExecutableSha256,
             BaselineStructs = channel == "soil" ? build.Soil!.FfcsSha256 : build.FfcsSha256,
             Archive = archive, List = list, Dalamud = Digest(Path.Combine(root, "Dalamud.dll")),
             Structs = Digest(Path.Combine(root, "FFXIVClientStructs.dll")),
             Lumina = Digest(Path.Combine(root, "Lumina.dll"))
         };
-        if (AcceptsVersions(channel, host, structs, lumina)) return patch;
-        // The reviewed older Orange SDK used an unversioned Lumina. Only its exact
-        // library and native pair may use that exception, even on a publisher repack.
-        return channel == "soil" && build.SoilBuilds.Any(b =>
-            b.LuminaSha256 == patch.Lumina && b.FfcsSha256 == patch.Structs &&
-            b.LuminaVersion == lumina?.ToString() && b.FfcsVersion == structs?.ToString()) ? patch : null;
     }
 
     internal bool Matches(CnFrameworkPatch? other) => other != null &&
@@ -110,7 +82,17 @@ internal sealed class CnFrameworkPatch
         return Path.Combine(hooks.Parent.Parent.FullName, "moniqi-install", "framework-" + digest + ".dat");
     }
 
-    internal static CnFrameworkPatch? Read(string root, string channel, string? archive = null, Version? advertised = null)
+    internal static CnFrameworkPatch? Read(string root, string channel, string? archive = null)
+    {
+        var record = ReadDistribution(root, channel, archive);
+        return record != null && record.Covers(record.ExpectedLayout) ? record : null;
+    }
+
+    internal bool Covers(string layout) => NativeLayout == null || NativeLayout == layout ||
+        VerifiedLayouts?.Contains(layout, StringComparer.Ordinal) == true;
+
+    // A matching distribution can be rechecked offline against another plugin.
+    internal static CnFrameworkPatch? ReadDistribution(string root, string channel, string? archive = null)
     {
         try
         {
@@ -119,7 +101,7 @@ internal sealed class CnFrameworkPatch
             if (file == null || !File.Exists(file) || new FileInfo(file).Length > 8192) return null;
             var record = Decode(ProtectedData.Unprotect(File.ReadAllBytes(file), Purpose, DataProtectionScope.CurrentUser));
             if (record == null || record.Channel != channel || (archive != null && record.Archive != archive)) return null;
-            var actual = Inspect(root, channel, record.Archive, digest, advertised);
+            var actual = Inspect(root, channel, record.Archive, digest);
             return record.Matches(actual) ? record : null;
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
@@ -128,9 +110,27 @@ internal sealed class CnFrameworkPatch
     }
 
 #if NETFRAMEWORK
+    // Persist the exact inspected surface so a later plugin requiring more fields
+    // cannot inherit a narrower automatic approval from an earlier desktop.
+    internal bool AcceptLayout(string? digest, string expected)
+    {
+        if (digest == null || digest.Length != 64 || digest != expected) return false;
+        NativeLayout = digest;
+        return true;
+    }
+
     internal void Save(string root)
     {
         var file = ReceiptPath(root, List) ?? throw new InvalidDataException("卫月组件目录无效。");
+        // The primary value is also read by earlier plugins. Keep prior, independently
+        // checked surfaces only for exactly the same publisher files and game.
+        if (NativeLayout != null && File.Exists(file))
+        {
+            var previous = ReadDistribution(root, Channel, Archive);
+            if (previous?.NativeLayout != null && Matches(previous))
+                VerifiedLayouts = new[] { previous.NativeLayout }.Concat(previous.VerifiedLayouts ?? Array.Empty<string>())
+                    .Where(value => value?.Length == 64 && value != NativeLayout).Distinct(StringComparer.Ordinal).Take(8).ToArray();
+        }
         using var output = new MemoryStream();
         new DataContractJsonSerializer(typeof(CnFrameworkPatch)).WriteObject(output, this);
         var data = ProtectedData.Protect(output.ToArray(), Purpose, DataProtectionScope.CurrentUser);

@@ -11,7 +11,7 @@ public sealed class CombatAiBonusTests
     {
         var config = JsonSerializer.Deserialize<Configuration>("{}")!;
         var initial = config.ReadAiBonuses();
-        Assert.That((initial.damagePercent, initial.healingPercent), Is.EqualTo((2, 15)));
+        Assert.That((initial.damagePercent, initial.healingPercent), Is.EqualTo((15, 15)));
         config.SaveAiBonuses(new() { damagePercent = 0, healingPercent = 39 });
         var reloaded = JsonSerializer.Deserialize<Configuration>(JsonSerializer.Serialize(config))!;
         var saved = reloaded.ReadAiBonuses();
@@ -38,7 +38,7 @@ public sealed class CombatAiBonusTests
     public void CorruptSavedFieldsFallBackIndependently()
     {
         var config = JsonSerializer.Deserialize<Configuration>("""{"AiDamageBonusPercent":-7,"AiHealingBonusPercent":0}""")!;
-        Assert.That((config.AiDamageBonusPercent, config.AiHealingBonusPercent), Is.EqualTo((2, 0)));
+        Assert.That((config.AiDamageBonusPercent, config.AiHealingBonusPercent), Is.EqualTo((AiBonusSettings.DefaultDamage, 0)));
         config.AiHealingBonusPercent = int.MaxValue;
         Assert.That(config.AiHealingBonusPercent, Is.EqualTo(AiBonusSettings.DefaultHealing));
     }

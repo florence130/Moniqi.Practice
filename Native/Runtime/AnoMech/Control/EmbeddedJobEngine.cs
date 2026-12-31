@@ -5,6 +5,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AnoMech.Control;
@@ -36,6 +37,21 @@ public sealed class EmbeddedJobEngine : IDisposable
     }
     private sealed class Context() : AssemblyLoadContext("Moniqi embedded job engine", isCollectible: true)
     {
+        // Preparation owns one reference for the stay. Every in-flight bootstrap
+        // holds another until it is either discarded or transferred to a session.
+        private int owners = 1;
+
+        internal Context Retain()
+        {
+            Interlocked.Increment(ref owners);
+            return this;
+        }
+
+        internal void Release()
+        {
+            if (Interlocked.Decrement(ref owners) == 0) Unload();
+        }
+
         protected override Assembly? Load(AssemblyName name)
         {
             if (name.Name is not ("Moniqi.JobEngine" or "Jint" or "Acornima")) return null;
@@ -47,27 +63,32 @@ public sealed class EmbeddedJobEngine : IDisposable
 
     private Context? context;
     private object? session;
-    private MethodInfo? dispatch;
+    private Func<string, string>? dispatch;
     private MethodInfo? dispose;
 
-    // One unused interpreter per live plugin. Each pull still gets a fresh
-    // collectible context. Only the embedded script runs on the worker.
+    // A stay shares only assemblies and the immutable prepared script. Each pull
+    // claims its own interpreter, controller, timers and job sessions. The worker
+    // never dispatches a request into an interpreter the framework can access.
     internal sealed class Preparation : IDisposable
     {
+        private Context? stay;
         private Task<(Context Context, IDisposable Bootstrap)>? pending;
         internal bool Preparing => pending is { IsCompleted: false };
 
         internal Task Start()
         {
-            return pending ??= Task.Run(() =>
+            if (pending != null) return pending;
+            _ = Core.Combat.CombatRulePreparation.Start();
+            _ = OpeningCodePreparation.Start();
+            var loader = (stay ??= new Context()).Retain();
+            return pending = Task.Run(() =>
             {
-                var loader = new Context();
                 try
                 {
                     var type = SessionType(loader).GetNestedType("Bootstrap")!;
                     return (loader, (IDisposable)Activator.CreateInstance(type)!);
                 }
-                catch { loader.Unload(); throw; }
+                catch { loader.Release(); throw; }
             });
         }
 
@@ -92,18 +113,22 @@ public sealed class EmbeddedJobEngine : IDisposable
             }
         }
 
-        public void Dispose()
+        public void Dispose() => DiscardPending();
+
+        internal void DiscardPending()
         {
             var task = pending;
             pending = null;
+            stay?.Release();
+            stay = null;
             if (task == null) return;
             _ = task.ContinueWith(completed =>
             {
                 if (!completed.IsCompletedSuccessfully) { _ = completed.Exception; return; }
                 var (loader, bootstrap) = completed.Result;
                 try { bootstrap.Dispose(); }
-                finally { loader.Unload(); }
-            }, TaskScheduler.Default);
+                finally { loader.Release(); }
+            }, System.Threading.CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
         }
     }
 
@@ -120,7 +145,7 @@ public sealed class EmbeddedJobEngine : IDisposable
             var type = SessionType(loader);
             session = bootstrap == null ? Activator.CreateInstance(type)! :
                 bootstrap.GetType().GetMethod("Claim")!.Invoke(bootstrap, null)!;
-            dispatch = type.GetMethod("Dispatch")!;
+            dispatch = type.GetMethod("Dispatch")!.CreateDelegate<Func<string, string>>(session);
             dispose = type.GetMethod("Dispose")!;
         }
         catch { Dispose(); throw; }
@@ -153,14 +178,14 @@ public sealed class EmbeddedJobEngine : IDisposable
         var responseBytes = 0;
         try
         {
-            var json = (string)dispatch!.Invoke(session, [requestJson])!;
+            string json;
+            try { json = dispatch!(requestJson); }
+            catch (Exception error) { throw new RequestFailure(op ?? "unknown", error); }
             responseBytes = json.Length;
             var response = JsonElement.Parse(json);
             if (catalog && ruleCatalogs.Count < 32) ruleCatalogs[requestJson] = response;
             return response;
         }
-        catch (TargetInvocationException error) when (error.InnerException != null)
-        { throw new RequestFailure(op ?? "unknown", error.InnerException); }
         finally
         {
             Timing.Record(op ?? "?", System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds, requestJson.Length, responseBytes);
@@ -198,8 +223,14 @@ public sealed class EmbeddedJobEngine : IDisposable
     public void Dispose()
     {
         ruleCatalogs.Clear();
-        if (session != null) dispose?.Invoke(session, null);
-        session = null; dispatch = null; dispose = null;
-        context?.Unload(); context = null;
+        sessionRevisions.Clear();
+        try { if (session != null) dispose?.Invoke(session, null); }
+        finally
+        {
+            session = null; dispatch = null; dispose = null;
+            var loader = context;
+            context = null;
+            loader?.Release();
+        }
     }
 }

@@ -15,6 +15,7 @@ namespace AnoMech.Scenarios.Tea.P3AlexanderPrime;
 
 public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
 {
+    internal IWorldEventListener? ParentRun { get; init; }
     internal string OpeningId { get; init; } = TeaControlDuty.P3Na;
     internal const uint Provoke = 7533;
     // The role request is resolved against the actor's actual job, including swapped seats.
@@ -96,7 +97,11 @@ public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
         if (numbers != null && ReferenceEquals(world.Numbers, numbers)) world.Numbers = previousNumbers;
         numbers = null;
         previousNumbers = null;
-        foreach (var member in party.AllMembers()) member.UnregisterKnockbackImmunity(this);
+        foreach (var member in party.AllMembers())
+        {
+            member.UnregisterKnockbackImmunity(this);
+            if (ParentRun == null) member.RemoveStatus(StatusId.EnigmaCodex);
+        }
         pending.Clear();
         released.Clear();
         provokes.Clear();
@@ -105,10 +110,7 @@ public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
     private SimCharacter? EncounterMember(SimCharacter source)
     {
         if (world == null || !numerical) return null;
-        if (source is ISimPartyMember seat && ReferenceEquals(party.Get(seat.Role), source)) return source;
-        if (source is SimEnemy { IsActive: true, SpawnConfig: { IsHostile: false, PetOwnership: { } pet } } summon &&
-            world.Children.Contains(summon)) return party.AllMembers().FirstOrDefault(m => m.EntityId == pet.OwnerEntityId);
-        return null;
+        return TeaCombatRoster.Member(world, source);
     }
 
     private bool PrimeOpen => !primeDown && alexanderPrime is { Targetable: true } boss &&
@@ -176,8 +178,22 @@ public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
         60.5f, 62.7f, 64.8f, 73f, 80.35f, 88.5f, 91.6f, 112.3f, 123.5f, 125.8f, 132.95f, 139.8f, 142.1f,
         146.25f, 146.6f, 147.7f, 150.85f, 152f, 152.3f, 155.1f, 156.25f, 161.2f, 166.3f, 194.8f];
 
-    SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy) => numerical && enemy == alexanderPrime && PrimeOpen
-        ? LivingOrNext(alexanderPrimeTank) : null;
+    private bool CanSwitchPrime(SimEnemy enemy) => numerical && !failed && !combatComplete && enemy == alexanderPrime &&
+        PrimeOpen && CombatAttackTarget.Available(enemy);
+
+    SimCharacter? IPartyEnmitySource.EnmityHolder(SimEnemy enemy) => CanSwitchPrime(enemy) ? LivingOrNext(alexanderPrimeTank) : null;
+    bool IPartyEnmityControl.CanTakeLead(SimEnemy enemy, SimCharacter member, ThreatChange change) =>
+        CanSwitchPrime(enemy) && TeaCombatRoster.MayOvertake(world, member, change);
+    void IPartyEnmityControl.SetEnmityHolder(SimEnemy enemy, SimCharacter member)
+    {
+        if (CanSwitchPrime(enemy) && TeaCombatRoster.CurrentTank(world, member)) SetPrimeTank(member);
+    }
+
+    private void SetPrimeTank(SimCharacter member)
+    {
+        alexanderPrimeTank = ((ISimPartyMember)member).Role;
+        FaceTank();
+    }
 
     internal void Request(PartyRole role, uint action, SimCharacter? target = null)
     {
@@ -221,8 +237,7 @@ public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
 
     void ICombatEncounter90.ConfirmAbility(SimCharacter source, SimEnemy target, uint action, uint global)
     {
-        if (!numerical || action != Provoke || global == 0 || target != alexanderPrime || !PrimeOpen ||
-            source is not ISimPartyMember seat || !seat.Role.IsTank() || EncounterMember(source) != source ||
+        if (action != Provoke || global == 0 || !CanSwitchPrime(target) || !TeaCombatRoster.CurrentTank(world, source) ||
             !provokes.Add((source, global))) return;
         pending.Remove(source);
         TurnOnProvoke(source);
@@ -268,15 +283,16 @@ public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
         // The second Heat is followed by two autos before the spears. Mitigate the
         // cast itself and save the ten-second invulnerability for all three spears.
         if (role.IsTank() && role == alexanderPrimeTank && time is >= 10.75f and < 12.9f or >= 102.65f and < 106.6f)
-            yield return job switch { 19 => 30, 21 => 43, 32 => 3638, 37 => 16152, _ => 0u };
+            yield return CombatDefensiveActions.Tank90(job).Invulnerability;
         if (role.IsTank() && role == alexanderPrimeTank && time is >= 96.5f and < 101)
-            yield return job switch { 19 => 17, 21 => 44, 32 => 3636, 37 => 16148, _ => 0u };
+            yield return CombatDefensiveActions.Tank90(job).Long;
         if (role.IsTank() && role == alexanderPrimeTank && time is >= 8f and < 10f or >= 98 and < 100) yield return 7531;
         if (role == MainTank && time is >= 171 and < 173.3f || role == OffTank && chaserDown && !justiceDown) yield return 7535;
         var final = judgmentAt is { } at && time - at is >= 9 and < 13;
         if (time is >= 52.5f and < 54 or >= 169 and < 172 or >= 195 and < 199 || final)
         {
-            if ((time < 54 || final) && job is 23 or 31 or 38) yield return job switch { 23 => 7405u, 31 => 16889u, _ => 16012u };
+            if ((time < 54 || final) && CombatDefensiveActions.Ranged(job) is > 0 and var defense)
+                yield return defense;
             if (job == 40) yield return 24298;
             // Let the final wave's Galvanize expire before the last Succor. A weaker
             // barrier cannot be assumed to replace one already held by the recipient.
@@ -321,11 +337,7 @@ public partial class TeaP3AlexanderPrimeScenario : IEncounterLimitBreak
 
     public void OnDamageApplied(DamageApplied damage)
     {
-        if (!numerical || failed || primeDown || damage.Context != world.DamageContext || damage.ActualDelta == 0 ||
-            damage.Target.Actor is not SimEnemy { IsActive: true, Health: 1, HealthFloor: 1, Targetable: true } enemy ||
-            damage.HealthAfter != 1 || damage.Target.EntityId != enemy.EntityId || damage.Target.GameObjectId != enemy.GameObjectId.Id ||
-            damage.Source is not { } source || source.Actor.EntityId != source.EntityId || source.Actor.GameObjectId.Id != source.GameObjectId ||
-            EncounterMember(source.Actor) == null) return;
+        if (!numerical || failed || primeDown || TeaCombatRoster.Defeated(world, damage) is not { } enemy) return;
         if (enemy == cruiseChaser && !chaserDown)
         {
             chaserDown = true;

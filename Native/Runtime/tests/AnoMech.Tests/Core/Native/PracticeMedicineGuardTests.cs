@@ -47,7 +47,7 @@ public sealed class PracticeMedicineGuardTests
         var data = CombatJobNativeData.LoadEmbedded();
         using var model = synced.Create(engine.Dispatch, transport, data.Action, _ => { }, "guard", source!, data,
             true, new Rng(2026).Fork, () => engine.SessionRevision("guard"));
-        model.BossModWindow = new(Phase: phase);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
         Assert.That(model.TryUseDsrMedicine(), Is.True, model.Failure);
         void Step(float delta)
         {

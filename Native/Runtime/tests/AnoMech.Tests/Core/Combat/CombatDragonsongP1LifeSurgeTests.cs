@@ -71,7 +71,7 @@ public sealed partial class CombatJobModelBridgeTests
         var recipient = game.World.Children.OfType<SimEnemy>().FirstOrDefault(e => e.EntityId == on.EntityId);
         return recipient != null && recipient.IsAlive() && recipient.Targetable && recipient.Health > recipient.HealthFloor &&
             transport.TryRead(on, out var actor, out _) && actor is { Alive: true, Targetable: true, Health: > 0 } &&
-            CombatDragonsongP1Offense.CanSubmit(action, P1Metadata(model, action.ActionId), game.Player!.Position,
+            CombatAttackTarget.CanSubmit(action, P1Metadata(model, action.ActionId), game.Player!.Position,
                 game.Player.HitboxRadius, recipient.Position, recipient.HitboxRadius, false);
     }
 
@@ -81,7 +81,7 @@ public sealed partial class CombatJobModelBridgeTests
     {
         var current = on ?? target;
         bool Geometry(CombatJobModelAction a) => a.Kind == "ability" && a.DamagePotency == 0 || P1LifeFutureGeometry(model, a, current);
-        return CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, current,
+        return CombatOffense90.Select(CombatOffense90.Profile90, model, current,
             id => P1Metadata(model, id), a => Geometry(a) && (!emulateNativeGcdStatus || a.Kind == "ability" || a.Ready),
             held, futureGcdAdmission: provideFuture ? a => futureAllowed && P1LifeFutureGeometry(model, a, current) : null);
     }

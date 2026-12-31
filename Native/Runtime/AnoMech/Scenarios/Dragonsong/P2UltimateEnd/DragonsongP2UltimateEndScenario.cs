@@ -151,11 +151,7 @@ public sealed class DragonsongP2UltimateEndScenario : IScenario
         });
         world.Events.Add(DragonsongP2UltimateEndState.KnightsLeaveAt, () => { foreach (var k in knights) { k.SetVisibleInEnemyList(false); DragonsongChoreography.Stage.Hide(k); } });
         world.Events.Add(DragonsongP2UltimateEndState.KnightsLeaveAt + DragonsongP2UltimateEndState.KnightsGoneAfter, () => { foreach (var k in knights) k.Despawn(); knights.Clear(); });
-        if (!fullPhase) world.Events.Add(DragonsongP2UltimateEndState.P3FloorAt, () =>
-        {
-            world.Map.DirectorUpdate(DragonsongZone.LayoutUpdate, 0, DragonsongP2UltimateEndState.P3Layout);
-            world.Map.SetPhaseWeather(PhaseEnvironment.NidhoggWeather, false);
-        });
+        if (!fullPhase) world.Events.Add(DragonsongP2UltimateEndState.P3FloorAt, () => DragonsongZone.ShowNidhoggFloor(world));
         world.Events.Add(DragonsongP2UltimateEndState.SpaceAt, () => world.Map.SetPhaseWeather(DragonsongP2UltimateEndState.SpaceWeather, false));
         world.Events.Add(DragonsongP2UltimateEndState.SpaceEndsAt, () => world.Map.SetPhaseWeather(PhaseEnvironment.ThordanWeather, false));
         world.Events.Add(DragonsongP2UltimateEndState.ThordanWalkAt, AdvanceWithSword);

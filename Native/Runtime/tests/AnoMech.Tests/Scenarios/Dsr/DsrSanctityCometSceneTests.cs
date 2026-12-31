@@ -115,10 +115,10 @@ public sealed class DsrSanctityCometSceneTests
         internal Cue Cue=cue;internal SimCharacter Source=context.Caster;internal uint SourceId=context.Caster.EntityId;
         internal SimCharacter[] Hits=context.Hits.ToArray();internal int Releases;internal bool StatusesAtRelease;
     }
-    private sealed class Resolver:IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver:IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal List<Preparation> Preparations=[];internal bool Unknown,Throws,RejectUnbound,Owned;internal int Rejected;
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,Cue cue,EnemyActionContext context)
         {

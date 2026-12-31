@@ -8,7 +8,6 @@ using AnoMech.Core.Game;
 using AnoMech.Core.Native.Implementations;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using Fight = AnoMech.Scenarios.Dragonsong.DragonsongFight;
@@ -56,7 +55,6 @@ public sealed partial class ClientCombatRuntime
 
     private void ClearP1Preparation()
     {
-        p1PendingTankHeal = default;
         p1PreparationAttempts.Clear();
     }
 
@@ -86,12 +84,12 @@ public sealed partial class ClientCombatRuntime
             if (member is SimPartyNpc bot)
             {
                 if (!bot.AiEnabled || !world.Party.IsBotDriven(bot) || !NpcCombatPresets.TryGet(bot.ClassJob, out var preset) ||
-                    preset == null || activeModelPlans.Contains(bot)) return false;
-                model = Model(bot, preset);
+                    preset == null || activeModelPlans.ContainsKey(bot)) return false;
+                model = GetOrCreateNpcModel(bot, preset);
             }
             else model = ReferenceEquals(member, playerModelActor) ? playerModel : null;
             if (model == null || model.Faulted || model.Snapshot.GetProperty("level").GetInt32() != 90 ||
-                !CombatDragonsong90ActionPolicy.SourceCanAct(model) || P6GcdRemaining(model) > .001) return false;
+                !model.SourceCanAct || ProjectedGcdRemaining(model) > .001) return false;
             models.Add((member, model));
         }
         if (!P1PreparationInputsConfirmed || Fight.Of(world) is { Phase: "P1" } &&
@@ -160,7 +158,7 @@ public sealed partial class ClientCombatRuntime
         if (!IsP1Preparing || Fight.Of(game.World) is { Phase: "P1", WaitingForOpeningFormation: true } || source.Dead || source.ActionsLocked || source.MoveDestination is { } destination &&
             Vector3.DistanceSquared(source.Position, destination) > .01f || model.Faulted ||
             model.Snapshot.GetProperty("job").GetString() is not ("SCH" or "SMN" or "SGE") || model.Snapshot.GetProperty("level").GetInt32() != 90 ||
-            !CombatDragonsong90ActionPolicy.SourceCanAct(model) ||
+            !model.SourceCanAct ||
             game.World.Children.OfType<SimEnemy>().Any(enemy => enemy.IsAlive() && enemy.Targetable && enemy.SpawnConfig.IsHostile)) return null;
         if (p1PreparationAttempts.TryGetValue(source, out var attempts))
         {
@@ -205,7 +203,7 @@ public sealed partial class ClientCombatRuntime
     // The defeated Thordan leaves a short targetless interval. Use the original critical
     // Adloquium and its confirmed donor shield before the party takes Final Chorus.
     private bool TryPrepareCriticalDeployment(SimPartyNpc source, CombatJobModelBridge model, float seconds,
-        out DsrNpcSupportPlan? support)
+        out PartySupportPlan? support)
     {
         support = null;
         if (seconds <= .2f || seconds > Scenarios.Dragonsong.DragonsongRun.PhaseTwoInterlude || transport == null || source.MoveDestination != null ||
@@ -217,10 +215,10 @@ public sealed partial class ClientCombatRuntime
         var donor = model.SourceActor;
         var criticalShield = transport.HasConfirmedShield(donor, donor, 297, 0) && transport.HasConfirmedShield(donor, donor, 1918, 0);
         var id = criticalShield ? 3585u : model.Resource("RECITATION") > 0 ? 185u : 16542u;
-        if (id == 16542 && (seconds < 4.6f || P6GcdRemaining(model) > seconds - 3.8f) || id == 185 && seconds < 3.1f) return false;
+        if (id == 16542 && (seconds < 4.6f || ProjectedGcdRemaining(model) > seconds - 3.8f) || id == 185 && seconds < 3.1f) return false;
         // Recitation can be consumed by Indomitability during the tail of the previous GCD.
         // Only reserve this gap while the crit Adlo still fits and nobody needs urgent healing.
-        if (id == 185 && P6GcdRemaining(model) is > 0 and var gcd && seconds >= gcd + 3.1f &&
+        if (id == 185 && ProjectedGcdRemaining(model) is > 0 and var gcd && seconds >= gcd + 3.1f &&
             game.World.Party.AllMembers().All(member => member.IsAlive() && member.Health > member.MaxHealth / 2))
             return true;
         var action = id == 3585 ? deploy : model.Actions(id).FirstOrDefault(OriginalP1PreparationSpell);
@@ -258,7 +256,7 @@ public sealed partial class ClientCombatRuntime
         return attempt;
     }
 
-    private bool TryPrepareP1Preparation(SimPartyNpc source, CombatJobModelBridge model, out DsrNpcSupportPlan? support)
+    private bool TryPrepareP1Preparation(SimPartyNpc source, CombatJobModelBridge model, out PartySupportPlan? support)
     {
         support = null;
         var action = NextP1Preparation(source, model, id => NpcModelActionMetadata(source, id));
@@ -320,7 +318,7 @@ public sealed partial class ClientCombatRuntime
             PracticeJobOverride.PendingInputRejection(native->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
                 manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed,
                 manager->AreaTargetingActionId != 0, manager->LastUsedActionSequence, manager->LastHandledActionSequence) == null &&
-            CombatDragonsong90ActionPolicy.SourceCanAct(model) &&
+            model.SourceCanAct &&
             model.Actions(actionId).FirstOrDefault(a => a.Key == sourceKey) is { } live && OriginalP1PreparationSpell(live) &&
             model.Resource("MANA") >= live.ManaCost && ModelActionMetadata(actionId) is { } row && P1PreparationPartyCurrent(player, row) &&
             manager->GetActionStatus(ActionType.Action, actionId, player.GameObjectId.Id) == 0 &&

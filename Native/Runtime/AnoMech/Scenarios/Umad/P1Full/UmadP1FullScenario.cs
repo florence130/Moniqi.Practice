@@ -71,15 +71,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
     private bool gi2Wiped;
 
     private readonly Dictionary<PartyRole, SimEnemy> gi3TetherStatues = [];
-    private readonly Dictionary<PartyRole, Placement> pendingArrowPlacements = [];
-    private readonly List<SimEventObject> activeArrows = [];
-    private readonly Dictionary<(SimEventObject Arrow, PartyRole Role), float> arrowDwell = [];
-    private readonly Dictionary<SimEventObject, float> arrowGrace = [];
-    private readonly Dictionary<SimEventObject, float> arrowLifespan = [];
-    private readonly Dictionary<PartyRole, float> arrowPushLock = [];
-    private int arrowsPlaced;
-    private int arrowsSoakedByConfused;
-    private readonly List<string> arrowSoakFailures = [];
+    private TelePortentArrows arrows = null!;
 
     private SimEventObject? statuePropA1;
     private SimEventObject? statuePropA2;
@@ -94,6 +86,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
     private SimEventObject? colossusProp;
 
     private readonly UmadP1FullStateOverrides options = new();
+    private uint PropEventId => options.PropsBindDirector ? Constants.EObjId.PropEventId : 0u;
 
     private static readonly Vector3 UpperStatuePos = new(0f, 18.5f, -44f);
     private static readonly Vector3 LowerStatuePos = new(0f, 0f, -35f);
@@ -122,17 +115,6 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
     private const float PuddleClearRadius = 3.2f;
     private const float PuddleClearFuse = 1.25f;
     private const float RockBulletRadius = 6.0f;
-    private const float ArrowTriggerRadius = 2.0f;
-    private const float ArrowCollideDistance = 4.0f;
-    private const float ArrowPushDistance = 6.0f;
-    private const float ArrowBindDuration = 1.000f;
-    private const float ArrowTriggerDwell = 0.35f;
-    private const float ArrowGraceDuration = 3.0f;
-    private const float ArrowLifespanAfterSpawn = 18.687f;
-    private const float PostCarryWaitDuration = 2.000f;
-    private const float RetiredArrowDespawnDelay = 3.26f;
-    private const float Gi3ConfusedChaseStart = 29.09f;
-    private const float Gi3ConfusedChaseEnd = 35.09f;
 
     private static readonly EnemyAction GravityPuddleWipe = UmadActions.UnmitigatedImpact with
     {
@@ -163,6 +145,8 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         var earlyImmunity = party.Get(PartyRole.MainTank) is { Proxy.ClassJob: 19 or 37 } mt &&
             party.IsBotDriven(mt) && party.Get(PartyRole.OffTank) is { } ot && party.IsBotDriven(ot);
         state = new UmadP1FullState(world.Rng, options, earlyImmunity);
+        arrows?.Clear();
+        arrows = new TelePortentArrows(world, state.Gi3, fullPhase: true);
         currentAggroTank = state.Vicious1Tank;
 
         SpawnInitialActors();
@@ -189,7 +173,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
                 TickClearablePuddles(r1Puddles, elapsed);
             }
         }
-        TickArrows(delta, elapsed);
+        arrows.Tick(delta, elapsed);
     }
 
     private static void DespawnPuddles(List<PuddleEntry> puddles)
@@ -220,12 +204,11 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
 
     private void PrepareGazeStatues()
     {
-        var propEventId = options.PropsBindDirector ? Constants.EObjId.PropEventId : 0u;
         gazeStatueNormal = world.SpawnEventObject(new EventObjectSpawnConfig
         {
             EObjId = Constants.EObjId.GazeStatueNormal,
             LayoutId = Constants.EObjId.GazeStatueNormalLayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = 0x4000EB80u,
             TargetableStatus = 5,
             Arg2 = 0x00490003u,
@@ -236,7 +219,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.GazeStatueInverted,
             LayoutId = Constants.EObjId.GazeStatueInvertedLayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = 0x4000EB81u,
             TargetableStatus = 5,
             Arg2 = 0x004A0003u,
@@ -247,7 +230,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.GazeStatueNormal,
             LayoutId = Constants.EObjId.GazeStatueNormalAnimLayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = 0x4000EB82u,
             TargetableStatus = 5,
             Arg2 = 0x00480003u,
@@ -258,7 +241,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.GazeStatueInverted,
             LayoutId = Constants.EObjId.GazeStatueInvertedAnimLayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = 0x4000EB83u,
             TargetableStatus = 5,
             Arg2 = 0x00470003u,
@@ -269,12 +252,11 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
 
     private void PrepareEarlierStatues()
     {
-        var propEventId = options.PropsBindDirector ? Constants.EObjId.PropEventId : 0u;
         statuePropA1 = world.SpawnEventObject(new EventObjectSpawnConfig
         {
             EObjId = Constants.EObjId.EarlierStatueA,
             LayoutId = Constants.EObjId.EarlierStatueA1LayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = Constants.Spawn.EarlierStatueEntityIdBase,
             TargetableStatus = 5,
             Arg2 = 0x00420003U,
@@ -285,7 +267,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.EarlierStatueA,
             LayoutId = Constants.EObjId.EarlierStatueA2LayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = Constants.Spawn.EarlierStatueEntityIdBase + 1u,
             TargetableStatus = 5,
             Arg2 = 0x00410003U,
@@ -296,7 +278,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.EarlierStatueB,
             LayoutId = Constants.EObjId.EarlierStatueB1LayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = Constants.Spawn.EarlierStatueEntityIdBase + 2u,
             TargetableStatus = 5,
             Arg2 = 0x00450003U,
@@ -307,12 +289,11 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
 
     private void PrepareLateStatues()
     {
-        var propEventId = options.PropsBindDirector ? Constants.EObjId.PropEventId : 0u;
         statuePropC1 = world.SpawnEventObject(new EventObjectSpawnConfig
         {
             EObjId = Constants.EObjId.EarlierStatueC,
             LayoutId = Constants.EObjId.EarlierStatueC1LayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = Constants.Spawn.EarlierStatueEntityIdBase + 3u,
             TargetableStatus = 5,
             Arg2 = 0x00460003U,
@@ -323,7 +304,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.EarlierStatueB,
             LayoutId = Constants.EObjId.EarlierStatueB2LayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = Constants.Spawn.EarlierStatueEntityIdBase + 4u,
             TargetableStatus = 5,
             Arg2 = 0x00430003U,
@@ -334,7 +315,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.EarlierStatueC,
             LayoutId = Constants.EObjId.EarlierStatueC2LayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = Constants.Spawn.EarlierStatueEntityIdBase + 5u,
             TargetableStatus = 5,
             Arg2 = 0x00440003U,
@@ -345,7 +326,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             EObjId = Constants.EObjId.GravenStatue,
             LayoutId = Constants.EObjId.GravenStatueLayoutId,
-            EventId = propEventId,
+            EventId = PropEventId,
             EntityId = 0x4000EB8Au,
             TargetableStatus = 5,
             Arg2 = Constants.EObjId.GravenStatueArg2,
@@ -506,14 +487,23 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         {
             if (party.Get(targets[i]) is not { } member || !member.IsAlive()) continue;
             gi1Helpers[i].Cast(UmadActions.WaveBullet, member);
-            var away = new Vector2(member.Position.X - UpperStatuePos.X, member.Position.Z - UpperStatuePos.Z);
-            away = away.LengthSquared() < 0.01f ? new Vector2(0f, 1f) : Vector2.Normalize(away);
-            var dest2 = new Vector2(member.Position.X, member.Position.Z) + away * 10.0f;
-            if (dest2.Length() > 18.5f) dest2 = Vector2.Normalize(dest2) * 18.5f;
-            var dest = new Vector3(dest2.X, member.Position.Y, dest2.Y);
-            var target = member;
-            world.Events.Add(0.60f, () => { if (target.IsAlive()) target.CarryTo(dest); });
+            ScheduleWaveBulletKnockback(world, member);
         }
+    }
+
+    internal static void ScheduleWaveBulletKnockback(SimWorld world, SimCharacter member)
+    {
+        var away = new Vector2(member.Position.X - UpperStatuePos.X, member.Position.Z - UpperStatuePos.Z);
+        away = away.LengthSquared() < 0.01f ? new Vector2(0f, 1f) : Vector2.Normalize(away);
+        var dest2 = new Vector2(member.Position.X, member.Position.Z) + away * 10.0f;
+        if (dest2.Length() > 18.5f) dest2 = Vector2.Normalize(dest2) * 18.5f;
+        var dest = new Vector3(dest2.X, member.Position.Y, dest2.Y);
+        var life = member.LifeRevision;
+        world.Events.Add(0.60f, () =>
+        {
+            if (member.IsAlive() && member.LifeRevision == life && !member.ResurrectionActionLocked)
+                member.CarryTo(dest, keepInPractice: true);
+        });
     }
 
     private void Gi1AttachFire1Markers()
@@ -692,7 +682,6 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
 
     private void Gi2SpawnPuddles(int round, IReadOnlyList<Vector2> drops, float spawnFightTime)
     {
-        var propEventId = options.PropsBindDirector ? Constants.EObjId.PropEventId : 0u;
         var list = round == 1 ? r1Puddles : r2Puddles;
         var armedAt = spawnFightTime + PuddleArmGrace;
         for (var i = 0; i < drops.Count; i++)
@@ -703,7 +692,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
                 EObjId = Constants.EObjId.GravityPuddle,
                 Placement = new Placement(new Vector3(drop.X, 0f, drop.Y), 0f),
                 TargetableStatus = 5,
-                EventId = propEventId,
+                EventId = PropEventId,
                 EntityId = Constants.Spawn.TelePortentEntityIdBase + (uint)puddlesPlaced,
                 Arg2 = ((uint)(Constants.Spawn.TelePortentArg2Serial + puddlesPlaced) << 16) | 0x3U,
                 TimelineState = 0x0001,
@@ -862,7 +851,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         foreach (var at in new[] { 7.45f, 10.47f, 13.48f, 34.48f, 45.75f, 48.77f })
             AtGi3(at, () => kefka?.Cast(UmadActions.AutoAttack, GetTank(currentAggroTank), animationVariation: 1));
 
-        AtGi3(7.34f, Gi3ApplyArrowDebuffs);
+        AtGi3(7.34f, () => arrows.ApplyDebuffs(kefka));
         AtGi3(14.42f, () => Gi3SpawnArrowBursts(first: true));
         AtGi3(15.29f, Gi3SpawnArrowObjects);
         AtGi3(15.67f, () =>
@@ -891,16 +880,16 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
             gazeStatueInverted?.PlayBeat(EObjAnimTetherFire.State, EObjAnimTetherFire.Bitmask);
         });
         AtGi3(28.46f, Gi3ResolveGravenWills);
-        AtGi3(Gi3ConfusedChaseStart, () =>
+        AtGi3(TelePortentArrows.ChaseStart, () =>
         {
             world.Obstacles.Clear();
-            Gi3ApplyConfusedAndSleepStatuses();
+            arrows.BeginChase();
         });
         AtGi3(31.61f, () => Gi3GazingProp?.PlayBeat(EObjAnimWindUp.State, EObjAnimWindUp.Bitmask));
-        AtGi3(Gi3ConfusedChaseEnd, () =>
+        AtGi3(TelePortentArrows.ChaseStart + TelePortentArrows.ChaseDuration, () =>
         {
-            Gi3ReleaseConfusedControl();
-            Gi3JudgeArrowSoaks();
+            arrows.EndChase();
+            arrows.Judge();
         });
 
         AtGi3(36.31f, () =>
@@ -931,7 +920,7 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
 
     private SimEventObject? Gi3GazingProp => state.Gi3.GazeInverted ? gazeAnimStatueInverted : gazeAnimStatueNormal;
 
-    internal bool PuzzleSolved => !trapFailed && !gi2Wiped && !ArrowSoakFailed;
+    internal bool PuzzleSolved => !trapFailed && !gi2Wiped && arrows?.Failed != true;
     private bool trapFailed;
 
     public void OnActionResolved(ActionResolved action)
@@ -946,64 +935,17 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         if (hit.ActionId == Constants.ActionId.DoubleTroubleTrapStack && hit.HealthAfter == 0)
             trapFailed = true;
     }
-    private bool ArrowSoakFailed => arrowSoakFailures.Count > 0 || arrowsSoakedByConfused < arrowsPlaced;
-
-    private void Gi3ApplyArrowDebuffs()
-    {
-        foreach (var (role, (first, second)) in state.Gi3.Debuffs)
-        {
-            var member = party.Get(role);
-            var firstSource = kefka?.GameObjectId ?? default;
-            if (first == second)
-            {
-                member?.AddStatus(PrimaryArrowStatus(first), 7.000f, sourceObject: firstSource);
-                member?.AddStatus(PrimaryArrowStatus(second), 10.000f);
-            }
-            else
-            {
-                var firstAt7 = !state.Gi3.DifferentPolarity[role];
-                member?.AddStatus(PrimaryArrowStatus(first), firstAt7 ? 7.000f : 10.000f);
-                member?.AddStatus(SecondaryArrowStatus(second), firstAt7 ? 10.000f : 7.000f);
-            }
-        }
-    }
-
     private void Gi3SpawnArrowBursts(bool first)
     {
         foreach (var role in state.Gi3.Debuffs.Keys)
         {
             if (party.Get(role) is not { } member || !member.IsAlive()) continue;
-            var (at7, at10) = state.Gi3.ExpiryDirections(role);
-            var dir = first ? at7 : at10;
-            pendingArrowPlacements[role] = new Placement(new Vector3(member.Position.X, 0f, member.Position.Z), ArrowHeading(dir));
+            arrows.Queue(role, new Vector3(member.Position.X, 0f, member.Position.Z), first);
             helpers.Cast(kefka, UmadActions.TeleTrouncingArrowSpawn, member);
         }
     }
 
-    private void Gi3SpawnArrowObjects()
-    {
-        var propEventId = options.PropsBindDirector ? Constants.EObjId.PropEventId : 0u;
-        foreach (var placement in pendingArrowPlacements.Values)
-        {
-            var slot = 8 + arrowsPlaced;
-            var arrow = world.SpawnEventObject(new EventObjectSpawnConfig
-            {
-                EObjId = Constants.EObjId.TelePortent,
-                Placement = placement,
-                TargetableStatus = 5,
-                EventId = propEventId,
-                EntityId = Constants.Spawn.TelePortentEntityIdBase + (uint)slot,
-                Arg2 = ((uint)(Constants.Spawn.TelePortentArg2Serial + slot) << 16) | 0x3U,
-            });
-            if (arrow == null) continue;
-            activeArrows.Add(arrow);
-            arrowsPlaced++;
-            arrowGrace[arrow] = ArrowGraceDuration;
-            arrowLifespan[arrow] = ArrowLifespanAfterSpawn;
-            world.Obstacles.Add(new CircleObstacle(new Vector2(placement.Position.X, placement.Position.Z), ArrowTriggerRadius));
-        }
-        pendingArrowPlacements.Clear();
-    }
+    private void Gi3SpawnArrowObjects() => arrows.Spawn(PropEventId);
 
     private void Gi3TetherStatues()
     {
@@ -1020,139 +962,6 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
             var confused = UmadP1TeleTrouncingState.IsDps(role) == state.Gi3.DpsGetsConfused;
             statue.Cast(confused ? UmadActions.IndulgentWill : UmadActions.IdyllicWill, member);
         }
-    }
-
-    private void Gi3ApplyConfusedAndSleepStatuses()
-    {
-        foreach (var role in state.Gi3.Debuffs.Keys)
-        {
-            if (party.Get(role) is not { } member || !member.IsAlive()) continue;
-            var confused = UmadP1TeleTrouncingState.IsDps(role) == state.Gi3.DpsGetsConfused;
-            if (confused) member.ActorControl.SetConfused(true);
-            else member.AddStatus(Constants.StatusId.Sleep, 6.000f);
-        }
-    }
-
-    private void Gi3ReleaseConfusedControl()
-    {
-        foreach (var role in state.Gi3.Debuffs.Keys)
-        {
-            if (UmadP1TeleTrouncingState.IsDps(role) != state.Gi3.DpsGetsConfused) continue;
-            if (party.Get(role) is { } member) member.ActorControl.SetConfused(false);
-        }
-    }
-
-    private void TickArrows(float delta, float elapsed)
-    {
-        foreach (var role in arrowPushLock.Keys.ToArray())
-        {
-            var rem = arrowPushLock[role] - delta;
-            if (rem > 0f) arrowPushLock[role] = rem;
-            else arrowPushLock.Remove(role);
-        }
-        if (activeArrows.Count == 0) return;
-
-        var snapshot = activeArrows.ToArray();
-        for (var i = 0; i < snapshot.Length; i++)
-        {
-            var a = snapshot[i];
-            if (!activeArrows.Contains(a)) continue;
-            for (var j = i + 1; j < snapshot.Length; j++)
-            {
-                var b = snapshot[j];
-                if (!activeArrows.Contains(b)) continue;
-                var adx = a.Position.X - b.Position.X;
-                var adz = a.Position.Z - b.Position.Z;
-                if (adx * adx + adz * adz > ArrowCollideDistance * ArrowCollideDistance) continue;
-                NoteArrowSoakFailure($"two arrows collided at t={elapsed:F2}s");
-                RemoveArrow(a);
-                RemoveArrow(b);
-                break;
-            }
-        }
-        if (activeArrows.Count == 0) return;
-
-        foreach (var arrow in activeArrows.ToArray())
-        {
-            var lifespan = arrowLifespan.GetValueOrDefault(arrow) - delta;
-            if (lifespan <= 0f)
-            {
-                NoteArrowSoakFailure($"arrow expired unused at t={elapsed:F2}s");
-                RetireArrow(arrow);
-                continue;
-            }
-            arrowLifespan[arrow] = lifespan;
-
-            var grace = arrowGrace.GetValueOrDefault(arrow) - delta;
-            if (grace > 0f) { arrowGrace[arrow] = grace; continue; }
-            arrowGrace.Remove(arrow);
-
-            foreach (var role in state.Gi3.Debuffs.Keys)
-            {
-                if (party.Get(role) is not { } member) continue;
-                var dx = member.Position.X - arrow.Position.X;
-                var dz = member.Position.Z - arrow.Position.Z;
-                if (dx * dx + dz * dz > ArrowTriggerRadius * ArrowTriggerRadius)
-                {
-                    arrowDwell.Remove((arrow, role));
-                    continue;
-                }
-                var dwell = arrowDwell.GetValueOrDefault((arrow, role)) + delta;
-                arrowDwell[(arrow, role)] = dwell;
-                if (dwell < ArrowTriggerDwell || arrowPushLock.GetValueOrDefault(role) > 0f) continue;
-
-                if (member.ActorControl.Confused) arrowsSoakedByConfused++;
-                else NoteArrowSoakFailure($"{role} triggered an arrow while not Confused at t={elapsed:F2}s");
-                UseArrow(role, member, arrow);
-                RetireArrow(arrow);
-                break;
-            }
-        }
-    }
-
-    private void UseArrow(PartyRole role, SimCharacter member, SimEventObject arrow)
-    {
-        member.HoldConfusedChase(ArrowBindDuration + PostCarryWaitDuration);
-        member.AddStatus(Constants.StatusId.Bind, ArrowBindDuration);
-        arrowPushLock[role] = ArrowBindDuration;
-        var h = arrow.Rotation;
-        var dest = arrow.Position + new Vector3(MathF.Sin(h), 0f, MathF.Cos(h)) * ArrowPushDistance;
-        member.CarryTo(dest);
-    }
-
-    private void UntrackArrow(SimEventObject arrow)
-    {
-        activeArrows.Remove(arrow);
-        arrowGrace.Remove(arrow);
-        arrowLifespan.Remove(arrow);
-        foreach (var key in arrowDwell.Keys.Where(k => k.Arrow == arrow).ToArray()) arrowDwell.Remove(key);
-    }
-
-    private void RemoveArrow(SimEventObject arrow)
-    {
-        UntrackArrow(arrow);
-        arrow.Despawn();
-    }
-
-    private void RetireArrow(SimEventObject arrow)
-    {
-        UntrackArrow(arrow);
-        arrow.DirectorEObjMod(Constants.EObjState.TelePortentUsed);
-        world.Events.Add(RetiredArrowDespawnDelay, arrow.Despawn);
-    }
-
-    private void NoteArrowSoakFailure(string what)
-    {
-        arrowSoakFailures.Add(what);
-        DiagnosticLog.Warn($"[UmadP1Full] Arrow soak failure: {what}");
-        world.Fail($"Arrow soak failed: {what}");
-    }
-
-    private void Gi3JudgeArrowSoaks()
-    {
-        if (!ArrowSoakFailed) return;
-        if (arrowSoakFailures.Count == 0)
-            world.Fail($"Arrow soak failed: only {arrowsSoakedByConfused}/{arrowsPlaced} soaked");
     }
 
     private void Gi3AttachFireMarkers()
@@ -1214,12 +1023,11 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
     private void SpawnThunderLines(int realOffset, float orientation, bool isLie)
     {
         var realLine = UmadActions.WithDamageDown(isLie ? UmadActions.ThrummingThunderReal2 : UmadActions.ThrummingThunderReal1);
-        var anchors = UmadP1TeleTrouncingScenario.ThunderAnchors;
-        for (var i = 0; i < anchors.Length; i++)
+        for (var i = 0; i < ThrummingThunder.Count; i++)
         {
-            var real = (i + realOffset) % 2 == 0;
+            var real = ThrummingThunder.IsReal(i, realOffset);
             if (!real && !isLie) continue;
-            var placement = anchors[i].MulX(orientation).MulRot(orientation);
+            var placement = ThrummingThunder.PlacementAt(i, orientation);
             if (real) helpers.Cast(kefka, realLine, at: placement);
             else helpers.Cast(kefka, Constants.ActionId.ThrummingThunderIII_FakeOmen, at: placement, animationLock: 1.1f);
         }
@@ -1236,31 +1044,4 @@ internal sealed class UmadP1FullScenario : IUmadStage, IUmadTankTarget
         if (nextHolderRole is { } next && nextDuration > 0f)
             party.Get(next)?.AddStatus(Constants.StatusId.DoubleTroubleTrap, nextDuration);
     }
-
-    private static float ArrowHeading(TelePortentDirection dir) => dir switch
-    {
-        TelePortentDirection.Up => float.Pi,
-        TelePortentDirection.Down => 0f,
-        TelePortentDirection.Right => float.Pi / 2f,
-        TelePortentDirection.Left => -float.Pi / 2f,
-        _ => 0f,
-    };
-
-    private static ushort PrimaryArrowStatus(TelePortentDirection dir) => dir switch
-    {
-        TelePortentDirection.Up => Constants.StatusId.TelePortentUpPrimary,
-        TelePortentDirection.Down => Constants.StatusId.TelePortentDownPrimary,
-        TelePortentDirection.Right => Constants.StatusId.TelePortentRightPrimary,
-        TelePortentDirection.Left => Constants.StatusId.TelePortentLeftPrimary,
-        _ => Constants.StatusId.TelePortentUpPrimary,
-    };
-
-    private static ushort SecondaryArrowStatus(TelePortentDirection dir) => dir switch
-    {
-        TelePortentDirection.Up => Constants.StatusId.TelePortentUpSecondary,
-        TelePortentDirection.Down => Constants.StatusId.TelePortentDownSecondary,
-        TelePortentDirection.Right => Constants.StatusId.TelePortentRightSecondary,
-        TelePortentDirection.Left => Constants.StatusId.TelePortentLeftSecondary,
-        _ => Constants.StatusId.TelePortentUpSecondary,
-    };
 }

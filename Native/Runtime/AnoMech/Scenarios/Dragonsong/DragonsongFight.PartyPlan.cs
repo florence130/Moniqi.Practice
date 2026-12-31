@@ -1,4 +1,3 @@
-using TwinTiming = AnoMech.Scenarios.Dragonsong.P6Dragons.DragonsongP6State;
 using DiveTiming = AnoMech.Scenarios.Dragonsong.P3DiveFromGrace.DragonsongP3DiveFromGraceState;
 using System.Collections.Generic;
 using System.Linq;
@@ -175,7 +174,7 @@ public sealed partial class DragonsongFight
     public static string PartyPlanSeatOf(SimWorld world, SimCharacter actor)
         => PartyPlanSeatForJob(world, actor, actor is SimPartyNpc bot ? bot.ClassJob : actor.Proxy?.ClassJob ?? 0);
 
-    private static string PartyPlanSeatForJob(SimWorld world, SimCharacter actor, byte job)
+    internal static string PartyPlanSeatForJob(SimWorld world, SimCharacter actor, byte job)
     {
         if (actor is not ISimPartyMember member) return string.Empty;
         // The original D2 Dragoon was recorded as "Player". Moving a job to another mechanic seat keeps its source timeline.
@@ -289,7 +288,7 @@ public sealed partial class DragonsongFight
         (danger || health <= .45m * maximum ? health : health + (decimal)shield) / maximum;
     private float? finalOutputDeadline;
     private float[]? finalRaidWindows;
-    private CombatJobModelBridge? finalPaladin;
+    private ICombatPlanningSource? finalPaladin;
     internal bool HasFinalRaidPlan90 => phase == "P7" && finalRaidWindows != null;
 
     internal bool CanFundFirstTowerIntervention(SimCharacter member)
@@ -299,26 +298,25 @@ public sealed partial class DragonsongFight
             return false;
         // The first 50 Oath belongs to Holy Sheltron until its own buff is confirmed.
         var sheltron = member.FindStatus(2674, member.GameObjectId) is { IsActive: true };
-        return model.Resource("OATH_GAUGE") >= (sheltron ? 50 : 100);
+        return model.Readiness.Oath >= (sheltron ? 50 : 100);
     }
 
     internal static bool FinalRaidBuff(string? key, bool managed) =>
         key is "CHAIN_STRATAGEM" or "BATTLE_LITANY" or "BATTLE_VOICE" or "RADIANT_FINALE" or "DOKUMORI" ||
         managed && key is "ARCANE_CIRCLE" or "EMBOLDEN";
 
-    internal void InitializeFinalRaidPlan(SimWorld world, IEnumerable<CombatJobModelBridge> models, int remoteSeats = 0)
+    internal void InitializeFinalRaidPlan(SimWorld world, IEnumerable<ICombatPlanningSource> models, int remoteSeats = 0)
     {
         if (phase != "P7" || finalRaidWindows != null || finalOutputDeadline is not { } end || LogTime(world) is not { } now) return;
         var party = models.ToArray();
         if (remoteSeats is < 0 or > 7 || party.Length + remoteSeats is < 7 or > 8 ||
-            party.Any(m => m.Faulted || m.Snapshot.GetProperty("level").GetInt32() != 90)) return;
+            party.Any(m => m.Faulted || m.Level != 90)) return;
         if (world.Party.GetByJobSeat(Core.Game.Party.PartyRole.OffTank) is { } off && P1Job(off) == 19)
             finalPaladin = party.FirstOrDefault(m => m.SourceActor.EntityId == off.EntityId && m.SourceActor.GameObjectId == off.GameObjectId.Id);
-        var readiness = party.SelectMany(m => m.Snapshot.GetProperty("cooldowns").EnumerateArray())
-            .Where(c => c.GetProperty("key").GetString() is { } key && key.StartsWith("cd_", System.StringComparison.Ordinal) &&
-                FinalRaidBuff(key[3..], SourceOwnsActions))
-            .GroupBy(c => c.GetProperty("key").GetString())
-            .Select(g => g.Min(c => (double)now + (c.GetProperty("stacks").GetInt32() > 0 ? 0 : c.GetProperty("nextStack").GetDouble())))
+        var readiness = party.SelectMany(m => m.Cooldowns.All())
+            .Where(c => c.Key is { } key && key.StartsWith("cd_", System.StringComparison.Ordinal) && FinalRaidBuff(key[3..], SourceOwnsActions))
+            .GroupBy(c => c.Key)
+            .Select(group => group.Min(c => now + c.ReadyIn))
             .ToArray();
         if (readiness.Length == 0 && remoteSeats == 0) { finalRaidWindows = []; return; }
         // In an all-player party the host may have no raid buff. Publish the
@@ -373,207 +371,10 @@ public sealed partial class DragonsongFight
         world.Party.AutoStop.Update(world, target, remaining);
     }
 
-    // At most four percent of Thordan remains. Leave two seconds for applications and
-    // budget only half a percent per second from the other seven surviving party members.
-    internal static bool CanCarrySenToNidhogg(uint hp, uint maxHp, float seconds)
-        => hp > 0 && maxHp > 0 && seconds is > 3f and < 16f && hp <= .04 * maxHp && hp <= .005 * maxHp * (seconds - 2f);
-
-    // Preserve one Blackest Night for Heel, Plume and the planned Akh Morn defense.
-    // A free Edge consumes Dark Arts instead of the reserved MP.
-    internal static bool ReserveDarkKnightShield(string phase, float time, decimal mana, decimal darkArts,
-        float[]? towerCasts = null) =>
-        mana < 6000 && darkArts <= 0 && (phase switch
-        {
-            "P2" => time is >= 24f and < 59f or >= 65f and < 84f,
-            "P5" => time is >= 123f and < 157f,
-            "P6" => time is >= 22f and < 51f or >= 90f and < 118.5f,
-            "P7" => towerCasts != null && towerCasts.Any(at => time >= at - 15f && time < at + 9.4f),
-            _ => false
-        });
-
-    public bool? PartyPlanHolds(SimWorld world, SimCharacter actor, byte job, CombatJobModelAction action, CombatJobModelBridge model)
-    {
-        if (job == 32 && SourceOwnsActions && (phase == "P7" ? HasFinalRaidPlan90 : SourceOwnsP1Support) && action.ActionId is 16470 or 16469 &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) is { } shieldClock &&
-            ReserveDarkKnightShield(phase, shieldClock, model.Resource("MANA"), model.Resource("DARK_ARTS"), finalTowerCasts)) return true;
-        // During eye colours a dash to the other eye can carry a stationary holder out of its slot.
-        if (phase == "P4" && SourceOwnsActions && SourceOwnsP1Support && job == 35 && action.ActionId == 7506 &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) is { } eyeClock &&
-            eyeClock < P4Eyes.DragonsongP4EyesState.DiveAt[^1] + 1.25f) return true;
-        if (phase == "P6" && SourceOwnsActions && SourceOwnsP1Support && action.Ready &&
-            (job, action.ActionId) is (21, 7389) or (19, 20 or 7383) && model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            Progression is { IsCurrent: true } twins && LogTime(world) is { } twinClock &&
-            (twinClock is >= TwinTiming.AkhMornPoolsEndAt and < TwinTiming.Wings2CastAt ||
-             twinClock is >= TwinTiming.TouchdownTargetableAt and < TwinTiming.RevengeCastAt || twins.TwinEnrageRemaining() is > 8f) &&
-            world.Children.OfType<SimEnemy>().Where(e => e.IsAlive() && e.Targetable && DragonsongPhaseActors.Owns(world, e) &&
-                e.BNpcBaseId is DragonsongConstants.BNpcBaseId.NidhoggP6 or DragonsongConstants.BNpcBaseId.HraesvelgrP6)
-                .Sum(e => (long)e.Health) >= 800_000)
-            // A first use near 36s returns after the Wroth pools clear. Spending it then funds
-            // a third use at Touchdown. The 52.53s interlude and P7's 55.1s slot fund the next opener.
-            return false;
-        if (job == 34 && action.Key == "MIDARE_SETSUGEKKA" && phase == "P2" && SourceOwnsActions && SourceOwnsP1Support &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && UltimateEndSupportPlanned && ThordanBurnRemaining(world) is { } seconds &&
-            world.Children.OfType<SimEnemy>().Any(e => e.BNpcBaseId == DragonsongConstants.BNpcBaseId.KingThordan && e.IsAlive() &&
-                e.Targetable && CanCarrySenToNidhogg(e.Health, e.MaxHealth, seconds)) && world.Party.ActiveMembers().Count(m => m.IsAlive()) == 8)
-            return true;
-        if (action.Key == "MANAFONT" && job == 25 && phase == "P2" && SourceOwnsActions && SourceOwnsP1Support &&
-            model.DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile90 && ThordanBurnRemaining(world) is > 0 and < 15 &&
-            world.Children.OfType<SimEnemy>().Any(enemy => enemy.BNpcBaseId == DragonsongConstants.BNpcBaseId.KingThordan &&
-                enemy.IsAlive() && enemy.Targetable && enemy.Health <= .10m * enemy.MaxHealth)) return true;
-        if (action.ActionId == CombatDsrLeyLinesRules.Action && phase == "P3" && job == 25 && SourceOwnsActions && SourceOwnsP1Support &&
-            model.DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile90 && LogTime(world) is >= 30f and < 86.5f &&
-            model.Snapshot.GetProperty("cooldowns").EnumerateArray().Any(row => row.GetProperty("key").GetString() == action.CooldownKey &&
-                row.GetProperty("stacks").GetInt32() <= 1)) return true;
-        if (action.ActionId == CombatDsrLeyLinesRules.Action && phase == "P2" && job == 25 &&
-            SourceOwnsActions && SourceOwnsP1Support && model.DsrLeyLinesProfile == CombatDsrLeyLinesRules.Profile90 &&
-            LogTime(world) >= 148.64f)
-        {
-            var charges = model.Snapshot.GetProperty("cooldowns").EnumerateArray().Single(row => row.GetProperty("key").GetString() == action.CooldownKey);
-            if (charges.GetProperty("stacks").GetInt32() <= 1) return true;
-        }
-        if (phase == "P7" && job == 23 && model.Snapshot.GetProperty("level").GetInt32() == 90 && action.Ready &&
-            action.Key is "WANDERERS_MINUET" or "MAGES_BALLAD" or "ARMYS_PAEON" &&
-            model.Resource("WANDERERS_MINUET") == 0 && model.Resource("MAGES_BALLAD") == 0 && model.Resource("ARMYS_PAEON") == 0)
-            return false;
-        if (phase == "P4.5" && SourceOwnsP1Support && model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            action.Key is "FIGHT_OR_FLIGHT" or "REQUIESCAT" or "INNER_RELEASE" && RescueRecipient is { IsCurrent: true })
-            return !world.Children.OfType<SimEnemy>().Any(enemy => enemy.BNpcBaseId == DragonsongConstants.BNpcBaseId.SpearOfTheFury &&
-                enemy.Targetable && enemy.IsAlive());
-        if (phase == "P2" && UltimateEndSupportPlanned && SourceOwnsActions && SourceOwnsP1Support &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            (job == 24 && action.Key == "AFFLATUS_MISERY" && model.Resource("LILLIES") <= 1 || job == 23 && action.Key == "APEX_ARROW") &&
-            ThordanBurnRemaining(world) is > 3 && LogTime(world) is >= 148.64f and < 169f) return true;
-        if (phase == "P2" && UltimateEndSupportPlanned && ThordanBurnRemaining(world) is > 0 &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) is { } finaleClock &&
-            P2FinalBurstOpens(action.Key) is { } opens &&
-            (job == 34 || PartyPlanSeats.TryGetValue(PartyPlanSeatForJob(world, actor, job), out var finaleSeat) && finaleSeat.Job == job &&
-                finaleSeat.Slots.Any(slot => slot.Phase == "P2" && slot.Action == action.ActionId && slot.At >= 148.64f)))
-            return finaleClock < opens;
-        if (phase == "P2" && SourceOwnsActions && SourceOwnsP1Support && model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            LogTime(world) is >= 0 and < 32.1f and var opener)
-        {
-            if (job == 34 && action.Key == "IKISHOTEN") return opener < 10.5f;
-            if (job == 34 && action.Key is "HISSATSU_SENEI" or "SHOHA") return opener < 12f;
-            if (job == 24 && action.Key == "AFFLATUS_MISERY") return opener < 10.5f;
-        }
-        // afncPVtkNhXWq1my/19 places these three two-minute raid buffs with Chain, Finale and Voice.
-        // This short hold cannot cost a second use before Revenge of the Horde.
-        if (phase == "P3" && SourceOwnsActions && SourceOwnsP1Support && action.Ready &&
-            (job, action.Key) is (20, "BROTHERHOOD") or (33, "DIVINATION") or (35, "EMBOLDEN") &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) is >= 69f and < 101f &&
-            (!PartyPlanSeats.TryGetValue(PartyPlanSeatForJob(world, actor, job), out var planned) || planned.Job != job ||
-                !planned.Slots.Any(slot => slot.Phase == "P3" && slot.Action == action.ActionId)))
-        {
-            var window = BurstWindowState(world);
-            return window.Left == 0 && window.UntilNext <= 20f;
-        }
-        // An unreserved input uses the job rotation directly.
-        if (phase is "P2" or "P3" or "P5" && SourceOwnsActions && SourceOwnsP1Support &&
-            (!PartyPlanSeats.TryGetValue(PartyPlanSeatForJob(world, actor, job), out var seat) || seat.Job != job || !seat.Actions.Contains(action.ActionId)))
-            return null;
-        if (phase == "P3" && SourceOwnsActions && SourceOwnsP1Support && action.Ready &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && NidhoggBurnRemaining(world) is > 15 &&
-            LogTime(world) is { } nidhoggClock && NidhoggPersonalBurstOpen(job, action.ActionId, action.RecastSeconds, nidhoggClock))
-            return false;
-        if (phase == "P3" && SourceOwnsActions && SourceOwnsP1Support && job == 22 && action.Ready &&
-            action.ActionId is 3555 or 16480 && model.Snapshot.GetProperty("level").GetInt32() == 90 &&
-            NidhoggBurnRemaining(world) is > 1.5f and var timeLeft && LogTime(world) is { } lateClock &&
-            PartyPlanSeats.TryGetValue(PartyPlanSeatForJob(world, actor, job), out var dragoon) &&
-            dragoon.Slots.LastOrDefault(s => s.Phase == "P3" && s.Action == action.ActionId) is { } lastSlot &&
-            lateClock > lastSlot.ClosesAt && world.Children.OfType<SimEnemy>().Any(e => e.Targetable && e.IsAlive() &&
-                e.BNpcBaseId == DragonsongConstants.BNpcBaseId.Nidhogg && DragonsongPhaseActors.Owns(world, e) &&
-                (action.ActionId == 16480 || timeLeft > 5f && e.Health >= 750_000)))
-            // With the 12.343s interlude, reserve five more seconds of boss life for Geirskogul
-            // to recover by P4 42.7, inside its first slot (32.5-43.5). The largest five-second
-            // window in twelve continuous traces was 668,226 HP.
-            return false;
-        // There is no Dragonfire reservation in P4. A late P2 return can leave only
-        // one or two safe weaves after the last lance and after the imported slot closes.
-        if (phase == "P3" && SourceOwnsActions && SourceOwnsP1Support && job == 22 && action.ActionId == 96 && action.Ready &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && LogTime(world) > 112.7f && NidhoggBurnRemaining(world) is > 1.5f)
-            return false;
-        // High Jump can recover after its final P2 slot. The original rotation still checks range and weave time.
-        if (phase == "P2" && job == 22 && action.ActionId == 16478 && action.Ready &&
-            model.Snapshot.GetProperty("level").GetInt32() == 90 && ThordanBurnRemaining(world) is > .8f and <= 12f)
-            return false;
-        var cooldown = model.Snapshot.GetProperty("cooldowns").EnumerateArray()
-            .FirstOrDefault(row => row.GetProperty("key").GetString() == action.CooldownKey);
-        var recovery = model.Snapshot.GetProperty("level").GetInt32() == 90 && action.Ready &&
-            action.Kind == "ability" && action.RecastSeconds > 0 &&
-            cooldown.ValueKind != System.Text.Json.JsonValueKind.Undefined && cooldown.GetProperty("maxStacks").GetInt32() == 1
-            ? action.RecastSeconds : (float?)null;
-        if (phase == "P2" && SourceOwnsActions && SourceOwnsP1Support && recovery is { } cooldownSeconds &&
-            LogTime(world) is { } clock && PartyPlanSeats.TryGetValue(PartyPlanSeatForJob(world, actor, job), out var p2Seat) &&
-            p2Seat.Job == job)
-        {
-            // One jump at the pull can recover for a second hit before Thordan disappears at 32.1.
-            if (action.ActionId is 16478 or 7387 && clock >= 0 && clock + cooldownSeconds + .8f < PartyPlanDowntime["P2"][0].From)
-                return false;
-            // A missed final weave can still contribute while preserving the next reference opportunity.
-            if (action.ActionId is 85 or 3557 or 7387 && ThordanBurnRemaining(world) is > 1f and var untilEnrage &&
-                RecoverFinalP2Weave(p2Seat, action.ActionId, clock, untilEnrage, cooldownSeconds)) return false;
-        }
-        var raidBuff = phase == "P7" && FinalRaidBuff(action.Key, SourceOwnsActions && HasFinalRaidPlan90);
-        if (phase == "P7" && recovery is { } recast && finalOutputDeadline is { } end && LogTime(world) is { } now && now < end &&
-            (raidBuff || action.Key is "INNER_RELEASE" or "FIGHT_OR_FLIGHT" or "REQUIESCAT" or "LANCE_CHARGE" or "UPHEAVAL" or "ASSIZE" or
-                "RAGING_STRIKES" or "PRESENCE_OF_MIND" or "DRAGONFIRE_DIVE" or "GEIRSKOGUL" or
-                "AMPLIFIER" or "BARRAGE" or "SIDEWINDER" or "IKISHOTEN" or "HISSATSU_SENEI"))
-        {
-            if (raidBuff && finalRaidWindows == null) return true;
-            var duration = raidBuff ? 20d : action.Key switch { "INNER_RELEASE" or "PRESENCE_OF_MIND" => 15d,
-                "FIGHT_OR_FLIGHT" or "LANCE_CHARGE" or "RAGING_STRIKES" => 20d,
-                "REQUIESCAT" or "BARRAGE" => 10d, _ => 0d };
-            var duplicatePlayerLitany = action.Key == "BATTLE_LITANY" && actor is SimPlayer &&
-                world.Party.AllMembers().OfType<SimPartyNpc>().Any(member => member.ClassJob == 22);
-            if (duplicatePlayerLitany && actor.ActiveStatuses.Any(status => status.StatusId == 786 && status.IsActive &&
-                    status.RemainingTime > 0 && status.SourceObject != actor.GameObjectId)) return true;
-            var offset = duplicatePlayerLitany ? 20f : 0f;
-            var buffs = (finalRaidWindows ?? PlannedBurstWindows(phase)).Select(at => new CombatCooldownPlanner.Window(at + offset, at + offset + (finalRaidWindows != null ? 20 : WindowOpen))).ToList();
-            if (!raidBuff && model.BossModWindow?.RaidBuffsLeft is > 0 and var active) buffs.Add(new(now, now + active));
-            var plan = CombatCooldownPlanner.Solve(now, recast, end, .7, duration, [new(now, end)], buffs);
-            return plan.Uses > 0 && plan.First > now + .05;
-        }
-        // The burst plan ends at cast start. Only the bot's ready Assize can use this last weave.
-        var swordCastAt = SourceOwnsActions && HasFinalRaidPlan90 && actor is SimPartyNpc && job == 24 &&
-            action.ActionId == 3571 && recovery != null && DragonsongPartyCombat.Target(world, actor) is
-            { BNpcBaseId: DragonsongConstants.BNpcBaseId.DragonKingThordan, Casting: { IsCasting: true, ActionId: DragonsongConstants.ActionId.MornAfahsEdge } }
-            ? finalOutputDeadline : null;
-        return PartyPlanHold(phase, LogTime(world), PartyPlanSeatForJob(world, actor, job), job, action.ActionId, recovery, swordCastAt);
-    }
-
-    // Set up during Ultimate End so the damaging finishers land under Thordan's Discomposed status.
-    // Short recasts such as High Jump and Assize can fit twice after the return and keep their original slots.
-    private static class NidhoggBurst
-    {
-        internal static readonly float ChainAt = PartyPlanSeats["ShieldHealer"].Slots
-            .Single(slot => slot.Phase == "P3" && slot.Action == 7436).At;
-    }
-
-    internal static bool NidhoggPersonalBurstOpen(byte job, uint action, float recast, float clock)
-    {
-        // A legal first use one recast before Chain gives the return its full damage
-        // sequence in the party buffs. Both uses still need a real available weave.
-        if ((job, action) is not ((21, 7389) or (19, 20) or (19, 7383) or (22, 85) or (22, 3555)) || recast != 60f)
-            return false;
-        var untilChain = NidhoggBurst.ChainAt - clock;
-        return untilChain <= recast && untilChain >= recast - 10f || untilChain is <= 0f and >= -10f;
-    }
-
-    private static float? P2FinalBurstOpens(string key) => key switch
-    {
-        "CHAIN_STRATAGEM" or "BATTLE_VOICE" or "PRESENCE_OF_MIND" => 165f,
-        "RADIANT_FINALE" or "BATTLE_LITANY" or "FIGHT_OR_FLIGHT" or "INNER_RELEASE" or "LANCE_CHARGE" or "IKISHOTEN" => 166f,
-        "RAGING_STRIKES" or "REQUIESCAT" or "GEIRSKOGUL" or "HISSATSU_SENEI" => 167f,
-        "BARRAGE" or "SIDEWINDER" or "DRAGONFIRE_DIVE" or "STARDIVER" => 168.5f,
-        _ => null,
-    };
-
-    private static bool RecoverFinalP2Weave(PartyPlanSeat seat, uint action, float clock, float remaining, float recast)
-    {
-        var final = seat.Slots.LastOrDefault(slot => slot.Phase == "P2" && slot.Action == action);
-        var next = seat.Slots.FirstOrDefault(slot => slot.Phase == "P3" && slot.Action == action);
-        return final != null && next != null && clock > final.ClosesAt && recast + .7f <= remaining + next.ClosesAt;
-    }
+    internal bool? PartyPlanHolds(SimWorld world, SimCharacter actor, byte job, CombatJobModelAction action,
+        ICombatPlanningSource model) =>
+        new DragonsongReservation(this, world, actor, job, action, model, LogTime(world))
+            .Decide(finalTowerCasts, finalRaidWindows, finalOutputDeadline);
 
     internal static bool? PartyPlanHold(string? phase, float? logTime, string seat, byte job, uint actionId,
         float? recoveryRecast = null, float? swordCastAt = null)
@@ -584,11 +385,14 @@ public sealed partial class DragonsongFight
         // Leave time for the hit to apply before the first sacrifice (0.632-0.743s in the 2411 field run).
         if (phase == "P7" && job == 24 && actionId == 3571 && recoveryRecast is > 0 && swordCastAt is { } start &&
             now >= start && now < start + P7DragonKing.DragonsongP7State.FirstSwordDelay - .8f) return false;
-        var slots = plan.Slots.Where(s => s.Action == actionId && s.Phase == phase).ToArray();
-        if (slots.Any(s => now >= s.OpensAt && now <= s.ClosesAt)) return false;
-        // An insertion is safe only when it recovers before the next reserved slot opens.
-        // No known next slot means cross-phase carry cannot be proved, so retain the plan.
-        var next = slots.Where(s => s.OpensAt > now).Select(s => s.OpensAt).DefaultIfEmpty(float.PositiveInfinity).Min();
+        var next = float.PositiveInfinity;
+        foreach (var slot in plan.Slots)
+        {
+            if (slot.Action != actionId || slot.Phase != phase) continue;
+            if (now >= slot.OpensAt && now <= slot.ClosesAt) return false;
+            if (slot.OpensAt > now) next = System.MathF.Min(next, slot.OpensAt);
+        }
+        // Without another known opportunity a cross-phase carry cannot be proved.
         return !(recoveryRecast is > 0 and var recast && float.IsFinite(next) && now + recast + .7f <= next);
     }
 

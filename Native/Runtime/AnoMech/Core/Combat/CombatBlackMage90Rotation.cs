@@ -10,7 +10,7 @@ public static class CombatBlackMage90Rotation
 
     // Exactly the keys consulted below. This is deliberately separate from the
     // generic BLM priority list, which does not contain Manafont.
-    private static readonly uint[] NidhoggMovementSpells = [25797, 16507, 152, 153];
+    private static readonly uint[] MovementSpells = [25797, 16507, 152, 153];
     private static readonly string[] QueryKeys =
     [
         "MANAFONT", "LEY_LINES", "TRIPLECAST", "AMPLIFIER", "XENOGLOSSY",
@@ -23,7 +23,7 @@ public static class CombatBlackMage90Rotation
     private static CombatJobModelAction? LastSpell(CombatJobModelBridge model, CombatBossModWindow window,
         Func<uint, CombatJobActionMetadata?> metadata, Func<CombatJobModelAction, bool>? held, bool moving)
     {
-        if (!model.SourceCanAct || CombatDragonsongP1Offense.GcdRemaining(model) > .05) return null;
+        if (!model.SourceCanAct || CombatJobActionPolicy.GcdRemaining(model) > .05) return null;
         CombatJobModelAction? Fits(string key, double delay)
         {
             if (model.ActionByKey(key) is not { Ready: true, ComboReady: true } spell ||
@@ -55,7 +55,7 @@ public static class CombatBlackMage90Rotation
             // both spells land, keep the instant Xenoglossy for the last GCD.
             if (!moving && model.BossModWindow is { HasMovementPlan: true, DowntimeIn: > 3 and < 6, SecondTargetIn: not 0 } closing &&
                 model.Resource("ASTRAL_FIRE") == 3 && model.Resource("POLYGLOT") == 1 &&
-                model.SourceCanAct && CombatDragonsongP1Offense.GcdRemaining(model) <= .05 &&
+                model.SourceCanAct && CombatJobActionPolicy.GcdRemaining(model) <= .05 &&
                 model.ActionByKey("FIRE_IV") is { Ready: true, ComboReady: true, CastSeconds: > 0 } fireIV &&
                 model.ActionByKey("XENOGLOSSY") is { Ready: true, ComboReady: true } xeno &&
                 closing.CastFits(fireIV.CastSeconds) && fireIV.CastSeconds + 1.159 < closing.DowntimeIn &&
@@ -67,22 +67,22 @@ public static class CombatBlackMage90Rotation
                 (burn.SecondTargetIn == 0 || burn.DowntimeIn is > .63f and <= 15f &&
                     (moving || burn.SecondTargetIn is not (> 0 and <= 20) || model.Resource("POLYGLOT") > 1)) &&
                 model.Resource("POLYGLOT") > 0 && model.SourceCanAct &&
-                CombatDragonsongP1Offense.GcdRemaining(model) <= .05 && metadata(16507) != null &&
+                CombatJobActionPolicy.GcdRemaining(model) <= .05 && metadata(16507) != null &&
                 model.ActionByKey("XENOGLOSSY") is { Ready: true, ComboReady: true } polyglotSpell &&
                 held?.Invoke(polyglotSpell) != true) return polyglotSpell;
-            if ((model.BossModWindow is { Phase: "P6" or "P7", DowntimeIn: > 0 } || plannedEncounter) &&
+            if ((model.BossModWindow is { DowntimeIn: > 0 } and ({ Plan.LongTravel: true } or { Plan.FinalUptime: true }) || plannedEncounter) &&
                 model.Resource("ASTRAL_FIRE") == 1 && model.Resource("UMBRAL_HEART") == 3 && model.Resource("FIRESTARTER") > 0 &&
-                CombatDragonsong90ActionPolicy.SourceCanAct(model) && CombatDragonsongP1Offense.GcdRemaining(model) <= .05 &&
+                model.SourceCanAct && CombatJobActionPolicy.GcdRemaining(model) <= .05 &&
                 metadata(152) != null && model.ActionByKey("FIRE_III") is { Ready: true, ComboReady: true, CastSeconds: 0 } firestarter &&
                 held?.Invoke(firestarter) != true) return firestarter;
-            if (model.BossModWindow is { Phase: "P3", MaxCastTime: >= 0 and < 4 } dive &&
-                CombatDragonsong90ActionPolicy.SourceCanAct(model) && CombatDragonsongP1Offense.GcdRemaining(model) <= .05 &&
+            if (model.BossModWindow is { Plan.RepeatedMovement: true, MaxCastTime: >= 0 and < 4 } dive &&
+                model.SourceCanAct && CombatJobActionPolicy.GcdRemaining(model) <= .05 &&
                 model.Resource("TRIPLECAST") == 0 && model.Resource("SWIFTCAST") == 0 &&
                 model.Actions(3577).First(a => a.Key == "FIRE_IV").CastSeconds - .5f > dive.MaxCastTime)
             {
                 // Use the proc on this GCD. Merely observing its gauge suppressed instant
                 // preparation even when the selected action was a long Fire IV.
-                foreach (var id in NidhoggMovementSpells)
+                foreach (var id in MovementSpells)
                     if (model.Actions(id).FirstOrDefault(a => a.ActionId == id && a.Ready && a.ComboReady && a.CastSeconds == 0 &&
                         metadata(id) != null && held?.Invoke(a) != true &&
                         (id != 153 || model.HostileEffectRemaining("THUNDER_III", target) < 3)) is { } instant)
@@ -90,9 +90,9 @@ public static class CombatBlackMage90Rotation
             }
             // Crossing from three Umbral Ice stacks with three hearts grants a new Paradox.
             // Spend the existing ice proc before the next fire transition can overwrite it.
-            if ((model.BossModWindow?.Phase == "P3" || plannedEncounter) && model.Resource("UMBRAL_ICE") == 3 &&
+            if ((model.BossModWindow?.Plan.RepeatedMovement == true || plannedEncounter) && model.Resource("UMBRAL_ICE") == 3 &&
                 model.Resource("UMBRAL_HEART") == 3 && model.Resource("PARADOX") > 0 &&
-                CombatDragonsong90ActionPolicy.SourceCanAct(model) && metadata(25797) != null &&
+                model.SourceCanAct && metadata(25797) != null &&
                 model.Actions(25797).FirstOrDefault(a => a.Key == "PARADOX" && a.CastSeconds == 0) is { } paradox &&
                 held?.Invoke(paradox) != true)
             {
@@ -102,7 +102,7 @@ public static class CombatBlackMage90Rotation
             }
             // Spend the last Triplecast on the third jump, tower and wheels when it can
             // cover consecutive moving GCDs. Actual travel and imminent casts keep priority.
-            if (!moving && model.BossModWindow is { Phase: "P3", PhaseElapsed: >= 25f and < 46.87f, MaxCastTime: > 3, RaidBuffsLeft: <= 0 } &&
+            if (!moving && model.BossModWindow is { Plan.MultipleMovesAhead: true, MaxCastTime: > 3, RaidBuffsLeft: <= 0 } &&
                 model.Snapshot.GetProperty("cooldowns").EnumerateArray().Any(row => row.GetProperty("key").GetString() == "cd_TRIPLECAST" &&
                     row.GetProperty("stacks").GetInt32() == 1 && row.GetProperty("nextStack").GetDouble() > 5))
             {
@@ -112,8 +112,7 @@ public static class CombatBlackMage90Rotation
             var callerHeld = held;
             // In the two continuous runs the last Polyglot went into a stationary GCD before
             // the third dive, followed by five Scathes while the instant-cast cooldowns recovered.
-            var reserveWindow = model.BossModWindow is { Phase: "P3", PhaseElapsed: >= 36.9f and < 51.31f, MaxCastTime: > 3, RaidBuffsLeft: <= 0 } or
-                { Phase: "P7", MaxCastTime: > 3 and < 20, RaidBuffsLeft: <= 0 };
+            var reserveWindow = model.BossModWindow is { Plan.ReserveInstant: true, MaxCastTime: > 3, RaidBuffsLeft: <= 0 };
             var saveForTwoTargets = model.BossModWindow is { HasMovementPlan: true, SecondTargetIn: > 0 and <= 20 };
             var reserveMovementGcd = !moving && model.Resource("POLYGLOT") == 1 && (saveForTwoTargets ||
                 reserveWindow && model.Resource("TRIPLECAST") == 0 && model.Resource("SWIFTCAST") == 0);
@@ -125,9 +124,9 @@ public static class CombatBlackMage90Rotation
             held = callerHeld;
             // Keep one charge for movement until a hard cast would miss the end
             // of the window. The last instant can still land after a full recast.
-            if (plannedEncounter && chosen == null && CombatDragonsong90ActionPolicy.SourceCanAct(model) &&
+            if (plannedEncounter && chosen == null && model.SourceCanAct &&
                 model.Resource("ASTRAL_FIRE") == 3 && model.Resource("TRIPLECAST") == 0 && model.Resource("SWIFTCAST") == 0 &&
-                CombatDragonsongP1Offense.GcdRemaining(model) is >= .85 and var weave &&
+                CombatJobActionPolicy.GcdRemaining(model) is >= .85 and var weave &&
                 model.BossModWindow!.DowntimeIn > weave + .7 &&
                 model.Actions(3577).Any(a => a.Key == "FIRE_IV" && a.CastSeconds > 0 && a.ManaCost <= model.Resource("MANA")) &&
                 (state.GetProperty("cooldowns").EnumerateArray().Any(c => c.GetProperty("key").ValueEquals("cd_TRIPLECAST") &&
@@ -142,17 +141,17 @@ public static class CombatBlackMage90Rotation
             // already left a ready GCD idle. Prepare the original instant-cast action
             // rather than waiting for the entire move with a usable charge in reserve.
             if (model.BossModWindow is { } movementWindow &&
-                (moving && CombatJobModelBridge.SelectedDsrPhase(movementWindow.Phase) ||
-                 movementWindow.Phase is "P3" or "P7" && movementWindow.MaxCastTime < float.MaxValue) &&
-                CombatDragonsong90ActionPolicy.SourceCanAct(model) &&
+                (moving && movementWindow.Plan.RecastAware ||
+                 (movementWindow.Plan.RepeatedMovement || movementWindow.Plan.FinalUptime) && movementWindow.MaxCastTime < float.MaxValue) &&
+                model.SourceCanAct &&
                 model.Resource("TRIPLECAST") == 0 && model.Resource("SWIFTCAST") == 0)
             {
-                var remainingGcd = CombatDragonsongP1Offense.GcdRemaining(model);
+                var remainingGcd = CombatJobActionPolicy.GcdRemaining(model);
                 var hardcast = model.Actions(3577).First(a => a.Key == "FIRE_IV").CastSeconds;
                 var cannotFinishNext = moving || movementWindow.MaxCastTime < remainingGcd + Math.Max(0, hardcast - .5);
                 var hasInstant = model.Resource("POLYGLOT") > 0 || model.Resource("PARADOX") > 0 ||
                     model.Resource("FIRESTARTER") > 0 || model.Resource("THUNDERHEAD") > 0;
-                if (movementWindow.Phase == "P3" && cannotFinishNext && !moving && remainingGcd >= .85 &&
+                if (movementWindow.Plan.RepeatedMovement && cannotFinishNext && !moving && remainingGcd >= .85 &&
                     movementWindow.MaxCastTime < 4 && model.Resource("POLYGLOT") == 0 && model.Resource("PARADOX") == 0 &&
                     model.Resource("FIRESTARTER") == 0 && model.HostileEffectRemaining("THUNDER_III", target) >= 3)
                     hasInstant = false;
@@ -198,7 +197,7 @@ public static class CombatBlackMage90Rotation
             return Ready("BLIZZARD_III");
         }
         var gcd = Gcd();
-        var remaining = CombatDragonsongP1Offense.GcdRemaining(model);
+        var remaining = CombatJobActionPolicy.GcdRemaining(model);
         if(CombatJobActionPolicy.CanTransposeForFirestarter(model)&&
             remaining>=.75&&Ready("TRANSPOSE") is{} transpose)return transpose;
         if(fire>0&&mana<800&&Ready("MANAFONT") is{} manafont &&

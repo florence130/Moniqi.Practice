@@ -1,4 +1,5 @@
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -32,7 +33,7 @@ public sealed partial class CombatJobModelBridgeTests
             AcceptPlayerPolicyAction(model, model.Actions().Single(a => a.Key == key), sequence++);
             model.Advance(2.5, false);
         }
-        model.BossModWindow = new(Phase: "P2", DowntimeIn: 8, UntargetableDuration: away);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P2", DowntimeIn: 8, UntargetableDuration: away));
         var next = CombatWarrior90Rotation.Select(CombatWarrior90Rotation.Profile90, model, model.NativeMetadata);
         Assert.That(next?.Key, Is.EqualTo(expected));
     }
@@ -82,7 +83,7 @@ public sealed partial class CombatJobModelBridgeTests
         Press("ONSLAUGHT", .8);
         Press("ONSLAUGHT", 1.1);
         Press("HEAVY_SWING", .8);
-        model.BossModWindow = new(Phase: phase, DowntimeIn: left);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, DowntimeIn: left));
         var selected = CombatWarrior90Rotation.Select(CombatWarrior90Rotation.Profile90, model, model.NativeMetadata,
             a => a.Key != "ONSLAUGHT", moving);
         Assert.That(selected?.Key, Is.EqualTo(spend ? "ONSLAUGHT" : null));
@@ -95,7 +96,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void NidhoggFinalPitchCanSpendOneStackBeforeTheSongEnds(string phase, float left, bool spend)
     {
         var model = BardWithPitchStacks(1, 25);
-        model.BossModWindow = new(Phase: phase, DowntimeIn: left);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, DowntimeIn: left));
         AcceptPlayerPolicyAction(model, model.Actions().Single(a => a.Key == "BURST_SHOT"), 3300);
         model.Advance(.8, false);
         var selected = CombatBard90SongPolicy.Select(CombatBard90SongPolicy.Profile90, model, target,
@@ -108,7 +109,7 @@ public sealed partial class CombatJobModelBridgeTests
     public void MissingBardPoisonsUseSeparateGcdsOnTheSameTarget(string phase)
     {
         var model = PlayerPolicyModel("BRD", new ObserveTransport(transport));
-        model.BossModWindow = new(Phase: phase, DowntimeIn: 60f);
+        model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase, DowntimeIn: 60f));
         CombatJobModelAction? Select(Func<CombatJobModelAction, bool>? held = null) =>
             CombatBard90SongPolicy.Select(CombatBard90SongPolicy.Profile90, model, target, model.NativeMetadata, held);
         Assert.That(Select(a => a.ActionId == 7407)?.ActionId, Is.Not.EqualTo(7407));

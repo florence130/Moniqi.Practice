@@ -13,6 +13,41 @@ namespace AnoMech.Tests;
 
 public sealed class EncounterPresentationTests
 {
+    [Test]
+    public void BossFeintReplayChangesFromNpcToHostInTheSameSlot()
+    {
+        var fake = FakeGame.Install();
+        using var game = new Game();
+        DalamudServices.Install(nameof(Plugin.Game), game);
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
+        var natives = PeerNatives.Install();
+        var replay = new PacketReplay(natives, game.World, PartyRole.MainTank);
+        try
+        {
+            const PartyRole npc = PartyRole.MeleeDpsA, host = PartyRole.MeleeDpsB;
+            var roster = new PartySlot?[8];
+            roster[(int)npc] = new PuppetSlot(new("Monk", 20, 0, 0, 0, 0, 0));
+            roster[(int)host] = new PuppetSlot(new("Samurai", 34, 0, 0, 0, 0, 0));
+            game.World.Party.Apply(roster, game.World);
+            for (var i = 0; i < 8; ++i) { fake.BattleCharas.Tick(.05f); game.World.Party.Tick(.05f); }
+            replay.Apply(HiddenBoss with { Visibility = SpawnVisibility.Visible, Targetable = true });
+            var boss = fake.BattleCharas.Find(replay.Enemies.Values.Single().EntityId)!;
+            void Apply(PartyRole source, float remaining)
+            {
+                replay.Apply(new StatusListPacket(Actor, [new(0, 1195, 0, remaining, PacketActor.Seat(source))],
+                    boss.MaxHealth, boss.MaxHealth, 0, 0));
+                replay.Tick();
+                var status = boss.Statuses.Values.Single(s => s.StatusId == 1195);
+                Assert.That(status.SourceEntityId, Is.EqualTo(game.World.Party.Get(source)!.EntityId));
+                Assert.That(status.RemainingTime, Is.EqualTo(remaining).Within(.01f));
+            }
+            Apply(npc, 3);
+            Apply(host, 10);
+        }
+        finally { replay.Clear(); natives.Uninstall(); }
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void OpeningSpawnAndStartInEitherOrderKeepOneAddressableBoss(bool spawnFirst)
@@ -690,6 +725,8 @@ public sealed class EncounterPresentationTests
             new PlayerSeat(PartyRole.MainTank, false), [new PlayerSeat(PartyRole.PhysRangedDps, false)],
             roomDuty: duty, publishDuty: true, immortal: true, timeout: 65, configure: c =>
             {
+                // The joint actors are already visible. Only Pandora is waiting for its local model.
+                c.Fake.BattleCharas.PreloadedActors.UnionWith([(uint)EdenActor.JointOracle, (uint)EdenActor.JointUsurper]);
                 c.Fake.BattleCharas.Player.Level = 100;
                 c.Fake.BattleCharas.Player.ClassJob = c.IsHost ? (byte)21 : (byte)31;
                 if (!c.IsHost) c.Fake.BattleCharas.PacketSpawnFrames = (24, 24);

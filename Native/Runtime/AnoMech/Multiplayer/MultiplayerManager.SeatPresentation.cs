@@ -57,6 +57,9 @@ public sealed partial class MultiplayerManager
         if (opening && localFields.Count != 0 && player.Proxy is { } proxy && CombatJobCatalog.Find(proxy.ClassJob) is { } job)
             localFields.RemoveAll(field => !OpeningField(job.Key, proxy.Level, field));
         var pet = transport.RoomSummon(model.SourceActor);
+        if (pet is { PetRow: 6 } fairy && model.FeyUnionRecipient is { } receiver && replay != null &&
+            replay.HostActorOfObject(receiver.Token.GameObjectId) is var seat && PacketActor.IsSeat(seat, out _))
+            pet = fairy with { UnionTarget = seat, UnionLife = receiver.LifeRevision };
         if (action != 0 && shadows == null && (pet == null || pet.Value.Instance != emitter)) return;
         if (opening && (player.Proxy is not { Exists: true } caster ||
             !OpeningCompanion(caster.ClassJob, caster.Level, pet, action, target))) return;
@@ -79,7 +82,7 @@ public sealed partial class MultiplayerManager
 
     private static bool OpeningField(string job, byte level, RoomGroundView field)
         => CombatJobModelBridge.RoomGroundRule(job, field.Action, level) is
-            { Kind: "bell" or "star" or "periodic" or "ley" or "landscape" or "return" };
+            { Kind: "collective" or "bell" or "star" or "periodic" or "ley" or "landscape" or "return" };
 
     private static bool OpeningCompanion(uint job, byte level, RoomSummonView? summon, uint action, uint target)
     {
@@ -203,6 +206,7 @@ public sealed partial class MultiplayerManager
         private long pawnGeneration;
         private RoomSummonView? lastPet;
         private SimEnemy? pawn;
+        private readonly FeyUnionPresentation union = new();
 
         internal bool Current(SimCharacter actor) => ReferenceEquals(owner, actor) && owner.IsAlive() && owner.LifeRevision == life;
 
@@ -251,6 +255,7 @@ public sealed partial class MultiplayerManager
                 else if (lastPet.Value.PetRow != pet.PetRow) return;
                 else if (lastPet != pet && pawn is { IsActive: true }) pawn.SetPosition(placement);
                 lastPet = pet;
+                UpdateUnion();
                 if (packet.PetAction == 0 || pending.Count >= 32) return;
                 var target = HostActor(packet.Target);
                 if (target == null && packet.Target != PacketActor.None) return;
@@ -258,9 +263,22 @@ public sealed partial class MultiplayerManager
             });
         }
 
+        private void UpdateUnion()
+        {
+            if (pawn == null || lastPet is not { PetRow: 6 } fairy || !PacketActor.IsSeat(fairy.UnionTarget, out var seat))
+            {
+                union.Clear();
+                return;
+            }
+            var world = Plugin.Game.World;
+            var recipient = world.Party.Get(seat);
+            union.Update(world, pawn, recipient?.LifeRevision == fairy.UnionLife ? recipient : null);
+        }
+
         internal void Tick()
         {
             if (LostPet()) recording.ShownBy(role, RetirePet);
+            else if (lastPet is { UnionTarget: not 0 }) recording.ShownBy(role, UpdateUnion);
             if (fields.Count != 0)
                 recording.ShownBy(role, () =>
                 {
@@ -287,6 +305,7 @@ public sealed partial class MultiplayerManager
 
         private void RetirePet()
         {
+            union.Clear();
             pending.Clear();
             lastPet = null;
             if (pawn is not { } actor) return;

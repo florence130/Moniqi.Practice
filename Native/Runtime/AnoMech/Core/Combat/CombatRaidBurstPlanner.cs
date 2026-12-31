@@ -16,6 +16,7 @@ internal static class CombatRaidBurstPlanner
         var offsets = new Dictionary<uint, int>();
         var signs = new List<int>(3);
         int lastNinjutsu = -1;
+        int carriedSuiton = -1, carriedMeisui = -1;
         uint dance = 0;
         for (int i = 0; i < inputs.Count; i++)
         {
@@ -51,6 +52,25 @@ internal static class CombatRaidBurstPlanner
             };
             if (job == 30 && action is 2259 or 2261 or 2263 or >= 18805 and <= 18807) signs.Add(i);
             if (parent != 0 && offsets.TryGetValue(parent, out int parentShift)) times[i] += parentShift;
+            // Follow the recorded proc chain only while its source status is live.
+            // A spender without Meisui must not inherit an earlier TCJ delay.
+            if (job == 30 && carriedSuiton >= 0)
+            {
+                var suiton = inputs[carriedSuiton];
+                if (action == 36961 && time - suiton.TimeMs < 30_000)
+                    times[i] += times[carriedSuiton] - suiton.TimeMs;
+                if (action == 16489)
+                {
+                    carriedMeisui = time - suiton.TimeMs < 20_000 ? i : -1;
+                    if (carriedMeisui >= 0) times[i] += times[carriedSuiton] - suiton.TimeMs;
+                }
+                if (action is 7402 or 36960 && carriedMeisui >= 0)
+                {
+                    var meisui = inputs[carriedMeisui];
+                    if (time - meisui.TimeMs < 30_000) times[i] += times[carriedMeisui] - meisui.TimeMs;
+                    carriedMeisui = -1;
+                }
+            }
             // A Raiju scheduled before its carried Raiton would fall back to a combo
             // GCD and crowd out the signs. Leave unrelated weaves at their own times.
             if (job == 30 && action is 25777 or 25778 && lastNinjutsu >= 0 &&
@@ -70,6 +90,11 @@ internal static class CombatRaidBurstPlanner
                 }
                 foreach (var sign in signs) times[sign] = inputs[sign].TimeMs + shift;
                 times[i] = time + shift;
+                if (action == 18881)
+                {
+                    carriedSuiton = shift > 0 ? i : -1;
+                    carriedMeisui = -1;
+                }
                 lastNinjutsu = i;
                 signs.Clear();
             }

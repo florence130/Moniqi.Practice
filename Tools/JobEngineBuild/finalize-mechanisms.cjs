@@ -37,8 +37,8 @@ const assembly=hash('Builds/NativePractice/Moniqi.Practice.dll');
 assert(assembly===hash('Builds/JobMechanismsFinalCandidate/single-path-candidate/Moniqi.Practice.dll'),'Current candidate is not deployed');
 const sourcePaths=['Tools/JobEngineBuild/headless/reactions.ts','Tools/JobEngineBuild/headless/rule-profile.json','Tools/JobEngineBuild/source-fixes.cjs',
     'Tools/JobEngineBuild/verify-additive-rules.cjs','Sources/Combat/Rules/cn-2026.10.06/healer-barriers-v2.json',
-    'Native/Runtime/AnoMech/Core/Combat/CombatHealerBarrierRules.cs','Native/Runtime/AnoMech/Core/Combat/CombatHealerBarrierEffects.cs',
-    'Native/Runtime/AnoMech/Core/Combat/CombatShieldLedger.cs','Native/Runtime/AnoMech/Control/ClientCombatRuntime.cs'];
+    'Native/Runtime/AnoMech/Core/Combat/Rules/Barriers/CombatHealerBarrierRules.cs','Native/Runtime/AnoMech/Core/Combat/CombatHealerBarrierEffects.cs',
+    'Native/Runtime/AnoMech/Core/Combat/Rules/Barriers/CombatShieldLedger.cs','Native/Runtime/AnoMech/Control/ClientCombatRuntime.cs'];
 const report={utc:new Date().toISOString(),task:'Add missing mechanisms without redesigning existing ones;21 standard jobs, excluding BLU; prepare version synchronization',
     scope:{standardJobs:profile.jobs,excludedJobs:['BLU'],excludedExecutableModuleVerified:true,existingEncounterMechanicsPreserved:true,
         existingNativeActionHandlersChanged:false,existingNativeShield1457TransportChanged:false,originalSourceCheckoutRetained:true},

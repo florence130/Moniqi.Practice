@@ -95,6 +95,7 @@ public static class TopActions
     internal static readonly EnemyAction AtomicRay = new(ActionId.AtomicRay)
     {
         Effects = [Damage(Lethal)],
+        PiercesTankProtection = true,
         DeathExplanation = "未在原子射线前击破欧米茄。",
     };
 
@@ -239,6 +240,7 @@ public static class TopActions
     internal static readonly EnemyAction IonEfflux = new(ActionId.IonEfflux)
     {
         Effects = [Damage(Lethal)],
+        PiercesTankProtection = true,
         DeathExplanation = "未在离子流出前击破最终欧米茄。",
     };
 

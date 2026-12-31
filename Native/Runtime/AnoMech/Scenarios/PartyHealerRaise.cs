@@ -92,6 +92,18 @@ internal sealed record PartyHealerRaise(SimPartyNpc Caster, SimCharacter Target,
                  member is SimPartyNpc npc && Plugin.Multiplayer?.IsRemoteRecipient(npc) != true)) yield return member;
     }
 
+    // Preserve rescue order among valid targets. A distant death must not starve nearby ones.
+    internal static SimCharacter? FirstReachable(SimWorld world, SimCharacter caster, CombatJobActionMetadata? delegatedSpell = null)
+    {
+        foreach (var target in Candidates(world))
+            if (PlayerTargeting.IsResurrectionCandidate(caster, target) &&
+                (delegatedSpell != null
+                    ? PartyRecovery.Reaches(caster, target, delegatedSpell) && !HasHealer(world, target)
+                    : CanReachRaise(world, caster, target) && Plugin.Multiplayer?.ReservedForDelegatedRaise(target) != true))
+                return target;
+        return null;
+    }
+
     internal static bool HasHealer(SimWorld world, SimCharacter target) =>
         world.Party.ActiveMembers().OfType<SimPartyNpc>().Any(b => b.AiEnabled && world.Party.IsBotDriven(b) &&
             b.ManualActionUntil <= world.Events.Elapsed && CombatHealerJobs.Find(b.ClassJob) != null &&
@@ -106,7 +118,8 @@ internal sealed record PartyHealerRaise(SimPartyNpc Caster, SimCharacter Target,
         private (SimPlayer Player, long Life, SimCharacter Target, long Death, DamageEventContext Context,
             float Until, bool Primer)? pending;
 
-        internal void Clear() => pending = null;
+        private SimCharacter? selectedDeath;
+        internal void Clear() { pending = null; selectedDeath = null; }
         internal bool Reserved(SimWorld world, SimPlayer player)
         {
             if (pending is not { } p) return false;
@@ -122,22 +135,25 @@ internal sealed record PartyHealerRaise(SimPartyNpc Caster, SimCharacter Target,
         internal (CombatJobModelAction Action, SimCharacter Target)? Select(SimWorld world, SimPlayer player,
             CombatJobModelBridge model, Func<uint, CombatJobActionMetadata?> metadata)
         {
+            selectedDeath = null;
             if (player.Proxy is not { ClassJob: var job } || RaiseId(job) is not (> 0 and var id) ||
                 !player.IsAlive() || player.ActionsLocked || player.ResurrectionActionLocked || player.Casting.IsBusy ||
                 !world.Party.IsBotDriven(player) || world.Party.IsUsingLimitBreak(player) || !model.SourceCanAct ||
                 model.Faulted || model.AwaitingInputResponse) return null;
             var now = world.Events.Elapsed;
+            if (metadata(id) is not { } row) return null;
             var reserved = Reserved(world, player);
             var target = reserved ? pending!.Value.Target : ActiveRoom is { } room
                 ? room.DelegatedRaiseTarget(world, player)
-                : Candidates(world).FirstOrDefault(t => !HasHealer(world, t));
+                : FirstReachable(world, player, row);
             if (target == null || !PlayerTargeting.IsResurrectionCandidate(player, target) ||
-                metadata(id) is not { } row || !PartyRecovery.Reaches(player, target, row) ||
+                !PartyRecovery.Reaches(player, target, row) ||
                 world.Party.ActiveMembers().Any(a => a != player && a.Casting.IsCasting && a.Casting.TargetId == target.GameObjectId &&
                     a.Casting.ActionId == RaiseId(a.Proxy?.ClassJob ?? 0))) return null;
             if (pending is { Primer: false } p && p.Target == target) return null;
             if (model.Actions(id).FirstOrDefault(a => a.Ready && a.ActionId == id && a.Resurrection) is not { } raise)
                 return null;
+            selectedDeath = target;
             if (raise.CastSeconds == 0) return (raise, target);
             if (reserved) return null;
             if (model.Actions(Swiftcast).FirstOrDefault(a => a.ActionId == Swiftcast && a.Ready && a.CastSeconds == 0) is { } swift)
@@ -151,8 +167,9 @@ internal sealed record PartyHealerRaise(SimPartyNpc Caster, SimCharacter Target,
 
         internal void Submitted(SimWorld world, SimPlayer player, CombatJobModelAction action, SimCharacter recipient)
         {
-            var target = action.Resurrection ? recipient : ActiveRoom is { } room
-                ? room.DelegatedRaiseTarget(world, player) : Candidates(world).FirstOrDefault(t => !HasHealer(world, t));
+            // A self-targeted primer belongs to the death selected before the input was sent.
+            var target = action.Resurrection ? recipient : selectedDeath;
+            selectedDeath = null;
             if (target != null)
                 pending = (player, player.LifeRevision, target, target.LifeRevision, world.DamageContext,
                     world.Events.Elapsed + (action.Resurrection ? action.CastSeconds + 1.5f : 10f), !action.Resurrection);

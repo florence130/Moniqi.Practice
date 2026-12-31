@@ -82,7 +82,7 @@ internal sealed class MusicPlayer : IDisposable
         }
     }
 
-    private MusicPlayer(VorbisReader reader, byte[] ogg, float initialVolume, float sourceGain)
+    private MusicPlayer(VorbisReader reader, byte[] ogg, float sourceGain)
     {
         this.sourceGain = sourceGain;
         this.reader = reader;
@@ -90,44 +90,44 @@ internal sealed class MusicPlayer : IDisposable
         sampleRate = reader.SampleRate;
         var hasStart = long.TryParse(reader.Tags.GetTagSingle("LoopStart", false), out var start);
         var hasEnd = long.TryParse(reader.Tags.GetTagSingle("LoopEnd", false), out var end);
-        loops = hasStart && hasEnd && start >= 0 && end > start;
+        loops = hasStart && hasEnd && start >= 0 && end > start && start < reader.TotalSamples;
         loopStart = loops ? start : 0;
         loopEnd = loops ? Math.Min(end, reader.TotalSamples) : reader.TotalSamples;
         fadeInFrames = (long)(FadeInSeconds * reader.SampleRate);
-        Volume = initialVolume;
         output = new WaveOutEvent { DesiredLatency = 200 };
-        output.Init(new RawSourceWaveStream(new PcmStream(this), new WaveFormat(reader.SampleRate, 16, reader.Channels)));
+        try { output.Init(new RawSourceWaveStream(new PcmStream(this), new WaveFormat(reader.SampleRate, 16, reader.Channels))); }
+        catch { output.Dispose(); throw; }
     }
 
-    public static MusicPlayer? Start(byte[] ogg, double seconds, float initialVolume, out string error, float sourceGain = 1f)
+    internal static MusicPlayer Prepare(byte[] ogg, double seconds, float sourceGain)
     {
-        error = "";
-        MusicPlayer? player = null;
+        var reader = new VorbisReader(new MemoryStream(ogg, writable: false), true);
+        MusicPlayer player;
+        try { player = new MusicPlayer(reader, ogg, sourceGain); }
+        catch { reader.Dispose(); throw; }
         try
         {
-            var reader = new VorbisReader(new MemoryStream(ogg, writable: false), true);
-            try { player = new MusicPlayer(reader, ogg, initialVolume, sourceGain); }
-            catch { reader.Dispose(); throw; }
-            var target = Math.Max(0L, (long)(seconds * reader.SampleRate));
-            if (player.loops && target >= player.loopEnd)
-                target = player.loopStart + (target - player.loopStart) % (player.loopEnd - player.loopStart);
-            if (target >= reader.TotalSamples)
-            {
-                error = $"{seconds:F2}s is past the end of a track that doesn't loop ({reader.TotalSamples / (double)reader.SampleRate:F2}s)";
-                player.Dispose();
-                return null;
-            }
-            SeekFrame(ref player.reader, ogg, target);
-            Volatile.Write(ref player.publishedFrame, player.reader.SamplePosition);
-            player.output.Play();
+            player.PositionAt(seconds);
             return player;
         }
-        catch (Exception e)
-        {
-            error = $"{e.GetType().Name}: {e.Message}";
-            player?.Dispose();
-            return null;
-        }
+        catch { player.Dispose(); throw; }
+    }
+
+    private void PositionAt(double seconds)
+    {
+        var target = Math.Max(0L, (long)(seconds * sampleRate));
+        if (loops && target >= loopEnd)
+            target = loopStart + (target - loopStart) % (loopEnd - loopStart);
+        if (target >= reader.TotalSamples) throw new EndOfStreamException($"{seconds:F2}s is past the end of the track");
+        SeekFrame(ref reader, ogg, target);
+        Volatile.Write(ref publishedFrame, reader.SamplePosition);
+    }
+
+    internal void Start(float initialVolume, float secondsIn)
+    {
+        if (Math.Abs(PositionSeconds - secondsIn) > .05) PositionAt(secondsIn);
+        Volume = initialVolume;
+        output.Play();
     }
 
     private int ReadPcm(byte[] buffer, int offset, int count)
@@ -193,14 +193,13 @@ internal sealed class MusicPlayer : IDisposable
 
     public void Dispose()
     {
-        output.Stop();
-        output.Dispose();
         lock (gate)
         {
             if (disposed) return;
             disposed = true;
-            reader.Dispose();
         }
+        try { output.Dispose(); }
+        finally { reader.Dispose(); }
     }
 
     private sealed class PcmStream(MusicPlayer player) : Stream

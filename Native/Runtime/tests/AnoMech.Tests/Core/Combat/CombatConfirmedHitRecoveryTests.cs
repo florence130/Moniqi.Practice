@@ -6,6 +6,7 @@ using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Dsr;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -88,7 +89,7 @@ public sealed class CombatConfirmedHitRecoveryTests
     [TestCase("DRG", "TRUE_THRUST")] [TestCase("SAM", "HAKAZE")]
     public void SelectedDsrSourceHitRespectsActualEncounterHealthFloorWithoutFaultOrReplay(string job,string action)
     {
-        Create(job);model.BossModWindow=new(Phase:"P4.5");enemy.HealthFloor=1;
+        Create(job);model.BossModWindow=DragonsongCombatWindows.Apply(new(Phase:"P4.5"));enemy.HealthFloor=1;
         fake.BattleCharas.ActorAt(enemy.Proxy!.Slot)!.Health=10;
         Hit(action);Assert.That(model.Faulted,Is.False,model.Failure);
         var hit=receipts.Single(r=>r.TargetEntityId==target.EntityId&&r.State=="applied");

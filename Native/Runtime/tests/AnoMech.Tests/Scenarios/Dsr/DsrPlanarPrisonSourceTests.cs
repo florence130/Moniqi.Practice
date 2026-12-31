@@ -96,10 +96,10 @@ public sealed class DsrPlanarPrisonSourceTests
         Assert.That(f.Packets(25313),Is.Empty);Assert.That(f.Member(0).ActiveStatuses.Any(t=>t.StatusId==2662),Is.True);
         f.Advance(14);Assert.That(f.Resolver.Quotes.Count(a=>a==25313),Is.EqualTo(1));Assert.That(f.Packets(25313),Is.Empty);
     }
-    private sealed class Resolver:IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver:IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal readonly List<int> Quotes=[];internal EnemyActionResponseDisposition Response=EnemyActionResponseDisposition.Fallback;
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario s,Cue cue,EnemyActionContext context)
         {if(cue.Kind is not("PrisonCapture" or "PrisonSpearRelease"))return;Quotes.Add(cue.ActionId);context.RegisterExternalResponse(()=>Response);}

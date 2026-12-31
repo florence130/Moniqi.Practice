@@ -8,22 +8,21 @@ using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios;
 using AnoMech.Scenarios.Dragonsong;
-using AnoMech.Scenarios.Dsr;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace AnoMech.Tests;
 
 public sealed class DragonsongPlannedActionsTests
 {
-    private sealed class Resolver : IDsrNpcCombatResolver
+    private sealed class Resolver : IPartyCombatResolver
     {
         public bool OwnsRequiredActions => true;
         public bool Ready = true, Begins = true, Succeeds = true, WrongAction, Ordinary;
-        public Func<SimPartyNpc, DsrNpcActionIntent, bool>? Available;
+        public Func<SimPartyNpc, PartyActionIntent, bool>? Available;
         public int Prepared, Begun, Cancelled, Released;
-        public readonly List<DsrNpcActionIntent> Intents = [];
+        public readonly List<PartyActionIntent> Intents = [];
         public bool TryPrepareRequiredAction(SimWorld world, SimPartyNpc source, NpcCombatPreset preset,
-            DsrNpcActionIntent intent, out DsrNpcCastPlan? plan)
+            PartyActionIntent intent, out PartyCastPlan? plan)
         {
             Prepared++;
             Intents.Add(intent);
@@ -31,18 +30,18 @@ public sealed class DragonsongPlannedActionsTests
             plan = ready ? new(0, .65f, 0, 30, WrongAction ? 9u : intent.ActionId, SourceOwnedMana: true) : null;
             return ready;
         }
-        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out DsrNpcCastPlan? plan)
+        public bool TryPrepare(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, out PartyCastPlan? plan)
         { plan = Ordinary ? new(0, 10, 0, 30, 9, SourceOwnedMana: true) : null; return Ordinary; }
-        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, DsrNpcCastPlan plan)
+        public bool BeginPrepared(SimWorld world, SimPartyNpc source, NpcCombatPreset preset, PartyCastPlan plan)
         { Begun++; return Begins; }
-        public void CancelPrepared(SimPartyNpc source, DsrNpcCastPlan plan) => Cancelled++;
+        public void CancelPrepared(SimPartyNpc source, PartyCastPlan plan) => Cancelled++;
         public bool Resolve(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset, Guid executionId)
             => throw new InvalidOperationException();
         public bool ResolvePrepared(SimWorld world, SimPartyNpc source, SimEnemy target, NpcCombatPreset preset,
-            Guid executionId, DsrNpcCastPlan plan) => Release(source, target, plan);
+            Guid executionId, PartyCastPlan plan) => Release(source, target, plan);
         public bool ResolveSupportPrepared(SimWorld world, SimPartyNpc source, SimCharacter target, NpcCombatPreset preset,
-            Guid executionId, DsrNpcCastPlan plan) => Release(source, target, plan);
-        private bool Release(SimPartyNpc source, SimCharacter target, DsrNpcCastPlan plan)
+            Guid executionId, PartyCastPlan plan) => Release(source, target, plan);
+        private bool Release(SimPartyNpc source, SimCharacter target, PartyCastPlan plan)
         {
             if (!Succeeds) return false;
             Released++;

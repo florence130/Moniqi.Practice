@@ -16,6 +16,72 @@ public sealed class CombatAllJobsManualInputTests
 {
     public enum Sequence { Single, Area, Role, Group }
 
+    private static IEnumerable<TestCaseData> ConsecutiveAttacks()
+    {
+        foreach (var level in new[] { 90, 100 })
+        foreach (var job in CombatJobCatalog.Jobs)
+            yield return new TestCaseData(level, job.JobId, job.Key).SetName($"ConsecutiveAttacks_{level}_{job.Key}");
+    }
+
+    [TestCaseSource(nameof(ConsecutiveAttacks))]
+    public void ConsecutiveGlobalCooldownsKeepIndependentHits(int level, uint job, string key)
+    {
+        uint[] buttons = key switch
+        {
+            "PLD" => [9, 15, 3539],
+            "WAR" => [31, 37, 42],
+            "DRK" => [3617, 3623, 3632],
+            "GNB" => [16137, 16139, 16145],
+            "WHM" => [25859, 25859, 25859],
+            "SCH" => [25865, 25865, 25865],
+            "AST" => [25871, 25871, 25871],
+            "SGE" => [24312, 24312, 24312],
+            "MNK" => level == 90 ? [53, 54, 56] : [36945, 36946, 36947],
+            "DRG" => [75, level == 90 ? 87u : 36955u, 25772],
+            "NIN" => [2240, 2242, 2255],
+            "SAM" => [level == 90 ? 7477u : 36963u, 7478, 7481],
+            "RPR" => [24373, 24374, 24375],
+            "VPR" => [34606, 34608],
+            "BRD" => [16495, 16495, 16495],
+            "MCH" => [7411, 7412, 7413],
+            "DNC" => [15989, 15990, 15989],
+            "BLM" => [141, 154, 3576],
+            "SMN" => [3579, 3579, 3579],
+            "RDM" => [37004, 25855, 37004],
+            "PCT" => [34650, 34650, 34650],
+            _ => throw new ArgumentOutOfRangeException(nameof(key))
+        };
+        using var run = new ManualJobPractice(level, job);
+        var actors = run.Fake.BattleCharas;
+        var expected = new List<uint>();
+        foreach (var button in buttons)
+        {
+            Assert.That(run.Runtime.PrepareNativeButton(button), Is.Null, $"{key} {button}");
+            var skill = run.Model.SelectManualAction(button, allowQueue: false);
+            Assert.That(skill, Is.Not.Null, $"{key} {button} {run.Model.Failure}");
+            var id = key == "PCT" ? button + (uint)expected.Count : button;
+            expected.Add(id);
+            run.Press(button, run.Dummy, 0, replacement: id);
+            var release = actors.ActionEffects.Single(e => e.Source == run.Player.EntityId &&
+                e.Effect.SourceSequence == expected.Count).Effect;
+            Assert.That(release.ActionId, Is.EqualTo(id));
+            if (expected.Count < buttons.Length)
+                run.Wait(Math.Max(.16, skill!.RecastSeconds - skill.CastSeconds + .025));
+        }
+        run.Wait(2);
+        var rows = run.Runtime.Results.Where(r => r.SourceEntityId == run.Player.EntityId &&
+            r.TargetEntityId == run.Dummy.EntityId && expected.Contains(r.ActionId) &&
+            r.FormulaRevision != CombatPeriodicSettlement.DamageRevision && r.AppliedDelta > 0).ToArray();
+        Assert.That(rows.Select(r => r.ActionId), Is.EqualTo(expected));
+        Assert.That(rows.Select(r => r.GlobalSequence).Distinct().Count(), Is.EqualTo(expected.Count));
+        var texts = actors.DirectDamageText.Where(t => t.Source == run.Player.EntityId &&
+            t.Target == run.Dummy.EntityId && expected.Contains(t.Action)).ToArray();
+        Assert.That(texts.Select(t => t.Action), Is.EqualTo(expected));
+        Assert.That(texts.Select(t => t.Amount), Is.EqualTo(rows.Select(r => r.HealthBefore - r.HealthAfter)));
+        Assert.That(actors.ActionEffects.Where(e => e.Source == run.Player.EntityId &&
+            expected.Contains(e.Effect.ActionId)).Select(e => e.Effect.ActionId), Is.EqualTo(expected));
+    }
+
     private static IEnumerable<TestCaseData> Jobs()
     {
         foreach (var level in new[] { 90, 100 })
@@ -31,11 +97,14 @@ public sealed class CombatAllJobsManualInputTests
     // The fake client cannot confirm equipped gear or write a live gauge. Use the same preset
     // and input clock as ManualRecastTests, leaving selection, targeting and settlement intact.
     internal static CombatJobModelBridge BindPreset(ClientCombatRuntime runtime, SimPlayer player, uint job,
-        out Action<double> advance)
+        out Action<double> advance) => BindPreset(runtime, player, job, out advance, out _);
+
+    internal static CombatJobModelBridge BindPreset(ClientCombatRuntime runtime, SimPlayer player, uint job,
+        out Action<double> advance, out OwnedWorldCombatTransport transport)
     {
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         FieldInfo Field(string name) => typeof(ClientCombatRuntime).GetField(name, flags)!;
-        var transport = (OwnedWorldCombatTransport)Field("transport").GetValue(runtime)!;
+        transport = (OwnedWorldCombatTransport)Field("transport").GetValue(runtime)!;
         Assert.That(transport.TryBind(player, out var source), Is.True);
         Assert.That(NpcCombatPresets.TryGet(job, out var preset), Is.True);
         Assert.That(PracticeJobProfile.TryGet(job, 90, out var practice), Is.True);
@@ -161,12 +230,9 @@ public sealed class CombatAllJobsManualInputTests
             var release = input with { Step = PlayerActionStep.Resolved, CastSeconds = 0 };
             var response = sync ? runtime.CompletePlayerModelInput(release, () => { }) : runtime.Prepare(release)?.Commit();
             Assert.That(response, Is.EqualTo(PlayerActionResponseDisposition.Owned), $"{label} {model.Failure}");
-            // Independently enumerate the buttons expected to release before impact.
-            var earlyAttack = hits > 0 && (combo || action is
-                9 or 7381 or 31 or 41 or 3617 or 3621 or 16137 or 16141 or
-                53 or 54 or 56 or 36945 or 36946 or 36947 or 25767 or 16473 or 70 or
-                75 or 86 or 2240 or 2254 or 7477 or 36963 or 25780 or 24373 or 24376 or
-                34606 or 34614 or 7411 or 16498 or 16500 or 25786 or 15989 or 15993);
+            // These sequences specify expected hits independently of the model.
+            // Barrage still carries all three damage entries on one native packet.
+            var earlyAttack = !heal && hits == 1;
             var nativeHit = !heal && hits > 0 && !earlyAttack;
             if (earlyAttack)
             {
@@ -210,7 +276,12 @@ public sealed class CombatAllJobsManualInputTests
                 var expected = hits == 0 ? Array.Empty<uint>() : new[] { dummy.EntityId, enemies[1].EntityId };
                 Assert.That(affected.Select(r => r.TargetEntityId), Is.EquivalentTo(expected), $"{label} area recipients");
                 foreach (var row in affected)
+                {
                     Assert.That(row.HealthBefore - row.HealthAfter, Is.EqualTo(row.AppliedDelta), $"{label} area HP");
+                    var text = fake.BattleCharas.DirectDamageText.Skip(firstText).Single(t =>
+                        t.Source == player.EntityId && t.Action == action && t.Target == row.TargetEntityId);
+                    Assert.That(text.Amount, Is.EqualTo(row.NominalAmount), $"{label} area damage text");
+                }
             }
             var results = Receipts();
             if (action == 25772)

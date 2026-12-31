@@ -191,7 +191,7 @@ public sealed class CombatAbsoluteHealingTests
         {
             object?[] arguments=[caster,preset,null];
             Assert.That(typeof(ClientCombatRuntime).GetMethod("TryPrepareModelSupport",flags)!.Invoke(runtime,arguments),Is.True);
-            var support=(DsrNpcSupportPlan)arguments[2]!;Assert.That(support.Target,Is.SameAs(other));Assert.That(support.Cast.ActionId,Is.EqualTo(140));
+            var support=(PartySupportPlan)arguments[2]!;Assert.That(support.Target,Is.SameAs(other));Assert.That(support.Cast.ActionId,Is.EqualTo(140));
             Assert.That(typeof(ClientCombatRuntime).GetMethod("BeginModel",flags)!.Invoke(runtime,[caster,support.Cast]),Is.True);
             Assert.That(typeof(ClientCombatRuntime).GetMethod("ResolveModel",flags)!.Invoke(runtime,[caster,other,support.Cast]),Is.True);
             Assert.That(transport.Effects,Is.Empty);model.Advance(.621);Assert.That(other.Health,Is.EqualTo(120000));Assert.That(transport.Effects.Single().ActionId,Is.EqualTo(140));

@@ -41,6 +41,7 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
     internal void FinishFinalTowers() => finalTowersDone = true;
     private SimEnemy? resistanceCaster;
     private long resistanceRevision;
+    private readonly Dictionary<SimCharacter, long> resistanceLives = [];
 
     public void Run(DragonsongP2SanctityMeteorsState state, SimWorld world)
     {
@@ -74,7 +75,8 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
         foreach (var member in orders.Keys.ToArray()) Retire(member);
         active = false;
         quadrant.Clear(); prey.Clear(); firstTowers.Clear(); orbitStart.Clear(); dropped.Clear();
-        resolutions.Clear(); observedComets.Clear(); resistanceCaster = null;
+        resolutions.Clear(); observedComets.Clear();
+        ClearResistance();
     }
 
     public void Tick(DragonsongP2SanctityMeteorsState state, SimWorld world, float delta)
@@ -316,18 +318,31 @@ public sealed class DragonsongP2SanctityMeteorsMoguAi : IScenarioAi<DragonsongP2
     {
         var caster = enemies.FirstOrDefault(e => e.BNpcBaseId == BNpcBaseId.SerGrinnaux && Casting(e, ActionId.FaithUnmoving));
         if (caster is null || Remaining(caster) > 2 || DragonsongFight.Of(world) is { SourceOwnsActions: true }) return;
-        if (ReferenceEquals(caster, resistanceCaster) && resistanceRevision == caster.Casting.Revision) return;
-        resistanceCaster = caster;
-        resistanceRevision = caster.Casting.Revision;
+        if (!ReferenceEquals(caster, resistanceCaster) || resistanceRevision != caster.Casting.Revision)
+        {
+            ClearResistance();
+            resistanceCaster = caster;
+            resistanceRevision = caster.Casting.Revision;
+        }
         var revision = resistanceRevision;
-        var expires = world.Events.Elapsed + 3;
-        var token = new object();
         foreach (var member in world.Party.ActiveMembers().Where(CanDrive))
         {
-            if (member is not ISimPartyMember seat || !ShouldResist(seat.Role)) continue;
-            member.RegisterKnockbackImmunity(token, () => active && world.DamageContext == context && CanDrive(member) &&
+            if (member is not ISimPartyMember seat || !ShouldResist(seat.Role) ||
+                resistanceLives.TryGetValue(member, out var previous) && previous == member.LifeRevision) continue;
+            var life = resistanceLives[member] = member.LifeRevision;
+            var expires = world.Events.Elapsed + 3;
+            member.RegisterKnockbackImmunity(this, () => active && world.DamageContext == context &&
+                member.LifeRevision == life && CanDrive(member) && ShouldResist(seat.Role) &&
+                DragonsongFight.Of(world) is not { SourceOwnsActions: true } &&
                 caster.IsActive && caster.Casting.Revision == revision && world.Events.Elapsed < expires);
         }
+    }
+
+    private void ClearResistance()
+    {
+        foreach (var member in resistanceLives.Keys) member.UnregisterKnockbackImmunity(this);
+        resistanceLives.Clear();
+        resistanceCaster = null;
     }
 
     private Vector3 CometSpot(PartyRole role, float start, int index)

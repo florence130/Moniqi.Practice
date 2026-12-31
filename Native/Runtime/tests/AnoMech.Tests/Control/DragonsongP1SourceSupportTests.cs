@@ -22,8 +22,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         P6Fight.SourceOwnsP1Support = true;
         Models().Remove(source); bridge.Dispose();
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
-        NpcCombatPresets.TryGet(source.ClassJob, out var preset);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!.Invoke(runtime, [source, preset])!;
+        var preset = NpcCombatFixture.Preset(source.ClassJob);
+        bridge = runtime.GetOrCreateNpcModel(source, preset)!;
     }
 
     [TestCase(true)] [TestCase(false)]
@@ -161,11 +161,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PictomancerRepaintsSpentWeaponCanvasAndUsesItsOriginalHammer(string phase)
     {
         StartP1Source("PCT", PartyRole.CasterDps);
-        bridge.BossModWindow = new(Phase: phase);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
         owned.TryBind(boss, out var target);
         var data = CombatJobNativeData.LoadEmbedded();
-        CombatJobModelAction? Next(bool moving = false) => CombatDragonsong90ActionPolicy.Select(
-            CombatDragonsong90ActionPolicy.Profile90, bridge, target!, data.Action, moving: moving);
+        CombatJobModelAction? Next(bool moving = false) => CombatActionPolicy90.Select(
+            CombatActionPolicy90.Profile90, bridge, target!, data.Action, moving: moving);
         // As in the field, combat has begun and one weapon canvas is already available.
         Assert.That(bridge.Press("FIRE_IN_RED", "paint-open", [target!], false, true), Is.True);
         bridge.Advance(1.6); Assert.That(bridge.CompleteInput("paint-open"), Is.True); bridge.Advance(1.6);
@@ -191,13 +191,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PictomancerUsesLastWhitePaintOnTheRouteThenSwiftcastsARealSpell()
     {
         StartP1Source("PCT", PartyRole.CasterDps);
-        bridge.BossModWindow = new(Phase: "P6");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P6"));
         owned.TryBind(boss, out var target);
         var data = CombatJobNativeData.LoadEmbedded();
         // Isolate a field window with no Muse, hammer or portrait available.
         bool Held(CombatJobModelAction a) => a.Key is not ("FIRE_IN_RED" or "HOLY_IN_WHITE" or "SWIFTCAST");
-        CombatJobModelAction? Next(bool moving) => CombatDragonsong90ActionPolicy.Select(
-            CombatDragonsong90ActionPolicy.Profile90, bridge, target!, data.Action, Held, moving: moving);
+        CombatJobModelAction? Next(bool moving) => CombatActionPolicy90.Select(
+            CombatActionPolicy90.Profile90, bridge, target!, data.Action, Held, moving: moving);
         void Cast(string key)
         {
             Assert.That(bridge.Press(key, key, [target!], false, true), Is.True, key);
@@ -233,7 +233,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PictomancerKeepsSwiftcastDuringRecastWithMovingDamageInReserve(bool hammer)
     {
         StartP1Source("PCT", PartyRole.CasterDps);
-        bridge.BossModWindow = new(Phase: "P6");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P6"));
         owned.TryBind(boss, out var target);
         var data = CombatJobNativeData.LoadEmbedded();
         void Cast(string key, bool self = false)
@@ -257,8 +257,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         bridge.Advance(hammer ? .72 : 1.62);
         Assert.That(bridge.CompleteInput("before-weave"), Is.True);
         Assert.That(bridge.Resource(hammer ? "HAMMER_TIME" : "PAINT"), Is.GreaterThan(0));
-        CombatJobModelAction? Select() => CombatDragonsong90ActionPolicy.Select(
-            CombatDragonsong90ActionPolicy.Profile90, bridge, target!, data.Action,
+        CombatJobModelAction? Select() => CombatActionPolicy90.Select(
+            CombatActionPolicy90.Profile90, bridge, target!, data.Action,
             a => a.Key != next && a.Key != "SWIFTCAST", moving: true);
         Assert.That(bridge.ActionByKey("SWIFTCAST")?.Ready, Is.True);
         Assert.That(Select(), Is.Null, "Hold Swiftcast while the next instant damage GCD is recovering.");
@@ -270,7 +270,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void MovingPictomancerUsesSwiftcastToRefillAnEmptyPaletteBeforeRepainting()
     {
         StartP1Source("PCT", PartyRole.CasterDps);
-        bridge.BossModWindow = new(Phase: "P6");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P6"));
         owned.TryBind(boss, out var target);
         var data = CombatJobNativeData.LoadEmbedded();
         void Cast(string key, bool self)
@@ -286,8 +286,8 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Cast("SWIFTCAST", true);
         Assert.That(bridge.Resource("PAINT"), Is.Zero);
         bool Held(CombatJobModelAction a) => a.Key is not ("WING_MOTIF" or "WATER_IN_BLUE" or "HOLY_IN_WHITE");
-        CombatJobModelAction? MovingGcd() => CombatDragonsong90ActionPolicy.Select(
-            CombatDragonsong90ActionPolicy.Profile90, bridge, target!, data.Action, Held, moving: true);
+        CombatJobModelAction? MovingGcd() => CombatActionPolicy90.Select(
+            CombatActionPolicy90.Profile90, bridge, target!, data.Action, Held, moving: true);
         Assert.That(bridge.ActionByKey("WING_MOTIF")?.Ready, Is.True);
         Assert.That(MovingGcd()?.Key, Is.EqualTo("WATER_IN_BLUE"));
         var hp = boss.Health;
@@ -304,7 +304,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PictomancerColorLostTargetPreservesConfirmedPaletteForNextEnemy(string loss)
     {
         StartP1Source("PCT", PartyRole.CasterDps);
-        bridge.BossModWindow = new(Phase: "P4.5");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P4.5"));
         owned.TryBind(boss, out var original);
         JsonElement Palette() => bridge.Snapshot.GetProperty("resources").EnumerateArray().Single(r => r.GetProperty("key").GetString() == "SUBTRACTIVE_PALETTE");
         Assert.That(source.FindStatus(3674, source.GameObjectId), Is.Null);
@@ -341,7 +341,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(Palette().GetProperty("grant").GetProperty("sequence").GetString(), Is.EqualTo("palette"));
         Assert.That(source.FindStatus(3674, source.GameObjectId)?.Stacks, Is.EqualTo(3));
         Assert.That(source.FindStatus(3675, source.GameObjectId), Is.Null);
-        bridge.BossModWindow = new(Phase: "P5");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P5"));
         var next = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerGrinnaux, Level: 90, Targetable: true))!;
         fake.Frame(.01f, game.Tick);
         next.SetPosition(source.Position);
@@ -427,7 +427,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void MachinistWildfireDetonatesOnceAfterTheOriginalTenSecondWindow()
     {
         StartP1Source("MCH", PartyRole.PhysRangedDps);
-        bridge.BossModWindow = new(Phase: "P3");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         owned.TryBind(boss, out var target);
         Assert.That(bridge.Press("WILDFIRE", "wildfire", [target!], false, true), Is.True);
         Assert.That(bridge.CompleteInput("wildfire"), Is.True);
@@ -476,11 +476,11 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void PostKnightsLucidUsesAFreeWeaveAndRespectsNativeAdmission()
     {
         StartP1Source("WHM");
-        bridge.BossModWindow = new(Phase: "P3");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         owned.TryBind(boss, out var target);
         var data = CombatJobNativeData.LoadEmbedded();
-        CombatJobModelAction? Select(bool holdLucid = false) => CombatDragonsong90ActionPolicy.Select(
-            CombatDragonsong90ActionPolicy.Profile90, bridge, target!, data.Action,
+        CombatJobModelAction? Select(bool holdLucid = false) => CombatActionPolicy90.Select(
+            CombatActionPolicy90.Profile90, bridge, target!, data.Action,
             action => action.Key != "DIA" && (action.Key != "LUCID_DREAMING" || holdLucid));
 
         Assert.That(Select()?.Key, Is.EqualTo("DIA"));
@@ -497,14 +497,14 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void ReaperMaintainsDeathsDesignPerTargetAndReleasesSoulReaver()
     {
         StartP1Source("RPR", PartyRole.MeleeDpsA);
-        bridge.BossModWindow = new(Phase: "P3");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P3"));
         owned.TryBind(boss, out var target);
         Assert.That(bridge.Press("SHADOW_OF_DEATH", "mark", [target!], false, true), Is.True);
         Assert.That(bridge.CompleteInput("mark"), Is.True);
         bridge.Advance(3);
         Assert.That(bridge.HostileEffectRemaining("DEATHS_DESIGN", target!), Is.GreaterThan(20));
         var data = CombatJobNativeData.LoadEmbedded();
-        var next = CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, bridge, target!, data.Action,
+        var next = CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, bridge, target!, data.Action,
             action => action.Key is not ("SHADOW_OF_DEATH" or "SLICE"));
         Assert.That(next?.Key, Is.EqualTo("SLICE"));
         Assert.That(bridge.Press("SOUL_SLICE", "soul", [target!], false, true), Is.True);
@@ -524,7 +524,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void TargetCenteredGravityHitsTheSecondKnightBeyondCastRange()
     {
         StartP1Source("AST", PartyRole.RegenHealer);
-        bridge.BossModWindow = new(Phase:"P1");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase:"P1"));
         var other = game.World.SpawnEnemy(new EnemySpawnConfig(DragonsongConstants.BNpcBaseId.SerGrinnaux, Level: 90, Targetable: true))!;
         fake.Frame(.01f, game.Tick);
         source.SetPosition(Vector3.Zero);
@@ -608,7 +608,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void SelectedP7ProductionDirectSnapshotSurvivesMovement(string job, string key, bool lateCancellation, string phase="P7")
     {
         StartP1Source(job);
-        bridge.BossModWindow = new(Phase: phase);
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: phase));
         owned.TryBind(boss, out var enemy);
         var before = boss.Health;
         var action = bridge.Actions().Single(a => a.Key == key);
@@ -786,7 +786,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         object?[] args = [source, bridge, null];
         var method = typeof(ClientCombatRuntime).GetMethod("TryRecoverP1KnightTank", Private)!;
         Assert.That(method.Invoke(runtime, args), Is.True);
-        var support = (AnoMech.Scenarios.Dsr.DsrNpcSupportPlan)args[2]!;
+        var support = (PartySupportPlan)args[2]!;
         Assert.That(support.Target, Is.SameAs(source));
         Assert.That(support.Cast.ActionId, job == "SCH" ? Is.EqualTo(186u) : Is.AnyOf(16534u, 124u));
     }
@@ -801,7 +801,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         fake.BattleCharas.ActorAt(player.Proxy!.Slot)!.Health = 43507;
         object?[] args = [source, bridge, null];
         Assert.That(typeof(ClientCombatRuntime).GetMethod("TryRecoverP1KnightTank", Private)!.Invoke(runtime, args), Is.True);
-        var support = (AnoMech.Scenarios.Dsr.DsrNpcSupportPlan)args[2]!;
+        var support = (PartySupportPlan)args[2]!;
         Assert.That(support.Target, Is.SameAs(player));
         Assert.That(BeginP6Support(support) && ReleaseP6Support(support), Is.True);
         bridge.Advance(2.5, false);
@@ -1136,7 +1136,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(owned.TryBind(game.Player!, out var player), Is.True);
         Assert.That(NpcCombatPresets.TryGet(22, out var preset), Is.True);
         CombatJobModelBridge Player(bool selected) => runtime.CreatePlayerModel(player!, CombatJobCatalog.Find(22)!,
-            preset!, preset!.Profile, actual: null, mnk100: null, selectedDsr90: runtime.UsesNumericalDsrSupport90(90, selected));
+            preset!, preset!.Profile, actual: null, mnk100: null, selectedDsr90: runtime.UsesSynchronized90(90, selected));
         var direct = typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!;
         direct.SetValue(runtime, true);
         using (var selected = Player(true))
@@ -1176,10 +1176,10 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     public void FinalMedicineBecomesUsableAfterLandingDoseEvenWhenTheLastBuffHasExpired()
     {
         StartP1Source("WAR");
-        bridge.BossModWindow = new(Phase: "P6");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P6"));
         Assert.That(bridge.TryUseDsrMedicine(), Is.True);
         for (var i = 0; i < 8; i++) bridge.Advance(30, false);
-        bridge.BossModWindow = new(Phase: "P7");
+        bridge.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P7"));
         bool Window(bool last) => ClientCombatRuntime.DsrMedicineWindow("P7", 21, 196, (0, float.MaxValue), true, last);
         Assert.That(Window(false), Is.False);
         Assert.That(Window(true), Is.True);
@@ -1194,7 +1194,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
     [Test]
     public void SelectedDsrMedicineUsesOriginalDurationAndCooldownAcrossPhaseChanges()
     {
-        StartP1Source("WAR");bridge.BossModWindow=new(Phase:"P1");
+        StartP1Source("WAR");bridge.BossModWindow=DragonsongCombatWindows.Apply(new(Phase:"P1"));
         Assert.That(bridge.TryUseDsrMedicine(),Is.True);
         Assert.That(bridge.TryUseDsrMedicine(),Is.False,"Repeated scheduler ticks must not consume another potion");
         bridge.Advance(1,false);Assert.That(bridge.Resource("TINCTURE"),Is.EqualTo(1));
@@ -1207,7 +1207,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         Assert.That(boss.Health,Is.LessThan(before));Assert.That(bridge.SettledDirectHits,Is.GreaterThan(0));
         Assert.That(bridge.Faulted,Is.False,bridge.Failure);
         bridge.Advance(28,false);Assert.That(bridge.Resource("TINCTURE"),Is.Zero);
-        bridge.BossModWindow=new(Phase:"P2");Assert.That(bridge.TryUseDsrMedicine(),Is.False);
+        bridge.BossModWindow=DragonsongCombatWindows.Apply(new(Phase:"P2"));Assert.That(bridge.TryUseDsrMedicine(),Is.False);
         for(var i=0;i<8;i++)bridge.Advance(30,false);Assert.That(bridge.TryUseDsrMedicine(),Is.True);
         Assert.That(bridge.Faulted,Is.False,bridge.Failure);
     }
@@ -1365,13 +1365,13 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var action = bridge.Actions(9).Single(a => a.Key == "FAST_BLADE");
         Assert.That(runtime.BuildModelPlan(source, boss, bridge, action, false, out var cast), Is.True);
         source.SetPosition(new Vector3(-10, 0, 0));
-        var attempt = new AnoMech.Scenarios.Dsr.DsrNpcSupportPlan(boss, cast!);
+        var attempt = new PartySupportPlan(boss, cast!);
         Assert.That(BeginP6Support(attempt), Is.False);
         runtime.CancelPrepared(source, cast!);
         Assert.That(runtime.RotationTrace, Is.Empty);
         source.SetPosition(Vector3.Zero);
         Assert.That(runtime.BuildModelPlan(source, boss, bridge, action, false, out var retry), Is.True);
-        var current = new AnoMech.Scenarios.Dsr.DsrNpcSupportPlan(boss, retry!);
+        var current = new PartySupportPlan(boss, retry!);
         Assert.That(BeginP6Support(current) && ReleaseP6Support(current), Is.True);
         AdvanceP6Pet(2);
         Assert.That(runtime.RotationTrace.Single().ActionId, Is.EqualTo(9));
@@ -1393,7 +1393,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         // DragonsongPartyCombat releases self-centred dual effects on the
         // caster. The enemies below remain the damage recipients.
         Assert.That(plan.PreparedTarget, Is.SameAs(source));
-        var support = new AnoMech.Scenarios.Dsr.DsrNpcSupportPlan(plan.PreparedTarget!, plan);
+        var support = new PartySupportPlan(plan.PreparedTarget!, plan);
         Assert.That(BeginP6Support(support), Is.True);
         Assert.That(ReleaseP6Support(support), Is.True);
         AdvanceP6Pet(2);

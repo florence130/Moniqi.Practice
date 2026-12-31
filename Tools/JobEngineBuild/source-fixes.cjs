@@ -8,6 +8,40 @@ function replace(text,before,after,id){
 function transform(file,input){
  let text=input.replace(/\r\n/g,'\n');
  const edit=(before,after,id)=>{text=replace(text,before,after,id);};
+ // The snapshot reader can reuse a slot reference until its owning map replaces it.
+ // In-place changes to a timer, amount or stack never skip a live read.
+ if(file.endsWith('/Game/Resources.ts')){
+  for(const [declaration, id] of [
+   ['set(cd: CoolDown) {', 'cooldown'],
+   ['set(resource: Resource) {', 'resource'],
+   ['initialize(rscType: ResourceKey) {', 'debuff'],
+  ]) edit(declaration, declaration + '\n\t\t(this.game as any).nativeSlotRevision = ((this.game as any).nativeSlotRevision ?? 0) + 1;',
+   'snapshot-'+id+'-replacement');
+  // Fail at build time if the pinned accessors stop being transparent reads.
+  const compact = text.replace(/\s+|\/\/[^\n]*/g, '');
+  for (const getter of ['availableAmount(){returnthis.currentValue;}',
+   'availableAmountIncludingDisabled():number{returnthis.currentValue;}',
+   'stacksAvailable():number{returnsuper.availableAmount();}', 'maxStacks(){returnthis.maxValue;}',
+   'timeTillNextStackAvailable(){returnthis.#timeTillNextStackAvailable;}',
+   'currentStackCd(){returnthis.#currentRecast;}'])
+   if (!compact.includes(getter)) throw Error(`Unsupported snapshot accessor: ${getter}`);
+  // These timers are private in the pinned shell. Check the actual live values
+  // together, without assuming a full charge means a zero timer or default recast.
+  const currentRecast = 'currentStackCd() {\n\t\treturn this.#currentRecast;\n\t}';
+  edit(currentRecast, currentRecast + `
+    nativeMatchesIdle(row: { value: number; currentStackCd: number; maxStacks: number }) {
+      return this.#timeTillNextStackAvailable === 0 && this.#currentRecast === row.currentStackCd &&
+        this.currentValue === row.value && this.maxValue === row.maxStacks;
+    }`, 'owned-cooldown-idle-match');
+  // In the pinned implementation restore() is a no-op for a full cooldown.
+  // Skip that interpreted call only for the owned party model. Charged and
+  // partially recovered cooldowns still run the original fractional loop.
+  edit('for (const cd of this.#map.values()) cd.restore(deltaTime);',
+   `const owned = (this.game as any).nativePartyOwned === true;
+    for (const cd of this.#map.values()) {
+      if (!owned || (cd as any).currentValue < cd.maxValue) cd.restore(deltaTime);
+    }`, 'skip-full-owned-cooldown-restores');
+ }
  if(file.endsWith('/Game/Skills.ts')){
   const nativePotencyAnchor='export const MOVEMENT_SKILL_ANIMATION_LOCK = 0.8;';
   edit(nativePotencyAnchor,`function nativeBasePotency(state: GameState, name: ActionKey, kind: string, base: number): number {
@@ -206,6 +240,11 @@ function transform(file,input){
   edit('TERAFLARE: { id: 3009,','TERAFLARE: { id: 4246,','SMN-teraflare-uses-job-limit-break-id');
  }
  if(file.endsWith('/AST.ts')){
+  // Reserve source potency slots for a full channel plus the final regen window.
+  // The active resource timer still controls whether a tick can fire.
+  const wheelEnd='\t\t\teffectName: "WHEEL_OF_FORTUNE",\n\t\t\tspeedStat: "sps",\n\t\t\ttickPotency: 100,\n\t\t});';
+  edit(wheelEnd,wheelEnd.replace('});','}, (state as any).nativePartyOwned && [90, 100].includes(state.config.level) ? 33 : undefined);'),
+       'AST-owned-collective-reserves-channel-ticks');
   edit('onApplication: (state) => state.gainStatus("WHEEL_OF_FORTUNE"),',
    `onApplication: (state, node) => {
         if ((state as any).nativePartyOwned && [90, 100].includes(state.config.level)) state.applyHoT("WHEEL_OF_FORTUNE", node);

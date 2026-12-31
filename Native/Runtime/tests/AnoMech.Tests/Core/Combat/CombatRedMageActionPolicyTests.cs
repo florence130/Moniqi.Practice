@@ -136,7 +136,7 @@ public sealed partial class CombatJobModelBridgeTests
         ushort sequence = 60;
         CombatJobModelAction? SelectNext(Func<CombatJobModelAction, bool>? denied = null) =>
             level == 90
-                ? CombatDragonsong90ActionPolicy.Select(CombatDragonsong90ActionPolicy.Profile90, model, target, model.NativeMetadata, denied)
+                ? CombatActionPolicy90.Select(CombatActionPolicy90.Profile90, model, target, model.NativeMetadata, denied)
                 : CombatJobActionPolicy.Select("RDM", model, target, model.NativeMetadata, denied,
                     shortCircuitAdmission: true, actionQueryProfile: model.EnrageQueryProfile100, gcdAware: true);
 

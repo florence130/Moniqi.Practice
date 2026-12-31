@@ -91,14 +91,16 @@ public sealed partial class FruPartyCombatTests
     }
 
     private static void WithAutomaticStage(EdenPhase stage, byte job,
-        Action<FakeGame, Game, FruEncounterScenario, FruPartyCombat> check, int[]? jobs = null)
+        Action<FakeGame, Game, FruEncounterScenario, FruPartyCombat> check, int[]? jobs = null, int? damageBonus = null)
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = job;
         fake.BattleCharas.Player.Level = 100;
         fake.BattleCharas.Player.Health = fake.BattleCharas.Player.MaxHealth = CombatGear100.For(job).Hp;
         using var game = new Game();
-        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        var config = new Configuration();
+        if (damageBonus.HasValue) config.AiDamageBonusPercent = damageBonus.Value;
+        DalamudServices.Install(nameof(Plugin.Config), config);
         DalamudServices.Install(nameof(Plugin.Game), game);
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         var scenario = FruEncounterScenario.FromStage(stage);
@@ -156,6 +158,7 @@ public sealed partial class FruPartyCombatTests
     [Test]
     public void UsurperBurstHoldFinishesPaidEnshroudAndKeepsFeint()
     {
+        // At baseline damage the hit crossing 20% lands just after Enshroud starts.
         WithAutomaticStage(EdenPhase.Usurper, 39, (fake, game, scenario, party) =>
         {
             var reaper = game.World.Party.Player!;
@@ -184,7 +187,7 @@ public sealed partial class FruPartyCombatTests
             Assert.That(hits.Count(a => a is 24395 or 24396), Is.EqualTo(4), string.Join(" ", hits));
             Assert.That(hits, Does.Contain(24399u));
             Assert.That(feint, Is.True);
-        }, [32, 19, 24, 28, 30, 39, 31, 25]);
+        }, [32, 19, 24, 28, 30, 39, 31, 25], damageBonus: 0);
     }
 
     [Test]

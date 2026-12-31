@@ -1,0 +1,287 @@
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager	F:ActionQueued	F:AnimationLock	F:AreaTargetingActionId	F:AreaTargetingActionType	F:CastActionId	F:CastTimeElapsed	F:CastTimeTotal	F:Combo	F:LastHandledActionSequence	F:LastUsedActionSequence	F:QueuedActionId	F:QueuedActionType	F:QueuedTargetId	M:AutoFaceTargetPosition	M:CanUseActionOnTarget	M:ClassifyTarget	M:GetActionCost	M:GetActionInRangeOrLoS	M:GetActionRange	M:GetActionStatus	M:GetAdditionalRecastGroup	M:GetAdjustedActionId	M:GetMaxCharges	M:GetRecastGroup	M:GetRecastGroupDetail	M:GetRecastTime	M:GetRecastTimeElapsed	M:Instance	M:UseAction	M:UseActionLocation
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/Addresses	F:AutoFaceTargetPosition	F:CanUseActionOnTarget	F:ClassifyTarget	F:GetActionCost	F:GetActionInRangeOrLoS	F:GetActionRange	F:GetActionStatus	F:GetAdditionalRecastGroup	F:GetAdjustedActionId	F:GetAdjustedCastTime	F:GetMaxCharges	F:GetRecastGroup	F:GetRecastGroupDetail	F:Update	F:UseAction	F:UseActionLocation
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/CastTimeProc
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/Delegates
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/Delegates/GetAdjustedCastTime	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/Delegates/Update	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/Delegates/UseAction	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/Delegates/UseActionLocation	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/TargetCategory
+FFXIVClientStructs.FFXIV.Client.Game.ActionManager/UseActionMode
+FFXIVClientStructs.FFXIV.Client.Game.ActionType
+FFXIVClientStructs.FFXIV.Client.Game.BGMSystem	F:NumScenes	F:Scenes	M:Instance	M:ResetBGM	M:SetBGM
+FFXIVClientStructs.FFXIV.Client.Game.BGMSystem/PlayState
+FFXIVClientStructs.FFXIV.Client.Game.BGMSystem/Scene	F:BgmId	F:InitialVolume	F:PlayState	F:PlayingBgmId	F:PreviousBgmId	F:SceneId
+FFXIVClientStructs.FFXIV.Client.Game.BattleLog	M:AddToScreenLogWithLogMessageId
+FFXIVClientStructs.FFXIV.Client.Game.Camera	F:ControlMode	F:DirH	F:DirV	F:DirVMax	F:DirVMin	F:Distance	F:FoV	F:InputDeltaH	F:InputDeltaHAdjusted	F:InputDeltaV	F:InputDeltaVAdjusted	F:InterpDistance	F:IsEventCameraAutoControl	F:MaxDistance	F:MaxFoV	F:MinDistance	F:SavedDistance	F:SceneCamera	F:ShouldResetAngles	F:ZoomMode
+FFXIVClientStructs.FFXIV.Client.Game.CameraControlMode
+FFXIVClientStructs.FFXIV.Client.Game.CameraZoomMode
+FFXIVClientStructs.FFXIV.Client.Game.Character.ActionEffectHandler	M:Receive	M:get_IncomingEffects
+FFXIVClientStructs.FFXIV.Client.Game.Character.ActionEffectHandler/Effect	F:Param0	F:Param1	F:Param2	F:Param3	F:Param4	F:Type	F:Value
+FFXIVClientStructs.FFXIV.Client.Game.Character.ActionEffectHandler/EffectEntry	F:ActionId	F:ActionType	F:Effects	F:GlobalSequence	F:Source	F:SourceConfirmed	F:SpellId	F:Target	F:TargetConfirmed	F:TargetIndex
+FFXIVClientStructs.FFXIV.Client.Game.Character.ActionEffectHandler/Header	F:ActionId	F:ActionType	F:AnimationLock	F:AnimationTargetId	F:AnimationVariation	F:BallistaEntityId	F:Flags	F:GlobalSequence	F:NumTargets	F:RotationInt	F:SourceSequence	F:SpellId
+FFXIVClientStructs.FFXIV.Client.Game.Character.ActionEffectHandler/TargetEffects	M:get_Effects
+FFXIVClientStructs.FFXIV.Client.Game.Character.BattleChara	F:AccountId	F:ActionEffectHandler	F:BattleNpcSubKind	F:CastInfo	F:ClassJob	F:ContentId	F:DrawData	F:DrawObject	F:EmoteController	F:EntityId	F:Health	F:HitboxRadius	F:HomeWorld	F:Level	F:Mana	F:MaxHealth	F:MaxMana	F:Mode	F:ModeParam	F:ModelContainer	F:ObjectIndex	F:ObjectKind	F:OwnerId	F:Position	F:Rotation	F:Scale	F:ShieldValue	F:StatusManager	F:SubKind	F:TargetableStatus	F:Timeline	F:Vfx	M:GetGameObjectId	M:GetTargetId	M:SetMode	M:get_InCombat	M:get_IsCasting	M:get_IsWeaponDrawn
+FFXIVClientStructs.FFXIV.Client.Game.Character.CastInfo	F:ActionId	F:CurrentCastTime	F:ResponseActionId	F:ResponseActionType	F:ResponseFlags	F:ResponseGlobalSequence	F:ResponseSourceSequence	F:ResponseSpellId	F:ResponseTargetCount	F:TargetId	F:TotalCastTime	M:get_IsCasting	M:get_ResponseTargetIds
+FFXIVClientStructs.FFXIV.Client.Game.Character.Character	F:ClassJob	F:CurrentWorld	F:DrawObject	F:DrawOffset	F:EntityId	F:GameObject	F:Health	F:Height	F:HomeWorld	F:Level	F:Mana	F:MaxHealth	F:MaxMana	F:Mode	F:ModeParam	F:Rotation	F:ShieldValue	F:Timeline	F:YellBalloon	M:SetDrawOffset	M:SetMode	M:SetRotation
+FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterManager	M:Instance	M:LookupBattleCharaByEntityId	M:LookupPetByOwnerObject	M:get_BattleCharas
+FFXIVClientStructs.FFXIV.Client.Game.Character.CharacterModes
+FFXIVClientStructs.FFXIV.Client.Game.Character.CustomizeData	F:BodyType	F:BustSize	F:EyeColorLeft	F:EyeColorRight	F:Eyebrows	F:Face	F:FacePaintColor	F:HairColor	F:Hairstyle	F:Height	F:HighlightsColor	F:Jaw	F:LipColorFurPattern	F:MuscleMass	F:Nose	F:Race	F:Sex	F:SkinColor	F:TailShape	F:TattooColor	F:Tribe	M:get_Data
+FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer	F:CustomizeData	F:OwnerObject	M:Equipment	M:LoadEquipment	M:Weapon	M:get_IsHatHidden
+FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer/EquipmentSlot
+FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer/WeaponSlot
+FFXIVClientStructs.FFXIV.Client.Game.Character.DrawObjectData	F:ModelId
+FFXIVClientStructs.FFXIV.Client.Game.Character.EquipmentModelId	F:Id	F:Stain0	F:Stain1	F:Value	F:Variant
+FFXIVClientStructs.FFXIV.Client.Game.Character.LegacyEquipmentModelId	F:Id	F:Stain	F:Variant
+FFXIVClientStructs.FFXIV.Client.Game.Character.ModelContainer	F:ModelCharaId	F:ModelSkeletonId
+FFXIVClientStructs.FFXIV.Client.Game.Character.TimelineContainer	F:BaseOverride	F:ModelState	F:OverallSpeed	F:TimelineSequencer	M:PlayActionTimeline
+FFXIVClientStructs.FFXIV.Client.Game.Character.VfxContainer	F:VoiceId	M:get_Tethers
+FFXIVClientStructs.FFXIV.Client.Game.Character.VfxContainer/Tether	F:Id
+FFXIVClientStructs.FFXIV.Client.Game.Character.WeaponModelId	F:Value
+FFXIVClientStructs.FFXIV.Client.Game.ComboDetail	F:Action	F:Timer
+FFXIVClientStructs.FFXIV.Client.Game.Conditions	F:Casting	F:Casting87	F:Occupied	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.Control.ActionTimelineSequencer	F:Parent	M:GetSchedulerTimeline	M:GetSlotSpeed	M:GetSlotTimeline	M:PlayTimeline	M:get_TimelineIds2	M:get_TimelineIds3	M:get_TimelineIds4
+FFXIVClientStructs.FFXIV.Client.Game.Control.CameraManager	F:ActiveCameraIndex	F:Camera	M:GetActiveCamera	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.Control.Control	F:IsWalking	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController	F:EmoteId	F:OwnerObject	F:Target	M:PlayEmote
+FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController/PlayEmoteOption	F:TargetId	F:VirtualTable	M:get_StaticVirtualTablePointer	M:set_DisableLogMessage
+FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController/PlayEmoteOption/PlayEmoteOptionVirtualTable
+FFXIVClientStructs.FFXIV.Client.Game.Control.EmoteController/PoseType
+FFXIVClientStructs.FFXIV.Client.Game.Control.PoseTypeInfo	F:BaseTimelineId	F:Emotes	F:PoseCount	M:get_EmotesSpan
+FFXIVClientStructs.FFXIV.Client.Game.Control.PoseTypeInfoList	M:Instance	M:get_PoseTypeInfo
+FFXIVClientStructs.FFXIV.Client.Game.Event.DirectorModule	F:ActiveContentDirector
+FFXIVClientStructs.FFXIV.Client.Game.Event.EventFramework	F:DirectorModule	M:GetInstanceContentDirector	M:Instance	M:SetTerritoryTypeId
+FFXIVClientStructs.FFXIV.Client.Game.Event.EventId	M:op_Implicit
+FFXIVClientStructs.FFXIV.Client.Game.GameMain	F:CurrentTerritoryTypeId	F:TerritoryLoadState	F:TerritoryTransitionState	F:TransitionTerritoryTypeId	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.AetherFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianCard
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianDraw
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.AstrologianGauge	F:Cards	F:CurrentDraw
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.BardGauge	F:RadiantFinaleCoda	F:Repertoire	F:SongFlags	F:SongTimer	F:SoulVoice
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.BeastChakraType
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.BlackMageGauge	F:ElementStance	F:EnochianTimer	F:PolyglotStacks	F:UmbralHearts	M:get_AstralSoulStacks	M:get_EnochianActive	M:set_AstralSoulStacks	M:set_EnochianActive	M:set_ParadoxActive
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.CanvasFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.CreatureFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.DancerGauge	F:Esprit	F:Feathers	F:StepIndex	M:get_DanceSteps
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.DarkKnightGauge	F:Blood	F:DarkArtsState	F:DarksideTimer	F:DeliriumStep	F:ShadowTimer
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.DragoonGauge	F:FirstmindsFocusCount	F:LotdState	F:LotdTimer
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.DreadCombo
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.GunbreakerGauge	F:Ammo	F:AmmoComboStep	F:MaxTimerDuration
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.JobGauge
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.KaeshiAction
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.MachinistGauge	F:Battery	F:Heat	F:LastSummonBatteryPower	F:OverheatTimeRemaining	F:SummonTimeRemaining	F:TimerActive
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.MonkGauge	F:BeastChakra1	F:BeastChakra2	F:BeastChakra3	F:BeastChakraStacks	F:BlitzTimeRemaining	F:Chakra	F:Nadi	M:set_CoeurlStacks	M:set_OpoOpoStacks	M:set_RaptorStacks
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.NadiFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.NinjaGauge	F:Kazematoi	F:Ninki
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.PaladinGauge	F:ConfiteorComboStep	F:ConfiteorComboTimer	F:OathGauge
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.PictomancerGauge	F:CanvasFlags	F:CreatureFlags	F:Paint	F:PalleteGauge
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.ReaperGauge	F:EnshroudedTimeRemaining	F:LemureShroud	F:Shroud	F:Soul	F:VoidShroud
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.RedMageGauge	F:BlackMana	F:ManaStacks	F:WhiteMana
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.SageGauge	F:Addersgall	F:AddersgallTimer	F:Addersting	F:Eukrasia
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.SamuraiGauge	F:Kaeshi	F:Kenki	F:MeditationStacks	F:SenFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.ScholarGauge	F:Aetherflow	F:FairyGauge	F:SeraphTimer
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.SenFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.SerpentCombo
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.SongFlags
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.SummonerGauge	F:AetherFlags	F:AttunementTimer	F:ReturnSummon	F:SummonTimer	M:get_AttunementCount	M:set_AttunementCount	M:set_AttunementType
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.ViperGauge	F:AnguineTribute	F:DreadCombo	F:RattlingCoilStacks	F:ReawakenedTimer	F:SerpentComboState	F:SerpentOffering
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.WarriorGauge	F:BeastGauge
+FFXIVClientStructs.FFXIV.Client.Game.Gauge.WhiteMageGauge	F:BloodLily	F:Lily	F:LilyTimer
+FFXIVClientStructs.FFXIV.Client.Game.Group.GroupManager	F:MainGroup	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.Group.GroupManager/Group	F:MemberCount	F:PartyId	F:PartyId_2	F:PartyLeaderIndex	M:get_PartyMembers
+FFXIVClientStructs.FFXIV.Client.Game.Group.PartyMember	F:AccountId	F:ClassJob	F:CompanionEntityId	F:ContentId	F:CurrentHP	F:CurrentMP	F:EntityId	F:Flags	F:HomeWorld	F:Level	F:MaxHP	F:MaxMP	F:PetEntityId	F:Sex	F:StatusManager	F:TerritoryType	M:get_Name
+FFXIVClientStructs.FFXIV.Client.Game.InstanceContent.ContentDirector	F:MapEffects	M:GetEventId
+FFXIVClientStructs.FFXIV.Client.Game.InstanceContent.ContentDirector/MapEffectItem	F:Flags	F:LayoutId	F:State
+FFXIVClientStructs.FFXIV.Client.Game.InstanceContent.ContentDirector/MapEffectList	F:ItemCount	M:get_Items
+FFXIVClientStructs.FFXIV.Client.Game.InstanceContent.InstanceContentDirector	F:ContentFlags	F:ContentId	F:ContentTimeLeft	F:ContentTypeRowId	F:IconId	F:Sequence	F:Title	M:GetEventId
+FFXIVClientStructs.FFXIV.Client.Game.InventoryContainer	F:IsLoaded	F:Items	F:Size	F:Type	M:GetInventorySlot	M:GetSize
+FFXIVClientStructs.FFXIV.Client.Game.InventoryItem	F:Condition	F:Container	F:Flags	F:IsSymbolic	F:ItemId	F:Slot	M:GetParameterMaxValue	M:get_Materia	M:get_MateriaGrades
+FFXIVClientStructs.FFXIV.Client.Game.InventoryItem/ItemFlags
+FFXIVClientStructs.FFXIV.Client.Game.InventoryManager	F:EquippedItemsInventoryType	F:Inventories	M:GetInventoryContainer	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.InventoryManager/Addresses	F:GetInventoryContainer	F:Instance
+FFXIVClientStructs.FFXIV.Client.Game.InventoryType
+FFXIVClientStructs.FFXIV.Client.Game.JobGaugeManager	F:Astrologian	F:Bard	F:BlackMage	F:ClassJobId	F:CurrentGauge	F:Dancer	F:DarkKnight	F:Dragoon	F:Gunbreaker	F:Machinist	F:Monk	F:Ninja	F:Paladin	F:Pictomancer	F:Reaper	F:RedMage	F:Sage	F:Samurai	F:Scholar	F:Summoner	F:Viper	F:Warrior	F:WhiteMage	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.Network.CommonSpawnData	F:BaseId	F:Battalion	F:CharacterMode	F:ClassJobId	F:CustomizeData	F:DisplayFlags	F:EventId	F:HealthPoints	F:LayoutId	F:Level	F:MainhandWeaponModel	F:MaxHealthPoints	F:MaxResourcePoints	F:ModelAttributeFlags	F:ModelChara	F:ModelScaleId	F:ModelState	F:NameId	F:ObjectKind	F:ObjectType	F:OffhandWeaponModel	F:OwnerId	F:Position	F:ResourcePoints	F:Rotation	F:SpawnIndex	F:SubKind	F:TargetId	F:TetherTargetId	M:get_EquipmentModelIds	M:get_ModelStain2Ids
+FFXIVClientStructs.FFXIV.Client.Game.Network.CommonSpawnData/StatusEffect	F:Param	F:SourceObjectId	F:StatusId
+FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnNpcPacket	F:CharacterDataFlags	F:Common	F:LinkRange
+FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnObjectPacket	F:Arg2	F:BaseId	F:EntityId	F:EventId	F:EventState	F:FateId	F:GimmickId	F:IsHidden	F:LayoutId	F:ObjectIndex	F:ObjectKind	F:OwnerId	F:PositionX	F:PositionY	F:PositionZ	F:Radius	F:Rotation	F:TargetableStatus
+FFXIVClientStructs.FFXIV.Client.Game.Network.SpawnPlayerPacket	F:Common	F:CurrentWorldId	F:HomeWorldId
+FFXIVClientStructs.FFXIV.Client.Game.NpcYellBalloon	M:OpenBalloon
+FFXIVClientStructs.FFXIV.Client.Game.Object.BattleNpcSubKind
+FFXIVClientStructs.FFXIV.Client.Game.Object.EventObject	F:Arg	F:Flags	F:SharedTimelineState
+FFXIVClientStructs.FFXIV.Client.Game.Object.EventObjectManager	M:Instance	M:get_EventObjects
+FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject	F:BaseId	F:DrawObject	F:DrawOffset	F:EntityId	F:EventState	F:Height	F:ObjectKind	F:Position	F:RenderFlags	F:Rotation	F:Scale	F:SharedGroupLayoutInstance	F:VfxScale	F:Visibility	M:DisableDraw	M:GetGameObjectId	M:GetName	M:SetPosition	M:SetRotation	M:get_Name
+FFXIVClientStructs.FFXIV.Client.Game.Object.GameObjectId	F:Id	F:ObjectId	F:Type	M:op_Equality	M:op_Implicit	M:op_Inequality
+FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind
+FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectTargetableFlags
+FFXIVClientStructs.FFXIV.Client.Game.Object.VisibilityFlags
+FFXIVClientStructs.FFXIV.Client.Game.RecastDetail	F:ActionId	F:Elapsed	F:IsActive	F:Total
+FFXIVClientStructs.FFXIV.Client.Game.Status	F:Param	F:RemainingTime	F:SourceObject	F:StatusId
+FFXIVClientStructs.FFXIV.Client.Game.StatusManager	M:ExecuteStatusOff	M:get_Status
+FFXIVClientStructs.FFXIV.Client.Game.UI.AutoAttackState	F:IsAutoAttacking
+FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy	F:PetInfo
+FFXIVClientStructs.FFXIV.Client.Game.UI.Buddy/BuddyMember	F:CurrentHealth	F:DataId	F:EntityId	F:MaxHealth	F:Synced
+FFXIVClientStructs.FFXIV.Client.Game.UI.DirectorTodo	F:IsShown	F:Title
+FFXIVClientStructs.FFXIV.Client.Game.UI.Hotbar	M:CancelCast
+FFXIVClientStructs.FFXIV.Client.Game.UI.Hotbar/Addresses	F:CancelCast
+FFXIVClientStructs.FFXIV.Client.Game.UI.Hotbar/Delegates
+FFXIVClientStructs.FFXIV.Client.Game.UI.Hotbar/Delegates/CancelCast	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.UI.LimitBreakController	F:BarCount	F:BarUnits	F:CurrentUnits	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkerPresetPlacement	M:get_Active	M:get_X	M:get_Y	M:get_Z
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController	M:Instance	M:get_Markers
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController/Addresses	F:ClearFieldMarker	F:ClearFieldMarkers	F:PlaceFieldMarker	F:PlacePreset
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController/Delegates
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController/Delegates/ClearFieldMarker	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController/Delegates/ClearFieldMarkers	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController/Delegates/PlaceFieldMarker	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.UI.MarkingController/Delegates/PlacePreset	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Game.UI.NpcYell	F:UnhandledYellCount	M:Instance	M:get_YellSlots
+FFXIVClientStructs.FFXIV.Client.Game.UI.NpcYell/NpcYellSlot	F:NameId	F:NpcYellRowId	F:ObjectId
+FFXIVClientStructs.FFXIV.Client.Game.UI.PetInfo	F:Order	F:Pet	F:Stance
+FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerAttribute
+FFXIVClientStructs.FFXIV.Client.Game.UI.PlayerState	F:BaseRestedExperience	F:BaseStrength	F:ContentId	F:CurrentClassJobId	F:CurrentClassJobRow	F:CurrentLevel	F:EntityId	F:IsLevelSynced	F:IsLoaded	F:SyncedLevel	F:Tribe	M:get_Attributes	M:get_ClassJobExperience	M:get_ClassJobLevels
+FFXIVClientStructs.FFXIV.Client.Game.UI.UIState	F:Buddy	F:DirectorTodo	F:Hotbar	F:PlayerState	F:WeaponState	M:Instance
+FFXIVClientStructs.FFXIV.Client.Game.UI.UIState/Addresses	F:Instance
+FFXIVClientStructs.FFXIV.Client.Game.UI.WeaponState	F:AutoAttackState
+FFXIVClientStructs.FFXIV.Client.Game.WeatherManager	F:WeatherId	F:WeatherIndex	F:WeatherOverride	M:GetCurrentWeather	M:Instance	M:get_Weathers
+FFXIVClientStructs.FFXIV.Client.Game.WeatherManager/ServerWeather	F:CurrentWeatherId	F:IsCurrentWeatherForced	F:IsNextWeatherForced	F:NextWeatherId
+FFXIVClientStructs.FFXIV.Client.Graphics.ByteColor	F:A	F:B	F:G	F:R
+FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvManager	F:ActiveTransitionTime	F:ActiveWeather	F:CurrentTransitionTime	F:DayTimeSeconds	F:EnvScene	F:EnvSimulator	F:EnvSpace	F:EnvState	F:TransitionProgress	M:Instance
+FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvSimulator
+FFXIVClientStructs.FFXIV.Client.Graphics.Environment.EnvState
+FFXIVClientStructs.FFXIV.Client.Graphics.Kernel.Device	F:Height	F:Width	M:Instance
+FFXIVClientStructs.FFXIV.Client.Graphics.Render.Camera	F:AspectRatio	F:FarPlane	F:FiniteFarPlane	F:FoV	F:IsOrtho	F:NearPlane	F:Origin	F:ProjectionMatrix	F:StandardZ	F:ViewMatrix
+FFXIVClientStructs.FFXIV.Client.Graphics.Render.Model
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.BgObject	F:ModelResourceHandle	F:Position	F:Rotation	F:Scale	M:CleanupRender	M:Create	M:Dtor	M:TrySetStainColor	M:UpdateCulling	M:set_IsTransformChanged
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Camera	F:LookAtVector	F:Position	F:RenderCamera	F:ViewMatrix	M:WorldToScreen
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase	F:HasModelFilesInSlotLoaded	F:HasModelInSlotLoaded	F:PerSlotStagingArea	F:SlotCount	M:ResolveMdlPath	M:get_ModelsSpan
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase/SlotStagingArea	F:Flags	F:ModelResourceHandle
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.CharacterBase/StagingAreaFlags
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.DrawObject	F:Flags	F:ObjectFlags	F:Position	F:Scale	M:get_IsTransformChanged	M:get_IsVisible	M:get_LoadState
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.EnvLocation	F:AmbientSetResource	F:EnvironmentCubemapResource
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.EnvScene	F:LocationCount
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.EnvSpace	F:EnvLocation	F:EnvSetResourceHandle
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Light
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.Object
+FFXIVClientStructs.FFXIV.Client.Graphics.Scene.VfxObject	F:Position	F:Rotation	F:Scale	F:SomeFlags	M:CleanupRender	M:Create	M:Dtor	M:NotifyTransformChanged	M:Update	M:UpdateCulling
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group.SharedGroupLayoutInstance	F:Instances	F:PlayingTimelineIndex	F:PrefabFlags1	F:PrefabFlags2	F:ResourceHandle	F:TimeLineContainer	F:TimelineObject	F:Transform	M:IsTimelineIndexValid	M:IsTimelinePlaying
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group.TimeLineContainer	F:Instances
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Group.TimeLineLayoutInstance
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.ILayoutInstance	F:Flags1	F:Flags2	F:Flags3	F:Id	F:Layer	F:SubId	M:GetGraphics	M:GetGraphics2	M:GetPrimaryPath	M:HavePrimary	M:IsPrimaryLoaded	M:IsPrimaryReady	M:WantToBeActive	M:get_IsActive
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.ILayoutInstance/Identifier	F:InstanceKey	F:LayerKey	F:Type
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.InstanceType
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer.LayerManager	F:Flags	F:Instances	F:LayerGroupId
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer.LightLayoutInstance	F:Color	F:GraphicsObject	F:LightType
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer.LightType
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Layer.VfxLayoutInstance	F:Color	F:GraphicsObject
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.LayoutManager	F:CfcId	F:Filters	F:InitState	F:LayerFilterKey	F:Layers	F:TerritoryTypeId
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.LayoutManager/Filter	F:CfcId	F:Key	F:TerritoryTypeId
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.LayoutWorld	F:ActiveLayout	M:GetLayoutInstance	M:Instance
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Node.ChildNodeContainer	F:Instances
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Node.ChildNodeInstance	F:Instance
+FFXIVClientStructs.FFXIV.Client.LayoutEngine.Transform	F:Translation
+FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher	M:HandleActorControlPacket	M:HandleSpawnNpcPacket	M:HandleSpawnObjectPacket	M:HandleSpawnPlayerPacket	M:get_StaticVirtualTablePointer
+FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher/Delegates
+FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher/Delegates/OnReceivePacket	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.Network.PacketDispatcher/PacketDispatcherVirtualTable	F:OnReceivePacket
+FFXIVClientStructs.FFXIV.Client.Sound.SoundBus
+FFXIVClientStructs.FFXIV.Client.Sound.SoundData
+FFXIVClientStructs.FFXIV.Client.Sound.SoundManager	F:ActiveVolume	F:Disabled	F:IsSndMaster	F:MasterVolume	F:PlaySoundsWhenWindowInactive	F:WindowInactive	M:GetEffectiveVolume	M:Instance	M:PlayCutsceneVoSound	M:PlaySystemSound
+FFXIVClientStructs.FFXIV.Client.Sound.SoundVolumeCategory
+FFXIVClientStructs.FFXIV.Client.System.Framework.Framework	F:FrameDeltaTime	F:UIModule	M:Instance	M:get_GameVersionString
+FFXIVClientStructs.FFXIV.Client.System.Framework.Framework/Addresses	F:Instance
+FFXIVClientStructs.FFXIV.Client.System.Input.CursorInputData	F:DeltaX	F:DeltaY	F:IsGameWindowFocused	F:MouseButtonHeldFlags	F:MouseButtonPressedFlags	F:MouseButtonReleasedFlags	F:PositionX	F:PositionY	M:Clear
+FFXIVClientStructs.FFXIV.Client.System.Input.MouseButtonFlags
+FFXIVClientStructs.FFXIV.Client.System.Memory.IMemorySpace	M:Create	M:GetUISpace
+FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.AmbientSetResourceHandle	F:FileName
+FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.EnvSetResourceHandle	F:FileName	F:LoadState	F:ReadState
+FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ModelResourceHandle	F:FileName	F:LoadState
+FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.ResourceHandle	F:FileName	F:LastIOResult	F:LoadState	F:OtherState	F:ReadState	F:RefCount
+FFXIVClientStructs.FFXIV.Client.System.Resource.Handle.TextureResourceHandle	F:FileName
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.ActionTimelineManager	M:Instance	M:PreloadActionTmb
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.ActionTimelineManager/PreloadActionTmbInfo	F:Index	F:Key
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.Base.CutSceneController	F:CutsceneId
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.Base.SchedulerTimeline	F:ActionTimelineKey	F:CurrentTimestamp	F:OwningGroup	F:SchedulerResource
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.Instance.LayoutSharedGroupObject
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.Resource.SchedulerResource	F:Name	F:Resource
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.Resource.SchedulerResource/ResourceName	F:DataPointer
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.ScheduleManagement	F:CutSceneController	M:Instance	M:IsCutScenePlaying
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.ScheduleManagement/MemberFunctionPointers	M:get_IsCutScenePlaying
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.ScheduleManagement/StaticAddressPointers	M:get_ppInstance
+FFXIVClientStructs.FFXIV.Client.System.Scheduler.TimelineGroup
+FFXIVClientStructs.FFXIV.Client.System.String.Utf8String	M:.ctor	M:AsSpan	M:SetString	M:op_Implicit
+FFXIVClientStructs.FFXIV.Client.UI.ActionBarSlot	F:ComponentDragDrop
+FFXIVClientStructs.FFXIV.Client.UI.AddonActionBarBase	F:ActionBarSlotVector	F:DisplayPetBar	F:DragDropInProgress	F:RaptureHotbarId	F:SlotCount
+FFXIVClientStructs.FFXIV.Client.UI.AddonPartyList	F:MemberCount	M:get_PartyMembers
+FFXIVClientStructs.FFXIV.Client.UI.AddonPartyList/PartyListMemberStruct	F:Name
+FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentCountDownSettingDialog	F:Active	F:AddonId	F:ConfirmAddonId	F:CountdownAddonId	F:InitiatorId	F:PrevTimeRemaining	F:ShowingCountdown	F:TimeRemaining	M:Instance
+FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentId
+FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentInterface	M:GetAddonId	M:Hide	M:Show
+FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentModule	M:GetAgentByInternalId	M:Instance
+FFXIVClientStructs.FFXIV.Client.UI.Arrays.ActionBarNumberArray	F:DisplayPetBar
+FFXIVClientStructs.FFXIV.Client.UI.Arrays.PartyListNumberArray	F:EnmityLeaderIndex	F:HideEnmityLeader	F:PartyListCount	M:Instance	M:get_PartyMembers
+FFXIVClientStructs.FFXIV.Client.UI.Arrays.PartyListNumberArray/PartyListMemberNumberArray	F:EnmityLevel	F:EnmityPercent	F:EntityId
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureGearsetModule	F:CurrentGearsetIndex	M:EquipGearset	M:Instance	M:get_Entries
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureGearsetModule/GearsetEntry	F:ClassJob	F:Flags	F:Id	F:ItemLevel
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureGearsetModule/GearsetFlag
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule	F:ModuleReady	F:PetHotbar	F:PetHotbarMode	F:PvPHotbarsActive	F:UIModule	M:Instance	M:get_Hotbars
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Addresses	F:ExecuteSlotById	F:GetSlotAppearance	F:PopulateIntermediateFromSlot	F:PrepareSlotForRender
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Delegates
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Delegates/ExecuteSlotById	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Delegates/GetSlotAppearance	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Delegates/PopulateIntermediateFromSlot	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Delegates/PrepareSlotForRender	M:.ctor	M:Invoke
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/Hotbar	M:get_Slots
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/HotbarSlot	F:ApparentActionId	F:ApparentActionModeParam	F:ApparentSlotType	F:CommandId	F:CommandType	F:IconId	F:OriginalApparentActionId	F:OriginalApparentSlotType	M:Clear	M:Set
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/HotbarSlot/Addresses	F:Clear	F:Set
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/HotbarSlotType
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/HotbarUIIntermediate	F:ActionAvailable1	F:ActionAvailable2	F:ActionId	F:ActionTargetSatisfied	F:ChargePercent	F:CooldownMode	F:CooldownPercent	F:CooldownSeconds	F:CostDisplayMode	F:CostText	F:CostType	F:CostValue	F:CurrentChargeCount	F:DrawAnts	F:IconId	F:IsTransformationActionUsable	F:LastChargePercent	F:LastCooldownPercent	F:PopUpHelpText	F:Type
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule/HotbarUIIntermediate/SlotType
+FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureTextModule	F:TextModule
+FFXIVClientStructs.FFXIV.Client.UI.RaptureAtkUnitManager	M:GetAddonById	M:Instance
+FFXIVClientStructs.FFXIV.Client.UI.UIInputData	F:CurrentMouseDragButtons	F:CursorInputs	F:UIFilteredCursorInputs	M:FilterDragInputs	M:Instance
+FFXIVClientStructs.FFXIV.Client.UI.UIModule	F:VirtualTable	M:GetRaptureTextModule	M:Instance	M:ShowBattleTalk	M:ShowText
+FFXIVClientStructs.FFXIV.Client.UI.UIModule/UIModuleVirtualTable	F:GetRaptureTextModule
+FFXIVClientStructs.FFXIV.Common.Math.Matrix4x4	F:M13	F:M23	F:M33	M:op_Implicit
+FFXIVClientStructs.FFXIV.Common.Math.Quaternion	M:op_Implicit
+FFXIVClientStructs.FFXIV.Common.Math.Vector2	M:op_Implicit
+FFXIVClientStructs.FFXIV.Common.Math.Vector3	F:X	F:Y	F:Z	M:op_Implicit
+FFXIVClientStructs.FFXIV.Common.Math.Vector4	F:W	F:X	F:Y	F:Z
+FFXIVClientStructs.FFXIV.Component.Exd.ExdModule	M:GetItemRowById
+FFXIVClientStructs.FFXIV.Component.Exd.ExdModule/Addresses	F:GetItemRowById
+FFXIVClientStructs.FFXIV.Component.GUI.AlignmentType
+FFXIVClientStructs.FFXIV.Component.GUI.AtkCollisionManager	F:IntersectingCollisionNode
+FFXIVClientStructs.FFXIV.Component.GUI.AtkCollisionNode
+FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentDragDrop	F:AtkComponentIcon	M:GetIconId
+FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentIcon
+FFXIVClientStructs.FFXIV.Component.GUI.AtkComponentNode
+FFXIVClientStructs.FFXIV.Component.GUI.AtkDragDropInterface	F:ComponentNode	F:DragDropType
+FFXIVClientStructs.FFXIV.Component.GUI.AtkEvent	F:Node
+FFXIVClientStructs.FFXIV.Component.GUI.AtkEventData	F:DragDropData
+FFXIVClientStructs.FFXIV.Component.GUI.AtkEventData/AtkDragDropData	F:ComponentNode	F:DragDropInterface	F:MouseButtonId
+FFXIVClientStructs.FFXIV.Component.GUI.AtkResNode	F:ChildNode	F:NextSiblingNode	F:NodeId	F:ParentNode	F:PrevSiblingNode	F:ScaleX	F:ScaleY	F:ScreenX	F:ScreenY	M:GetAsAtkComponentDragDrop
+FFXIVClientStructs.FFXIV.Component.GUI.AtkStage	F:AtkCollisionManager	M:GetNumberArrayData	M:Instance
+FFXIVClientStructs.FFXIV.Component.GUI.AtkTextNode	F:AtkResNode	F:EdgeColor	F:FontSize	F:NextSiblingNode	F:NodeFlags	F:NodeId	F:NodeText	F:ParentNode	F:PrevSiblingNode	F:TextColor	F:TextFlags	F:Type	M:Destroy	M:IsVisible	M:SetAlignment	M:SetAlpha	M:SetFont	M:SetHeight	M:SetPositionFloat	M:SetScale	M:SetText	M:SetWidth	M:ToggleVisibility
+FFXIVClientStructs.FFXIV.Component.GUI.AtkUldManager	M:UpdateDrawNodeList
+FFXIVClientStructs.FFXIV.Component.GUI.AtkUnitBase	F:Id	F:RootNode	F:UldManager	M:Close	M:get_IsReady	M:get_IsVisible
+FFXIVClientStructs.FFXIV.Component.GUI.DragDropType
+FFXIVClientStructs.FFXIV.Component.GUI.FontType
+FFXIVClientStructs.FFXIV.Component.GUI.NodeFlags
+FFXIVClientStructs.FFXIV.Component.GUI.NodeType
+FFXIVClientStructs.FFXIV.Component.GUI.NumberArrayData	F:IntArray	F:Size	F:UpdateState	M:SetValueIfDifferent
+FFXIVClientStructs.FFXIV.Component.GUI.NumberArrayData/Addresses	F:SetValueIfDifferent
+FFXIVClientStructs.FFXIV.Component.GUI.NumberArrayType
+FFXIVClientStructs.FFXIV.Component.GUI.TextFlags
+FFXIVClientStructs.FFXIV.Component.Text.MacroDecoder	F:GlobalParameters
+FFXIVClientStructs.FFXIV.Component.Text.TextModule	F:MacroDecoder
+FFXIVClientStructs.FFXIV.Component.Text.TextParameter	F:IntValue	F:Type
+FFXIVClientStructs.FFXIV.Component.Text.TextParameterType
+FFXIVClientStructs.Interop.Pointer`1	M:get_Value	M:op_Equality	M:op_Implicit
+FFXIVClientStructs.STD.Helper.PairKeyExtractor`2
+FFXIVClientStructs.STD.Helper.RedBlackTree`3
+FFXIVClientStructs.STD.Helper.RedBlackTree`3/Enumerator	M:MoveNext	M:get_Current
+FFXIVClientStructs.STD.StdDeque`1	F:Map	F:MapSize	F:MyOff	F:MySize	M:get_Item
+FFXIVClientStructs.STD.StdMap`2	M:GetEnumerator
+FFXIVClientStructs.STD.StdPair`2	F:Item1	F:Item2
+FFXIVClientStructs.STD.StdString
+FFXIVClientStructs.STD.StdVector`1	M:get_Count	M:get_First	M:get_Item	M:get_LongCount

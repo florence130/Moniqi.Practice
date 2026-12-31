@@ -8,6 +8,7 @@ using AnoMech.Core.SimObjects;
 using AnoMech.Scenarios.Fru;
 using AnoMech.Scenarios.Fru.Encounter;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using AnoMech.Scenarios.Dragonsong;
 
 namespace AnoMech.Tests;
 
@@ -22,7 +23,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         var model = PrepareP1AreaPlayer(job, selectedDsr90: true, synced90Settlement: hits.Add);
         try
         {
-            model.BossModWindow = new(Phase: "P1");
+            model.BossModWindow = DragonsongCombatWindows.Apply(new(Phase: "P1"));
             boss.SetPosition(new Vector3(1, 0, 0));
             var tickPlayer = typeof(ClientCombatRuntime).GetMethod("AdvanceForPlayerInput", Private)!
                 .CreateDelegate<Action<double>>(runtime);
@@ -284,17 +285,27 @@ internal static class ManualJobSequence
                 foreach (var id in new uint[] { 16460, 36918, 36919 }) Assert.That(model.SelectManualAction(id), Is.Null);
                 break;
             case "DRK":
+                Use(16470);
+                Assert.That(model.Resource("BLOOD_GAUGE"), Is.Zero);
                 Use(7390, self: true);
+                ushort delirium = level < 96 ? (ushort)1972 : (ushort)3836;
+                Assert.That(player.FindStatus(delirium, player.GameObjectId), Is.Not.Null);
+                Assert.That(fake.BattleCharas.Player.Statuses.Values.Where(s => s.StatusId is 1972 or 3836)
+                    .Select(s => s.StatusId), Is.EqualTo(new[] { delirium }));
                 for (var i = 0; i < 3; i++)
                 {
                     uint id = level == 90 ? 7392u : 36928u + (uint)i;
                     Assert.That(model.SelectManualAction(7392)?.ActionId, Is.EqualTo(id));
+                    var mana = model.Resource("MANA");
                     Use(id, continuation: i > 0);
+                    Assert.That(model.Resource("BLOOD_GAUGE"), Is.EqualTo(10 * (i + 1)));
+                    Assert.That(model.Resource("MANA"), Is.GreaterThanOrEqualTo(Math.Min(10000m, mana + 600m)));
                     Assert.That(model.Resource("DELIRIUM"), Is.EqualTo(2 - i));
                     Assert.That(Gauge().DarkKnight.DeliriumStep, Is.EqualTo(level == 90 ? 0 : (i + 1) % 3));
                 }
                 Assert.That(model.SelectManualAction(7392), Is.Null);
-                Assert.That(player.FindStatus(3836, player.GameObjectId), Is.Null);
+                Assert.That(player.FindStatus(delirium, player.GameObjectId), Is.Null);
+                Assert.That(fake.BattleCharas.Player.Statuses.Values.Any(s => s.StatusId is 1972 or 3836), Is.False);
                 Chain(3617, 3623, 3632);
                 break;
             case "AST":

@@ -25,6 +25,8 @@ public sealed class DragonsongP2SanctityOfTheWardState
     public bool Clockwise { get; }
     // The dragon's eye, 40y out on one of the eight spokes.
     public float EyeBearing { get; }
+    public float ThordanBearing { get; }
+    public const float ThordanRimRadius = 25f;
     // Ser Zephirin's diagonal; Sever 1 goes to the half away from him.
     public float ZephirinBearing { get; }
     public PartyRole FirstSever { get; }
@@ -38,6 +40,7 @@ public sealed class DragonsongP2SanctityOfTheWardState
         var roles = Enum.GetValues<PartyRole>().OrderBy(_ => rng.Next(int.MaxValue)).ToArray();
         FirstSever = roles[0];
         SecondSever = roles[1];
+        ThordanBearing = (EyeBearing + (2 + rng.Next(5)) * 45f) % 360f;
         if (targets?.Has("p2.sever") == true)
         {
             FirstSever = targets.One("p2.sever", "1");

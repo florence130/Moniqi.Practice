@@ -38,56 +38,56 @@ internal static partial class ClientParity
         var players = new HashSet<string> { run.Host.Seat.ToString() };
         foreach (var p in run.Peers) players.Add(p.Seat.ToString());
         var host = Rows(run.Host, players, peer.Seat);
-        var other = Rows(peer, players, peer.Seat);
-        var matched = new bool[other.Count];
+        var unmatched = Rows(peer, players, peer.Seat).GroupBy(row => row.Key)
+            .ToDictionary(group => group.Key, group => group.ToList());
         var gaps = new List<(string Kind, string What, double At)>();
         bool Within(double at, double from) => run.Fights.Any(f => at >= f.StartedAt + from && at <= f.EndedAt - slack);
-        foreach (var (at, key, songStart) in host)
+        foreach (var row in host)
         {
-            if (!Within(at, 0)) continue;
-            var index = Match(at, key, songStart, other, matched, slack);
-            if (index >= 0) matched[index] = true;
-            else gaps.Add(("host only", key, at));
+            if (!Within(row.At, 0)) continue;
+            if (!unmatched.TryGetValue(row.Key, out var candidates) || !TakeClosest(row, candidates, slack))
+                gaps.Add(("host only", row.Key, row.At));
         }
-        for (var i = 0; i < other.Count; i++)
-        {
-            var (at, key, _) = other[i];
-            if (matched[i] || !Within(at, slack)) continue;
-            gaps.Add(($"{peer.Name} only", key, at));
-        }
+        foreach (var row in unmatched.Values.SelectMany(rows => rows))
+            if (Within(row.At, slack)) gaps.Add(($"{peer.Name} only", row.Key, row.At));
         double IntoItsFight(double at) => at - run.Fights.Last(f => f.StartedAt <= at).StartedAt;
         return gaps.GroupBy(g => (g.Kind, Pattern: Numbers().Replace(g.What, "#")))
             .Select(g => new ParityGap(g.Key.Kind, g.First().What, IntoItsFight(g.Min(x => x.At)), g.Count()))
             .OrderBy(g => g.At).ToList();
     }
 
-    private static int Match(double at, string key, double? songStart, List<(double At, string Key, double? SongStart)> other, bool[] matched, double slack)
+    private readonly record struct TimelineRow(double At, string Key, double? SongStart);
+
+    private static bool TakeClosest(TimelineRow host, List<TimelineRow> candidates, double slack)
     {
         var best = -1;
-        for (var i = 0; i < other.Count; i++)
+        for (var i = 0; i < candidates.Count; i++)
         {
-            if (matched[i] || other[i].Key != key || Math.Abs(other[i].At - at) > slack) continue;
-            // A late join can seek into the same song. Compare both the delivery
-            // frame and the implied start of the track, including pre-pull starts.
-            if (songStart is { } start && (other[i].SongStart is not { } theirs || Math.Abs(theirs - start) > slack)) continue;
-            if (best < 0 || Math.Abs(other[i].At - at) < Math.Abs(other[best].At - at)) best = i;
+            var candidate = candidates[i];
+            if (Math.Abs(candidate.At - host.At) > slack) continue;
+            // A late join may seek into music that started before the pull.
+            if (host.SongStart is { } start &&
+                (candidate.SongStart is not { } theirs || Math.Abs(theirs - start) > slack)) continue;
+            if (best < 0 || Math.Abs(candidate.At - host.At) < Math.Abs(candidates[best].At - host.At)) best = i;
         }
-        return best;
+        if (best < 0) return false;
+        candidates.RemoveAt(best);
+        return true;
     }
 
     // peerSeat: the compared peer's, the one player whose own controls both clients have.
-    private static List<(double At, string Key, double? SongStart)> Rows(TestClient client, IReadOnlySet<string> players, PartyRole peerSeat)
+    private static List<TimelineRow> Rows(TestClient client, IReadOnlySet<string> players, PartyRole peerSeat)
     {
-        var rows = new List<(double, string, double?)>();
+        var rows = new List<TimelineRow>();
         foreach (var row in client.Fake.Timeline.Rows)
         {
             var at = double.Parse(row["t"], CultureInfo.InvariantCulture);
             if (row["kind"] == "bgm" && row["detail"].StartsWith("seconds_in=", StringComparison.Ordinal))
             {
                 var seconds = double.Parse(row["detail"]["seconds_in=".Length..], CultureInfo.InvariantCulture);
-                rows.Add((at, $"bgm {row["id"]}", at - seconds));
+                rows.Add(new(at, $"bgm {row["id"]}", at - seconds));
             }
-            else if (Key(client, row, at, players, peerSeat.ToString()) is { } key) rows.Add((at, key, null));
+            else if (Key(client, row, at, players, peerSeat.ToString()) is { } key) rows.Add(new(at, key, null));
         }
         return rows;
     }
@@ -130,7 +130,9 @@ internal static partial class ClientParity
             case "director" when Value("id") == "0x80000027":
                 return $"{kind} {NamedArgs(client, Value("p"), 4, at)}";
             case "cast":
-                return $"cast {actor} {Value("id")} target={Name("target")} {Position()} rot={Value("rot")} {RelativeRotation().Replace(Value("detail"), "")} omen={Value("omen_delay")} ballista={Name("ballista")}";
+                var timing = client.CastTimings.For(row) ??
+                    $"{RelativeRotation().Replace(Value("detail"), "")} omen={Value("omen_delay")}";
+                return $"cast {actor} {Value("id")} target={Name("target")} {Position()} rot={Value("rot")} {timing} ballista={Name("ballista")}";
             case "ability":
                 var targets = string.Join(" ", Value("targets").Split(' ', StringSplitOptions.RemoveEmptyEntries)
                     .Select(t => client.NameAt(uint.Parse(t, NumberStyles.HexNumber), at)));

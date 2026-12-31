@@ -9,7 +9,7 @@ namespace AnoMech.Scenarios.Uwu;
 
 internal sealed class UwuControlDuty(Game game) : IControlDuty
 {
-    private static IScenario[] Practices() => ScenarioCatalog.Create().Scenarios.Where(s => s.Phase.Zone == UwuZone.Instance).ToArray();
+    private static IScenario[] Practices() => UwuRegistration.Scenarios();
     private string lastPhase = nameof(UwuGarudaOpening);
     public bool OwnsCurrentSession => game.Zone == UwuZone.Instance;
     public string CurrentPhaseId => OwnsCurrentSession && game.ActiveScenario is { } active ? active.GetType().Name : "";

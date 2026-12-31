@@ -1,16 +1,67 @@
 using AnoMech.Control;
 using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
 using AnoMech.Multiplayer;
+using AnoMech.Scenarios;
 using AnoMech.Scenarios.Top;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using Moniqi.Control.Protocol;
 
 namespace AnoMech.Tests;
 
 public sealed partial class TopPlayerCombatTests
 {
+    [TestCase(false)]
+    [TestCase(true)]
+    public void GlobalReductionIncludesThePlayerWithOrWithoutDelegation(bool delegated)
+    {
+        using var scope = new TestClient.RoomScope();
+        using var session = new Session(job: 19);
+        session.Runtime.ConfigurePlayerAi(delegated);
+        var player = session.Game.Player!;
+        var hit = new IncomingHit(10000, 10000, 10000, 10000) { CasterAndHealer = 10000 };
+        Plugin.Config.AiTankReductionPercent = 100;
+        Assert.That(GlobalDamageReduction.Adjust(player, hit, 10000), Is.Zero);
+        Assert.That(IncomingDamage.Taken(player, hit, DamageKind.Physical, new Rng(19), delegated), Is.Zero);
+    }
+
+    private sealed class TankDefenses : IDutyNumbers
+    {
+        public bool TracksLethalDamageForLimitBreak => true;
+        public IncomingHit? Hit(EnemyAction action, SimCharacter caster) => null;
+    }
+
+    [Test]
+    public void GlobalReductionScalesAllSeatsOnceBeforePartyDefenseAndAgreesWithForecast()
+    {
+        using var scope = new TestClient.RoomScope();
+        using var session = new Session();
+        var tank = (SimPartyNpc)session.Game.World.Party.Get(PartyRole.MainTank)!;
+        var boss = session.Run.Boss!;
+        var hit = new IncomingHit(10000, 10000, 10000, 10000) { CasterAndHealer = 10000 };
+        var numbers = new TankDefenses();
+        Assert.That(Plugin.Config.AiTankReductionPercent, Is.EqualTo(10));
+        foreach (var percent in new[] { 10, 0, 27, 100 })
+        foreach (var member in session.Game.World.Party.AllMembers())
+        {
+            Plugin.Config.AiTankReductionPercent = percent;
+            var damage = IncomingDamage.Taken(member, hit, DamageKind.Magic, new Rng(12), out var lb,
+                out var raw, numbers: numbers, snapshot: []);
+            Assert.That(raw, Is.InRange(9500, 10500));
+            Assert.That(damage, Is.EqualTo(raw!.Value * (1 - percent / 100d)).Within(1));
+            Assert.That(lb, Is.EqualTo(damage));
+            Assert.That(IncomingDamage.UpperEstimate(member, boss, hit, DamageKind.Magic, 100, numbers),
+                Is.EqualTo(10500 * (1 - percent / 100d)).Within(1));
+            Assert.That(GlobalDamageReduction.Adjust(member, hit with { PiercesTankProtection = true }, 10000), Is.EqualTo(10000));
+        }
+        Assert.That(GlobalDamageReduction.Adjust(boss, hit, 10000), Is.EqualTo(10000));
+        tank.AiEnabled = false;
+        Assert.That(GlobalDamageReduction.Adjust(tank, hit, 10000), Is.Zero);
+    }
+
     [Test]
     public void LocalConsoleCanSetAiBonusesMidPullWithoutRebuildingTheParty()
     {
@@ -31,7 +82,8 @@ public sealed partial class TopPlayerCombatTests
                 aiBonuses = new() { damagePercent = damage, healingPercent = healing } }, value => result = value);
             Assert.That(result?.Succeeded, Is.True, result?.Message);
         }
-        Assert.That(model.BonusForInput(null), Is.EqualTo(new CombatAiBonus(2, 15)));
+        Assert.That(model.BonusForInput(null), Is.EqualTo(
+                new CombatAiBonus(AiBonusSettings.DefaultDamage, AiBonusSettings.DefaultHealing)));
         Save("top", 0, 30);
         Assert.That(model.BonusForInput(null), Is.EqualTo(new CombatAiBonus(0, 30)));
         Assert.Throws<InvalidOperationException>(() => Save("fru", 100, 0));
@@ -129,7 +181,8 @@ public sealed partial class TopPlayerCombatTests
     [TestCase(true)]
     public void AiBonusFollowsDelegationAtPressEvenIfControlChangesBeforeImpact(bool delegated)
     {
-        using var session = new Session();
+        using var session = new Session(configureParty: _ =>
+            Plugin.Config.SaveAiBonuses(new() { damagePercent = 2, healingPercent = 15 }));
         var runtime = session.Runtime;
         var boss = session.Run.Boss!;
         var player = session.Game.Player!;

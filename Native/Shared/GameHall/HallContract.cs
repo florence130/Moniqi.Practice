@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Text;
+using Moniqi.Control.Transport;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -66,32 +66,11 @@ namespace Starlit.Hall
         public const string KeyPrefix = "MQH2-";
         public const int InviteLength = 116;
         public static string Pipe(int pid) => "Moniqi.Tataru.GameHall.v2." + pid.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        private static readonly Encoding Utf8 = new UTF8Encoding(false,true);
-        public static async Task Write(Stream pipe,string json,CancellationToken token)
-        {
-            var bytes=Utf8.GetBytes(json);
-            if(bytes.Length==0 || bytes.Length>Limit) throw new InvalidDataException();
-            var length=BitConverter.GetBytes(bytes.Length);
-            await pipe.WriteAsync(length,0,4,token).ConfigureAwait(false);
-            await pipe.WriteAsync(bytes,0,bytes.Length,token).ConfigureAwait(false);
-            await pipe.FlushAsync(token).ConfigureAwait(false);
-        }
-        private static async Task<byte[]> ReadBytes(Stream pipe,int length,CancellationToken token)
-        {
-            if(length<=0 || length>Limit) throw new InvalidDataException();
-            var bytes=new byte[length];
-            for(int offset=0;offset<length;)
-            {
-                var n=await pipe.ReadAsync(bytes,offset,length-offset,token).ConfigureAwait(false);
-                if(n==0)throw new EndOfStreamException();
-                offset+=n;
-            }
-            return bytes;
-        }
-        public static async Task<string> Read(Stream pipe,CancellationToken token)
-        {
-            int length=BitConverter.ToInt32(await ReadBytes(pipe,4,token).ConfigureAwait(false),0);
-            return Utf8.GetString(await ReadBytes(pipe,length,token).ConfigureAwait(false));
-        }
+        private static readonly LengthPrefixedFrame Frame = new LengthPrefixedFrame(Limit);
+
+        public static Task Write(Stream pipe, string json, CancellationToken token) =>
+            Frame.WriteTextAsync(pipe, json, token);
+
+        public static Task<string> Read(Stream pipe, CancellationToken token) => Frame.ReadTextAsync(pipe, token);
     }
 }

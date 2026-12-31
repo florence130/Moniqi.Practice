@@ -1,0 +1,10 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)PracticeFault.cs" Link="ControlProtocol/PracticeFault.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RoomLan.cs" Link="ControlProtocol/RoomLan.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)DragonsongTargeting.cs" Link="ControlProtocol/DragonsongTargeting.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)FruTargeting.cs" Link="ControlProtocol/FruTargeting.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)FormationRecommendation.cs" Link="ControlProtocol/FormationRecommendation.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PracticeEntry.cs" Link="ControlProtocol/PracticeEntry.cs" />
+  </ItemGroup>
+</Project>

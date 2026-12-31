@@ -18,7 +18,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         typeof(ClientCombatRuntime).GetField("directHitsEnabled", Private)!.SetValue(runtime, true);
         var scholar = player ? (SimCharacter)game.Player! : source;
         Assert.That(owned.TryBind(scholar, out var owner), Is.True);
-        NpcCombatPresets.TryGet(28, out var preset);
+        var preset = NpcCombatFixture.Preset(28);
         CombatJobModelBridge model;
         if (player)
         {
@@ -32,8 +32,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         {
             Models().Remove(source);
             bridge.Dispose();
-            bridge = model = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!
-                .Invoke(runtime, [source, preset])!;
+            bridge = model = runtime.GetOrCreateNpcModel(source, preset)!;
         }
         var tick = typeof(ClientCombatRuntime).GetMethod("TickEncounterFairies", Private)!;
         void Advance(int frames)

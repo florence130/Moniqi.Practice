@@ -207,7 +207,7 @@ public sealed class UmadP1TeleTrouncingState
     // Half the square's side: the one confirmed real number (the Diamond Waymark cardinals sit at
     // this radius, see UmadZone.Waymarks).
     private const float Radius = 12f;
-    private const float Step = 6f;
+    internal const float Step = 6f;
 
     // Slot 0..3 along the side, clockwise from its leading corner; each side's slot 0 is the
     // previous side's trailing corner.

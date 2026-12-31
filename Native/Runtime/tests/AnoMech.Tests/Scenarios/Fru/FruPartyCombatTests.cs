@@ -1780,7 +1780,8 @@ public sealed partial class FruPartyCombatTests
         using var game = new Game();
         var log = TraceLog.Create(() => game.Events.Elapsed);
         DalamudServices.Install(nameof(Plugin.Log), log);
-        DalamudServices.Install(nameof(Plugin.Config), new Configuration());
+        // Keep the south crystal alive through the third snapshot on the baseline damage clock.
+        DalamudServices.Install(nameof(Plugin.Config), new Configuration { AiDamageBonusPercent = 0 });
         DalamudServices.Install(nameof(Plugin.Game), game);
         game.ZoneIn(FruZone.Instance, SessionMode.Local);
         var scenario = FruEncounterScenario.FromStage(EdenPhase.Ice);
@@ -1943,6 +1944,7 @@ public sealed partial class FruPartyCombatTests
     {
         var fake = FakeGame.Install();
         fake.BattleCharas.Player.ClassJob = 38;
+        fake.BattleCharas.Player.Level = 100;
         using var game = new Game();
         DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => game.Events.Elapsed));
         DalamudServices.Install(nameof(Plugin.Config), new Configuration());
@@ -1958,8 +1960,11 @@ public sealed partial class FruPartyCombatTests
         fake.Frame(.04f, game.Tick);
         var action = new PlayerAction(PlayerActionStep.Resolved,
             FFXIVClientStructs.FFXIV.Client.Game.ActionType.Action, 15989, target.GameObjectId.Id, SourceSequence: 411);
-        FruPartyCombat.Of(game)!.AcceptPlayer(action);
-        var response = FruPartyCombat.Of(game)!.ReleasePlayer(action);
+        var driver = FruPartyCombat.Of(game)!;
+        Assert.That(driver.OwnsPlayerAction(action), Is.True);
+        Assert.That(driver.Metadata(player, action.ActionId)?.Range, Is.EqualTo(25f));
+        driver.AcceptPlayer(action);
+        var response = driver.ReleasePlayer(action);
         Assert.That(response, Is.EqualTo(inRange ? PlayerActionResponseDisposition.Owned : PlayerActionResponseDisposition.Uncertain),
             $"caster={player.Position} alive={player.IsAlive()} target={target.Position} alive={target.IsAlive()} warnings={string.Join(" / ", ((TraceLog)(object)Plugin.Log).Warnings)}");
         for (int i = 0; i < 50; ++i) fake.Frame(.04f, game.Tick);
@@ -2400,10 +2405,19 @@ public sealed partial class FruPartyCombatTests
         var result = driver.ReleasePlayer(next);
         Assert.That(result, Is.EqualTo(PlayerActionResponseDisposition.Owned), model.Actions(second).First().Availability.ToString());
         driver.AcceptPlayer(next);
-        Assert.That(driver.ReleasePlayer(next), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        // A repeated receipt is owned while queued, but cannot replace the committed target or spend twice.
+        Assert.That(driver.ReleasePlayer(next), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+        Assert.That(driver.ReleasePlayer(next with { TargetId = player.GameObjectId.Id }), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        var duplicate = Input(second, 25);
+        Assert.That(driver.ReleasePlayer(duplicate), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
+        driver.AcceptPlayer(duplicate);
+        Assert.That(driver.ReleasePlayer(duplicate), Is.EqualTo(PlayerActionResponseDisposition.Owned));
+        Assert.That(driver.HasPlayerRequest(duplicate), Is.False);
+        Assert.That(driver.HasPlayerRequest(next), Is.True);
         var beforeUnlock = model.Resource("MANA");
         if (first == 16469) Assert.That(beforeUnlock, Is.EqualTo(7000));
         Wait(.15f);
+        Assert.That(driver.ReleasePlayer(next), Is.EqualTo(PlayerActionResponseDisposition.Uncertain));
         if (first == 16469)
         {
             // The first 200 MP tick at one second falls between acceptance and the second debit.

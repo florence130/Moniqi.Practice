@@ -19,91 +19,11 @@ public sealed class ManualNinjaTests
         SourceObject = new() { ObjectId = slot.SourceEntityId }
     };
 
-    private sealed class Practice : IDisposable
-    {
-        internal readonly FakeGame Fake = FakeGame.Install();
-        internal readonly Game Game = new();
-        internal readonly ClientCombatRuntime Runtime;
-        internal readonly CombatJobModelBridge Model;
-        internal SimPlayer Player => Game.Player!;
-        internal readonly SimEnemy Dummy;
-        private readonly Action<double>? advance;
-        private ushort sequence;
-
-        internal Practice(int level)
-        {
-            var native = Fake.BattleCharas.Player;
-            native.ClassJob = 30;
-            native.Level = (byte)level;
-            native.Health = native.MaxHealth = 150000;
-            native.Mana = native.MaxMana = 10000;
-            DalamudServices.Install(nameof(Plugin.Log), TraceLog.Create(() => Game.Events.Elapsed));
-            DalamudServices.Install(nameof(Plugin.Config), new Configuration());
-            DalamudServices.Install(nameof(Plugin.Game), Game);
-            Runtime = new(Game);
-            Game.ZoneIn(TrainingZone.Instance, SessionMode.Local);
-            Wait(.1);
-            var party = new LocalPartyProvider { Solo = true };
-            if (level == 90) Game.StartScenario(new(new TrainingScenario(1, 90) { UsesSelectedProfile = true }, party, null, 0, 7));
-            else Game.StartScenario(new(new Training100Scenario(1, false), party, null, 0, 7));
-            Wait(.5);
-            Dummy = Game.World.Children.OfType<SimEnemy>().Single(e => e.IsActive);
-            Player.SetPosition(Dummy.Position);
-            Wait(.05);
-            Model = level == 90 ? CombatAllJobsManualInputTests.BindPreset(Runtime, Player, 30, out advance) :
-                Game.PartyCombat!.Model(Player)!;
-        }
-
-        internal void Wait(double duration)
-        {
-            while (duration > .00001)
-            {
-                var delta = Math.Min(.05, duration);
-                Fake.Frame((float)delta, Game.Tick);
-                advance?.Invoke(Game.Events.Elapsed);
-                duration -= delta;
-            }
-        }
-
-        internal void Use(uint button, uint expected, bool self, double wait, bool checkEffect = true)
-        {
-            var label = $"Input {button} expected {expected} at {Game.Events.Elapsed:F2}";
-            Assert.That(Model.SelectManualAction(button, allowQueue: false)?.ActionId, Is.EqualTo(expected), label);
-            var action = new PlayerAction(PlayerActionStep.Resolved, ActionType.Action, button,
-                self ? Player.GameObjectId.Id : Dummy.GameObjectId.Id, SourceSequence: ++sequence);
-            Assert.That(Runtime.OwnsAction(action), Is.True, label);
-            if (advance != null) Assert.That(Runtime.BeginPlayerModelInput(action, false, () => { }), Is.True, label);
-            else Runtime.ObserveAccepted(action);
-            var result = advance != null ? Runtime.CompletePlayerModelInput(action, () => { }) : Runtime.Prepare(action)?.Commit();
-            Assert.That(result, Is.EqualTo(PlayerActionResponseDisposition.Owned), label + " " + Model.Failure);
-            Wait(wait);
-            Assert.That(Model.Faulted, Is.False, Model.Failure);
-            if (checkEffect) Effect(sequence, expected);
-        }
-
-        internal void Effect(ushort request, uint expected) =>
-            Assert.That(Fake.BattleCharas.ActionEffects.Count(e => e.Source == Player.EntityId &&
-                e.Effect.SourceSequence == request && e.Effect.ActionId == expected), Is.EqualTo(1), $"Release {request} of {expected}");
-
-        internal void Status(ushort id, int? expected)
-        {
-            var status = Player.FindStatus(id, Player.GameObjectId);
-            if (expected == null) Assert.That(status, Is.Null, $"Status {id}");
-            else Assert.That(status?.Stacks, Is.EqualTo(expected), $"Status {id} at {Game.Events.Elapsed:F2}");
-            var slots = Fake.BattleCharas.Player.Statuses.Values.Where(s => s.StatusId == id &&
-                s.SourceEntityId == Player.EntityId).Select(s => (int)s.Param).ToArray();
-            Assert.That(slots, Is.EqualTo(expected is { } value ? new[] { value } : Array.Empty<int>()),
-                $"Native status {id} at {Game.Events.Elapsed:F2}");
-        }
-
-        public void Dispose() { Runtime.Dispose(); Game.Dispose(); }
-    }
-
     [Test, Combinatorial]
     public void EachTenChiJinRouteStartsWithThreeShurikens([Values(90, 100)] int level,
         [Values("123", "132", "213", "231", "312", "321")] string order)
     {
-        using var p = new Practice(level);
+        using var p = new ManualJobPractice(level, 30);
         p.Use(7403, 7403, true, 0, checkEffect: false);
         // Inspect the very first visible frame, before any sign, including the animation lock.
         var elapsed = 0d;
@@ -149,7 +69,7 @@ public sealed class ManualNinjaTests
     [TestCase(90), TestCase(100)]
     public void InterruptedSequenceExpiresBeforeNextOrdinaryMudra(int level)
     {
-        using var p = new Practice(level);
+        using var p = new ManualJobPractice(level, 30);
         p.Use(7403, 7403, true, 1.05);
         p.Use(18873, 18873, false, 1.1);
         p.Use(18877, 18877, false, 4.3);
@@ -163,7 +83,7 @@ public sealed class ManualNinjaTests
     [TestCase(90, 39728u, 10604), TestCase(100, 49235u, 10710)]
     public void QuickMedicineReleasesOnceAndOnlyBoostsHitsInsideTheGrant(int level, uint item, int parameter)
     {
-        using var p = new Practice(level);
+        using var p = new ManualJobPractice(level, 30);
         decimal Strike()
         {
             p.Use(2240, 2240, false, 2.6);
@@ -218,7 +138,7 @@ public sealed class ManualNinjaTests
     [Test]
     public void DsrMedicineRequiresAnUnbrokenOwnedCountdownEvenWhenTheSimulationClockIsPaused()
     {
-        using var p = new Practice(90);
+        using var p = new ManualJobPractice(90, 30);
         Assert.That(p.Runtime.TryUseQuickMedicine(out var reason), Is.True, reason);
         p.Wait(.85);
         var slot = p.Fake.BattleCharas.Player.Statuses.Values.Single(s => s.StatusId == 49);
@@ -250,7 +170,7 @@ public sealed class ManualNinjaTests
     [TestCase(90), TestCase(100)]
     public void BunshinShowsOnlyTheBuffAndConsumesOneStackPerStrike(int level)
     {
-        using var p = new Practice(level);
+        using var p = new ManualJobPractice(level, 30);
         for (var i = 0; i < 10; ++i) p.Use(2240, 2240, false, 2.6);
         p.Use(16493, 16493, true, 1);
         p.Status(1954, 5);

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using AnoMech.Control;
 using AnoMech.Core.Combat;
+using AnoMech.Core.EnemyActions;
 using AnoMech.Core.Game.Party;
 using AnoMech.Multiplayer;
 using AnoMech.Scenarios.Fru.Encounter;
@@ -42,6 +43,78 @@ public sealed class RoomAiBonusTests
         Assert.That(JsonSerializer.Serialize<MpMessage>(guest.ToMessage()), Does.Not.Contain("BonusPercent"));
     }
 
+    [Test]
+    public void AssistWireDistinguishesDisabledFromMissingAndInvalidSettings()
+    {
+        var host = new MultiplayerSession { HostId = Guid.NewGuid(), AutomaticMarks = false,
+            AiBonuses = new() { damagePercent = 15, healingPercent = 0, tankReductionPercent = 0 } };
+        var wire = JsonSerializer.Serialize<MpMessage>(host.ToMessage());
+        var message = (LobbyStateMessage)JsonSerializer.Deserialize<MpMessage>(wire)!;
+        var guest = new MultiplayerSession();
+        guest.ApplyLobbyState(message);
+        Assert.That(guest.AutomaticMarks, Is.False);
+        Assert.That(guest.AiBonuses?.tankReductionPercent, Is.Zero);
+        foreach (var invalid in new int?[] { null, -1, 101 })
+        {
+            guest.ApplyLobbyState(message with { AutomaticMarks = null, AiTankReductionPercent = invalid });
+            Assert.That(guest.AutomaticMarks, Is.True);
+            Assert.That(guest.AiBonuses?.tankReductionPercent, Is.EqualTo(10));
+            Assert.That(guest.AiBonuses?.healingPercent, Is.Zero);
+        }
+    }
+
+    [Test]
+    public void OnlyHostCanChangeAssistsAndReconnectionKeepsGuestPreferencesSeparate()
+    {
+        using var scope = new TestClient.RoomScope();
+        var run = Lobby();
+        var peer = run.Peers.Single();
+        static void Marking(GameRuntimeControlAdapter adapter, bool enabled)
+        {
+            ControlOutcome? result = null;
+            adapter.Begin(new() { action = "setAutomaticMarks", enabled = enabled }, value => result = value);
+            Assert.That(result?.Succeeded, Is.True, result?.Message);
+        }
+        static void Reduction(GameRuntimeControlAdapter adapter, int percent)
+        {
+            ControlOutcome? result = null;
+            adapter.Begin(new() { action = "setAiBonuses", aiBonuses = new()
+                { damagePercent = 7, healingPercent = 31, tankReductionPercent = percent } }, value => result = value);
+            Assert.That(result?.Succeeded, Is.True, result?.Message);
+        }
+        peer.Do(() => WithConsole(peer, adapter =>
+        {
+            Assert.Throws<InvalidOperationException>(() => Marking(adapter, false));
+            Assert.Throws<InvalidOperationException>(() => Reduction(adapter, 80));
+        }));
+        run.Host.Do(() => WithConsole(run.Host, adapter =>
+        {
+            Assert.Throws<InvalidOperationException>(() => Reduction(adapter, 101));
+            Marking(adapter, false);
+            Reduction(adapter, 0);
+            Save(adapter, 7, 31); // A v2 client omits the reduction field.
+        }));
+        var room = peer.Multiplayer;
+        run.RunUntil(() => !room.Session.AutomaticMarks && room.Session.AiBonuses?.tankReductionPercent == 0, 3, "assists off");
+        run.Relay.Schedule(1, run.Relay.Now + .1, new LinkDrops(.3));
+        run.RunUntil(() => room.IsReconnecting, 3, "disconnect");
+        run.Host.Do(() => WithConsole(run.Host, adapter =>
+        {
+            Marking(adapter, true);
+            Reduction(adapter, 37);
+        }));
+        run.RunUntil(() => !room.IsReconnecting && room.IsConnected && room.Session.AutomaticMarks &&
+            room.Session.AiBonuses?.tankReductionPercent == 37, 10, "assists restored");
+        run.Host.Do(() => WithConsole(run.Host, adapter => Marking(adapter, false)));
+        run.RunUntil(() => !room.Session.AutomaticMarks, 3, "host disabled signs");
+        peer.Do(room.LeaveSession);
+        Assert.That(peer.Config.AutomaticMarks, Is.True);
+        Assert.That(peer.Config.AiTankReductionPercent, Is.EqualTo(10));
+        Assert.That(run.Host.Config.AutomaticMarks, Is.False);
+        Assert.That(run.Host.Config.AiTankReductionPercent, Is.EqualTo(37));
+        run.Host.Do(run.Host.Multiplayer.LeaveSession);
+    }
+
     private static void WithConsole(TestClient client, Action<GameRuntimeControlAdapter> verify)
     {
         var previous = Plugin.ClientState;
@@ -79,6 +152,11 @@ public sealed class RoomAiBonusTests
                 {
                     var state = adapter.Capture();
                     Assert.That(state.capabilities, Does.Contain(ControlContract.AiBonusesFeature));
+                    Assert.That(state.capabilities, Does.Contain(ControlContract.PartyAssistsFeature));
+                    Assert.That(state.capabilities, Does.Contain(ControlContract.GlobalReductionFeature));
+                    Assert.That(state.capabilities.Contains("command.setAutomaticMarks"), Is.EqualTo(client.IsHost));
+                    Assert.That(state.automaticMarks, Is.True);
+                    Assert.That(state.aiBonuses?.tankReductionPercent, Is.EqualTo(10));
                     Assert.That(state.capabilities.Contains("command.setAiBonuses"), Is.EqualTo(client.IsHost));
                     Assert.That(state.aiBonuses is { damagePercent: 7, healingPercent: 31 }, Is.True);
                     state.aiBonuses.damagePercent = 77;
@@ -177,11 +255,26 @@ public sealed class RoomAiBonusTests
         var localHits = new List<CombatResolutionResult>();
         var hostHits = new List<CombatResolutionResult>();
         var inputs = new List<(double At, int Client, Action<TestClient> Input)>();
+        static void CheckPartyReduction(TestClient client)
+        {
+            var hit = new IncomingHit(10000, 10000, 10000, 10000);
+            var members = client.Game.World.Party.AllMembers().ToArray();
+            Assert.That(members, Has.Length.EqualTo(8));
+            foreach (var member in members)
+                Assert.That(GlobalDamageReduction.Adjust(member, hit, 10000), Is.EqualTo(7300).Within(.01));
+        }
         for (var i = 10; i < 270; ++i) inputs.Add((i * .1, 1, _ => runtime!.Tick()));
         inputs.Add((8.05, 0, c =>
         {
             c.Game.PartyCombat!.ObserveSettlement += hostHits.Add;
-            WithConsole(c, adapter => Save(adapter, 17, 32));
+            WithConsole(c, adapter =>
+            {
+                ControlOutcome? result = null;
+                adapter.Begin(new() { action = "setAiBonuses", aiBonuses = new()
+                    { damagePercent = 17, healingPercent = 32, tankReductionPercent = 27 } }, value => result = value);
+                Assert.That(result?.Succeeded, Is.True, result?.Message);
+            });
+            CheckPartyReduction(c);
             var model = c.Game.PartyCombat.Model(c.Game.Player!)!;
             Assert.That(hostRuntime!.PlayerAiEnabled, Is.False);
             Assert.That(model.BonusForInput(null), Is.EqualTo(default(CombatAiBonus)));
@@ -195,6 +288,8 @@ public sealed class RoomAiBonusTests
         {
             Assert.That(c.Multiplayer.Session.AiBonuses is { damagePercent: 17, healingPercent: 32 }, Is.True);
             Assert.That(c.Config.AiDamageBonusPercent, Is.EqualTo(86));
+            Assert.That(c.Config.AiTankReductionPercent, Is.EqualTo(10));
+            CheckPartyReduction(c);
             Assert.That(runtime!.PlayerAiEnabled, Is.True);
             var model = c.Game.PartyCombat!.Model(c.Game.Player!)!;
             Assert.That(model.BonusForInput(null), Is.EqualTo(new CombatAiBonus(17, 32)));

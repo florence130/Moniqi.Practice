@@ -50,9 +50,11 @@ public static class SimCharacterDeathExtensions
         // false on a non-party character, an already-dead member, or one that
         // survived via godmode. Gate extra on-death logic on this.
         // The message is the action's name, with `explanation` after it in parentheses.
-        public bool Die(uint actionId, string? explanation = null)
+        public bool Die(uint actionId, string? explanation = null, bool piercesTankProtection = false)
         {
             var name = actionId == Environment ? null : Natives.Data.ActionName(actionId);
+            if (piercesTankProtection && c is ISimPartyMember member)
+                return Plugin.Game.KillPiercing(member, actionId, Message(name, explanation));
             return Kill(c, Message(name, explanation), actionId, statusId: null);
         }
 

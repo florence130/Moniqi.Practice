@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using AnoMech.Core.EnemyActions;
+using AnoMech.Core.Game.Ai;
 using AnoMech.Core.Game.Party;
 using AnoMech.Core.Native.Interfaces;
 using AnoMech.Core.SimObjects;
@@ -14,8 +16,7 @@ namespace AnoMech.Tests;
 // Dive from the north with Ser Grinnaux there (pocket 9y north). Blue marker D1; tethers H1 (to 5:15)
 // and caster (to 6:45); Thunderstruck off tank and ranged; green marker main tank; Liquid Heaven
 // shield healer; Altar Flare H1. The idle five spread 2 to 4 o'clock in party order: MT, OT, H2, D2,
-// ranged. Fixed spokes are MT 6 (green), H2 4:30 (liquid) and H1 7:30 (altar).
-// The remaining five take nearby free spokes. D2 goes to 1:30 and ranged to 3.
+// ranged. Only green is anchored across from Grinnaux during Revealed.
 public class DragonsongP5WrathOfTheHeavensScenarioTests
 {
     // The block opens with the rewind's last IntroLead seconds; the times below are P5 log time.
@@ -61,6 +62,82 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
         var state = new DragonsongP5WrathOfTheHeavensState(new Rng(18), overrides);
         Assert.That(state.Thunderstruck, Does.Not.Contain(state.AltarTarget));
         Assert.That(state.Thunderstruck, Does.Not.Contain(state.LiquidTarget));
+    }
+
+    [Test]
+    public void RevealedDoesNotPredictEitherChase([Values] bool sameSide)
+    {
+        Vector3[]? baseline = null;
+        var baits = new[] { PartyRole.ShieldHealer, PartyRole.MeleeDpsB };
+        var altars = new[] { PartyRole.RegenHealer, PartyRole.CasterDps, PartyRole.MeleeDpsA, PartyRole.MainTank };
+        foreach (var liquid in baits)
+        foreach (var altar in altars)
+        {
+            Vector3[]? revealed = null;
+            var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
+            {
+                PlayerRole = PartyRole.MainTank, StopAt = Lead + 58.2f, WriteArtifactsOnFailure = false,
+                Overrides = settings =>
+                {
+                    var o = (DragonsongP5WrathOfTheHeavensStateOverrides)settings;
+                    Fixed(o);
+                    o.GrinnauxOnDiveSide = sameSide;
+                    o.LiquidTarget = liquid;
+                    o.AltarTarget = altar;
+                },
+                Probe = p =>
+                {
+                    if (p.Crossed(Lead + 46.9f))
+                        revealed = Enum.GetValues<PartyRole>().Select(r => p.Member(r)!.Position).ToArray();
+                },
+            });
+            Assert.That(revealed, Is.Not.Null);
+            baseline ??= revealed;
+            Assert.That(revealed, Is.EqualTo(baseline), $"Liquid {liquid}, Altar {altar}");
+            Assert.That(run.Passed, Is.True, run.ToString);
+        }
+    }
+
+    private sealed class SprintOnCooldown : IDutyNumbers, IPartyNavigation
+    {
+        public bool Requested { get; private set; }
+        public bool UseSteeredArrival => false;
+        public bool UsesCasterArrival(SimParty party, SimCharacter member) => false;
+        public float? CastDeadline(SimParty party, SimCharacter member, float? casterArrival, float? arrival) => null;
+        public IncomingHit? Hit(EnemyAction action, SimCharacter caster) => null;
+        public float? TravelSpeed(SimWorld world, SimCharacter member, float distance, bool sprint)
+        {
+            if (sprint && world.Events.Elapsed > Lead + 51f) Requested = true;
+            return AiManager.RunSpeed;
+        }
+    }
+
+    [Test]
+    public void AllFourLiquidStartsCanReturnWithoutAnotherSprint([Values] bool sameSide)
+    {
+        foreach (var liquid in new[] { PartyRole.OffTank, PartyRole.ShieldHealer, PartyRole.MeleeDpsB, PartyRole.PhysRangedDps })
+        {
+            var navigation = new SprintOnCooldown();
+            var run = ScenarioRun.Execute(typeof(DragonsongP5WrathOfTheHeavensScenario), 0, 2026, new()
+            {
+                PlayerRole = PartyRole.MainTank, StopAt = Lead + 58.2f, WriteArtifactsOnFailure = false,
+                Overrides = settings =>
+                {
+                    var o = (DragonsongP5WrathOfTheHeavensStateOverrides)settings;
+                    Fixed(o);
+                    o.GrinnauxOnDiveSide = sameSide;
+                    o.Thunderstruck = [PartyRole.RegenHealer, PartyRole.CasterDps];
+                    o.LiquidTarget = liquid;
+                    o.AltarTarget = o.GreenTarget;
+                },
+                Probe = p =>
+                {
+                    if (p.Crossed(Lead + 40f)) p.World.Numbers = navigation;
+                },
+            });
+            Assert.That(run.Passed, Is.True, $"{liquid}: {run}");
+            Assert.That(navigation.Requested, Is.True);
+        }
     }
 
     [Test]
@@ -205,7 +282,7 @@ public class DragonsongP5WrathOfTheHeavensScenarioTests
     public void SharingAProteanSpokeKillsBoth()
         => Negative<DragonsongP5WrathOfTheHeavensScenario>(PartyRole.PhysRangedDps)
             .Overrides<DragonsongP5WrathOfTheHeavensStateOverrides>(Fixed)
-            .TeleportAt(Lead + 46.6f, to: Vector2.Normalize(new Vector2(1, -1)) * 14)
+            .TeleportAt(Lead + 46.6f, to: new Vector2(14, 0))
             .ShouldKill(ActionId.AscalonsMercyRevealedAoe, PartyRole.PhysRangedDps, PartyRole.MeleeDpsB);
 
     // D2 waits at the centre, 9y from Ser Grinnaux, clear of every lane and puddle.

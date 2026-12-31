@@ -111,11 +111,11 @@ public sealed class DsrBroadSwingSourceTests
         Assert.That(f.Slashes,Has.Length.EqualTo(1));Assert.That(f.Resolver.Quotes.Count(q=>q.Action==25538),Is.EqualTo(1));
         f.Frame();Assert.That(f.Slashes,Has.Length.EqualTo(1));
     }
-    private sealed class Resolver:IDsrNpcCombatResolver,IDsrEncounterIncomingResolver
+    private sealed class Resolver:IPartyCombatResolver,IDsrEncounterIncomingResolver
     {
         internal readonly List<(int Action,uint Source,uint Oid,bool Bound,uint[] Hits)> Quotes=[];
         internal Action? OnQuote;internal EnemyActionResponseDisposition Response=EnemyActionResponseDisposition.Fallback;
-        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out DsrNpcCastPlan? plan){plan=null;return false;}
+        public bool TryPrepare(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,out PartyCastPlan? plan){plan=null;return false;}
         public bool Resolve(SimWorld w,SimPartyNpc s,SimEnemy t,NpcCombatPreset p,Guid id)=>false;
         public void PrepareEncounterIncoming(DsrScenario scenario,Cue cue,EnemyActionContext context)
         {

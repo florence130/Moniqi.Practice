@@ -27,8 +27,7 @@ public sealed partial class DragonsongSourcePlannedActionsTests
         fake.BattleCharas.Player.ClassJob = (byte)identity.JobId;
         Assert.That(owned.TryBind(game.Player!, out var playerToken), Is.True);
         Assert.That(NpcCombatPresets.TryGet(identity.JobId, out var preset), Is.True);
-        bridge = (CombatJobModelBridge)typeof(ClientCombatRuntime).GetMethod("Model", Private)!
-            .Invoke(runtime, [source, preset])!;
+        bridge = runtime.GetOrCreateNpcModel(source, preset!)!;
         using var player = runtime.CreatePlayerModel(playerToken!, identity, preset!, preset!.Profile,
             actual: null, mnk100: null, selectedDsr90: true);
         Assert.That(player.RoleResistanceEnabled && bridge.RoleResistanceEnabled, Is.True);

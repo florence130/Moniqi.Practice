@@ -58,7 +58,9 @@ public sealed class SkillMovementTimelineTests
             Check(112, 7, .18118f);
             Check(16461, 15, 1);
             Check(24402, 13, .5f);
-            var key = client.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRow(24402).AnimationEnd.Value.Key;
+            var actionsSheet = client.GetExcelSheet<Lumina.Excel.Sheets.Action>()
+                ?? throw new AssertionException("The installed client has no action sheet.");
+            var key = actionsSheet.GetRow(24402).AnimationEnd.Value.Key;
             var bytes = client.GetFile($"chara/action/{key}.tmb")!.Data;
             Assert.That(MovementTimeline.Read(bytes, false), Is.Not.Null);
             Assert.That(MovementTimeline.Read(bytes, true), Is.Not.Null);

@@ -49,27 +49,33 @@ public sealed partial class ClientCombatRuntime
         playerPlannedSupportInputs.Clear();
     }
 
-    // P2-P7: also the party's fixed cooldown plan for the player's seat (DragonsongFight.PartyPlan).
     private bool HoldPlayerPlannedResource(CombatJobModelAction action)
-        => LocalEncounter90?.NextBurstIn != null && playerModel != null && CombatRaidBurstPlanner.ReserveForReturn(action, playerModel) ||
-            playerModelJob == 28 && playerModelActor != null && playerModel != null && LocalEncounter90 != null &&
-            HoldScholarFlow(playerModelActor, playerModel, action) ||
-            LocalEncounter90 != null && playerModel?.BossModWindow is { DowntimeIn: <= 15 } &&
-            ShortLivedDot(action, playerModelActor?.IsMoving == true) ||
-            playerModelActor != null && Fight.Of(game.World)?.PartyPlanHolds(game.World, playerModelActor, (byte)playerModelJob, action, playerModel!) == true ||
-            PlayerOwnsP6Support && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
-            Fight.Of(game.World)!.P6ReservedAetherflow(game.World, playerModelActor!, playerModel) is > 0 and var reserved &&
-            playerModel!.Resource("AETHERFLOW") <= reserved ||
-            PlayerAiEnabled && PlayerDragonsong && playerModelJob == 28 && action.Key == "ENERGY_DRAIN" &&
-            Fight.Of(game.World) is { } soilFight && soilFight.SoilReserved(game.World) &&
-            playerModel!.Resource("AETHERFLOW") <= (soilFight is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true }
-                ? P7ReservedSoilStacks(soilFight, game.World, playerModel) : 1);
+    {
+        if (playerModel is not { } model) return false;
+        if (LocalEncounter90 is { } encounter)
+        {
+            if (encounter.NextBurstIn != null && CombatRaidBurstPlanner.ReserveForReturn(action, model)) return true;
+            if (playerModelJob == 28 && playerModelActor != null && HoldScholarFlow(playerModelActor, model, action)) return true;
+            if (model.BossModWindow is { DowntimeIn: <= 15 } && ShortLivedDot(action, playerModelActor?.IsMoving == true)) return true;
+        }
+
+        if (playerModelActor is not { } player || Fight.Of(game.World) is not { } fight) return false;
+        if (fight.PartyPlanHolds(game.World, player, (byte)playerModelJob, action, model) == true) return true;
+        if (playerModelJob != 28 || action.Key != "ENERGY_DRAIN") return false;
+        var flow = model.Resource("AETHERFLOW");
+        if (PlayerOwnsP6Support && fight.P6ReservedAetherflow(game.World, player, model) is > 0 and var reserved && flow <= reserved)
+            return true;
+        if (!PlayerAiEnabled || !PlayerDragonsong || !fight.SoilReserved(game.World)) return false;
+        var stacks = fight is { Phase: "P7", SourceOwnsActions: true, HasFinalRaidPlan90: true }
+            ? new Scenarios.Dragonsong.DragonsongScholarPlan(fight, game.World, model).FinalSoilStacks() : 1;
+        return flow <= stacks;
+    }
 
     private unsafe bool TrySubmitPlayerPlannedSupport(out (bool Accepted, ushort Before, ushort After)? result)
     {
         result = null;
         if (!PlayerOwnsP6Support || playerModelActor is not { } player || playerModel is not { } model ||
-            Fight.Of(game.World) is not { } fight || !CombatDragonsong90ActionPolicy.SourceCanAct(model) || transport == null)
+            Fight.Of(game.World) is not { } fight || !model.SourceCanAct || transport == null)
             return false;
         var entries = fight.PlannedP6Support(game.World, player, out var now);
         foreach (var entry in entries)
@@ -77,7 +83,7 @@ public sealed partial class ClientCombatRuntime
             var readiness = fight.EvaluateP6Support(game.World, player, model, entry, now, out var reason);
             if (readiness == Fight.P6SupportReadiness.Skip) { fight.SkipP6Support(entry, reason); continue; }
             if (readiness != Fight.P6SupportReadiness.Ready) continue;
-            var gcd = P6GcdRemaining(model);
+            var gcd = ProjectedGcdRemaining(model);
             if (!entry.Step.PreparationGcd && !CanSubmitP6Support(fight, entry, gcd, now) ||
                 !playerSourceActions.TryGetValue(entry.Action, out var sourceKey)) continue;
             var action = model.Actions(entry.Action).FirstOrDefault(a => a.Key == sourceKey);
@@ -134,7 +140,7 @@ public sealed partial class ClientCombatRuntime
                     PendingPlayerBattleInput(local->CastInfo.IsCasting, manager->ActionQueued, manager->AnimationLock,
                         manager->CastActionId != 0 && manager->CastTimeTotal > manager->CastTimeElapsed,
                         manager->AreaTargetingActionId != 0, manager->LastUsedActionSequence, manager->LastHandledActionSequence) != null ||
-                    !CombatDragonsong90ActionPolicy.SourceCanAct(model) ||
+                    !model.SourceCanAct ||
                     model.Actions(entry.Action).FirstOrDefault(a => a.Key == sourceKey) is not { } live ||
                     !CombatPlannedNativeInput.IsPlannedAction(live, job.Key, entry.Step.PreparationGcd) ||
                     live.CastSeconds > 0 && player.IsMoving || model.Resource("MANA") < live.ManaCost ||

@@ -1,3 +1,6 @@
+import { admitsSkill, sessionIndex, sessionSkills } from "./skill-index";
+import { queryActions, reusablePrioritySession, seatCandidates, type PriorityRead } from "./action-query";
+import { snapshotRows } from "./snapshot-rows";
 import { bardRotation100, edenAutoTiming } from "./numeric-timing";
 import { edenDanceProfile } from "./native-grants";
 import { captureGrants } from "./native-grants";
@@ -5,26 +8,26 @@ import { validateDsrLeyLines,useSelectedRetrace,prepareDsrLeyLines,confirmDsrLey
 import { edenSheltronProfile } from "./healing-payloads";
 import { validateDsrShake } from "./dsr-war-shake";
 import { validateDsrWhm,prepareDsrWhm,cancelDsrWhm,dsrWhmState,confirmDsrBenison,retireDsrBenison } from "./dsr-whm-support";
-import { resurrectionRule,confirmedResurrection } from "./resurrection";
+import { resurrectionRule, confirmedResurrection } from "./resurrection";
 import { initializeSourceLife, transitionSourceLife } from "./source-life";
-import { deathRule,prepareDeathProtection,confirmDeathProtection,deathProtectionState,previewDeathDamage,confirmDeathDamage,confirmDeathHealing,deathRecovery,retireDeathProtection } from "./death-protection";
+import { prepareDeathProtection, confirmDeathProtection, deathProtectionState, previewDeathDamage, confirmDeathDamage, confirmDeathHealing, deathRecovery, retireDeathProtection } from "./death-protection";
 import { synchronizePersistentPet,cancelPersistentSummon } from "./persistent-pets";
 import { validatePetNumeric, initializePetNumeric } from "./pet-numeric";
 import { initializeQueen } from "./machinist";
 import { validateBarrage } from "./barrage";
 import { validateDream,initializeDream } from "./dream-within-a-dream";
 import { validateBunshin, confirmedBunshin, retireBunshin, cancelBunshinInput, retireBunshinTarget } from "./bunshin";
-import { petCommandRule,preparePetCommand,petCommandEffectState,retirePetChannel } from "./pet-commands";
+import { preparePetCommand, petCommandEffectState, retirePetChannel } from "./pet-commands";
 import { GameConfig, makeDefaultConfig } from "../../../Sources/Combat/External/xivintheshell/src/Game/GameConfig";
 import { getGameState } from "../../../Sources/Combat/External/xivintheshell/src/Game/Jobs";
 import { Debug } from "../../../Sources/Combat/External/xivintheshell/src/Game/Common";
 import { ALL_JOBS, JOBS } from "../../../Sources/Combat/External/xivintheshell/src/Game/Data/Jobs";
 import { GAUGES, RESOURCES, STATUSES } from "../../../Sources/Combat/External/xivintheshell/src/Game/Data";
-import { actionData, actionDataAudit, manualButton } from "./action-data";
+import { actionData, actionDataAudit } from "./action-data";
 import { initializeActionData } from "./action-data-catalog";
 import { getAllResources } from "../../../Sources/Combat/External/xivintheshell/src/Game/Resources";
 import { skillNode } from "../../../Sources/Combat/External/xivintheshell/src/Controller/Record";
-import { getAllSkills, jobHasSkill, getAutoReplacedSkillName, getConditionalReplacement } from "../../../Sources/Combat/External/xivintheshell/src/Game/Skills";
+import { jobHasSkill, getAutoReplacedSkillName, getConditionalReplacement } from "../../../Sources/Combat/External/xivintheshell/src/Game/Skills";
 import { controller, events, markers, report } from "./controller";
 import { validateSmnAutoApplication } from "./smn-auto-application";
 import "../../../Sources/Combat/External/xivintheshell/src/Game/Jobs/RoleActions";
@@ -41,26 +44,26 @@ import { retireBrotherhood } from "./mnk-brotherhood";
 import { partyCatalog, setPartyEffects, resolvePartyBuff } from "./party-effects";
 import { registerConfirmedShield, confirmedShieldBreak, retireConfirmedShield, preparePepsis, confirmPepsis } from "./shield-reactions";
 import { observePartyAction } from "./party-reactions";
-import { groundInputAlias,groundEffectAlias,prepareGroundInput,confirmGroundEffect,groundRecipients,retireGroundEffect } from "./ground-effects";
+import { prepareGroundInput, confirmGroundEffect, groundRecipients, retireGroundEffect } from "./ground-effects";
 import { validateCnPotencies,initializeCnPotencies } from "./cn-potencies";
 import { validateCnConditionalPotencies,initializeCnConditionalPotencies } from "./cn-conditional-potencies";
 import { confirmConditionalHealing,observeConditionalDamage,retireConditionalHealing,conditionalHealingState,cancelConditionalInput } from "./conditional-healing";
-import { vitalRule,prepareVital,vitalStates,retireVital,vitalPlan,cancelVital } from "./vital-states";
+import { prepareVital, vitalStates, retireVital, vitalPlan, cancelVital } from "./vital-states";
 import { dispelRule } from "./dispel";
 import { absoluteHealingRule } from "./absolute-healing";
 
-import { layeredRule,prepareLayeredInput,layeredState,confirmLayer,breakLayer,retireLayer } from "./layered-barriers";
+import { prepareLayeredInput, layeredState, confirmLayer, breakLayer, retireLayer } from "./layered-barriers";
 import { friendlyLinkCatalog,initializeFriendlyLinks,prepareFriendlyLinkInput,cancelFriendlyLinkInput,retireFriendlyLink,friendlyLinkState } from "./friendly-links";
-import { healingPayloadCatalog,healingPayloadRule,prepareHealingPayload,cancelHealingPayload,retireHealingPayload,healingPayloadState,confirmedPayloadRecovery,validateDivineVeil90 } from "./healing-payloads";
-import { hitRecoveryCatalog,hitRecoveryAction,confirmedHitRecovery } from "./hit-recovery";
+import { healingPayloadCatalog, prepareHealingPayload, cancelHealingPayload, retireHealingPayload, healingPayloadState, confirmedPayloadRecovery, validateDivineVeil90 } from "./healing-payloads";
+import { hitRecoveryCatalog, confirmedHitRecovery } from "./hit-recovery";
 
 import { prepareFieldInput,fieldGeometry,fieldState,retireField } from "./ground-fields";
 import { prepareReceivedHealing,setReceivedHealing } from "./received-healing";
 import { prepareSourceHealingMagic,setSourceHealingMagic } from "./source-healing-magic";
-import { multiCenterCatalog,multiCenterRule,prepareMultiCenter } from "./multicenter-healing";
+import { multiCenterCatalog, prepareMultiCenter } from "./multicenter-healing";
 import { linkedHealingCatalog,confirmedLinkedHealing } from "./linked-healing";
-import { weaponRecoveryCatalog,weaponRecoveryRule,confirmedWeaponRecovery } from "./weapon-hit-recovery";
-import { auraCatalog,auraRule,prepareAura,auraState,auraGeometry,retireAura,cancelAuraInput } from "./dynamic-auras";
+import { weaponRecoveryCatalog, confirmedWeaponRecovery } from "./weapon-hit-recovery";
+import { auraCatalog, prepareAura, auraState, auraGeometry, retireAura, cancelAuraInput } from "./dynamic-auras";
 import { validateEncounterProfile,setEncounterEffects } from "./encounter-target-effects";
 import { ownedNumericSession,validateNumericProfile,validateHealingProfile } from "./numeric-inputs";
 import { initializeAttributeTimeline } from "./attribute-timeline";
@@ -86,63 +89,6 @@ function initializeReaperEnshroud(game: ReturnType<typeof getGameState>) {
     };
 }
 
-// Skill identities and input aliases are fixed at initialization. Keep only these
-// in the index; potency, replacements, availability and combo state stay live.
-// Session-only additions must not leak through full rows, indexed lookups, or direct input.
-function admitsSkill(session: any, key: string) {
-    return session.game.job !== "SMN" || key !== "PHYSICK" || ownedNumericSession(session);
-}
-function sessionSkills(job: Parameters<typeof getAllSkills>[0], session?: any) {
-    const skills = [...getAllSkills(job)];
-    return job === "SMN" && !(session && ownedNumericSession(session))
-        ? skills.filter(([key]) => key !== "PHYSICK") : skills;
-}
-function indexEdenSkills(session: any) {
-    const job = session.game.job;
-    const all = sessionSkills(job, session);
-    const byId = new Map<number, typeof all>();
-    const native: typeof all = [];
-    const byKey = new Map<string, typeof all>();
-    for (const entry of all) {
-        const key = entry[0];
-        byKey.set(key, [entry]);
-        const id = actionData(job, key)?.id ?? groundInputAlias(job, key);
-        if (id != null && id > 0) native.push(entry);
-        if (id == null) continue;
-        const bucket = byId.get(id);
-        if (bucket) bucket.push(entry);
-        else byId.set(id, [entry]);
-    }
-    const tiers = new Map<string, typeof all[number][0]>();
-    const syncedButtons = new Set<string>();
-    if (session.game.config.level === 80 && ownedNumericSession(session)) {
-        // Some jobs only declare the forward trait. Invert that edge only when
-        // it has a unique unlocked predecessor. Never invert a proc or combo.
-        const previous = new Map<string, typeof all[number][0] | null>();
-        for (const [key, skill] of all) {
-            const next = skill.autoUpgrade?.otherSkill;
-            if (next) previous.set(next, previous.has(next) ? null : key);
-        }
-        for (const [key, skill] of all) {
-            let tier = getAutoReplacedSkillName(job, key, 80);
-            // The pinned AST trait says 82 for both steps. CN Action 16555
-            // and the source spell itself unlock Malefic IV at 72.
-            if (job === "AST" && tier === "MALEFIC_III") tier = "MALEFIC_IV";
-            const seen = new Set<string>();
-            while ((byKey.get(tier)?.[0][1].unlockLevel ?? 0) > 80 && !seen.has(tier)) {
-                seen.add(tier);
-                const lower = previous.get(tier);
-                if (!lower) break;
-                tier = lower;
-            }
-            if ((byKey.get(tier)?.[0][1].unlockLevel ?? Infinity) > 80) continue;
-            if (tier !== key) tiers.set(key, tier);
-            if (skill.startOnHotbar && skill.unlockLevel <= 80) syncedButtons.add(tier);
-        }
-    }
-    return { all, byId, byKey, native, tiers, syncedButtons };
-}
-
 const sessions = new Map<string, any>();
 const probes: Record<string,string> = { PLD:"FAST_BLADE",WAR:"HEAVY_SWING",DRK:"HARD_SLASH",GNB:"KEEN_EDGE",
     WHM:"GLARE_III",SCH:"BROIL_IV",AST:"FALL_MALEFIC",SGE:"DOSIS_III",MNK:"BOOTSHINE",DRG:"TRUE_THRUST",
@@ -161,85 +107,9 @@ function select(id: string) {
     markers.splice(0, markers.length, ...session.markers);
     return session;
 }
-// Slot membership and metadata are fixed by the versioned job constructor.
-// Re-read every live slot, pending timer, grant and cooldown on each snapshot.
-function snapshotCatalog(game: any) {
-    const resourceSlots: any[] = [], hostileSlots: any[] = [], cooldownSlots: any[] = [];
-    getAllResources(game.job).forEach((info, key) => {
-        if (info.isCoolDown) { cooldownSlots.push({key}); return; }
-        const data = (RESOURCES as any)[key];
-        const statusId = data?.id ?? null;
-        if (data?.specialDebuff || game.debuffs.hasAny(key)) hostileSlots.push({key, statusId});
-        else resourceSlots.push({key, grantKey:key+":self", statusId, name:data?.label?.zh ?? data?.name ?? key, timeout:info.maxTimeout});
-    });
-    return {resourceSlots, hostileSlots, cooldownSlots};
-}
-
 function state(session: any, encodeAdvance = false) {
     synchronizePersistentPet(session);
-    const resources: any[] = [];
-    const debuffs: any[] = [];
-    const cooldowns: any[] = [];
-    const slots: ReturnType<typeof snapshotCatalog> = session.edenAutoTiming === edenAutoTiming ||
-        session.numericProfile === "cn-2026.10.06-numeric80-v1" || session.numericProfile === "cn-2026.10.06-numeric90-v1"
-        ? (session.snapshotCatalog ??= snapshotCatalog(session.game)) : snapshotCatalog(session.game);
-    // Only owned, versioned sessions have a persistent catalogue eligible for reuse.
-    // Keep one idle JSON row per slot. Never cache a live resource or cooldown object:
-    // jobs can replace them, and a press can change a slot without advancing time.
-    const encode = encodeAdvance && session.game.nativePartyOwned === true && slots === session.snapshotCatalog;
-    for (const slot of slots.cooldownSlots) {
-        const key = slot.key;
-        const cd = session.game.cooldowns.get(key);
-        // In the pinned CoolDown implementation stacksAvailable() delegates to
-        // the same base availableAmount(). Keep both reads on the reference path.
-        const value = cd.availableAmount(), stacks = encode ? value : cd.stacksAvailable();
-        const nextStack = cd.timeTillNextStackAvailable();
-        const currentStackCd = cd.currentStackCd(), maxStacks = cd.maxStacks();
-        const idle = encode && nextStack === 0;
-        const prior = idle && slot.idle;
-        if (prior && prior.value === value && prior.stacks === stacks &&
-            prior.currentStackCd === currentStackCd && prior.maxStacks === maxStacks) {
-            cooldowns.push(prior.json);
-            continue;
-        }
-        const row = { key, value, stacks, nextStack, currentStackCd, maxStacks };
-        const output = encode ? JSON.stringify(row) : row;
-        if (idle) slot.idle = { value, stacks, currentStackCd, maxStacks, json:output };
-        cooldowns.push(output);
-    }
-    for (const slot of slots.hostileSlots) {
-        const key = slot.key;
-        for (let target=1;target<=16;target++) {
-            const r=session.game.debuffs.get(key,target);
-            const value=r.availableAmountIncludingDisabled();
-            if(value>0||r.pendingChange?.timeTillEvent>0)
-                debuffs.push({key,target,value,remaining:r.pendingChange?.timeTillEvent??0,ticks:r.tickCount,statusId:slot.statusId,grant:session.nativeGrants?.get(key+":"+target)??null});
-        }
-    }
-    for (const slot of slots.resourceSlots) {
-        const key = slot.key;
-        const r = session.game.resources.get(key);
-        const value = r.availableAmountIncludingDisabled(), max = r.maxValue, enabled = r.enabled;
-        const pending = r.pendingChange, grant = session.nativeGrants?.get(slot.grantKey) ?? null;
-        // The shell stores the enemy's Wildfire timer in the caster's resource list.
-        // Mirror the original potency target without introducing a second duration.
-        if (key === "WILDFIRE" && session.game.nativePartyOwned && value > 0 && pending && grant?.actionId === 2878) {
-            const targets = r.node?.getDotPotencies("WILDFIRE")[0]?.targetList;
-            if (targets?.length === 1) debuffs.push({key:"WILDFIRE_TARGET",target:targets[0],value,
-                remaining:pending.timeTillEvent,ticks:0,statusId:861,grant});
-        }
-        const idle = encode && pending == null && grant === null;
-        const prior = idle && slot.idle;
-        if (prior && prior.value === value && prior.max === max && prior.enabled === enabled) {
-            resources.push(prior.json);
-            continue;
-        }
-        const row = { key, name:slot.name, value, max, enabled, statusId:slot.statusId,
-            remaining:pending?.timeTillEvent ?? null, timerDuration:pending?.delay ?? null, timeout:slot.timeout, grant };
-        const output = encode ? JSON.stringify(row) : row;
-        if (idle) slot.idle = { value, max, enabled, json:output };
-        resources.push(output);
-    }
+    const { resources, debuffs, cooldowns, encode } = snapshotRows(session, encodeAdvance);
     const head = { id: session.id, job: session.game.job, level: session.game.config.level, ownedMnk100:session.ownedMnk100===true, time: session.game.time,
         ...(session.game.nativePartyOwned && session.game.job === "SMN" ?
             {primalLockRemaining: session.game.cooldowns.get("cd_SUMMON_LOCKOUT").timeTillNextStackAvailable()} : {}),
@@ -265,15 +135,6 @@ function state(session: any, encodeAdvance = false) {
         '],"debuffs":', JSON.stringify(debuffs), ',"cooldowns":[', cooldowns.join(','),
         '],', JSON.stringify(tail).slice(1)].join('');
 }
-function reusablePrioritySession(session: any) {
-    return session.game.nativePartyOwned === true && (session.edenAutoTiming === edenAutoTiming ||
-        session.numericProfile === "cn-2026.10.06-numeric80-v1" || session.numericProfile === "cn-2026.10.06-numeric90-v1");
-}
-type PriorityRow = { key: string, resolvedAction: string };
-type PriorityRead = {
-    session: any, profile: string, captureRecast: boolean,
-    rows: PriorityRow[]
-};
 function execute(request: any, previous?: PriorityRead) {
     if(request.op==="actionDataAudit")return actionDataAudit();
     if(request.op==="buffCatalog")return {sourceCommit:profile.sourceCommit,...partyCatalog()};
@@ -427,6 +288,17 @@ function execute(request: any, previous?: PriorityRead) {
     }
     if(request.op==="confirmedBunshin")return {...confirmedBunshin(session,request),state:state(session)};
     if(request.op==="retireBunshin")return {...retireBunshin(session,request.origin),state:state(session)};
+    if (request.op === "collectiveChannel") {
+        const game = session.game;
+        if (game.job !== "AST" || !game.nativePartyOwned || ![90, 100].includes(game.config.level))
+            throw new Error("Collective requires an owned level 90 or 100 AST.");
+        const channel = game.resources.get("COLLECTIVE_UNCONSCIOUS");
+        const wheel = game.resources.get("WHEEL_OF_FORTUNE");
+        if (request.interrupt) game.tryConsumeResource("COLLECTIVE_UNCONSCIOUS");
+        else if (channel.availableAmount() > 0 && wheel.availableAmount() > 0 && wheel.pendingChange)
+            wheel.overrideTimer(game, 15);
+        return { active: channel.availableAmount() > 0, remaining: wheel.pendingChange?.timeTillEvent ?? 0 };
+    }
     if(request.op==="retirePetChannel")return {...retirePetChannel(session,request.instance),state:state(session)};
     if(request.op==="confirmedPayloadRecovery")return confirmedPayloadRecovery(session,request);
     if(request.op==="confirmedLinkedHealing")return confirmedLinkedHealing(session,request);
@@ -628,131 +500,12 @@ function execute(request: any, previous?: PriorityRead) {
         return {profile:session.cnConditionalProfile,actions:sessionSkills(session.game.job, session).map(([key,skill]:any)=>
             ({key,...skill.nativeNumericalBranches(session.game)}))};
     }
-    if (request.op === "seatCandidates") {
-        // Owner-side readiness needs no damage, healing, targeting or tooltip payloads.
-        const index: ReturnType<typeof indexEdenSkills> = session.edenSkills ??= indexEdenSkills(session);
-        const keys: string[] = [];
-        for (const [key, skill] of index.native) {
-            if (skill.startOnHotbar && getConditionalReplacement(key, session.game) !== key ||
-                session.game.getSkillAvailabilityStatus(key).status.unavailableReasons.length === 0) keys.push(key);
-        }
-        return { keys };
-    }
-    if (request.op === "actions") {
-        if(request.actionId!==undefined&&(!Number.isInteger(request.actionId)||request.actionId<=0||request.actionId>0xffffffff))
-            throw new Error("Invalid action query id");
-        if(request.actionKey!==undefined&&typeof request.actionKey!=="string")
-            throw new Error("Invalid action query key");
-        const priorityQuery=request.queryProfile!==undefined||request.priorityKeys!==undefined;
-        const supportedPriority = request.queryProfile === "cn-2026.10.06-dsr-policy-action-rows90-v1" && session.game.config.level === 90 ||
-            request.queryProfile === "cn-2026.10.06-brd-action-rows100-v1" && session.bardProfile === bardRotation100 ||
-            request.queryProfile === "fru-ranged-policy-action-rows100-v1" && session.edenAutoTiming === edenAutoTiming &&
-            (session.game.job === "BRD" || session.game.job === "MCH") ||
-            request.queryProfile === "fru-enrage-priority-action-rows100-v1" && session.edenAutoTiming === edenAutoTiming;
-        if(priorityQuery&&(!supportedPriority||
-            request.actionId!==undefined||request.actionKey!==undefined||!Array.isArray(request.priorityKeys)||
-            request.priorityKeys.length<1||request.priorityKeys.length>64||request.priorityKeys.some((key:any)=>
-                typeof key!=="string"||key.length<1||key.length>128||key.trim().length===0||/[\u0000-\u001f\u007f-\u009f]/.test(key))||
-            new Set(request.priorityKeys).size!==request.priorityKeys.length))
-            throw new Error("Invalid selected priority action query");
-        const index: ReturnType<typeof indexEdenSkills> | undefined = session.edenAutoTiming === edenAutoTiming || session.game.config.level === 90 ||
-            session.numericProfile === "cn-2026.10.06-numeric80-v1"
-            ? (session.edenSkills ??= indexEdenSkills(session)) : undefined;
-        const skills = index?.all ?? sessionSkills(session.game.job, session);
-        const owned = ownedNumericSession(session);
-        const button = owned && request.actionId !== undefined ? manualButton(session.game.job,request.actionId) : undefined;
-        let selected=skills;
-        let priorRows: Map<string, PriorityRow> | undefined;
-        let replacements: Map<string, string> | undefined;
-        if(priorityQuery){
-            // A rejected shortlist can immediately expand to a full host query. Rebuild
-            // membership from scratch, reusing only exact source rows evaluated here.
-            if (previous && previous.session === session && previous.profile === request.queryProfile &&
-                previous.captureRecast === !!request.captureRecast)
-                priorRows = new Map(previous.rows.map(row => [row.key, row]));
-            if (reusablePrioritySession(session)) replacements = new Map();
-            const candidates=new Set<string>(request.priorityKeys);
-            const nativeSkills=index?.native ?? skills.filter(([key])=>{
-                const nativeId=actionData(session.game.job,key)?.id;
-                return (typeof nativeId==="number"?nativeId:groundInputAlias(session.game.job,key))>0;
-            });
-            // Match the policy's single original-order alias pass, including unavailable aliases.
-            for(const [key,skill] of nativeSkills) {
-                if (!skill.startOnHotbar || !candidates.has(key)) continue;
-                const resolved = priorRows?.get(key)?.resolvedAction ?? getConditionalReplacement(key,session.game);
-                replacements?.set(key, resolved);
-                candidates.add(resolved);
-            }
-            selected=nativeSkills.filter(([key])=>candidates.has(key));
-        }else if(button){
-            selected = request.actionKey!==undefined && request.actionKey!==button.key ? [] :
-                index?.byKey.get(button.key) ?? skills.filter(([key])=>key===button.key);
-        }else if(index && request.actionId!==undefined){
-            selected = index.byId.get(request.actionId) ?? [];
-            if (request.actionKey!==undefined) selected = selected.filter(([key]) => key===request.actionKey);
-        }else if(index && request.actionKey!==undefined){
-            selected=index.byKey.get(request.actionKey) ?? [];
-        }else if(request.actionId!==undefined||request.actionKey!==undefined){
-            selected=skills.filter(([key])=>(request.actionKey===undefined||key===request.actionKey)&&
-                (request.actionId===undefined||(actionData(session.game.job,key)?.id??groundInputAlias(session.game.job,key))===request.actionId));
-        }
-        // The class, synced level and selected rules remain fixed for one session.
-        // Only static labels and classifications survive a model operation.
-        const catalog = index ? (session.actionMetadata ??= new Map()) : undefined;
-        return { actions: selected.map(([key,skill]) => {
-            const prior = priorRows?.get(key);
-            if (prior) return prior;
-            let meta = catalog?.get(key);
-            if (!meta) {
-                const data = actionData(session.game.job,key);
-                const pet = owned ? undefined : petCommandRule(session,key), aura = auraRule(session,key);
-                const multi = multiCenterRule(session,key), layered = layeredRule(session,key);
-                const payload = session.ownedHealingPayloads ? healingPayloadRule(session.game,key,session) : undefined;
-                const recovery = !!weaponRecoveryRule(session,key);
-                meta = {
-                    id: data?.id ?? null, name: data?.name ?? key,
-                    input: groundInputAlias(session.game.job,key), effect: groundEffectAlias(session.game.job,key),
-                    levelAction: index?.tiers.get(key) ?? getAutoReplacedSkillName(session.game.job,key,session.game.config.level),
-                    pet, aura: !!aura, layered: !!layered,
-                    aoe: session.game.nativePartyOwned && [80,90,100].includes(session.game.config.level) &&
-                        (session.game.job === "WHM" && key === "ASSIZE" || session.game.job === "AST" && key === "COLLECTIVE_UNCONSCIOUS") ||
-                        session.game.nativeMnkEarth && key === "EARTHS_REPLY" || !!aura || !!multi ||
-                        skill.aoeHeal === true || layered?.PartyArea === true || session.ownedHealingPayloads && payload?.Target === "party-area",
-                    fixedHeal: multi?.Potency ?? payload?.DirectPotency,
-                    death: !!deathRule(session,key), vital: !!vitalRule(session,key), absolute: !!absoluteHealingRule(session,key),
-                    dispel: !!dispelRule(session,key), resurrect: !!resurrectionRule(session,key),
-                    overTime: session.game.overTimeEffectGroups.flatMap((group:any)=>group.groupedEffects
-                        .filter((effect:any)=>effect.appliedBy.includes(key)).map((effect:any)=>({effect:effect.effectName,healing:group.isHealing??false}))),
-                    recovery: hitRecoveryAction(session,data?.id??0) || recovery, explicitRecovery: recovery,
-                };
-                catalog?.set(key,meta);
-            }
-            // Eos and Seraph share buttons. A previous query cannot bind a future command.
-            const pet = owned ? petCommandRule(session,key) : meta.pet;
-            return { key, id: button?.id ?? meta.id, nativeInputActionId:meta.input, nativeEffectActionId:meta.effect,
-                ...(button && button.id!==request.actionId ? {manualInputActionId:request.actionId} : {}),
-                levelResolvedAction:meta.levelAction, resolvedAction:replacements?.get(key) ?? getConditionalReplacement(index?.tiers.get(key) ?? key,session.game),
-                hasCombo:!!(skill as any).nativeCombo,hotbarEntry:skill.startOnHotbar || index?.syncedButtons.has(key) === true,
-                grantedResource:(skill as any).nativeResource??((RESOURCES as any)[key]?key:null),
-                cdName:skill.cdName,secondaryCdName:skill.secondaryCd?.cdName??null,
-                name:meta.name, unlockLevel:skill.unlockLevel, kind:skill.kind, petCommandEffectActionId:pet?.EffectActionId??0,
-                dynamicAuraHealing:meta.aura,aoeHeal:meta.aoe||!!pet?.PartyArea,layeredBarrier:meta.layered,
-                damagePotency:skill.potencyFn(session.game),healingPotency:meta.fixedHeal??skill.healingPotencyFn(session.game),
-                deathProtection:meta.death,vitalState:meta.vital,absoluteHealing:meta.absolute,dispel:meta.dispel,resurrection:meta.resurrect,
-                comboReady:!(skill as any).nativeCombo||session.game.resources.get((skill as any).nativeCombo.resource).availableAmount()===(skill as any).nativeCombo.resourceValue,
-                overTime:meta.overTime,hitRecovery:meta.recovery,explicitHitRecovery:meta.explicitRecovery,
-                availability: {...session.game.getSkillAvailabilityStatus(key),
-                    ...(key === "WILDFIRE" && session.hyperchargeLock &&
-                        session.hyperchargeLock === session.game.resources.get("NOT_ANIMATION_LOCKED").pendingChange
-                        ? {wildfireAfterHypercharge:true} : {}),
-                    ...(request.captureRecast&&(session.dsrLeyLinesProfile||session.ordinaryRecastProfile||session.actionTimingProfile)&&(skill.kind==="spell"||skill.kind==="weaponskill")?{capturedRecastTime:(skill as any).recastTimeFn(session.game)}:{})}
-            };
-        }) };
-    }
+    if (request.op === "seatCandidates") return seatCandidates(session);
+    if (request.op === "actions") return queryActions(session, request, previous);
     if(request.op === "resolveAction"){
         if(!admitsSkill(session,request.action) || !jobHasSkill(session.game.job,request.action))throw new Error("Unknown action for this job");
         const levelAction = session.game.config.level === 80 && ownedNumericSession(session)
-            ? (session.edenSkills ??= indexEdenSkills(session)).tiers.get(request.action) ?? request.action
+            ? sessionIndex(session).tiers.get(request.action) ?? request.action
             : getAutoReplacedSkillName(session.game.job,request.action,session.game.config.level);
         return {action:getConditionalReplacement(levelAction,session.game)};
     }

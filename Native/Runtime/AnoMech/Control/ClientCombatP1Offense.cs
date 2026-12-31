@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using System.Numerics;
 using AnoMech.Core.Combat;
+using AnoMech.Scenarios.Dragonsong;
 using AnoMech.Core.SimObjects;
 using Fight = AnoMech.Scenarios.Dragonsong.DragonsongFight;
 
@@ -24,7 +25,7 @@ public sealed partial class ClientCombatRuntime
     private bool UsesP1Offense(NpcCombatPreset preset)
     {
         var fight = Fight.Of(game.World);
-        return CombatDragonsongP1Offense.Selected(fight?.Phase, fight?.SourceOwnsActions == true,
+        return DragonsongCombatWindows.UsesOpening(fight?.Phase, fight?.SourceOwnsActions == true,
             fight?.SourceOwnsP1Support == true, preset.Profile.Level);
     }
 
@@ -44,7 +45,7 @@ public sealed partial class ClientCombatRuntime
                 Scenarios.Dragonsong.DragonsongPartyCombat.MeleeOrTank(source), source.Position, source.HitboxRadius,
                 enemy.Position, enemy.HitboxRadius, source.MoveDestination, source.IsForcedMoving || source.MovementLocked ||
                 moving || encounter.HoldsPosition(source, enemy), AiDepartureAt(source, action.ActionId), game.World.Events.Elapsed)) &&
-            CombatDragonsongP1Offense.CanSubmit(action,
+            CombatAttackTarget.CanSubmit(action,
             NpcModelActionMetadata(source,action.ActionId),source.Position,source.HitboxRadius,
             enemy.Position,enemy.HitboxRadius,moving);
         bool FutureGcd(CombatJobModelAction action)=>enemy.IsAlive()&&enemy.Targetable&&
@@ -55,12 +56,12 @@ public sealed partial class ClientCombatRuntime
             return CombatJobActionPolicy.Select80(model, target, id => NpcModelActionMetadata(source, id),
                 action => held?.Invoke(action) == true || !Geometry(action), moving);
         if(p1&&UsesP1ReferenceHealer(source,model))return P1ReferenceFiller(source,model,Geometry,moving);
-        var prioritizeDragon = !p1 && Fight.Of(game.World) is { Phase: "P2" or "P3" or "P6", SourceOwnsActions: true, SourceOwnsP1Support: true };
-        var chosen = CombatDragonsongP1Offense.Select(CombatDragonsongP1Offense.Profile90, model, target,
+        var prioritizeDragon = !p1 && DragonsongCombatWindows.PrioritizeDragonActions(Fight.Of(game.World));
+        var chosen = CombatOffense90.Select(CombatOffense90.Profile90, model, target,
             id => NpcModelActionMetadata(source, id), Geometry,
             action=>held?.Invoke(action)==true||p1&&Fight.Of(game.World)?.HoldsP1Axis(game.World,source,model,action)==true,
             moving,!mobileCast&&source.MoveDestination!=null,futureGcdAdmission:FutureGcd,lateStardiver:!p1,
-            prioritizeThordanDragonActions:prioritizeDragon, ordinaryEncounter:encounter != null);
+            prioritizeDragonActions:prioritizeDragon, ordinaryEncounter:encounter != null);
         return p1 && chosen != null ? SelectP1Cleave(source, enemy, model, chosen, held, Geometry) : chosen;
     }
 

@@ -28,6 +28,7 @@ namespace AnoMech.Multiplayer;
 [JsonDerivedType(typeof(StartCheckMessage), "startCheck")]
 [JsonDerivedType(typeof(StartCheckResponseMessage), "startCheckResponse")]
 [JsonDerivedType(typeof(StartAbortMessage), "startAbort")]
+[JsonDerivedType(typeof(PeerPlatformFallMessage), "platformFall")]
 [JsonDerivedType(typeof(SelfPoseMessage), "pose")]
 [JsonDerivedType(typeof(PeerEmotesMessage), "peerEmotes")]
 [JsonDerivedType(typeof(SeatEmotesMessage), "seatEmotes")]
@@ -184,6 +185,8 @@ public sealed record LobbyStateMessage(
     // Zero is a deliberate setting. Older hosts omit both fields.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiDamageBonusPercent { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiHealingBonusPercent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? AiTankReductionPercent { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AutomaticMarks { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int AiHealingPriority { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool AiAutoStop { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool Invincible { get; init; }
@@ -237,6 +240,9 @@ public sealed record StartCheckResponseMessage(Guid PeerId, bool Ready, string? 
 // The start check is advisory (a host can skip it, and state changes in between), so the
 // receiver re-checks on Start; the host then ends the run for everyone and names the reason.
 public sealed record StartAbortMessage(Guid PeerId, string Reason, Guid Pull = default) : MpMessage, IPeerMessage;
+
+// Reliable fall report for the original occupant and life. The host decides survival.
+internal sealed record PeerPlatformFallMessage(Guid PeerId, Guid Pull, Guid SeatRevision, long Life, long Fall) : MpMessage, IPeerMessage;
 
 // Peer -> host. Applied to that peer's SimNetworkPuppet and republished in the next Roles list.
 // VX/VZ: the player's own velocity over the ground, so the others' copies carry on at their pace
@@ -339,6 +345,7 @@ public sealed record TeleportMessage(PartyRole Role, float X, float Y, float Z, 
 public sealed record IceSlideMessage(PartyRole Role, float X, float Y, float Z, float DurationSeconds) : RoomMoveMessage(Role);
 public sealed record PushMessage(PartyRole Role, float Heading, float Distance, float Speed, float DurationSeconds) : RoomMoveMessage(Role)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool March { get; init; }
     // Only a scripted push allowed through practice protection names its pull.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public Guid PracticePull { get; init; }
 }
@@ -571,7 +578,10 @@ public sealed record RoomPartyAction(Guid Receipt, PartyRole Caster, long Life, 
     uint Sequence, double ConfirmedAt, double AppliedAt);
 public sealed record RoomIncomingHit(Guid Receipt, Guid Execution, uint Enemy, PartyRole Target, long Life,
     uint Action, uint Sequence, byte Index, uint Before, uint After, uint Maximum, uint Nominal, uint Absorbed,
-    IncomingDamageType? Type, bool AbsorptionKnown, bool Periodic);
+    IncomingDamageType? Type, bool AbsorptionKnown, bool Periodic)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? ResolvedAt { get; init; }
+}
 public sealed record RoomProtectionEvent(Guid Lease, Guid Execution, PartyRole Target, long Life, uint Action,
     uint Sequence, uint Before, uint After, uint Maximum, uint Nominal, PartyRole? Healer = null, uint FullRestoreMaximum = 0);
 public sealed record RoomCombatFeedbackMessage(Guid Pull, List<RoomPartyAction> Actions, List<RoomIncomingHit> Hits)

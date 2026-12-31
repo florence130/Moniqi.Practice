@@ -9,7 +9,7 @@ public sealed class TeaP3AlexanderPrimeStateOverrides
 {
     // --- Fight-wide: one roll the whole sim shares -------------------------------------
     public P3Practice Practice { get; set; }
-    // Null = random.
+    // The CN opening assigns the off-tank by default. Explicit seats take priority.
     public PartyRole? RestrainingOrderTank { get; set; }
     public bool? AlexanderPrimeNorth { get; set; }
     // 0..7: Alexander Prime's Sacrament spot, 22.5° + 45° × k clockwise from north.

@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <ClientSdkDirectory Condition="'$(ClientSdkDirectory)' == '' and '$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)</ClientSdkDirectory>
+    <ClientSdkDirectory Condition="'$(ClientSdkDirectory)' == ''">$(MSBuildThisFileDirectory)../NativeHostCN/Dalamud</ClientSdkDirectory>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(UseClientSheets)' == 'true'">
+    <Reference Include="Lumina" HintPath="$(ClientSdkDirectory)/Lumina.dll" />
+    <Reference Include="Lumina.Excel" HintPath="$(ClientSdkDirectory)/Lumina.Excel.dll" />
+    <Reference Include="Microsoft.Extensions.ObjectPool" HintPath="$(ClientSdkDirectory)/Microsoft.Extensions.ObjectPool.dll" />
+  </ItemGroup>
+  <Target Name="ValidateClientSdk" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(ClientSdkDirectory)')" Text="Set DALAMUD_HOME or ClientSdkDirectory to a local API 15 SDK directory." />
+    <Error Condition="'$(UseClientSheets)' == 'true' and !Exists('$(ClientSdkDirectory)/Lumina.Excel.dll')" Text="The selected client SDK is missing Lumina.Excel.dll." />
+  </Target>
+</Project>

@@ -46,6 +46,8 @@ internal sealed class DataminingGameData(FakeRsvFunctions rsv) : IGameData
             row.Byte("ClassJobLevel"))
         {
             Icon = row.UInt("Icon"), IsPvP = row.Bool("IsPvP"), CanTargetHostile = row.Bool("CanTargetHostile"),
+            ReleaseTimeline = ActionRow.UsesChannelTimeline(actionId) && row.UInt("AnimationEnd") == 5298
+                ? ((ushort)5298, "ability/2gl_astro/abl032") : null,
             Range = row.SByte("Range"), RecastSeconds = row.UInt("Recast100ms") / 10f, MaxCharges = row.Byte("MaxCharges"),
             CooldownGroup = row.Byte("CooldownGroup"), AdditionalCooldownGroup = row.Byte("AdditionalCooldownGroup")
         };

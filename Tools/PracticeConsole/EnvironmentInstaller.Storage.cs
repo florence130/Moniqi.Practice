@@ -119,6 +119,10 @@ namespace Moniqi.Desktop
         {
             var digest = selected.consoleZipHash;
             if (Matches(Path.Combine(cache, digest + ".package"), digest)) return true;
+            // A fresh extraction alone is insufficient. Require the cached target EXE
+            // and the complete indexed installation when no Windows ZIP was fetched.
+            if (selected.consoleFiles != null && Matches(Path.Combine(cache, selected.consoleHash + ".package"), selected.consoleHash) &&
+                selected.consoleFiles.All(file => Matches(Child(bundle, file.Key), file.Value))) return true;
             if (!SamePath(cache, DownloadsPath)) return false;
             // The previous desktop may have staged the verified bundle in its own folder.
             if (PreviousPackage(digest) != null) return true;

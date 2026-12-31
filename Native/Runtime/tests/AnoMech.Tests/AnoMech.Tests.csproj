@@ -11,6 +11,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../AnoMech/AnoMech.csproj" />
+    <EmbeddedResource Include="Compatibility/*.tsv" LogicalName="Moniqi.Tests.Release106.%(Filename).tsv" />
     <EmbeddedResource Include="Scenarios/Uwu/SpinyPlumeHits.json" LogicalName="Moniqi.Tests.SpinyPlumeHits.json" />
     <EmbeddedResource Include="../../../../Sources/Encounters/Uwu/stat-frames-70-v1.json" LogicalName="Moniqi.Tests.UwuStats70.json" />
     <EmbeddedResource Include="../../../../Sources/Combat/all-jobs-npc605-profiles-v4.json" LogicalName="Moniqi.Tests.AllJob605.json" />
